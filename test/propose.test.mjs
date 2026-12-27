@@ -62,7 +62,7 @@ for (const size1 of PHONES) {
 }
 
 test('C2: 80 mm out the outside goes first, and Flip cut moves the tint and what Cut removes', async () => {
-  for (const [r, first] of [[24, 'middle'], [70, 'outside'], [80, 'outside']]) {
+  for (const [r, first] of [[24, 'middle'], [70, 'outside'], [80, 'outside'], [84, 'outside']]) {
     for (const flipped of [false, true]) {
       const app = await open();
       await app.drag(around(r), { steps: 1 });
@@ -72,9 +72,9 @@ test('C2: 80 mm out the outside goes first, and Flip cut moves the tint and what
       const tint = await tinted(app);
       assert.deepEqual([[5, 1], [85, 3]].map((p) => covers(tint, p)), [expected, !expected], `${r}, flipped ${flipped}`);
       assert.ok(await flips(app));
-      if (r === 80 && flipped) {
-        // On Easy, the ring left at 80 mm is thinner than 8 mm, so this one can be flipped but not cut.
-        await refused(assert, app, 'That leaves a strip too thin to survive. Leave more paper here.', () => app.page.locator('#cut').tap({ force: true }));
+      if (r === 84 && flipped) {
+        // The ring left at 84 mm is thinner than 4 mm, so this one can be flipped but not cut.
+        await refused(app, 'That leaves a strip too thin to survive. Leave more paper here.', () => app.page.locator('#cut').tap({ force: true }));
         await app.page.tap('#flip');
         assert.ok(await app.ready());
         continue;
@@ -97,7 +97,6 @@ test('C3: a bite, a notch and a trimmed corner have no Flip cut', async () => {
 
 test('C4, C5, C6: one hole is made, enlarged, bitten and undone, and never joined to the outside', async () => {
   const app = await open();
-  await app.level('medium');
   const seen = [await app.drawn()];
   const cut = async () => {
     await app.page.tap('#cut');
@@ -122,7 +121,7 @@ test('C4, C5, C6: one hole is made, enlarged, bitten and undone, and never joine
   await app.drag([[24, 6], [70, 14], [108, 20]]);
   const text = 'That would cut the flake into pieces. Stop before the center hole.';
   assert.deepEqual([await app.message(), await app.ink(), await flips(app)], [text, 'waiting', false]);
-  await refused(assert, app, text, () => app.page.locator('#cut').tap({ force: true }));
+  await refused(app, text, () => app.page.locator('#cut').tap({ force: true }));
   await app.page.tap('#cancel');
 
   for (let i = 2; i >= 0; i--) {
@@ -233,10 +232,10 @@ test('a splitting line says which piece falls away, not that it was tidied or cr
 
 test('flipped to keep only a tiny middle, a line says to flip it back', async () => {
   const app = await open();
-  await app.drag(across(18));
+  await app.drag(across(8));
   assert.ok(await app.ready());
   await app.page.tap('#flip');
-  await refused(assert, app, 'That would leave only a tiny middle. Flip the cut to make a hole.', () => app.page.locator('#cut').tap({ force: true }));
+  await refused(app, 'That would leave only a tiny middle. Flip the cut to make a hole.', () => app.page.locator('#cut').tap({ force: true }));
   await app.page.tap('#flip');
   assert.ok(await app.ready());
 });
@@ -245,7 +244,6 @@ test('C11: Freehand dots are never closer than 28 points, moving any of them cha
   const random = seeded(11);
   let [tried, least, dots] = [0, Infinity, 0];
   const app = await open();
-  await app.level('hard');
   while (tried < 12) {
     await app.drag(randomStroke(random), { steps: 1 });
     if (!(await app.page.isVisible('#cut'))) continue;
@@ -415,7 +413,7 @@ test('a refused stroke leaves the waiting line as it was, and shows beside it', 
   const app = await open();
   await app.drag(DIAMOND);
   const old = [await app.copies('main'), await app.dots()];
-  await refused(assert, app, 'Scissors have to start and finish at an edge. Take the line to an edge.', () => app.drag([[28, 6], [38, 10]]));
+  await refused(app, 'Scissors have to start and finish at an edge. Take the line to an edge.', () => app.drag([[28, 6], [38, 10]]));
   assert.deepEqual([await app.copies('main'), await app.dots()], old);
   assert.equal((await app.copies('main', 'wrong')).length, 1);
   assert.ok(await app.ready());

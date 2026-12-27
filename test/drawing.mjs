@@ -90,6 +90,18 @@ export function acrossMiddle(random) {
   return wobbly(trace((t) => polar(r * (1 + bow * Math.sin(t * waves * 6.28)), from + wide * t)), random, random() * 0.4);
 }
 
+/** A stroke that stands on a crease and is small enough to leave room for many: an arch, or one to three corners. */
+export function smallStroke(random) {
+  const [from, wide, deep] = [12 + random() * 82, 5.5 + random() * 6, 4 + random() * 6];
+  const corners = 1 + Math.floor(random() * 3);
+  const line = random() < 0.4
+    ? trace((t) => [from + wide * t, deep * 4 * t * (1 - t)], 21)
+    : [[from, 0], ...Array.from({ length: corners }, (_, i) => [
+      from + (wide * (i + 1)) / (corners + 1) + (random() - 0.5) * 2, deep * (0.6 + 0.4 * random()),
+    ]), [from + wide, 0]];
+  return turn(random() < 0.5 ? line : mirror(line), 30 * Math.floor(random() * 12));
+}
+
 export function randomStroke(random) {
   const kinds = Object.values(KINDS);
   return wobbly(kinds[Math.floor(random() * kinds.length)](random), random, random() * 0.4);

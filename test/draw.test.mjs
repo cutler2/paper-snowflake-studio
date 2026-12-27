@@ -2,16 +2,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
-import { circle, heart, mirror, polar, randomStroke, through, trace, turn } from './drawing.mjs';
+import { circle, heart, mirror, polar, through, trace, turn } from './drawing.mjs';
 import { nearest, sidesOf, worstGap } from './fold-checker.mjs';
-import { PHONES, apart, phone, refused, scaleOf } from './screen.mjs';
-import { seeded } from './support.mjs';
+import { PHONES, apart, expert, phone, refused, scaleOf } from './screen.mjs';
 
-test('1: it opens on Easy with an uncut close-up of the top point, a dashed start and the whole flake', async () => {
+test('1: it opens with an uncut close-up of the top point, a dashed start and the whole flake', async () => {
   const app = await open();
   assert.equal(await app.count(), 0);
-  assert.equal(await app.page.textContent('#count'), 'Cuts: 0 of 3');
-  assert.equal(await app.page.textContent('#level'), 'Easy');
+  assert.equal(await app.page.textContent('#count'), '0 cuts');
+  assert.deepEqual(await app.scale(), { label: null, full: 0, change: 0, by: 0, words: 'No cuts yet' });
   assert.equal(await app.page.textContent('#tool'), 'Draw');
   assert.equal(await app.hint(), 'Draw from one fold line to the next');
   const [tip, centre] = [await app.place([100, 0]), await app.place([0, 0])];
@@ -120,14 +119,14 @@ for (const size of PHONES) {
   test(`7: at ${size.join(' by ')}, an end 14 points short of an edge joins it and one 7 mm short does not`, async () => {
     const app = await open(phone(size));
     const scale = await scaleOf(app);
-    await refused(assert, app, 'Scissors have to start and finish at an edge. Take the line to an edge.', () => app.drag([[46, 7], [62, 15], [80, 0]]));
+    await refused(app, 'Scissors have to start and finish at an edge. Take the line to an edge.', () => app.drag([[46, 7], [62, 15], [80, 0]]));
     await app.cut([[46, 14 / scale], [62, 16], [80, 0]]);
     assert.equal(await app.count(), 1, await app.message());
     assert.equal((await app.flake()).length, 7);
   });
 }
 
-test('8: an even arch on Easy stays a curve, close to the stroke, and is not called tidied', async () => {
+test('8: an even arch stays a curve, close to the stroke, and is not called tidied', async () => {
   const app = await open();
   const arch = trace((t) => [40 + 34 * t, 13 * Math.sin(Math.PI * t)], 40);
   await app.drag(arch, { steps: 1 });
@@ -199,7 +198,7 @@ test('19: a stroke that reaches no edge or crosses itself is refused in words, w
     'The line crosses itself. Try a simpler one.': [[40, 0], [60, 20], [60, 5], [40, 15], [34, 0]],
   };
   for (const [text, stroke] of Object.entries(cases)) {
-    await refused(assert, app, text, () => app.drag(stroke));
+    await refused(app, text, () => app.drag(stroke));
     assert.equal(await app.ink(), 'refused');
     assert.deepEqual([(await app.copies('main', 'wrong')).length, (await app.copies('main')).length], [1, 0], 'only where it was drawn');
     assert.equal((await app.dots()).length, 0);
@@ -210,8 +209,8 @@ test('19: a stroke that reaches no edge or crosses itself is refused in words, w
     assert.deepEqual([(await app.copies('main', 'wrong')).length, await app.message()], [0, '']);
     await app.lift();
   }
-  // One more than Easy can take, tidied.
-  await app.drag([[40, 0], [42, 10], [49, 5], [54, 15], [60, 5], [66, 10], [68, 0]]);
+  // More than 8 lines.
+  await app.drag([[40, 0], ...Array.from({ length: 11 }, (_, i) => [42 + 3 * i, i % 2 ? 6 : 10]), [76, 0]]);
   assert.equal(await app.message(), 'Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted.');
   await app.page.tap('#cut');
   assert.equal(await app.count(), 1);
@@ -220,9 +219,9 @@ test('19: a stroke that reaches no edge or crosses itself is refused in words, w
 test('19, C13: a stroke from edge to edge that cannot be cut waits, dashed and with its reason, and a dot can put it right', async () => {
   const app = await open();
   const cases = {
-    'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.': [[14, -1], [20, 7], [27, -1]],
-    'That is too small to cut through 12 layers. Make it bigger.': [[50, 0], [53, 9], [56, 0]],
-    'That leaves a strip too thin to survive. Leave more paper here.': [[35, 0], [35, 17], [60, 17], [60, 0]],
+    'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.': [[8, -1], [14, 5], [23, -1]],
+    'That is too small to cut through 12 layers. Make it bigger.': [[50, 0], [52, 5], [54, 0]],
+    'That leaves a strip too thin to survive. Leave more paper here.': [[35, 0], [35, 19], [60, 19], [60, 0]],
   };
   for (const [text, stroke] of Object.entries(cases)) {
     await app.drag(stroke);
@@ -230,41 +229,18 @@ test('19, C13: a stroke from edge to edge that cannot be cut waits, dashed and w
     assert.equal(await app.ink(), 'waiting');
     assert.deepEqual([(await app.copies('main')).length, (await app.copies('main', 'spot')).length], [12, 1]);
     assert.ok((await app.dots()).length >= 1 && !(await app.ready()));
-    await refused(assert, app, text, () => app.page.locator('#cut').tap({ force: true }));
+    await refused(app, text, () => app.page.locator('#cut').tap({ force: true }));
   }
-  // The last one is the strip. Both of its corners are too near the other crease.
-  for (const [name, to] of [['Corner dot 1', [36, 12]], ['Corner dot 2', [59, 13]]]) {
-    const { at } = (await app.dots()).find((dot) => dot.name === name);
-    await app.drag([at, await app.place(to)], { onPage: true });
-  }
+  // The last one is the strip. Its first corner is too near the other crease.
+  const { at } = (await app.dots()).find((dot) => dot.name === 'Corner dot 1');
+  await app.drag([at, await app.place([36, 12])], { onPage: true });
   assert.ok(await app.ready(), await app.message());
   await app.page.tap('#cut');
   assert.equal(await app.count(), 1);
 });
 
-test('19: with all cuts used, a stroke draws nothing and says so, whatever the tool', async () => {
-  const app = await open();
-  await app.cut([[60, 0], [70, 11], [82, 0]]);
-  await app.cut([[30, 0], [38, 9], [48, 0]]);
-  await app.cut([polar(55, 30), polar(63, 21), polar(72, 30)]);
-  assert.equal(await app.count(), 3, await app.message());
-  for (const tool of ['free', 'line', 'curve']) {
-    await app.tool(tool);
-    await refused(assert, app, 'All 3 cuts are used. Undo one to change it.', () => app.slide(DIAMOND));
-    assert.equal((await app.copies('main')).length, 0);
-    await app.lift();
-    // The next touch ends the message, and the hint still says so.
-    await app.page.touchscreen.tap(195, 20);
-    assert.deepEqual([await app.message(), await app.hint()], ['', 'All 3 cuts are used. Undo one to change it.']);
-  }
-});
-
-test('the live line keeps to one frame and the proposal and the cut to 300 ms each, on a Hard flake with seven cuts and a processor 4 times slower', async (t) => {
-  const app = await open();
-  await app.level('hard');
-  const random = seeded(23);
-  for (let i = 0; i < 400 && (await app.count()) < 7; i++) await app.cut(randomStroke(random), { steps: 1 });
-  assert.equal(await app.count(), 7);
+test('the live line keeps to one frame and the proposal and the cut to 300 ms each, on an Expert flake with ten cuts and a processor 4 times slower', async (t) => {
+  const app = await expert();
   await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   // Time the page's own work: handling a move with its drawing, and lifting.
   const { drawing, lifting, cutting, cuts } = await app.page.evaluate(async () => {

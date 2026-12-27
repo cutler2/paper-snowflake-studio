@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fromData } from '../src/design.js';
 import { sheetSvg } from '../src/sheet.js';
 import { provePaperMatches } from './designs.mjs';
-import { LEVELS, randomMix } from './support.mjs';
+import { randomMix } from './support.mjs';
 
 // Designs with the SHA-256 of the sheet each one had before there was a choice of steps.
 const SAVED = JSON.parse(await readFile(new URL('sheets.json', import.meta.url), 'utf8'));
@@ -38,15 +38,13 @@ test('32: pattern only is the same page with the six steps taken out, and nothin
 test('33: designs that mix shapes with cuts drawn by hand match paper, in both versions', (t) => {
   let worst = 0;
   let mixed = 0;
-  for (const level of LEVELS) {
-    for (let seed = 1, made = 0; made < 40; seed++) {
-      const design = randomMix(level, seed);
-      if (new Set(design.cuts.map((cut) => cut.type)).size < 2) continue;
-      made++;
-      if (design.cuts.some(({ via }) => via)) mixed++;
-      worst = Math.max(worst, provePaperMatches(design, `${level} mix ${seed}`));
-    }
+  for (let seed = 1, made = 0; made < 40; seed++) {
+    const design = randomMix(seed);
+    if (new Set(design.cuts.map((cut) => cut.type)).size < 2) continue;
+    made++;
+    if (design.cuts.some(({ via }) => via)) mixed++;
+    worst = Math.max(worst, provePaperMatches(design, `mix ${seed}`));
   }
   assert.ok(mixed >= 40, `${mixed} with a bend`);
-  t.diagnostic(`${mixed} of 120 have a bend too, worst gap ${worst.toFixed(4)} mm`);
+  t.diagnostic(`${mixed} of 40 have a bend too, worst gap ${worst.toFixed(4)} mm`);
 });

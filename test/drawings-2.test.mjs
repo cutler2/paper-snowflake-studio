@@ -1,3 +1,3 @@
 import { proveDrawings } from './designs.mjs';
 
-proveDrawings('medium');
+proveDrawings(2);

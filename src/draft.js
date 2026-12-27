@@ -7,7 +7,7 @@
 // with Flip cut, or null. A draft keeps every version, also of lines drawn again, so that dots, flips
 // and new lines have their own undo steps.
 import { along, loosen, moveEnds } from './bends.js';
-import { DIFFICULTIES, MERGE, ON_EDGE } from './config.js';
+import { LIMITS, MERGE, ON_EDGE } from './config.js';
 import { VALLEY, dist, distToLine, fromPanel, inPolygon, joinAt, lerp, nearestOnOutline, openEdges, toPanel } from './geometry.js';
 import { message, tryCut } from './rules.js';
 import { foldPoint, panelOf } from './strokes.js';
@@ -62,16 +62,16 @@ export function panelFor(start, now, reach) {
   return Math.max(-y, y * VALLEY[0] - x * VALLEY[1]) <= reach ? panel : panelOf(start);
 }
 
-// ---- Making and moving a line. `on` is { outline, reach, limits } ----
+// ---- Making and moving a line. `on` is { outline, reach } ----
 
 export const begin = (tool, p, on) => ({ tool, points: [join(p, on)], via: [], bent: false, finished: false, falls: null });
 
 /** The line that a Freehand stroke was tidied into. `cut` is in the design format, and `falls` the piece to begin with, if the stroke says. */
 export const propose = ({ points, via }, falls = null) => ({ tool: 'free', points, via: via ?? points.slice(1).map(() => null), bent: true, finished: true, falls });
 
-export const isFull = (line, { limits }) => line.tool === 'curve' || line.points.length > limits.maxLines;
+const isFull = (line) => line.tool === 'curve' || line.points.length > LIMITS.maxLines;
 /** Whether another dot can follow. */
-export const isOpen = (line, on) => line.points.length < 2 || (!line.finished && !isFull(line, on));
+export const isOpen = (line) => line.points.length < 2 || (!line.finished && !isFull(line));
 
 /** Add the next dot, or return null if it would lie on the last one. */
 export function extend(line, p, on) {
@@ -109,13 +109,13 @@ export function thin(dots, least, held) {
 }
 
 /** Move the point `index`. The bends beside it come along in proportion, no tighter than is allowed. */
-function carry({ points, via }, index, p, { limits }) {
+function carry({ points, via }, index, p) {
   const moved = swap(points, index, p);
   let atLimit = false;
   const bends = via.map((middle, i) => {
     if (!middle || (i !== index && i + 1 !== index)) return middle;
     const bend = moveEnds({ a: points[i], b: points[i + 1], via: middle }, moved[i], moved[i + 1]);
-    const held = loosen(bend, limits.minRadius).via;
+    const held = loosen(bend, LIMITS.minRadius).via;
     atLimit ||= dist(held, bend.via) > 1e-6;
     return held;
   });
@@ -127,7 +127,7 @@ export function move(line, { kind, index = 0 }, p, on) {
   const { points, via } = line;
   if (kind === 'middle') {
     const wanted = { a: points[index], b: points[index + 1], via: hold(p, on) };
-    const held = loosen(wanted, on.limits.minRadius).via;
+    const held = loosen(wanted, LIMITS.minRadius).via;
     return { line: { ...line, via: swap(via, index, held), bent: true }, atLimit: dist(held, wanted.via) > 1e-6 };
   }
   // Its neighbors, each with the bend between.
@@ -136,7 +136,7 @@ export function move(line, { kind, index = 0 }, p, on) {
   const place = kind === 'corner' ? hold(p, on) : straight ? joinFrom(beside[0][0], p, on) : join(p, on);
   // A corner between straight lines may be anywhere, but an end or a bend needs some length.
   if (beside.some(([q, bend]) => (bend || kind !== 'corner') && dist(place, q) < APART)) return { line, atLimit: false };
-  const { atLimit, ...moved } = carry(line, index, place, on);
+  const { atLimit, ...moved } = carry(line, index, place);
   const finished = line.finished || (kind === 'end' && onEdge(place, on.outline));
   return { line: { ...line, ...moved, finished }, atLimit };
 }
@@ -181,11 +181,9 @@ export const shapeOf = ({ points, via }) => [points[0], ...points.slice(1).flatM
  * is only not finished yet, so a hint is better than a reason.
  */
 export function judge(design, line, options) {
-  const no = (code, rest) => ({ ok: false, code, message: message(code, design.difficulty), spot: null, removed: null, ...rest });
+  const no = (code, rest) => ({ ok: false, code, message: message(code), spot: null, removed: null, ...rest });
   if (line.points.length < 2) return no('no-edge', { waiting: true });
-  if (!line.finished) {
-    return isFull(line, { limits: DIFFICULTIES[design.difficulty] }) ? no('most-lines') : no('no-edge', { waiting: true });
-  }
+  if (!line.finished) return isFull(line) ? no('most-lines') : no('no-edge', { waiting: true });
   const result = tryCut(design, cutOf(line), { ...options, exact: true, falls: line.falls });
   // A corner dragged back to the crease its line stands on leaves nothing to cut, but the corner is what to move.
   if (result.code === 'small' && line.points.slice(1, -1).some((p) => onEdge(p, design.outline))) return no('meets');

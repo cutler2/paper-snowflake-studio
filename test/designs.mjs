@@ -1,18 +1,23 @@
 // The heart of the proof: every design below is printed, folded, cut and unfolded by the fold
-// checker, compared with the flake on screen, and measured against its difficulty.
+// checker, compared with the flake on screen, and measured against the LIMITS.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIFFICULTIES, MAX_SLIVER, SHAPES } from '../src/config.js';
+import { LIMITS, MAX_SLIVER, SCORE, SHAPES } from '../src/config.js';
 import { fromData, toData } from '../src/design.js';
 import { unfold } from '../src/geometry.js';
 import { newDesign, shapeLine, tryCut } from '../src/rules.js';
+import { score } from '../src/score.js';
 import { sheetSvg } from '../src/sheet.js';
 import { bendFaults, bendAt, drawCut, followFaults, measure } from './bend-checker.mjs';
 import { compare, compareWedge, foldAndCut, inside, readSvg } from './fold-checker.mjs';
 import { GRID_ERROR, bridgeFaults, largestCircle } from './raster.mjs';
-import { flakeOnSheet, randomDesign, randomDrawing, randomHole, wedgeCuts } from './support.mjs';
+import { flakeOnSheet, randomDesign, randomDrawing, randomFrill, randomHole, wedgeCuts } from './support.mjs';
 
-const RANDOM_DESIGNS = 200;
+// Each kind of proof is split into three parts, each with seeds of its own, so that they can run side by side.
+const PARTS = 3;
+const mostly = (all) => Math.ceil(all / PARTS);
+/** The seeds of one part: every third one. */
+function* seeds(part) { for (let seed = part; ; seed += PARTS) yield seed; }
 
 export function provePaperMatches(design, name) {
   const sheet = readSvg(sheetSvg(design.outline));
@@ -75,36 +80,34 @@ const runsAcross = (line) => {
 };
 
 function proveWithinLimits(design, name) {
-  const limits = DIFFICULTIES[design.difficulty];
-  assert.ok(design.cuts.length <= limits.maxCuts, name);
-  let folded = newDesign(design.difficulty);
+  let folded = newDesign();
   for (const cut of design.cuts) {
     const line = cut.type === 'shape' ? shapeLine(cut) : [cut.points[0], ...drawCut(cut).map(([, b]) => b)];
     const [a, b] = [line[0], line.at(-1)];
     if (cut.type === 'free') {
-      assert.ok(cut.points.length - 1 <= limits.maxLines, `${name}: too many lines`);
-      assert.deepEqual(bendFaults(cut, limits.minRadius), [], name);
-    } else assert.ok(limits.heights.includes(cut.height), `${name}: height`);
+      assert.ok(cut.points.length - 1 <= LIMITS.maxLines, `${name}: too many lines`);
+      assert.deepEqual(bendFaults(cut, LIMITS.minRadius), [], name);
+    } else assert.ok(LIMITS.heights.includes(cut.height), `${name}: height`);
     const next = tryCut(folded, cut, { strict: true });
     assert.ok(next.ok, `${name}: ${next.message}`);
     // Snipping the middle off crosses the whole cone, so it only has to keep clear of the very tip.
     const snips = cut.falls === 'center';
-    const least = snips ? limits.tip : hole(folded) && !runsAcross(line) ? 0 : limits.centre;
-    if (!snips) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= limits.minOpening - 0.02, `${name}: opening`);
+    const least = snips ? LIMITS.tip : hole(folded) && !runsAcross(line) ? 0 : LIMITS.centre;
+    if (!snips) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= LIMITS.minOpening - 0.02, `${name}: opening`);
     for (let i = 1; i < line.length; i++) {
       for (let t = 0; t <= 1; t += cut.via ? 0.5 : 0.02) {
         const r = Math.hypot(...[0, 1].map((k) => line[i - 1][k] + (line[i][k] - line[i - 1][k]) * t));
         assert.ok(r >= least - 0.02, `${name}: comes within ${r} of the centre`);
       }
     }
-    if (!snips) assert.ok(largestCircle(next.removed) >= limits.minCircle - 2 * GRID_ERROR, `${name}: small piece`);
+    if (!snips) assert.ok(largestCircle(next.removed) >= LIMITS.minCircle - 2 * GRID_ERROR, `${name}: small piece`);
     // Once there is a hole it stays, and only a snip makes one.
     assert.equal(hole(next.design), hole(folded) || snips, `${name}: hole`);
     // The paper has to follow the bends themselves, not only its own short lines.
     if (cut.type === 'free') assert.deepEqual(followFaults(cut, wedgeCuts(next.design), wedgeCuts(folded)), [], name);
     folded = next.design;
   }
-  assert.deepEqual(bridgeFaults(unfold(design.outline), limits.bridge, MAX_SLIVER), [], name);
+  assert.deepEqual(bridgeFaults(unfold(design.outline), LIMITS.bridge, MAX_SLIVER), [], name);
 }
 
 function proveReloads(design, name) {
@@ -117,15 +120,16 @@ function proveReloads(design, name) {
   assert.ok(same, `${name}: a different flake after loading`);
 }
 
-export function proveDesigns(difficulty) {
-  const limits = DIFFICULTIES[difficulty];
-  test(`${difficulty}: every shape, height and edge matches paper, within limits`, () => {
+const SHAPED = mostly(120);
+
+export function proveDesigns(part) {
+  if (part === 1) test(`every shape, height and edge matches paper, within limits`, () => {
     for (const shape of Object.keys(SHAPES)) {
-      for (const height of limits.heights) {
+      for (const height of LIMITS.heights) {
         for (const edge of ['point', 'valley']) {
           const fits = [];
-          for (let at = limits.centre; at < 80; at += 2) {
-            const made = tryCut(newDesign(difficulty), { type: 'shape', shape, edge, at, height });
+          for (let at = LIMITS.centre; at < 80; at += 2) {
+            const made = tryCut(newDesign(), { type: 'shape', shape, edge, at, height });
             if (made.ok) fits.push(made.design);
           }
           assert.ok(fits.length, `${shape} ${height} fits nowhere on the ${edge} edge`);
@@ -142,22 +146,23 @@ export function proveDesigns(difficulty) {
     }
   });
 
-  test(`${difficulty}: ${RANDOM_DESIGNS} random designs match paper, stay within limits and reload`, (t) => {
+  test(`${SHAPED} random designs with shapes match paper, stay within limits and reload`, (t) => {
     const counts = {};
     let [onValley, worst] = [0, 0];
-    for (let seed = 1, made = 0; made < RANDOM_DESIGNS; seed++) {
-      const design = randomDesign(difficulty, seed);
+    let made = 0;
+    for (const seed of seeds(part)) {
+      const design = randomDesign(seed);
       if (!design.cuts.length) continue;
-      made++;
+      if (made++ === SHAPED) break;
       counts[design.cuts.length] = (counts[design.cuts.length] ?? 0) + 1;
-      const name = `${difficulty} seed ${seed}`;
+      const name = `seed ${seed}`;
       worst = Math.max(worst, provePaperMatches(design, name));
       proveWithinLimits(design, name);
       proveReloads(design, name);
       if (proveMistakesShow(design, name)) onValley++;
     }
-    assert.ok(counts[limits.maxCuts] >= 5, `too few designs use all ${limits.maxCuts} cuts`);
-    assert.ok(onValley > 20, `only ${onValley} designs have a hole on the valley edge`);
+    assert.ok(counts[8], 'no design has eight cuts');
+    assert.ok(onValley > 7, `only ${onValley} designs have a hole on the valley edge`);
     t.diagnostic(`designs by number of cuts: ${JSON.stringify(counts)}, worst gap ${worst.toFixed(4)} mm`);
   });
 }
@@ -191,20 +196,20 @@ function proveHoleMistakesShow(design, name) {
   assert.match(verdict({ ...sheet, cuts: gone(sheet.cuts) }), /hatching/, `${name}: hatched with no line to cut`);
 }
 
-const HOLED_DESIGNS = 60;
+const HOLED = mostly(120);
 
 /** C8: designs with a center hole, made by the first cut or a later one, and often reshaped by the next. */
-export function proveHoles(difficulty) {
-  const limits = DIFFICULTIES[difficulty];
-  test(`C8: ${difficulty}: ${HOLED_DESIGNS} designs with a center hole match paper, stay within limits and reload`, (t) => {
+export function proveHoles(part) {
+  test(`C8: ${HOLED} designs with a center hole match paper, stay within limits and reload`, (t) => {
     const counts = {};
     let [later, enlarged, reshaped, trimmed, worst] = [0, 0, 0, 0, 0];
-    for (let seed = 1, made = 0; made < HOLED_DESIGNS; seed++) {
-      const design = randomHole(difficulty, seed);
+    let made = 0;
+    for (const seed of seeds(part)) {
+      const design = randomHole(seed);
       if (!design.cuts.some((cut) => cut.falls)) continue;
-      made++;
+      if (made++ === HOLED) break;
       counts[design.cuts.length] = (counts[design.cuts.length] ?? 0) + 1;
-      const name = `${difficulty} hole ${seed}`;
+      const name = `hole ${seed}`;
       assert.ok(hole(design), name);
       worst = Math.max(worst, provePaperMatches(design, name));
       proveWithinLimits(design, name);
@@ -219,25 +224,29 @@ export function proveHoles(difficulty) {
       if (design.cuts.some((cut) => !cut.falls && runsAcross([cut.points[0], cut.points.at(-1)]))) trimmed++;
     }
     t.diagnostic(`designs by number of cuts: ${JSON.stringify(counts)}; hole made after another cut ${later}, enlarged ${enlarged}, bitten ${reshaped}, outside trimmed ${trimmed}; worst gap ${worst.toFixed(4)} mm`);
-    assert.ok(later >= 10 && enlarged >= 5 && reshaped >= 5 && trimmed >= 5, `${later} later, ${enlarged} enlarged, ${reshaped} bitten, ${trimmed} trimmed`);
+    assert.ok(later >= 7 && enlarged >= 4 && reshaped >= 4 && trimmed >= 4, `${later} later, ${enlarged} enlarged, ${reshaped} bitten, ${trimmed} trimmed`);
   });
 }
 
 /** The edge of the hole, as text to compare. */
 const holeOf = (design) => JSON.stringify(unfold(fromData(toData(design)).design.outline).find((loop, i) => i && inside([0, 0], [loop])));
 
-/** Designs drawn by hand on the open flake, with freehand strokes, exact lines and exact bends. */
-export function proveDrawings(difficulty) {
-  const limits = DIFFICULTIES[difficulty];
-  test(`${difficulty}: ${RANDOM_DESIGNS} designs drawn on the open flake match paper, stay within limits and reload`, (t) => {
-    const counts = {};
-    let [lines, bends, tight, worst] = [0, 0, 0, 0];
-    for (let seed = 1, made = 0; made < RANDOM_DESIGNS; seed++) {
-      const design = randomDrawing(difficulty, seed);
+const DRAWN = mostly(420);
+
+/** 20: designs drawn by hand on the open flake, with freehand strokes, exact lines and exact bends, and enough of every label. */
+export function proveDrawings(part) {
+  test(`20: ${DRAWN} designs drawn on the open flake match paper, stay within limits and reload`, (t) => {
+    const counts = Object.fromEntries(SCORE.labels.map(({ name }) => [name, 0]));
+    let [many, lines, bends, tight, worst] = [0, 0, 0, 0, 0];
+    let made = 0;
+    for (const seed of seeds(part)) {
+      const [kind, design] = made % 7 < 4 ? ['drawing', randomDrawing(seed)] : ['frill', randomFrill(seed)];
       if (!design.cuts.length) continue;
-      made++;
-      counts[design.cuts.length] = (counts[design.cuts.length] ?? 0) + 1;
-      const name = `${difficulty} drawing ${seed}`;
+      if (made++ === DRAWN) break;
+      const { label, cuts } = score(design.outline);
+      counts[label]++;
+      if (cuts > 8) many++;
+      const name = `${kind} ${seed}`;
       worst = Math.max(worst, provePaperMatches(design, name));
       proveWithinLimits(design, name);
       proveReloads(design, name);
@@ -247,13 +256,14 @@ export function proveDrawings(difficulty) {
           if (!via[i]) lines++;
           else {
             bends++;
-            if (measure(bendAt(points[i], via[i], b)).radius < limits.minRadius + 0.02) tight++;
+            if (measure(bendAt(points[i], via[i], b)).radius < LIMITS.minRadius + 0.02) tight++;
           }
         });
       }
     }
-    t.diagnostic(`designs by number of cuts: ${JSON.stringify(counts)}, ${lines} lines, ${bends} bends, ${tight} of them as tight as allowed, worst gap ${worst.toFixed(4)} mm`);
-    assert.ok(counts[limits.maxCuts] >= 5, `too few designs use all ${limits.maxCuts} cuts`);
-    assert.ok(bends > 200 && lines > 50 && tight >= 20, `${lines} lines, ${bends} bends, ${tight} tight`);
+    t.diagnostic(`${JSON.stringify(counts)}, ${many} with more than eight separate cuts, ${lines} lines, ${bends} bends, ${tight} of them as tight as allowed, worst gap ${worst.toFixed(4)} mm`);
+    for (const [label, number] of Object.entries(counts)) assert.ok(number >= mostly(40), `only ${number} are ${label}`);
+    assert.ok(many >= 5, `only ${many} have more than eight cuts`);
+    assert.ok(bends > 150 && lines > 50 && tight >= 15, `${lines} lines, ${bends} bends, ${tight} tight`);
   });
 }

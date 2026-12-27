@@ -6,20 +6,27 @@ export const SLIT_WIDTH = 1; // a line this near an edge leaves a slit too thin 
 export const SLIT_LENGTH = 2; // ...if it goes on for longer than this
 export const AS_WRITTEN = 0.5; // a loaded cut may differ this much from how it is written, and no more
 
-// `centre` is how near the centre a cut may come if the centre stays, and `tip` if it is snipped off.
-export const DIFFICULTIES = {
-  easy: {
-    name: 'Easy', maxCuts: 3, maxLines: 3, minOpening: 10, minCircle: 6, minRadius: 5,
-    bridge: 8, centre: 20, tip: 8, heights: [24, 30],
-  },
-  medium: {
-    name: 'Medium', maxCuts: 5, maxLines: 5, minOpening: 7, minCircle: 4, minRadius: 4,
-    bridge: 6, centre: 15, tip: 6, heights: [18, 24, 30],
-  },
-  hard: {
-    name: 'Hard', maxCuts: 8, maxLines: 8, minOpening: 5, minCircle: 3, minRadius: 3,
-    bridge: 4, centre: 10, tip: 5, heights: [18, 24, 30],
-  },
+// What paper and scissors allow, the same for every flake. `bridge` is the narrowest strip in the unfolded flake, and
+// `minCircle` the largest circle that fits in the piece that falls away. `centre` is how near the centre a cut may
+// come if the centre stays, and `tip` if it is snipped off. `maxLines` is for one cut, and there may be any number.
+export const LIMITS = {
+  maxLines: 8, minOpening: 5, minCircle: 3, minRadius: 3, bridge: 4, centre: 10, tip: 5, heights: [18, 24, 30],
+};
+
+// How hard a finished flake is to cut, in points. `curve` is for each half turn begun.
+export const SCORE = {
+  cut: 2, line: 1, curve: 2, corner: 1,
+  // Added once, for the first of these that the thinnest strip, the smallest opening and the tightest bend all reach.
+  tightness: [
+    { strip: 8, opening: 10, radius: 5, points: 0 },
+    { strip: 6, opening: 7, radius: 4, points: 3 },
+    { strip: 0, opening: 0, radius: 0, points: 6, least: 16 }, // `least` is the fewest points such a flake has in all
+  ],
+  // Each fills a quarter of the scale, up to this many points.
+  labels: [{ name: 'Easy', most: 15 }, { name: 'Medium', most: 25 }, { name: 'Hard', most: 40 }, { name: 'Expert', most: 60 }],
+  small: 1, // a line or curve shorter than this does not count
+  cornerFrom: 25, // degrees a corner has to turn to count
+  straightOn: { degrees: 5, beside: 0.5 }, // two lines within this of each other are one
 };
 
 export const MAX_SLIVER = 10; // a thin tip may stick out this far

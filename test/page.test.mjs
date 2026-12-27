@@ -17,7 +17,6 @@ test('nothing is requested after loading, and nothing is stored', async () => {
   await app.page.tap('#turn');
   await app.page.tap('#small');
   await app.page.tap('#undo');
-  await app.level('hard');
   await app.unfold();
   await Promise.all([app.page.waitForEvent('download'), app.page.tap('#save')]);
   await app.printScreen();
@@ -111,7 +110,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   assert.deepEqual(low.slice(0, 2), [620, 390]);
   assert.ok(low.slice(2).every((y) => y <= 620), String(low));
   await frame.click('#cut');
-  assert.equal(await frame.textContent('#count'), 'Cuts: 1 of 3');
+  assert.equal(await frame.textContent('#count'), '1 cut');
   // Unfold and Print open and close, a blocked print is owned up to, and Back works or does no harm.
   await frame.waitForTimeout(350);
   await frame.click('#unfold');
@@ -129,7 +128,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   await frame.waitForSelector('#printing', { state: 'hidden' });
   await frame.waitForTimeout(350);
   await frame.click('#keep-designing');
-  assert.equal(await frame.textContent('#count'), 'Cuts: 1 of 3');
+  assert.equal(await frame.textContent('#count'), '1 cut');
   await frame.evaluate(() => { document.getElementById('turn').click(); });
   assert.match(await frame.getAttribute('#turn', 'aria-label'), /between two points/);
   assert.deepEqual(errors, []);

@@ -1,7 +1,7 @@
 // The one gate every cut passes through, whether drawn, placed or loaded.
 import ClipperLib from 'clipper-lib';
 import {
-  AS_WRITTEN, DIFFICULTIES, LIMIT_SLACK, MAX_SLIVER, MERGE, ON_EDGE, RADIUS, SHAPES, SLIT_LENGTH, SLIT_WIDTH, SNAP,
+  AS_WRITTEN, LIMITS, LIMIT_SLACK, MAX_SLIVER, MERGE, ON_EDGE, RADIUS, SHAPES, SLIT_LENGTH, SLIT_WIDTH, SNAP,
 } from './config.js';
 import { between, fit, flatten, loosen, moveEnds, toCut, toPieces, tooTight } from './bends.js';
 import {
@@ -9,40 +9,37 @@ import {
   sideOf, simplify, split, straightToEdge, stretchesOnPaper,
 } from './geometry.js';
 
-/** A design is { difficulty, cuts, outline }. It is never changed in place. */
-export const newDesign = (difficulty) => ({ difficulty, cuts: [], outline: freshOutline() });
+/** A design is { cuts, outline }. It is never changed in place. */
+export const newDesign = () => ({ cuts: [], outline: freshOutline() });
 
-export function message(code, difficulty) {
-  const { name, maxCuts, maxLines, minRadius } = DIFFICULTIES[difficulty];
-  return {
-    'no-edge': 'Scissors have to start and finish at an edge. Take the line to an edge.',
-    centre: 'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.',
-    'tiny-middle': 'That would leave only a tiny middle. Flip the cut to make a hole.',
-    joins: 'That would cut the flake into pieces. Stop before the center hole.',
-    bridge: 'That leaves a strip too thin to survive. Leave more paper here.',
-    small: 'That is too small to cut through 12 layers. Make it bigger.',
-    crosses: 'The line crosses itself. Try a simpler one.',
-    'shape-off': 'A shape needs uncut fold behind it. Slide it along.',
-    'shape-none': 'There is no room left for this shape. Try a smaller one, or undo a cut.',
-    'no-cuts': 'Make a cut first.',
-    'not-saved': 'The picture could not be saved. Try again.',
-    'not-printed': 'The print window did not open. Try Print in your browser\u2019s own menu.',
-    'no-cuts-left': `All ${maxCuts} cuts are used. Undo one to change it.`,
-    meets: 'The line meets an edge part way. Move a dot.',
-    'most-lines': `${name} allows ${maxLines} lines in one cut. Drag the last dot to an edge.`,
-    'as-tight': 'That is as tight as scissors can turn through 12 layers.',
-    tidied: 'Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted.',
-    folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.',
-    moved: 'Scissors can only cut out a whole shape at a fold, so yours moved there.',
-    // Only a loaded design can meet these. By hand, lines are tidied and heights are offered.
-    leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
-    slit: 'That cut runs so close to an edge that it leaves a thin slit scissors cannot follow. Start or finish it where it turns away from the edge.',
-    'too-many-lines': `That cut has too many corners. ${name} allows ${maxLines} lines or bends in one cut.`,
-    'too-tight': `That bend is too tight for scissors. ${name} allows a radius of ${minRadius} mm or more.`,
-    'not-across': 'That cut does not run from one fold to the other, so the center cannot fall away.',
-    'wrong-height': `That shape is not a size ${name} offers.`,
-  }[code];
-}
+const MESSAGES = {
+  'no-edge': 'Scissors have to start and finish at an edge. Take the line to an edge.',
+  centre: 'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.',
+  'tiny-middle': 'That would leave only a tiny middle. Flip the cut to make a hole.',
+  joins: 'That would cut the flake into pieces. Stop before the center hole.',
+  bridge: 'That leaves a strip too thin to survive. Leave more paper here.',
+  small: 'That is too small to cut through 12 layers. Make it bigger.',
+  crosses: 'The line crosses itself. Try a simpler one.',
+  'shape-off': 'A shape needs uncut fold behind it. Slide it along.',
+  'shape-none': 'There is no room left for this shape. Try a smaller one, or undo a cut.',
+  'no-cuts': 'Make a cut first.',
+  'not-saved': 'The picture could not be saved. Try again.',
+  'not-printed': 'The print window did not open. Try Print in your browser\u2019s own menu.',
+  meets: 'The line meets an edge part way. Move a dot.',
+  'most-lines': `One line can have up to ${LIMITS.maxLines} parts. Drag the last dot to an edge.`,
+  'as-tight': 'That is as tight as scissors can turn through 12 layers.',
+  tidied: 'Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted.',
+  folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.',
+  moved: 'Scissors can only cut out a whole shape at a fold, so yours moved there.',
+  // Only a loaded design can meet these. By hand, lines are tidied and heights are offered.
+  leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
+  slit: 'That cut runs so close to an edge that it leaves a thin slit scissors cannot follow. Start or finish it where it turns away from the edge.',
+  'too-many-lines': `That cut has too many corners. One cut can have up to ${LIMITS.maxLines} lines or bends.`,
+  'too-tight': `That bend is too tight for scissors. A bend needs a radius of ${LIMITS.minRadius} mm or more.`,
+  'not-across': 'That cut does not run from one fold to the other, so the center cannot fall away.',
+  'wrong-height': `That shape is not a size on offer. Shapes are ${LIMITS.heights.join(', ')} mm high.`,
+};
+export const message = (code) => MESSAGES[code];
 
 // ---- Shrinking and growing outlines, in Clipper's integers ----
 
@@ -136,6 +133,9 @@ function weakSpot(outline, bridge, near, quick) {
   return worst ? worst.line : near;
 }
 
+/** Whether every strip of a flake is at least `mm` wide, by the same test as the limit. */
+export const holds = (outline, mm) => !weakSpot(outline, mm, [], true);
+
 // ---- Cuts ----
 
 export function shapeLine({ shape, edge, at, height }) {
@@ -228,7 +228,8 @@ const joinStart = (outline) => ([first, ...rest]) => {
  * Take a cut as it is written: { line, cut }, or { code, spot } if it would have to change. `line`
  * is the cut in short straight lines. `exact` allows no slip at all.
  */
-function asWritten(cut, outline, { maxLines, minRadius }, exact) {
+function asWritten(cut, outline, exact) {
+  const { maxLines, minRadius } = LIMITS;
   if (cut.points.length - 1 > maxLines) return { code: 'too-many-lines', spot: cut.points };
   const given = toPieces(cut.via ? cut.points : mergeClose(cut.points), cut.via);
   if (!given.length) return { code: 'small', spot: circle(cut.points[0]) };
@@ -269,7 +270,8 @@ function asWritten(cut, outline, { maxLines, minRadius }, exact) {
  * Make a line drawn by hand into a cut that runs from edge to edge in few enough lines and bends:
  * { cut, adjusted }, or { code, spot }.
  */
-function tidy(points, outline, { maxLines, minRadius, minOpening }, { wobble, reach, tidied }) {
+function tidy(points, outline, { wobble, reach, tidied }) {
+  const { maxLines, minRadius, minOpening } = LIMITS;
   const drawn = mergeClose(points);
   if (drawn.length < 2) return { code: 'small', spot: drawn.length ? circle(drawn[0]) : null };
 
@@ -316,22 +318,18 @@ function tidy(points, outline, { maxLines, minRadius, minOpening }, { wobble, re
  * `exact` does the same for a waiting line, whose ends are already on an edge.
  * `falls` is which piece of a splitting line was asked for by hand. Without it, the line decides. A
  * loaded cut says so itself, and keeps the centre if it says nothing.
- * `quick` is for asking whether a cut fits, not where it fails. `strength: false` leaves out the slow
- * test for thin strips, for a line that is still moving.
+ * `quick` is for asking whether a cut fits, not where it fails.
  */
-export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, falls, quick = false, strength = true } = {}) {
-  const { difficulty, outline, cuts } = design;
-  const limits = DIFFICULTIES[difficulty];
+export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, falls, quick = false } = {}) {
+  const { outline, cuts } = design;
   let result = { cut: null, removed: null, splits: false, falls: null };
-  const refuse = (code, spot = null) => ({ ok: false, code, message: message(code, difficulty), spot, ...result });
-
-  if (cuts.length >= limits.maxCuts) return refuse('no-cuts-left');
+  const refuse = (code, spot = null) => ({ ok: false, code, message: message(code), spot, ...result });
 
   let line;
   let adjusted = false;
   let made = cut;
   if (cut.type === 'shape') {
-    if (!limits.heights.includes(cut.height)) return refuse('wrong-height');
+    if (!LIMITS.heights.includes(cut.height)) return refuse('wrong-height');
     line = shapeLine(cut);
     const far = cut.at + cut.height * SHAPES[cut.shape].half.at(-1)[0];
     const outAt = ({ p }) => Math.hypot(...p);
@@ -343,14 +341,14 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
     if (!onFold || !run || lengthOf(run.line) < lengthOf(line) - 1e-4) return refuse('shape-off', line);
   } else {
     if (!strict && !exact) {
-      const drawn = tidy(cut.points, outline, limits, { wobble, reach, tidied });
+      const drawn = tidy(cut.points, outline, { wobble, reach, tidied });
       if (drawn.code) return refuse(drawn.code, drawn.spot);
       made = drawn.cut;
       ({ adjusted } = drawn);
       result = { ...result, cut: made };
     }
     // A cut made by hand passes the same rules as a loaded one, so it can always be loaded again.
-    const read = asWritten(made, outline, limits, exact);
+    const read = asWritten(made, outline, exact);
     if (read.code) return refuse(read.code, read.spot);
     ({ line, cut: made } = read);
   }
@@ -368,7 +366,7 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
   }
   const near = distToLine([0, 0], line) + LIMIT_SLACK;
   // Once the centre is gone there is nothing left to nibble at, but a middle that stays has to be worth keeping.
-  if (!snips && near < limits.centre && (parts.splits || !hasHole(outline))) {
+  if (!snips && near < LIMITS.centre && (parts.splits || !hasHole(outline))) {
     const nearest = line.slice(1).map((p, i) => closestToCentre(line[i], p)).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
     // A loaded design has nothing to flip.
     return refuse(parts.splits && !strict ? 'tiny-middle' : 'centre', circle(nearest));
@@ -376,16 +374,16 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
   const { removed } = parts;
   // Scissors that cut the middle off cross the whole cone, so there is no narrow opening to get into. The
   // first tip can be any shape. After that a ring falls away, and has to be wide enough to cut off.
-  const narrow = snips ? near < limits.tip : dist(line[0], line.at(-1)) < limits.minOpening - LIMIT_SLACK;
-  const small = narrow || ((!snips || hasHole(outline)) && !fitsCircle(removed, limits.minCircle));
+  const narrow = snips ? near < LIMITS.tip : dist(line[0], line.at(-1)) < LIMITS.minOpening - LIMIT_SLACK;
+  const small = narrow || ((!snips || hasHole(outline)) && !fitsCircle(removed, LIMITS.minCircle));
   if (small || removed.length < 3 || Math.abs(area(removed)) < 0.01) return refuse('small', removed.length > 2 ? removed : circle(line[0]));
 
   const pinched = pinch(kept);
   if (pinched) return refuse('bridge', circle(pinched));
-  const weak = strength && weakSpot(kept, limits.bridge, line, quick);
+  const weak = weakSpot(kept, LIMITS.bridge, line, quick);
   if (weak) return refuse('bridge', weak);
 
-  return { ok: true, adjusted, ...result, cut: made, design: { difficulty, cuts: [...cuts, made], outline: kept } };
+  return { ok: true, adjusted, ...result, cut: made, design: { cuts: [...cuts, made], outline: kept } };
 }
 
 /**
@@ -435,9 +433,8 @@ function closestToCentre(a, b) {
  * point edge first, leaves the most room for further shapes.
  */
 export function firstFit(design, shape, height) {
-  if (design.cuts.length >= DIFFICULTIES[design.difficulty].maxCuts) return null;
   for (const edge of ['point', 'valley']) {
-    for (let at = RADIUS - Math.ceil(height * 0.7); at >= DIFFICULTIES[design.difficulty].centre; at -= 0.5) {
+    for (let at = RADIUS - Math.ceil(height * 0.7); at >= LIMITS.centre; at -= 0.5) {
       const cut = { type: 'shape', shape, edge, at, height };
       if (tryCut(design, cut, { quick: true }).ok) return cut;
     }

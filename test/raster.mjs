@@ -1,4 +1,4 @@
-// A second opinion on the difficulty limits, by counting squares on a 0.25 mm grid. It shares no
+// A second opinion on the limits, by counting squares on a 0.25 mm grid. It shares no
 // method with src/rules.js. The grid is good to about 0.35 mm, so exact limits are tested elsewhere.
 const CELL = 0.25;
 export const GRID_ERROR = 0.35;

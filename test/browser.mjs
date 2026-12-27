@@ -29,7 +29,7 @@ export async function openSheet(cuts, { steps = true, ...options } = {}) {
   await app.cut(DIAMOND);
   await app.unfold();
   await app.printScreen();
-  const { ok, design, message } = fromData({ version: 2, difficulty: 'easy', cuts });
+  const { ok, design, message } = fromData({ version: 3, cuts });
   if (!ok) throw new Error(message);
   const put = (svg) => app.page.evaluate((text) => { document.getElementById('paper').innerHTML = text; }, svg);
   await put(sheetSvg(design.outline, { steps }));
@@ -95,10 +95,6 @@ export async function open(options = {}) {
       await page.tap('#tool');
       await page.tap(`#over button[value=${name}]`);
     },
-    async level(name) {
-      await page.tap('#level');
-      await page.tap(`#over button[value=${name}]`);
-    },
     /** Press Unfold and wait until the paper lies flat. A press this soon after another counts as a double tap. */
     async unfold() {
       await page.waitForTimeout(350);
@@ -119,19 +115,28 @@ export async function open(options = {}) {
       await page.tap('#turn');
       await page.waitForFunction(() => !document.querySelector('.turning'));
     },
-    count: async () => Number((await page.textContent('#count')).match(/^Cuts: (\d+) of \d+$/)[1]),
+    count: async () => Number((await page.textContent('#count')).match(/^(\d+) cuts?$/)[1]),
     message: async () => {
       await page.waitForTimeout(60); // the same message again comes after a short gap
       return page.textContent('#message');
     },
     hint: () => page.evaluate(() => { const e = document.getElementById('hint'); return e.hidden ? null : e.textContent; }),
+    /** The scale: its label, how much is solid, and what a waiting cut would change, both as parts of the whole. */
+    scale: () => page.evaluate(() => {
+      const wide = (id) => { const e = document.getElementById(id); return e.hidden ? 0 : parseFloat(e.style.width) / 100; };
+      const change = document.getElementById('change');
+      return {
+        label: document.querySelector('#labels .now')?.textContent ?? null, full: wide('full'), change: wide('change') && change.className,
+        by: wide('change'), words: document.getElementById('scale-words').textContent,
+      };
+    }),
     ready: async (id = 'cut') => (await page.getAttribute(`#${id}`, 'aria-disabled')) !== 'true',
     /** The flake on screen as loops, y up, and as text to compare. */
     flake: async () => parsePath(await page.getAttribute('#main .paper', 'd')),
     drawn: () => page.getAttribute('#main .paper', 'd'),
     /** Everything a refusal or a waiting line must leave alone. */
     design: () => page.evaluate(() => [document.querySelector('#main .paper').getAttribute('d'), document.getElementById('count').textContent,
-      document.getElementById('level').textContent, ...['undo', 'redo'].map((id) => document.getElementById(id).getAttribute('aria-disabled'))].join()),
+      ...['undo', 'redo'].map((id) => document.getElementById(id).getAttribute('aria-disabled'))].join()),
     /** The middle of each dot, on the page. */
     dots: () => page.evaluate(() => [...document.querySelectorAll('.dot')].map((e) => {
       const { x, y, width, height } = e.getBoundingClientRect();

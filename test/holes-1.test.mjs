@@ -1,3 +1,3 @@
 import { proveHoles } from './designs.mjs';
 
-proveHoles('hard');
+proveHoles(1);

@@ -6,7 +6,7 @@ import { newDesign, tryCut } from '../src/rules.js';
 import { unfold } from '../src/geometry.js';
 import { openSheet, pdfPages, readPdf, renderPdf, run } from './browser.mjs';
 import { A4, LETTER, compare, compareWedge, flatStage, fold, foldAndCut, inside, matchDrawing, readDrawings, readSvg } from './fold-checker.mjs';
-import { LEVELS, flakeOnSheet, randomDesign, randomHole, wedgeCuts } from './support.mjs';
+import { flakeOnSheet, randomDesign, randomHole, wedgeCuts } from './support.mjs';
 
 const PAPERS = { Letter: [215.9, 279.4], A4: [210, 297] };
 const SHEETS = { Letter: LETTER, A4 };
@@ -21,9 +21,9 @@ const TO_CUT = {
 };
 
 /** A design with a center hole and at least one more cut. */
-function holed(level) {
+function holed() {
   for (let seed = 1; ; seed++) {
-    const design = randomHole(level, seed);
+    const design = randomHole(seed);
     if (design.cuts.length > 1 && design.cuts.some((cut) => cut.falls)) return design;
   }
 }
@@ -133,9 +133,9 @@ test('if a browser does not know how tall the page is, the pattern runs on inste
 test('step 4 sends people to step 5 before it is cut off, and step 5 says how to finish', async () => {
   const captions = (design) => [...sheetSvg(design.outline).matchAll(/<g data-role="step"[^>]*>(.*?)<g transform/g)]
     .map(([, g]) => g.replace(/<\/tspan><tspan[^>]*>/g, ' ').replace(/<[^>]*>/g, ''));
-  const house = tryCut(newDesign('easy'), { type: 'shape', shape: 'house', edge: 'point', at: 50, height: 24 }).design;
-  const across = tryCut(newDesign('easy'), { type: 'free', points: [[60, 0], [52, 30.02]] }).design;
-  const hole = tryCut(newDesign('easy'), TO_CUT['with a hole to cut'], { strict: true }).design;
+  const house = tryCut(newDesign(), { type: 'shape', shape: 'house', edge: 'point', at: 50, height: 24 }).design;
+  const across = tryCut(newDesign(), { type: 'free', points: [[60, 0], [52, 30.02]] }).design;
+  const hole = tryCut(newDesign(), TO_CUT['with a hole to cut'], { strict: true }).design;
   for (const design of [house, across, hole]) {
     const [, , , four, five] = captions(design);
     assert.match(four, /First read step 5, on the back\. Then cut off/);
@@ -149,18 +149,16 @@ test('step 4 sends people to step 5 before it is cut off, and step 5 says how to
 
 test('the printed file itself folds and cuts into the flake on screen', async () => {
   const app = await openSheet([]);
-  for (const level of LEVELS) {
-    for (const seed of [3, 11, 20, 'hole']) {
-      const design = seed === 'hole' ? holed(level) : randomDesign(level, seed);
-      // One of the four without its steps.
-      await app.put(sheetSvg(design.outline, { steps: seed !== 20 }));
-      const format = seed === 11 ? 'A4' : 'Letter';
-      const sheet = readPdf(await app.pdf({ format }), SHEETS[format]);
-      assert.equal(sheet.folds.length, 6);
-      const paper = foldAndCut(sheet);
-      const gaps = [compare(paper, flakeOnSheet(design)), compareWedge(paper, wedgeCuts(design))];
-      assert.ok(Math.max(...gaps) <= 0.5, `${level} seed ${seed}: ${gaps}`);
-    }
+  for (const seed of [3, 11, 20, 28, 35, 42, 49, 56, 63, 'hole']) {
+    const design = seed === 'hole' ? holed() : randomDesign(seed);
+    // Some of them without the steps.
+    await app.put(sheetSvg(design.outline, { steps: seed % 20 !== 0 && seed !== 49 }));
+    const format = seed === 11 || seed === 49 ? 'A4' : 'Letter';
+    const sheet = readPdf(await app.pdf({ format }), SHEETS[format]);
+    assert.equal(sheet.folds.length, 6);
+    const paper = foldAndCut(sheet);
+    const gaps = [compare(paper, flakeOnSheet(design)), compareWedge(paper, wedgeCuts(design))];
+    assert.ok(Math.max(...gaps) <= 0.5, `seed ${seed}: ${gaps}`);
   }
 });
 
@@ -227,54 +225,48 @@ for (const [what, cut] of Object.entries(TO_CUT)) test(`every step still faces t
 });
 
 test('fold letters sit only where the paper is chopped off, whatever is cut', () => {
-  for (const level of LEVELS) {
-    for (let seed = 1; seed < 15; seed++) {
-      const { letters, outer } = readSvg(sheetSvg(randomDesign(level, seed).outline));
-      assert.equal(letters.length, 12);
-      for (const { p } of letters) {
-        for (let a = 0; a < 6.28; a += 0.4) {
-          assert.ok(!inside([p[0] + 2.4 * Math.cos(a), p[1] + 1.35 + 2.4 * Math.sin(a)], [outer]), `letter at ${p}`);
-        }
+  for (let seed = 1; seed < 40; seed++) {
+    const { letters, outer } = readSvg(sheetSvg(randomDesign(seed).outline));
+    assert.equal(letters.length, 12);
+    for (const { p } of letters) {
+      for (let a = 0; a < 6.28; a += 0.4) {
+        assert.ok(!inside([p[0] + 2.4 * Math.cos(a), p[1] + 1.35 + 2.4 * Math.sin(a)], [outer]), `letter at ${p}`);
       }
     }
   }
 });
 
 test('hatching stays on the flake, so the steps are printed on clean paper', () => {
-  for (const level of LEVELS) {
-    const { waste } = readSvg(sheetSvg(randomDesign(level, 3).outline));
-    for (const [x, y] of waste.flat()) assert.ok(Math.abs(x) * 0.5 + Math.abs(y) * Math.sqrt(0.75) < 86.61 && Math.abs(x) < 86.61, `${x}, ${y}`);
-  }
+  const { waste } = readSvg(sheetSvg(randomDesign(3).outline));
+  for (const [x, y] of waste.flat()) assert.ok(Math.abs(x) * 0.5 + Math.abs(y) * Math.sqrt(0.75) < 86.61 && Math.abs(x) < 86.61, `${x}, ${y}`);
 });
 
 test('the uncut wedge prints as a plain hexagon', () => {
-  const design = newDesign('easy');
+  const design = newDesign();
   assert.ok(compare(foldAndCut(readSvg(sheetSvg(design.outline))), flakeOnSheet(design)) < 0.01);
   assert.equal(unfold(design.outline).length, 1);
   assert.ok(!tryCut(design, { type: 'free', points: [[100, 0], [75, 43.3]] }).ok, 'the trim cannot be cut again');
 });
 
 test('every step drawing shows the real sheet at that stage, turned but never distorted', () => {
-  for (const level of LEVELS) {
-    for (const seed of [3, 11, 20, 'hole']) {
-      const svg = sheetSvg((seed === 'hole' ? holed(level) : randomDesign(level, seed)).outline);
-      // The drawings are of Letter, so on A4 only the paper's own edges may differ, by half of 297 less 279.4.
-      for (const [name, paper, edge] of [['Letter', LETTER, 0.5], ['A4', A4, 9.4]]) {
-        const sheet = readSvg(svg, paper);
-        const stages = { flat: flatStage(sheet) };
-        fold(sheet, stages);
-        const drawings = readDrawings(svg);
-        assert.deepEqual(drawings.map((d) => d.stage), ['flat', 'half', 'quarter', 'top third over', 'cone', 'chopped, from the back', 'flat']);
-        // Each fold is shown where the line with its letter is.
-        assert.deepEqual(drawings.map((d) => [...new Set(d.creases.map((c) => c.n))].join('')), ['A', 'B', 'C', 'C', '', '', '']);
-        drawings.forEach((drawn, i) => {
-          assert.ok(drawn.printed.length, `drawing ${i + 1} shows no pattern`);
-          const turn = matchDrawing(drawn, stages[drawn.stage], edge);
-          assert.notEqual(turn, null, `${name}, ${level} seed ${seed}: drawing ${i + 1} is not the sheet`);
-          // Until it is a cone, the paper lies in the hand just as it is drawn.
-          if (i < 4) assert.equal(turn, 0, `drawing ${i + 1} is turned`);
-        });
-      }
+  for (const seed of [3, 11, 20, 28, 35, 'hole']) {
+    const svg = sheetSvg((seed === 'hole' ? holed() : randomDesign(seed)).outline);
+    // The drawings are of Letter, so on A4 only the paper's own edges may differ, by half of 297 less 279.4.
+    for (const [name, paper, edge] of [['Letter', LETTER, 0.5], ['A4', A4, 9.4]]) {
+      const sheet = readSvg(svg, paper);
+      const stages = { flat: flatStage(sheet) };
+      fold(sheet, stages);
+      const drawings = readDrawings(svg);
+      assert.deepEqual(drawings.map((d) => d.stage), ['flat', 'half', 'quarter', 'top third over', 'cone', 'chopped, from the back', 'flat']);
+      // Each fold is shown where the line with its letter is.
+      assert.deepEqual(drawings.map((d) => [...new Set(d.creases.map((c) => c.n))].join('')), ['A', 'B', 'C', 'C', '', '', '']);
+      drawings.forEach((drawn, i) => {
+        assert.ok(drawn.printed.length, `drawing ${i + 1} shows no pattern`);
+        const turn = matchDrawing(drawn, stages[drawn.stage], edge);
+        assert.notEqual(turn, null, `${name}, seed ${seed}: drawing ${i + 1} is not the sheet`);
+        // Until it is a cone, the paper lies in the hand just as it is drawn.
+        if (i < 4) assert.equal(turn, 0, `drawing ${i + 1} is turned`);
+      });
     }
   }
 });

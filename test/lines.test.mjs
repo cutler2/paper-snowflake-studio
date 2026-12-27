@@ -1,7 +1,7 @@
 // Line and Curve on the phone screen, with real touches.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIFFICULTIES } from '../src/config.js';
+import { LIMITS } from '../src/config.js';
 import { bendAt, measure } from './bend-checker.mjs';
 import { open } from './browser.mjs';
 import { polar } from './drawing.mjs';
@@ -110,7 +110,6 @@ test('11: dots of a Line and a Curve can be dragged, the copies follow, and Cut 
 
 test('12: a line that cannot be cut is dashed, says why, and Cut only repeats it; moving the dot back makes it ready', async () => {
   const app = await lineOf([[46, 0], [48, 14], [66, 14], [70, 0]]);
-  await app.level('hard');
   assert.ok(await app.ready());
   for (const [i, bad, text, good] of [
     [3, [74, 9], NO_EDGE, [70, 0]],
@@ -123,7 +122,7 @@ test('12: a line that cannot be cut is dashed, says why, and Cut only repeats it
     assert.equal(await app.ink(), 'waiting');
     assert.notEqual(await app.page.evaluate(() => getComputedStyle(document.querySelector('#main .line')).strokeDasharray), 'none');
     assert.ok(!(await app.ready()));
-    await refused(assert, app, text, () => app.page.locator('#cut').tap({ force: true }));
+    await refused(app, text, () => app.page.locator('#cut').tap({ force: true }));
     assert.equal((await names(app)).length, 4, 'the line stays');
     await pull(app, i, good);
     assert.ok(await app.ready(), `${text}: ${await app.message()}`);
@@ -135,7 +134,7 @@ test('12: a line that cannot be cut is dashed, says why, and Cut only repeats it
 
 test('12: a line that crosses itself says so', async () => {
   const app = await lineOf([[40, 0], [60, 20], [60, 6], [34, 0]]);
-  await refused(assert, app, 'The line crosses itself. Try a simpler one.', () => app.page.locator('#cut').tap({ force: true }));
+  await refused(app, 'The line crosses itself. Try a simpler one.', () => app.page.locator('#cut').tap({ force: true }));
   await pull(app, 3, [74, 0]);
   assert.ok(await app.ready(), await app.message());
 });
@@ -145,47 +144,45 @@ test('12: a petal that is too small, and an end moved off its edge, say so', asy
   await app.tool('curve');
   await app.drag([[50, 0], [62, 0]]);
   await pull(app, 1, [56, 2]);
-  await refused(assert, app, 'That is too small to cut through 12 layers. Make it bigger.', () => app.page.locator('#cut').tap({ force: true }));
+  await refused(app, 'That is too small to cut through 12 layers. Make it bigger.', () => app.page.locator('#cut').tap({ force: true }));
   await pull(app, 0, [48, 9]);
   assert.equal(await app.message(), NO_EDGE);
 });
 
-test('13: a Line on Easy stops at three lines, and its last dot can still be taken to an edge', async () => {
-  const app = await lineOf([[42, 0], [46, 13], [60, 9], [68, 14]]);
-  const text = 'Easy allows 3 lines in one cut. Drag the last dot to an edge.';
+test('13: a Line stops at eight lines, and its last dot can still be taken to an edge', async () => {
+  const app = await lineOf([[42, 0], [46, 12], [50, 8], [54, 13], [58, 8], [62, 13], [66, 8], [70, 13], [74, 8]]);
+  const text = 'One line can have up to 8 parts. Drag the last dot to an edge.';
   assert.equal(await app.message(), text);
-  await app.tap([80, 8]);
-  await app.drag([[80, 8], [84, 2]]);
-  assert.deepEqual([(await names(app)).length, await app.message()], [4, text]);
-  await pull(app, 3, [74, 1]);
-  assert.deepEqual([(await names(app)).length, (await names(app))[3]], [4, 'End dot, on a fold line']);
+  await app.tap([84, 12]);
+  await app.drag([[84, 12], [86, 8]]);
+  assert.deepEqual([(await names(app)).length, await app.message()], [9, text]);
+  await pull(app, 8, [78, 1]);
+  assert.deepEqual([(await names(app)).length, (await names(app))[8]], [9, 'End dot, on a fold line']);
   assert.ok(await app.ready());
   await app.page.tap('#cut');
   assert.equal(await app.count(), 1);
 });
 
-for (const [level, { minRadius }] of Object.entries(DIFFICULTIES)) {
-  test(`14: ${level}: a curve goes through its middle dot, which stops at the tightest bend and says so`, async () => {
-    const app = await open();
-    await app.level(level);
-    await app.tool('curve');
-    await app.drag([[46, 0], [66, 0]]);
-    const scale = await scaleOf(app);
-    await pull(app, 1, [56, 5]);
-    for (const pulled of [[56, 5], [56, 28]]) {
-      await pull(app, 1, pulled);
-      const [a, middle, b] = (await app.dots()).map((d) => d.at);
-      const copy = (await app.copies('main')).find((line) => gap(line[0], a) < 1 && gap(line[24], middle) < 2);
-      assert.ok(copy && gap(copy[24], middle) / scale <= 0.5, 'the curve passes through its dot');
-      const { radius } = measure(bendAt(...[a, middle, b].map((p) => p.map((v) => v / scale))));
-      assert.ok(radius >= minRadius - 0.1, `radius ${radius}`);
-      if (pulled[1] === 28) {
-        assert.ok(radius < minRadius + 0.25, `stopped early, at radius ${radius}`);
-        assert.equal(await app.message(), 'That is as tight as scissors can turn through 12 layers.');
-      }
+test('14: a curve goes through its middle dot, which stops at the tightest bend and says so', async () => {
+  const app = await open();
+  const { minRadius } = LIMITS;
+  await app.tool('curve');
+  await app.drag([[46, 0], [66, 0]]);
+  const scale = await scaleOf(app);
+  await pull(app, 1, [56, 5]);
+  for (const pulled of [[56, 5], [56, 28]]) {
+    await pull(app, 1, pulled);
+    const [a, middle, b] = (await app.dots()).map((d) => d.at);
+    const copy = (await app.copies('main')).find((line) => gap(line[0], a) < 1 && gap(line[24], middle) < 2);
+    assert.ok(copy && gap(copy[24], middle) / scale <= 0.5, 'the curve passes through its dot');
+    const { radius } = measure(bendAt(...[a, middle, b].map((p) => p.map((v) => v / scale))));
+    assert.ok(radius >= minRadius - 0.1, `radius ${radius}`);
+    if (pulled[1] === 28) {
+      assert.ok(radius < minRadius + 0.25, `stopped early, at radius ${radius}`);
+      assert.equal(await app.message(), 'That is as tight as scissors can turn through 12 layers.');
     }
-  });
-}
+  }
+});
 
 test('a curve bends to either side of its crease', async () => {
   const app = await open();
@@ -198,7 +195,7 @@ test('a curve bends to either side of its crease', async () => {
   }
 });
 
-test('a second finger puts a dot back, and another tool drops the line but another difficulty keeps it', async () => {
+test('a second finger puts a dot back, and another tool drops the line', async () => {
   const app = await lineOf();
   const before = await app.dots();
   await pull(app, 1, [66, 20], { lift: false });
@@ -207,26 +204,10 @@ test('a second finger puts a dot back, and another tool drops the line but anoth
   await app.lift();
   await app.settle();
   assert.deepEqual(await app.dots(), before);
-  await app.level('medium');
-  assert.deepEqual(await app.dots(), before);
   await app.page.tap('#tool');
   await app.page.touchscreen.tap(300, 200); // outside the menu: closes it and draws nothing
   assert.ok(!(await app.page.isVisible('#over')));
   assert.deepEqual(await app.dots(), before);
   await app.tool('free');
   assert.equal((await app.dots()).length, 0);
-});
-
-test('a line with too many lines for a lower difficulty stays, and says so', async () => {
-  const app = await open();
-  await app.level('hard');
-  await app.tool('line');
-  await app.drag([[40, 0], [42, 12]]);
-  for (const p of [[50, 9], [58, 14], [66, 9], [70, 0]]) await app.drag([[85, 8], p]);
-  assert.ok(await app.ready(), await app.message());
-  await app.level('easy');
-  assert.equal((await app.dots()).length, 6);
-  assert.equal(await app.message(), 'That cut has too many corners. Easy allows 3 lines or bends in one cut.');
-  await app.level('hard');
-  assert.ok(await app.ready());
 });

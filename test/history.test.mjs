@@ -1,28 +1,29 @@
-// Undo, Redo and difficulty on the page.
+// Undo and Redo on the page.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIAMOND, open } from './browser.mjs';
+import { open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 
 const CUTS = [[[60, 0], [70, 11], [82, 0]], [[30, 0], [38, 9], [48, 0]], [polar(55, 30), polar(63, 21), polar(72, 30)]];
 const names = async (app) => (await app.dots()).map((d) => d.name);
 
-test('17: three undos reach the uncut flake, three redos bring the cuts back, and a new cut clears redo', async () => {
+test('17: three undos reach the uncut flake, three redos bring the cuts back with the scale and count, and a new cut clears redo', async () => {
   const app = await open();
-  const seen = [await app.drawn()];
+  const look = async () => [await app.drawn(), await app.count(), await app.scale()];
+  const seen = [await look()];
   for (const stroke of CUTS) {
     await app.cut(stroke);
-    seen.push(await app.drawn());
+    seen.push(await look());
   }
   assert.equal(await app.count(), 3);
   for (let i = 2; i >= 0; i--) {
     await app.page.tap('#undo');
-    assert.equal(await app.drawn(), seen[i]);
+    assert.deepEqual(await look(), seen[i]);
   }
   assert.ok(!(await app.ready('undo')));
   for (let i = 1; i <= 3; i++) {
     await app.page.tap('#redo');
-    assert.equal(await app.drawn(), seen[i]);
+    assert.deepEqual(await look(), seen[i]);
   }
   assert.ok(!(await app.ready('redo')));
   await app.page.tap('#undo');
@@ -94,41 +95,14 @@ test('a dot moved away and back adds no Undo step, after Turn, in the whole view
   }
 });
 
-test('18: going up keeps every cut, and going down keeps a design that fits, as one step each', async () => {
+test('18: nothing on the page chooses a difficulty, before or after a cut', async () => {
   const app = await open();
-  await app.cut(DIAMOND);
-  const drawn = await app.drawn();
-  for (const [level, most] of [['medium', 5], ['hard', 8], ['easy', 3]]) {
-    await app.level(level);
-    assert.equal(await app.drawn(), drawn);
-    assert.equal(await app.page.textContent('#count'), `Cuts: 1 of ${most}`);
-    assert.ok(!(await app.page.isVisible('#over')), 'nothing to ask');
-  }
-  await app.page.tap('#undo');
-  assert.equal(await app.page.textContent('#count'), 'Cuts: 1 of 8');
-  await app.page.tap('#redo');
-  assert.equal(await app.page.textContent('#count'), 'Cuts: 1 of 3');
-});
-
-test('18: a design that does not fit asks first, Keep and Escape change nothing, and one Undo brings it back', async () => {
-  const app = await open();
-  await app.level('hard');
-  await app.cut([[13, 0], [17, 5], [23, 0]]); // nearer the center than Easy allows
-  assert.equal(await app.count(), 1, await app.message());
-  const before = await app.design();
-  await app.level('easy');
-  assert.equal(await app.page.textContent('.question h2'), 'This flake is too detailed for Easy.');
-  assert.deepEqual(await app.page.locator('.question button').allTextContents(), ['Keep Hard', 'Start a new Easy flake']);
-  assert.equal(await app.page.textContent('.question p'), 'Undo brings your Hard flake back.');
-  assert.equal(await app.design(), before, 'nothing changes while it asks');
-  await app.page.tap('text=Keep Hard');
-  assert.equal(await app.design(), before);
-  await app.level('easy');
-  await app.page.keyboard.press('Escape');
-  assert.deepEqual([await app.design(), await app.page.isVisible('#over')], [before, false]);
-  await app.level('easy');
-  await app.page.tap('text=Start a new Easy flake');
-  assert.deepEqual([await app.page.textContent('#count'), (await app.flake()).length], ['Cuts: 0 of 3', 1]);
-  await app.page.tap('#undo');
-  assert.deepEqual([await app.drawn(), await app.page.textContent('#count'), await app.page.textContent('#level')], [before.split(',Cuts')[0], 'Cuts: 1 of 8', 'Hard']);
+  const none = async () => {
+    const controls = await app.page.locator('button, select, input').allTextContents();
+    assert.ok(controls.every((name) => !/easy|medium|hard|expert|difficult|level/i.test(name)), controls.join());
+  };
+  await none();
+  await app.cut([[13, 0], [17, 5], [23, 0]]); // nearer the center than Easy allowed, and nothing asks
+  assert.deepEqual([await app.count(), await app.message(), await app.page.isVisible('#over')], [1, '', false]);
+  await none();
 });

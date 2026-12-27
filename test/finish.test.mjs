@@ -114,18 +114,17 @@ test('31: Keep designing and Escape return to the same view, Turn, tool, cuts an
   }
 });
 
-test('31: New flake is uncut at the same difficulty, and one Undo restores the design', async () => {
+test('31: New flake is uncut, and one Undo restores the design', async () => {
   const app = await open(still);
   const { page } = app;
-  await app.level('medium');
   await app.cut(DIAMOND);
   await app.cut([[26, 0], [32, 9], [38, 0]]);
   const drawn = await app.drawn();
   await app.unfold();
   await page.tap('#new-flake');
-  assert.deepEqual([await shown(app), await page.textContent('#count'), await page.textContent('#level'), (await app.flake()).length], ['', 'Cuts: 0 of 5', 'Medium', 1]);
+  assert.deepEqual([await shown(app), await page.textContent('#count'), (await app.scale()).label, (await app.flake()).length], ['', '0 cuts', null, 1]);
   await page.tap('#undo');
-  assert.deepEqual([await app.drawn(), await page.textContent('#count')], [drawn, 'Cuts: 2 of 5']);
+  assert.deepEqual([await app.drawn(), await page.textContent('#count')], [drawn, '2 cuts']);
 });
 
 test('31: New flake clears Redo, also of a line that was taken back', async () => {
@@ -410,7 +409,7 @@ test('a download that is refused later counts as a picture that was not saved', 
   const { page } = await open();
   const result = await page.evaluate(`(() => {
     ${outputFiles[0].text}
-    return picture.savePicture(${JSON.stringify(newDesign('easy').outline)}).then(() => 'saved', (error) => error.message);
+    return picture.savePicture(${JSON.stringify(newDesign().outline)}).then(() => 'saved', (error) => error.message);
   })()`);
   assert.equal(result, 'refused'); // and the next test shows what the page then says
 });

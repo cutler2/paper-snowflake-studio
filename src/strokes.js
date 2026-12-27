@@ -1,6 +1,6 @@
 // Drawing on the open flake: folds a stroke back onto the wedge and makes it one real cut.
 import { flatten, toPieces } from './bends.js';
-import { DIFFICULTIES, LOOP, ON_SCREEN } from './config.js';
+import { LIMITS, LOOP, ON_SCREEN } from './config.js';
 import { VALLEY, dist, distToLine, inPolygon, lerp, nearestOnOutline, stretchesOnPaper } from './geometry.js';
 import { isDeep, removedBy, tryCut } from './rules.js';
 
@@ -51,7 +51,7 @@ const places = (folded) => folded.map(({ p }) => p);
  * A closed loop without the overlap or gap where its ends meet, or null if the stroke is not one.
  * Its last place is its first again, so it has no start.
  */
-function closeLoop(stroke, outline, { minOpening }, reach) {
+function closeLoop(stroke, outline, reach) {
   const length = lengthOf(stroke);
   const gap = dist(stroke[0], stroke.at(-1));
   if (!isClosed(stroke)) return null;
@@ -60,7 +60,7 @@ function closeLoop(stroke, outline, { minOpening }, reach) {
     const folded = foldPoint(p);
     return !inPolygon(folded, outline.map((v) => v.p)) || nearestOnOutline(folded, outline).dist <= reach;
   });
-  if (open && gap >= minOpening) return null;
+  if (open && gap >= LIMITS.minOpening) return null;
 
   // Where the end passes nearest the start, looking no further than a quarter of the way in.
   let best = { apart: gap, i: 0, j: stroke.length - 1 };
@@ -99,12 +99,9 @@ export const canWait = ({ cut, code }) => Boolean(cut) && code !== 'no-edge' && 
  * `asked`, if there is one, the piece that falls away first whatever the line lies nearer to.
  */
 export function cutStroke(design, stroke, scale) {
-  const { outline, difficulty, cuts } = design;
-  const limits = DIFFICULTIES[difficulty];
+  const { outline } = design;
   const sizes = onPaper(scale);
-  if (cuts.length >= limits.maxCuts) return { ...tryCut(design, { type: 'free', points: stroke }), panel: panelOf(stroke[0]) };
-
-  const loop = closeLoop(stroke, outline, limits, sizes.reach);
+  const loop = closeLoop(stroke, outline, sizes.reach);
   // A loop round the centre is a line right across every panel. Whoever draws one means what is inside it.
   const asked = isClosed(stroke) && inPolygon([0, 0], loop ?? stroke) ? 'center' : null;
   const asDrawn = () => ({ ...cutFolded(design, loop ?? stroke, Boolean(loop), sizes, asked ?? undefined), asked });

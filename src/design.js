@@ -1,6 +1,6 @@
 // A design as plain data, so that something other than a hand can make one.
 //
-// { version: 2, difficulty: 'easy' | 'medium' | 'hard', cuts: [...] } where a cut is
+// { version: 3, cuts: [...] } where a cut is
 //   { type: 'free', points: [[x, y], ...], via: [null, [x, y], ...], falls: 'center' }  or
 //   { type: 'shape', shape: 'house' | 'tree' | 'heart', edge: 'point' | 'valley', at, height }
 // in mm, with the centre at [0, 0], the point edge along x and the valley edge at 30 degrees.
@@ -10,13 +10,15 @@
 // every piece is straight.
 //
 // `falls` is there only if a line from fold to fold takes the center away and leaves a hole. Without
-// it, the center stays. Version 1 is the same without `via` and `falls`.
-import { DIFFICULTIES, SHAPES } from './config.js';
+// it, the center stays.
+//
+// Versions 1 and 2 also load. They named a difficulty, which is not read, and version 1 has no `via` or `falls`.
+import { SHAPES } from './config.js';
 import { newDesign, tryCut } from './rules.js';
 
-const VERSION = 2;
+const VERSION = 3;
 
-export const toData = ({ difficulty, cuts }) => structuredClone({ version: VERSION, difficulty, cuts });
+export const toData = ({ cuts }) => structuredClone({ version: VERSION, cuts });
 
 const FAR = 1000; // nothing on a sheet of paper is this many mm away
 const isLength = (v) => Number.isFinite(v) && Math.abs(v) <= FAR;
@@ -61,14 +63,13 @@ const attempt = (read) => {
  */
 export function fromData(data) {
   const unreadable = (cut, message) => ({ ok: false, cut, code: 'unreadable', message });
-  const { version, difficulty, cuts, count } = attempt(() => {
-    const own = { version: data.version, difficulty: data.difficulty, cuts: data.cuts };
+  const { version, cuts, count } = attempt(() => {
+    const own = { version: data.version, cuts: data.cuts };
     return { ...own, count: Array.isArray(own.cuts) ? own.cuts.length : null };
   }) ?? {};
-  if (version !== 1 && version !== VERSION) return unreadable(null, 'This design was made for a different version.');
-  if (!isKey(difficulty, DIFFICULTIES)) return unreadable(null, 'This design has no known difficulty.');
+  if (![1, 2, VERSION].includes(version)) return unreadable(null, 'This design was made for a different version.');
   if (count === null) return unreadable(null, 'This design has no list of cuts.');
-  let design = newDesign(difficulty);
+  let design = newDesign();
   for (let i = 0; i < count; i++) {
     const cut = attempt(() => readCut(cuts[i], version));
     if (!cut) return unreadable(i + 1, `Cut ${i + 1} is not a free line or a known shape.`);
@@ -77,15 +78,4 @@ export function fromData(data) {
     design = result.design;
   }
   return { ok: true, design };
-}
-
-/**
- * The same cuts at another difficulty, or null if they break its rules. Going up always keeps them.
- * Going down, the design has to load there.
- */
-export function atDifficulty(design, difficulty) {
-  const levels = Object.keys(DIFFICULTIES);
-  if (levels.indexOf(difficulty) >= levels.indexOf(design.difficulty)) return { ...design, difficulty };
-  const result = fromData({ ...toData(design), difficulty });
-  return result.ok ? result.design : null;
 }

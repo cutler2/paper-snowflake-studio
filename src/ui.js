@@ -1,11 +1,12 @@
 // The page: turns touch, mouse and keys into cuts and waiting lines, and says what is going on.
-import { DIFFICULTIES, DOTS_APART } from './config.js';
-import { atDifficulty } from './design.js';
+import { DOTS_APART } from './config.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
-import { ask, isOpen as somethingOpen, openMenu } from './menu.js';
+import { isOpen as menuOpen, openMenu } from './menu.js';
 import { message, newDesign } from './rules.js';
+import { drawScale } from './scale.js';
+import { score } from './score.js';
 import { appeared, closeScreen, isOpen as screenOpen, onPress as onNewPress } from './screens.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
@@ -15,7 +16,6 @@ const $ = (id) => document.getElementById(id);
 const TAP = 6; // points a finger may move and still be tapping
 const CLOSE = 1.5; // points between two places on a stroke that are worth telling apart
 const TOUCH = { free: 16, line: 22, curve: 22 }; // how near a dot a finger has to be to take it
-const PAUSE = 120; // ms a dot rests before the slow test for thin strips
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const TOOLS = {
@@ -27,11 +27,12 @@ const TOOLS = {
 const START = [[44, 0], [58, 13], [74, 0]];
 const START_TURNED = START.map(([x, y]) => [x * VALLEY[0] + y * VALLEY[1], x * VALLEY[1] - y * VALLEY[0]]);
 
-let state = history.start('easy');
+let state = history.start();
 let tool = 'free';
 let waiting = draft.NONE; // the line that is not cut yet, with its own steps. Each version keeps its `panel`
 let panel = 0; // which panel the waiting line's dots are in
 let verdict = null; // what `draft.judge` said about it
+let scored = score(state.design.outline); // how hard the flake is to cut as it is
 let atLimit = false; // a bend has just been stopped at its tightest
 let active = null; // the finger or mouse button that is down
 let note = null; // { text, fine, stroke, spot }: what was just said, and a refused stroke, until the next touch or key
@@ -43,10 +44,8 @@ let nudged = null;
 
 const view = createView($('area'));
 
-const limits = () => DIFFICULTIES[state.design.difficulty];
-const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach, limits: limits() });
+const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach });
 const line = () => active?.line ?? waiting.line;
-const full = () => state.design.cuts.length >= limits().maxCuts;
 
 // ---- Words ----
 
@@ -58,20 +57,22 @@ function showMessage(text, again) {
   $('message').textContent = again ? '' : text;
   if (again) speaking = setTimeout(() => { $('message').textContent = text; }, 40);
 }
-const say = (code, rest) => { note = { text: message(code, state.design.difficulty), ...rest }; };
+const say = (code, rest) => { note = { text: message(code), ...rest }; };
 
-let announcing;
-/** For screen readers only. */
+let toSay = [];
+/** For screen readers only. What one press has to say is said together. */
 function announce(text) {
-  clearTimeout(announcing);
   $('said').textContent = '';
-  announcing = setTimeout(() => { $('said').textContent = text; }, 40);
+  if (toSay.push(text) > 1) return;
+  setTimeout(() => {
+    $('said').textContent = toSay.join(' ');
+    toSay = [];
+  }, 40);
 }
 
 function hint() {
   const now = line();
   if (active?.stroke) return 'Lift your finger to see the cut';
-  if (!now && full()) return message('no-cuts-left', state.design.difficulty);
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
   if (tool === 'free') return now ? 'Move the dots, draw it again, or tap Cut' : 'Draw from one fold line to the next';
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
@@ -83,7 +84,7 @@ function hint() {
 const reason = () => (verdict && !verdict.ok && !verdict.waiting && !active?.making && !active?.stroke ? verdict.message : null);
 
 function drawWords(again = false) {
-  const text = note?.text ?? reason() ?? (atLimit ? message('as-tight', state.design.difficulty) : '');
+  const text = note?.text ?? reason() ?? (atLimit ? message('as-tight') : '');
   $('notes').classList.toggle('fine', note ? Boolean(note.fine) : !reason());
   showMessage(text, again);
   if ($('hint').textContent !== hint()) $('hint').textContent = hint();
@@ -153,11 +154,11 @@ function drawInk() {
 
 const enable = (id, yes) => $(id).setAttribute('aria-disabled', String(!yes));
 
+/** The scale shows what the waiting line would do, but not while another is being drawn in its place. */
+const showScale = () => drawScale(scored, verdict?.ok && !active?.stroke ? score(verdict.design.outline) : null);
+const announceScale = () => announce($('scale-words').textContent);
+
 function drawControls() {
-  const count = `Cuts: ${state.design.cuts.length} of ${limits().maxCuts}`;
-  if ($('count').textContent !== count) $('count').textContent = count; // or a screen reader repeats it
-  $('level').textContent = limits().name;
-  $('level').setAttribute('aria-label', `Difficulty: ${limits().name}`);
   $('tool').textContent = TOOLS[tool].button;
   $('tool').setAttribute('aria-label', `${TOOLS[tool].button}. Drawing tool: ${TOOLS[tool].label}`);
   enable('undo', waiting.past.length || state.past.length);
@@ -181,9 +182,10 @@ function drawControls() {
 }
 const centered = () => `The fold line ${view.turned ? 'between two points' : 'to a point'} is in the center`;
 
-/** Everything but the paper, which only changes with a cut, Undo or difficulty. */
+/** Everything but the paper, which only changes with a cut, Undo or New flake. */
 function draw(again) {
   drawInk();
+  showScale();
   drawWords(again);
   drawControls();
 }
@@ -193,8 +195,9 @@ let frame = 0;
 function drawSoon() {
   frame ||= requestAnimationFrame(() => {
     frame = 0;
-    if (active?.line) judge({ strength: false });
+    if (active?.line) judge({ quick: true });
     drawInk();
+    showScale();
     drawWords();
   });
 }
@@ -210,7 +213,10 @@ function judge(options) {
 function change(next) {
   const { design } = state;
   state = next;
-  if (state.design !== design) view.drawPaper(state.design);
+  if (state.design !== design) {
+    view.drawPaper(state.design);
+    scored = score(state.design.outline);
+  }
   judge();
 }
 
@@ -246,6 +252,7 @@ function cutLine() {
     change(history.go(state, design));
     $('stage').focus({ preventScroll: true });
     draw();
+    announceScale();
     return;
   }
   // An unfinished line has only a hint until someone tries to cut it.
@@ -271,16 +278,19 @@ function stepTo(own, whole) {
   nudged = null;
   atLimit = false;
   const [next, design] = [own(waiting), whole(state)];
-  if (next.past.length !== waiting.past.length) {
+  const lineSteps = next.past.length !== waiting.past.length;
+  const cutSteps = !lineSteps && design.past.length !== state.past.length;
+  if (lineSteps) {
     // Back to where this version was, or if the view has turned since, to the copy nearest the middle.
     waiting = next;
     if (next.line) moveTo(view.middlePanel(draft.shapeOf(next.line), next.line.panel));
     judge();
-  } else if (design.past.length !== state.past.length) {
+  } else if (cutSteps) {
     if (!waiting.line) waiting = draft.NONE;
     change(design);
   }
   draw();
+  if (lineSteps || cutSteps) announceScale();
 }
 const undo = () => stepTo(draft.back, history.undo);
 const redo = () => stepTo(draft.forward, history.redo);
@@ -290,27 +300,6 @@ function chooseTool(name) {
   dropLine();
   tool = name;
   draw();
-}
-
-function chooseLevel(level) {
-  const { design } = state;
-  if (level === design.difficulty) return;
-  const next = atDifficulty(design, level);
-  const go = (to) => {
-    change(history.relevel(state, to));
-    draw();
-  };
-  if (next) {
-    go(next);
-    return;
-  }
-  const [from, to] = [design.difficulty, level].map((key) => DIFFICULTIES[key].name);
-  ask({
-    title: `This flake is too detailed for ${to}.`,
-    no: `Keep ${from}`,
-    yes: `Start a new ${to} flake`,
-    note: `Undo brings your ${from} flake back.`,
-  }, $('level'), () => go(newDesign(level)));
 }
 
 // ---- Finger and mouse ----
@@ -340,11 +329,9 @@ function stop() {
   if (!active) return;
   ({ panel } = active);
   active = null;
-  clearTimeout(resting);
   judge();
 }
 
-let resting;
 function follow(at) {
   const { from, dot, again } = active;
   const p = view.toFlake(at);
@@ -362,19 +349,12 @@ function follow(at) {
     const target = dot ? view.toFlake([0, 1].map((k) => dot.at[k] + at[k] - from[k])) : p;
     if (dot?.kind === 'middle') panel = draft.bendSide(old, panel, fromPanel(target, panel));
     const held = fromPanel(target, panel);
-    if (draft.isOpen(old, on()) && (!dot || dot.kind === 'end' || old.points.length < 2)) {
+    if (draft.isOpen(old) && (!dot || dot.kind === 'end' || old.points.length < 2)) {
       active.making = true;
       next = draft.extend(old, held, on()) ?? old;
     } else if (dot) ({ line: next, atLimit } = draft.move(old, dot, held, on()));
   }
   active.line = next;
-  clearTimeout(resting);
-  resting = setTimeout(() => {
-    if (!active) return;
-    judge({ quick: true });
-    drawInk();
-    drawWords();
-  }, PAUSE);
 }
 
 /**
@@ -383,10 +363,9 @@ function follow(at) {
  */
 function redraw(at) {
   const { dot, from, path } = active;
-  if (!path || full()) return;
+  if (!path) return;
   const target = view.toFlake([0, 1].map((k) => dot.at[k] + at[k] - from[k]));
   if (draft.inland(dot.p, active.panel, target, state.design.outline) <= onPaper(view.scale).leave) return;
-  clearTimeout(resting);
   ({ panel } = active);
   atLimit = false;
   Object.assign(active, { stroke: path, path: null, dot: null, line: null });
@@ -401,11 +380,6 @@ $('stage').addEventListener('pointerdown', (event) => {
   const dot = dotAt(from);
   // A finished line can be drawn again, in place of the old one.
   const again = Boolean(waiting.line?.finished && !dot);
-  if (full() && (again || !waiting.line)) {
-    say('no-cuts-left');
-    draw(true);
-    return;
-  }
   $('stage').setPointerCapture(event.pointerId);
   active = { id: event.pointerId, from, last: from, dot, again, moved: false, panel };
   if (tool === 'free' && !dot) active.stroke = [view.toFlake(from)];
@@ -450,9 +424,8 @@ $('stage').addEventListener('pointerup', (event) => {
     }
   } else {
     // Off the dots, a tap adds the next line too.
-    const open = waiting.line && !dot && draft.isOpen(waiting.line, on());
+    const open = waiting.line && !dot && draft.isOpen(waiting.line);
     if (moved || open) follow(moved ? at : from);
-    clearTimeout(resting);
     const { line: next, panel: before } = active;
     active = null;
     if (next && isNew(next) && next.points.length > 1) keep(next);
@@ -534,13 +507,8 @@ function moveDot(id, by) {
 /** Enter on the flake or a dot: place the next dot, or cut a line that is ready. */
 function enter() {
   const old = waiting.line;
-  if (old && !draft.isOpen(old, on())) {
+  if (old && !draft.isOpen(old)) {
     cutLine();
-    return;
-  }
-  if (full() && !old) {
-    say('no-cuts-left');
-    draw(true);
     return;
   }
   const switched = tool === 'free';
@@ -587,7 +555,7 @@ $('stage').addEventListener('focusout', () => drawInk());
 
 document.addEventListener('keydown', forget, true);
 document.addEventListener('keydown', (event) => {
-  if (somethingOpen()) return;
+  if (menuOpen()) return;
   const key = event.key.toLowerCase();
   if (screenOpen()) {
     if (key === 'escape') closeScreen();
@@ -632,18 +600,16 @@ $('cut').addEventListener('click', cutLine); // even when it cannot cut, to repe
 $('tool').addEventListener('click', () => openMenu(
   $('tool'), 'Drawing tool', Object.entries(TOOLS).map(([value, { label, icon: picture }]) => ({ value, label, icon: picture })), tool, chooseTool,
 ));
-$('level').addEventListener('click', () => openMenu(
-  $('level'), 'Difficulty', Object.entries(DIFFICULTIES).map(([value, { name }]) => ({ value, label: name })), state.design.difficulty, chooseLevel,
-));
 
 const unfold = createFinish({
   design: () => state.design,
   restart() {
     dropLine(); // a line taken back may still be waiting in Redo
-    change(history.go(state, newDesign(state.design.difficulty)));
+    change(history.go(state, newDesign()));
     draw();
     $('stage').focus({ preventScroll: true });
     announce('New flake.');
+    announceScale();
   },
 });
 onNewPress('unfold', () => {

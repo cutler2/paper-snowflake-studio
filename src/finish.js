@@ -3,6 +3,8 @@ import { pathData, unfold } from './geometry.js';
 import { savePicture } from './picture.js';
 import { openPrint } from './print.js';
 import { message } from './rules.js';
+import { inWords } from './scale.js';
+import { score } from './score.js';
 import { appeared, closeScreen, onPress, openScreen } from './screens.js';
 import { sheetSvg } from './sheet.js';
 import { openPaper } from './unfold.js';
@@ -32,7 +34,7 @@ function single(action) {
 
 /** `design` gives the design as it is now, and `restart` puts an uncut one in its place. Returns what Unfold does. */
 export function createFinish({ design, restart }) {
-  const say = (id, code) => { $(id).textContent = code ? message(code, design().difficulty) : ''; };
+  const say = (id, code) => { $(id).textContent = code ? message(code) : ''; };
 
   // ---- Your snowflake ----
 
@@ -53,6 +55,7 @@ export function createFinish({ design, restart }) {
     const { outline } = design();
     const d = pathData(unfold(outline));
     for (const name of ['shade', 'paper', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', d);
+    $('judged').textContent = inWords(score(outline));
     say('saved');
     showSaving(false);
     save.renew();

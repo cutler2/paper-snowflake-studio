@@ -1,12 +1,11 @@
 // Criterion 21: everything fits, nothing overlaps, and everything is large enough to touch.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIFFICULTIES } from '../src/config.js';
 import { message } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { PHONES, phone, scaleOf } from './screen.mjs';
 
-const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'as-tight', 'no-cuts-left', 'no-cuts', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
+const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'as-tight', 'no-cuts', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
 
 /** Problems with the page as it stands. */
 const faults = (page) => page.evaluate(() => {
@@ -17,7 +16,7 @@ const faults = (page) => page.evaluate(() => {
   const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
   const covered = !document.getElementById('over').hidden;
   const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
-  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : 'h1, #count, #app button, #area, #message, #hint, #keys')].filter(shown);
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : 'h1, #count, #labels span, #app button, #area, #message, #hint, #keys')].filter(shown);
   const boxes = all.map((e) => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();
@@ -69,15 +68,13 @@ for (const size of PHONES) {
     assert.ok(await page.isVisible('#flip'));
     await fine('three buttons');
     for (const code of CODES) {
-      for (const level of Object.keys(DIFFICULTIES)) {
-        const lines = await page.evaluate((text) => {
-          const [line, notes] = ['message', 'notes'].map((id) => document.getElementById(id));
-          document.getElementById('hint').hidden = true;
-          line.textContent = text;
-          return [line.getBoundingClientRect().height, notes.getBoundingClientRect().height];
-        }, message(code, level));
-        assert.ok(lines[0] <= lines[1], `${code} needs ${lines[0]} and has ${lines[1]}`);
-      }
+      const lines = await page.evaluate((text) => {
+        const [line, notes] = ['message', 'notes'].map((id) => document.getElementById(id));
+        document.getElementById('hint').hidden = true;
+        line.textContent = text;
+        return [line.getBoundingClientRect().height, notes.getBoundingClientRect().height];
+      }, message(code));
+      assert.ok(lines[0] <= lines[1], `${code} needs ${lines[0]} and has ${lines[1]}`);
       await fine(code);
     }
     await page.focus('#stage');
@@ -85,20 +82,18 @@ for (const size of PHONES) {
     await fine('the key guide');
     assert.ok(await page.isVisible('#keys'));
     assert.ok(await page.evaluate(() => { const k = document.getElementById('keys'); return k.scrollHeight <= 46 && k.scrollWidth <= k.clientWidth; }), 'the key guide has room');
-    for (const id of ['tool', 'level']) {
-      await page.tap(`#${id}`);
-      await fine(`the ${id} menu`);
-      await page.keyboard.press('Escape');
-    }
+    await page.tap('#tool');
+    await fine('the tool menu');
+    await page.keyboard.press('Escape');
     await page.tap('#cancel');
-    await page.tap('#undo');
-    await app.level('hard');
-    await app.tool('free');
-    await app.cut([[13, 0], [17, 5], [23, 0]]);
-    await app.level('easy');
-    assert.ok(await page.isVisible('.question'));
-    await fine('the question');
-    await page.tap('#keep');
+    // S13: each label in turn, with more cuts than one digit holds.
+    for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
+      await page.evaluate((name) => {
+        document.getElementById('count').textContent = '12 cuts';
+        for (const one of document.getElementById('labels').children) one.classList.toggle('now', one.textContent === name);
+      }, label);
+      await fine(`12 cuts, ${label}`);
+    }
     assert.deepEqual(await area(), start, 'the drawing area never moved');
 
     // 39: the screens after it, with their messages.
@@ -109,7 +104,7 @@ for (const size of PHONES) {
     await page.waitForTimeout(350);
     const flake = await page.locator('#flake').boundingBox();
     assert.ok(Math.min(flake.width, flake.height) >= 0.85 * size[0], 'the flake is as large as fits');
-    const say = (id, code) => page.evaluate(([one, text]) => { document.getElementById(one).textContent = text; }, [id, message(code, 'easy')]);
+    const say = (id, code) => page.evaluate(([one, text]) => { document.getElementById(one).textContent = text; }, [id, message(code)]);
     await fine('your snowflake');
     await say('saved', 'not-saved');
     await fine('the picture could not be saved');

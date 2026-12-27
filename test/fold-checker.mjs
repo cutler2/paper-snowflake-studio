@@ -38,14 +38,16 @@ const turnTo = (d) => {
 };
 
 export function gap(p, segments) {
+  // Most of the proof's time goes here, so it is written out in plain numbers.
+  const [x, y] = p;
   let best = Infinity;
-  for (const [a, b] of segments) {
-    const d = minus(b, a);
-    const t = Math.max(0, Math.min(1, dot(minus(p, a), d) / (dot(d, d) || 1)));
-    const g = size(minus(p, add(a, times(d, t))));
-    if (g < best) best = g;
+  for (const [[ax, ay], [bx, by]] of segments) {
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    const [ex, ey] = [x - ax - t * dx, y - ay - t * dy];
+    best = Math.min(best, ex * ex + ey * ey);
   }
-  return best;
+  return Math.sqrt(best);
 }
 
 const CELL = 4;

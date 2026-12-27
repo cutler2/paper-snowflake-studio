@@ -4,7 +4,7 @@
 // Two pictures show the same flake: the large one to draw on, and the small one in the corner. One shows
 // the close-up while the other shows the whole. Each has two layers: the paper, redrawn only when it
 // changes, and the ink over it, which follows the finger.
-import { DIFFICULTIES } from './config.js';
+import { LIMITS } from './config.js';
 import { hasHole, pathData, toPanel, unfold } from './geometry.js';
 
 const PANELS = 12;
@@ -150,10 +150,10 @@ export function createView(area) {
       };
       return Array.from({ length: PANELS }, (_, n) => n).reduce((best, n) => (off(n) < off(best) - 1e-6 ? n : best), now);
     },
-    drawPaper({ outline, difficulty }) {
+    drawPaper({ outline }) {
       const d = pathData(unfold(outline));
       document.getElementById('flake-clip-path').setAttribute('d', d);
-      for (const picture of [main, small]) picture.paper(d, hasHole(outline) ? 0 : DIFFICULTIES[difficulty].centre);
+      for (const picture of [main, small]) picture.paper(d, hasHole(outline) ? 0 : LIMITS.centre);
     },
     /**
      * Draw what is not cut yet. `line` is on the wedge or the flake, `fall` is the paper that would fall

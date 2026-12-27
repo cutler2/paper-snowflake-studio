@@ -30,7 +30,7 @@ async function tabTo(page, name, key = 'Tab') {
 const times = (n, key) => Array(n).fill(key);
 const desktop = { viewport: { width: 390, height: 664 }, hasTouch: false, isMobile: false };
 
-test('25: with the keyboard alone: a Line with a corner, a Curve, moving a dot, cancel, turn, view, undo, redo and difficulty', async () => {
+test('25: with the keyboard alone: a Line with a corner, a Curve, moving a dot, cancel, turn, view, undo and redo', async () => {
   const app = await open(desktop);
   const { page } = app;
   const names = async () => (await app.dots()).map((d) => d.name);
@@ -104,11 +104,9 @@ test('25: with the keyboard alone: a Line with a corner, a Curve, moving a dot, 
   await press(page, 'Tab', 'Enter');
   assert.equal(await app.count(), 2);
 
-  await press(page, 'Tab', 'Enter', 'ArrowDown', 'ArrowDown', 'Enter');
-  assert.equal(await page.textContent('#count'), 'Cuts: 2 of 8');
-  assert.equal(await active(page), 'level');
-  await press(page, 'Enter', 'Escape');
-  assert.equal(await active(page), 'level');
+  // S12: the scale is no control, so Tab goes on to the flake.
+  await press(page, 'Tab');
+  assert.equal(await active(page), 'stage');
   assert.deepEqual(app.errors, []);
 });
 
@@ -191,31 +189,13 @@ test('26: both screens, their pictures, the switch and the choice have names for
   assert.ok(!seen.some((name) => /Save picture|Fold in half/.test(name)));
 });
 
-test('25: a question takes focus, keeps it, and gives it back', async () => {
+test('26, S12: messages, the scale, dots and Turn are there for screen readers, and every control has a name', async () => {
   const app = await open();
   const { page } = app;
-  await app.level('hard');
-  await app.cut([[13, 0], [17, 5], [23, 0]]);
-  await page.focus('#level');
-  await press(page, 'Enter', 'ArrowUp', 'ArrowUp', 'Enter');
-  assert.equal(await active(page), 'keep');
-  for (let i = 0; i < 4; i++) {
-    await page.keyboard.press('Tab');
-    assert.ok(!(await page.evaluate(() => document.getElementById('app').contains(document.activeElement))), 'the page behind is out of reach');
-  }
-  await page.keyboard.press('Control+z');
-  assert.equal(await app.count(), 1, 'and its keys do nothing');
-  await page.keyboard.press('Escape');
-  assert.equal(await active(page), 'level');
-});
-
-test('26: messages, the count, dots and Turn are there for screen readers, and every control has a name', async () => {
-  const app = await open();
-  const { page } = app;
-  const speaking = await page.evaluate(() => ['message', 'count', 'said'].map((id) => document.getElementById(id).getAttribute('role')));
-  assert.deepEqual(speaking, ['status', 'status', 'status']);
+  const speaking = await page.evaluate(() => ['message', 'said', 'scale-words'].map((id) => document.getElementById(id).getAttribute('role')));
+  assert.deepEqual(speaking, ['status', 'status', null]);
   await page.evaluate(() => {
-    window.heard = { message: [], count: [], said: [] };
+    window.heard = { message: [], said: [] };
     for (const [id, list] of Object.entries(window.heard)) {
       const e = document.getElementById(id);
       new MutationObserver(() => { if (e.textContent) list.push(e.textContent); }).observe(e, { childList: true, characterData: true, subtree: true });
@@ -229,21 +209,31 @@ test('26: messages, the count, dots and Turn are there for screen readers, and e
   await app.message();
   await app.drag([[50, 9], [70, 12]]);
   assert.equal((await heard()).message.length, 2, 'the same refusal is read twice');
-  assert.deepEqual((await heard()).count, [], 'nothing was cut, so the count stays quiet');
   await app.drag(DIAMOND);
-  assert.deepEqual((await heard()).count, [], 'and a waiting line is not counted');
+  const { at } = (await app.dots())[1];
+  await app.drag([at, [at[0] + 8, at[1]]], { onPage: true });
+  assert.deepEqual((await heard()).said, [], 'the scale is quiet until something is cut');
+  const scale = async () => {
+    const { nodes: all } = await app.cdp.send('Accessibility.getFullAXTree');
+    return all.filter((n) => !n.ignored && n.role?.value === 'StaticText' && /cut|Easy|Hard|Expert/.test(n.name.value)).map((n) => n.name.value);
+  };
+  assert.deepEqual((await scale()).filter((text) => text !== 'Cut' && !/Move the dots/.test(text)), ['No cuts yet. This cut would make it Easy.'], 'it is there to read, once');
   await app.page.tap('#cut');
-  assert.deepEqual((await heard()).count, ['Cuts: 1 of 3']);
+  assert.deepEqual((await heard()).said, ['Easy, 1 cut']);
+  await app.page.tap('#undo');
+  assert.equal((await heard()).said.at(-1), 'No cuts yet');
+  await app.page.tap('#redo');
+  assert.deepEqual((await heard()).said, ['Easy, 1 cut', 'No cuts yet', 'Easy, 1 cut'], 'each is said once');
   await app.turn();
   assert.match((await heard()).said.at(-1), /between two points is in the center/);
   await app.tool('line');
   await app.drag([[46, 30], [54, 28]]);
   const { nodes } = await app.cdp.send('Accessibility.getFullAXTree');
   const controls = nodes.filter((n) => !n.ignored && ['button', 'application', 'group'].includes(n.role?.value));
-  assert.ok(controls.length >= 11, `${controls.length} controls`);
+  assert.ok(controls.length >= 10, `${controls.length} controls`);
   for (const node of controls) assert.ok(node.name?.value, `a ${node.role.value} has no name`);
   const spoken = controls.map((n) => n.name.value);
-  for (const name of ['Undo', 'Redo', 'Difficulty: Easy', 'Show whole flake', 'Turn. The fold line between two points is in the center', 'Line. Drawing tool: Line', 'Cancel', 'Cut']) assert.ok(spoken.includes(name), name);
+  for (const name of ['Undo', 'Redo', 'Show whole flake', 'Turn. The fold line between two points is in the center', 'Line. Drawing tool: Line', 'Cancel', 'Cut']) assert.ok(spoken.includes(name), name);
   assert.ok(spoken.some((name) => name.startsWith('Start dot, ')));
 });
 
@@ -269,7 +259,7 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
     const own = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     return {
       text: [...document.querySelectorAll('#app *, #over *, .screen *')].filter((e) => shown(e) && own(e)).map((e) => [e.textContent, css(e).color, behind(e)]),
-      borders: [...document.querySelectorAll(':is(#app, .screen) button:not(#small, .main, [role=radio]), #level')].filter(shown).map((e) => [e.id, css(e).borderTopColor, behind(e.parentElement)]),
+      borders: [...document.querySelectorAll(':is(#app, .screen) button:not(#small, .main, [role=radio])')].filter(shown).map((e) => [e.id, css(e).borderTopColor, behind(e.parentElement)]),
       strokes: ['.outline', '.creases', '.line', '.spot', '.wrong'].map((name) => [name, css(document.querySelector(`#main ${name}`)).stroke]),
       dots: [...document.querySelectorAll('.dot')].map((e) => css(e, '::before').borderTopColor),
       focus: css(document.documentElement).getPropertyValue('--focus'),
@@ -347,9 +337,7 @@ test('27: every button that can be pressed does something, and nothing names a l
     waiting: async (app) => { await app.tool('line'); await app.drag(DIAMOND.slice(0, 2)); await app.drag(DIAMOND.slice(1)); await app.page.tap('#undo'); await app.page.tap('#redo'); },
     splitting: async (app) => { await app.drag([[24, -15], [24, 15]]); },
     whole: async (app) => { await app.page.tap('#small'); },
-    question: async (app) => { await app.level('hard'); await app.cut([[13, 0], [17, 5], [23, 0]]); await app.level('easy'); },
     'tool menu': async (app) => { await app.page.tap('#tool'); },
-    'level menu': async (app) => { await app.page.tap('#level'); },
     'your snowflake': async (app) => { await app.cut(DIAMOND); await app.unfold(); },
     print: async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.printScreen(); },
   };
