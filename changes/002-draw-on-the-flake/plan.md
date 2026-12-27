@@ -1,6 +1,6 @@
 # Plan: Draw directly on the snowflake
 
-Status: approved by change lead on 2026-12-27. The slice "The difficulty scale" was added the same day and waits for approval. Where older sections report results per difficulty, that is history: the levels are gone.
+Status: approved by change lead on 2026-12-27. The slice "The difficulty scale" was approved the same day and is built. Where older sections report results per difficulty, that is history: the levels are gone.
 
 ## Approach
 Plain JavaScript and one built HTML file, as in change 001. No new dependency.
@@ -323,9 +323,21 @@ A throwaway version gave: line 3, petal 4, diamond 5, House 7, Tree 13, Heart 6 
 - **Random proofs:** 420 drawn designs (criterion 20), 120 with a hole (C8), 120 with shapes and 40 mixed. The `-easy`, `-medium` and `-hard` files become numbered parts with their own seeds, so they still run side by side.
 - **Expert needs its own generator.** Of 100 designs from today's stroke generator, none was Expert. Many small strokes, which overlap into frilly edges, made 56 of 60 Expert. The 420 mix both kinds, and the test fails if any label has fewer than 40, or if none has more than eight cuts.
 
-**Run time.** Designs fall from about 1,500 to 700, but all are now of the slow kind: the 200 Hard ones with shapes took 100 seconds alone, against 59 for Easy. Frilly ones also take 0.4 seconds each to generate. I expect `npm run check` to stay near three minutes, but have not measured it. Above four, split the files further; never prove fewer.
+**Run time, as planned.** Designs fall from about 1,500 to 700, but all are now of the slow kind: the 200 Hard ones with shapes took 100 seconds alone, against 59 for Easy. Frilly ones also take 0.4 seconds each to generate. I expect `npm run check` to stay near three minutes, but have not measured it. Above four, split the files further; never prove fewer. **Measured in three groups:** 144, 282 and 164 seconds, which makes about six to eight minutes for `npm run check` on four cores. Files are already split; what is left is the cost of Expert flakes and of the browser tests. Proving fewer designs is the change lead's choice, so nothing was cut.
 
 **Order.** Config, rules and format, with the test support; `score.js` and its tests; random proofs; page and removal of the selector; full check and screenshots at all phone sizes.
+
+### As built, and where it differs
+- **The gate passed**, so there is no 100 ms pause. On a processor slowed 4 times, moving a dot on an Expert flake of 16 strokes and 11 separate cuts took 24 ms in 95% of steps and 26 at worst. With 25 strokes, which run together into 10 separate cuts, it took 29 and 32. Every one of the 115 steps was a cut that can be made, which is the slowest kind.
+- **The current label is a dark pill**, as in the layout, not bold and underlined. It stands out more in gray.
+- **`score` also returns** its points before tightness and its lines and corners, and `placeOf(points)` is exported, for the tests.
+- **Bends are measured inside one bend only.** The kink where two bends meet is a joint, not a tight radius. A chord over 3 mm that is over 3 times as long as its neighbors is a straight line. On 4,910 freehand cuts this never gave another tightness step than the true radii.
+- **Freehand over a waiting line** shows the scale of the flake as it is while the finger is down, and the new cut's when it lifts.
+- **The count is no longer a live region**, or it would be spoken twice.
+- **Your snowflake** has slightly less space around its title and the new line, so that the flake is still at least 85% of the screen width at 375 by 548.
+- **An 18 mm Heart is Medium** because of its tight bends, and larger ones are Easy. The change lead accepted this.
+- **Tests.** Each drawn part must hold at least 14 of each label, which makes 40 over the three parts. The frilly generator has two kinds, one that keeps its cuts apart. The gap measure in `fold-checker.mjs` was rewritten in plain numbers, with the same answers, because Expert flakes made it slow. The page's Expert flake is a row of twelve teeth, then random strokes.
+- **Run time is longer than expected.** See the end of "Run time".
 
 **Risks**
 - Curve or line is a judgment on short pieces. Lines under about 5 mm that meet at a shallow angle may count as one curve. That changes a point or two, and could move a flake near a band's edge.
