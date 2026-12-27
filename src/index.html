@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Paper Snowflake Studio</title>
+<style>
+/* STYLE */
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" width="0" height="0">
+  <defs>
+    <pattern id="texture" patternUnits="userSpaceOnUse" width="48" height="48"><image id="grain" width="48" height="48"/></pattern>
+    <pattern id="keep" patternUnits="userSpaceOnUse" width="2.4" height="2.4" patternTransform="rotate(45)"><path d="M0 0V2.4" stroke="#5b7a91" stroke-width=".5"/></pattern>
+  </defs>
+</svg>
+<div id="app">
+  <header>
+    <h1>Paper Snowflake Studio</h1>
+    <p>Cut the folded paper. Watch it unfold.</p>
+  </header>
+  <main id="main">
+    <section id="cutting" class="card" aria-label="Cutting">
+      <div class="row spread">
+        <fieldset id="levels" class="segments">
+          <legend class="unseen">Difficulty</legend>
+        </fieldset>
+        <p id="count" role="status"></p>
+      </div>
+      <div id="tools" class="tools" role="group" aria-label="Cutting tools"></div>
+      <div class="bench">
+        <div class="side">
+          <button type="button" id="undo">Undo</button>
+          <button type="button" id="over">Start over</button>
+          <div id="shape-controls" class="side" role="group" aria-label="Shape" hidden>
+            <button type="button" id="smaller">Smaller</button>
+            <button type="button" id="bigger">Bigger</button>
+            <button type="button" id="cut" class="main">Cut it out</button>
+            <button type="button" id="cancel">Cancel</button>
+          </div>
+          <button type="button" id="cancel-line" hidden>Cancel line</button>
+        </div>
+        <svg id="wedge" class="stage" viewBox="-42 -105 84 110" tabindex="0" role="application" aria-label="Folded paper wedge" aria-describedby="keys">
+          <g id="wedge-paper"></g>
+          <g id="wedge-marks"></g>
+        </svg>
+      </div>
+      <div class="notes">
+        <p id="message" role="status"></p>
+        <p id="hint"></p>
+        <p id="keys"></p>
+      </div>
+    </section>
+    <section id="flake-card" class="card" aria-label="Unfolded flake">
+      <svg id="flake" class="stage" viewBox="-106 -106 212 212" role="img" aria-label="The unfolded snowflake">
+        <clipPath id="flake-clip"><path id="flake-clip-path" clip-rule="evenodd"/></clipPath>
+        <g id="opening"></g>
+        <g id="open">
+          <g class="paper-shadow"><path id="flake-path" class="paper" fill-rule="evenodd"/></g>
+          <g id="facets" clip-path="url(#flake-clip)"></g>
+          <path id="flake-preview" class="preview"/>
+        </g>
+      </svg>
+      <div class="row actions">
+        <button type="button" id="unfold" class="main">Unfold</button>
+        <button type="button" id="print">Print</button>
+        <button type="button" id="save">Save picture</button>
+        <p id="first">Make a cut first</p>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="paper" aria-hidden="true"></div>
+<script>
+/* SCRIPT */
+</script>
+</body>
+</html>

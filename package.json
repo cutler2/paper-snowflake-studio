@@ -1,0 +1,19 @@
+{
+  "name": "paper-snowflake-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs && node --test --test-concurrency=4 \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "clipper-lib": "6.4.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

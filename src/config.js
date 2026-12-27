@@ -1,0 +1,55 @@
+// Every number a paper trial might change lives here. All sizes are mm on the printed paper.
+
+export const RADIUS = 100; // centre to point of the flake
+export const SNAP = 4; // a cut's end jumps to an edge this near
+export const SLIT_WIDTH = 1; // a line this near an edge leaves a slit too thin for scissors...
+export const SLIT_LENGTH = 2; // ...if it goes on for longer than this
+export const AS_WRITTEN = 0.5; // a loaded cut may differ this much from how it is written, and no more
+
+export const DIFFICULTIES = {
+  easy: {
+    name: 'Easy', maxCuts: 3, maxLines: 3, minOpening: 10, minCircle: 6,
+    bridge: 8, centre: 20, heights: [24, 30],
+  },
+  medium: {
+    name: 'Medium', maxCuts: 5, maxLines: 5, minOpening: 7, minCircle: 4,
+    bridge: 6, centre: 15, heights: [18, 24, 30],
+  },
+  hard: {
+    name: 'Hard', maxCuts: 8, maxLines: 8, minOpening: 5, minCircle: 3,
+    bridge: 4, centre: 10, heights: [18, 24, 30],
+  },
+};
+
+export const MAX_SLIVER = 10; // a thin tip may stick out this far
+
+const curve = (a, b, c, d, steps = 6) =>
+  Array.from({ length: steps }, (_, i) => {
+    const t = (i + 1) / steps;
+    const s = 1 - t;
+    return [0, 1].map((k) => s ** 3 * a[k] + 3 * s * s * t * b[k] + 3 * s * t * t * c[k] + t ** 3 * d[k]);
+  });
+
+// Half silhouettes for a height of 1: [distance along the fold, distance out from the fold].
+// The first and last points lie on the fold.
+export const SHAPES = {
+  house: { name: 'House', half: [[0, 0], [0, 0.4], [0.55, 0.4], [1, 0]] },
+  tree: {
+    name: 'Tree',
+    half: [[0, 0], [0, 0.1], [0.15, 0.1], [0.15, 0.4], [0.55, 0.18], [0.55, 0.3], [1, 0]],
+  },
+  heart: {
+    name: 'Heart',
+    half: [
+      [0, 0],
+      ...curve([0, 0], [0.25, 0.22], [0.5, 0.5], [0.74, 0.5]),
+      ...curve([0.74, 0.5], [0.92, 0.5], [1, 0.38], [1, 0.25]),
+      ...curve([1, 0.25], [1, 0.1], [0.88, 0.02], [0.78, 0]),
+    ],
+  },
+};
+
+// Tolerances
+export const ON_EDGE = 1e-6;
+export const MERGE = 0.05;
+export const LIMIT_SLACK = 0.01;
