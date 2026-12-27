@@ -1,7 +1,6 @@
 // Every number a paper trial might change lives here. All sizes are mm on the printed paper.
 
-export const RADIUS = 90; // centre to point of the flake
-export const SQUARE = 180; // printed square
+export const RADIUS = 100; // centre to point of the flake
 export const SNAP = 4; // a cut's end jumps to an edge this near
 
 export const DIFFICULTIES = {

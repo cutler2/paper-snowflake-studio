@@ -296,7 +296,7 @@ test('the saved picture is 2000 square and matches the flake, in two colours and
     const { data: px } = ctx.getImageData(0, 0, image.width, image.height);
     const flake = document.getElementById('flake-path');
     const path = new Path2D(flake.getAttribute('d'));
-    const scale = 10; // pixels for each mm
+    const scale = 9; // pixels for each mm
     const back = [px[0], px[1], px[2]];
     const white = (x, y) => (px[(y * image.width + x) * 4] - back[0]) / (255 - back[0]);
     let odd = 0;

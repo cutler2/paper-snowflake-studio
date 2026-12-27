@@ -3,10 +3,17 @@
 // This is deliberately independent: it imports nothing from src/ and no geometry library, and was
 // written from the fold sequence in spec.md. It works in mm, y up, with the centre dot at (0, 0).
 //
-// A sheet is { square: [pt x 4], folds: [[a, b], ...], letters: [{ n, p }], cuts: [polyline], waste: [loop] }.
+// A sheet is { paper: [pt x 4], folds: [[a, b], ...], letters: [{ n, p }], cuts: [polyline], outer: loop, waste: [loop] }.
+// `paper` is the real sheet, edge to edge. `outer` is the outermost cut line, where the top is chopped off.
 
 const TOLERANCE = 0.5;
 const STEP = 0.25;
+const FAR = 100; // where an angle is measured as a distance
+
+/** A sheet of paper, edge to edge, with the centre dot in the middle. */
+const whole = (w, h) => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+export const LETTER = whole(215.9, 279.4);
+export const A4 = whole(210, 297);
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
 const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -122,13 +129,12 @@ function readFoldLetters({ folds, letters }) {
 /**
  * Follow the printed steps. Returns 12 faces, bottom first: { poly, map, printedUp }.
  * `stages`, if given, is filled with what the paper looks like on the way: its layers, the fold
- * lines it shows by letter, and the cut lines on its top face.
+ * lines it shows by letter, the cut lines in sight, and which part of the page faces each way.
  */
 export function fold(sheet, stages = {}) {
   const rays = readFoldLetters(sheet);
-  // Start with the printed side face down, so that folding it over leaves the print outside.
-  const over = [-1, 0, 0, 1];
-  let faces = [{ poly: sheet.square.map((p) => apply(over, p)), map: over, printedUp: false }];
+  // The page lies on the table as it was printed, facing up.
+  let faces = [{ poly: sheet.paper, map: [1, 0, 0, 1], printedUp: true }];
 
   const shown = (n, face) =>
     rays.filter((r) => r.n === n).map((r) => apply(face.map, r.d)).filter((d) => {
@@ -136,67 +142,79 @@ export function fold(sheet, stages = {}) {
       const probe = times(d, 20);
       return inside(probe, [face.poly]) || sidesOf(face.poly).some((s) => gap(probe, [s]) < 1e-6);
     });
-  const foldAlong = (d, left, n) => {
+  /** Fold what lies left (or right) of direction d, over the front or behind. */
+  const foldAlong = (d, left, n, behind) => {
     const mirror = reflection(d);
     const [stay, move] = [[], []];
     for (const face of faces) {
       const still = clipSide(face.poly, d, !left);
       const moved = clipSide(face.poly, d, left);
       const creased = areaOf(still) > 1 && areaOf(moved) > 1;
-      if (creased && !shown(n, face).some((r) => Math.min(size(minus(r, d)), size(add(r, d))) * 90 < TOLERANCE)) {
+      if (creased && !shown(n, face).some((r) => Math.min(size(minus(r, d)), size(add(r, d))) * FAR < TOLERANCE)) {
         fail(`a layer has no line ${n} where that fold creases it`);
       }
       if (areaOf(still) > 1) stay.push({ ...face, poly: still });
       if (areaOf(moved) > 1) move.push({ poly: moved.map((p) => apply(mirror, p)), map: compose(mirror, face.map), printedUp: !face.printedUp });
     }
-    faces = [...stay, ...move.reverse()];
+    move.reverse(); // what was nearest the fold's inside stays nearest it
+    faces = behind ? [...move, ...stay] : [...stay, ...move];
   };
   const record = (name) => {
+    const [front, back] = [faces.at(-1), faces[0]];
+    const onPage = (f) => ({ part: f.poly.map((p) => apply(undo(f.map), p)), map: f.map });
     stages[name] = {
       layers: faces.map((f) => f.poly),
       rays: Object.fromEntries(['A', 'B', 'C'].map((n) => [n, faces.flatMap((f) => shown(n, f))])),
-      printed: printedOn(faces.at(-1), sheet),
+      printed: faces.filter((f) => f.printedUp).flatMap((f) => printedOn(f, sheet)),
+      front: front.printedUp ? onPage(front) : null,
+      back: back.printedUp ? null : onPage(back),
     };
   };
-  const turn = (m) => {
-    faces = faces.map((f) => ({ ...f, poly: f.poly.map((p) => apply(m, p)), map: compose(m, f.map) }));
-  };
+  const isLevel = (d) => Math.abs(d[1]) * FAR < TOLERANCE;
 
-  // Fold 1: corner to corner into a triangle, then put the long edge at the bottom.
+  // Fold A: in half the short way across, the top half behind.
   const ones = shown('A', faces[0]);
-  if (ones.length !== 2 || size(add(ones[0], ones[1])) * 90 > TOLERANCE) fail('line A is not one straight line');
-  foldAlong(ones[0], true, 'A');
-  turn(turnTo(ones[0]));
-  if (faces.at(-1).poly.some((p) => p[1] < -1e-6)) turn([-1, 0, 0, -1]);
-  // Two corners closer than the tolerance are one corner of real paper.
-  const corners = faces.at(-1).poly.filter((p, i, all) => size(minus(p, all[(i + 1) % all.length])) > TOLERANCE);
-  if (corners.length !== 3 || faces.length !== 2) fail('fold 1 does not make a triangle');
-  record('triangle');
+  if (ones.length !== 2 || size(add(ones[0], ones[1])) * FAR > TOLERANCE) fail('line A is not one straight line');
+  if (!isLevel(ones[0])) fail('line A does not run the short way across');
+  foldAlong(ones.find((d) => d[0] > 0), true, 'A', true);
+  if (faces.length !== 2) fail('fold A does not make a half');
+  record('half');
 
-  // Fold 2: the right third over, then the left third on top.
-  const twos = shown('B', faces.at(-1)).sort((a, b) => angle(a) - angle(b));
-  if (twos.length !== 2) fail(`the triangle shows ${twos.length} lines lettered B, not 2`);
-  foldAlong(twos[0], false, 'B');
-  record('right third over');
-  foldAlong(twos[1], true, 'B');
-  record('both thirds over');
+  // Fold B: in half again, the right half behind.
+  const twos = shown('B', faces.at(-1));
+  if (twos.length !== 1) fail(`the half shows ${twos.length} lines lettered B, not 1`);
+  if (Math.abs(twos[0][0]) * FAR > TOLERANCE) fail('line B is not square to line A');
+  foldAlong(twos[0], true, 'B', true);
+  if (faces.length !== 4) fail('fold B does not make quarters');
+  record('quarter');
 
-  // Fold 3: in half.
-  const middle = shown('C', faces.at(-1));
-  if (middle.length !== 1) fail(`the folded thirds show ${middle.length} lines lettered C, not 1`);
-  foldAlong(middle[0], true, 'C');
-  record('wedge');
+  // Fold C: the top third over the front, then the right third on top of it.
+  const thirds = shown('C', faces.at(-1)).sort((a, b) => a[0] - b[0]); // shallow line first
+  if (thirds.length !== 2) fail(`the quarter shows ${thirds.length} lines lettered C, not 2`);
+  foldAlong(thirds[0], false, 'C', false);
+  record('top third over');
+  foldAlong(thirds[1], true, 'C', false);
+  record('cone');
 
   if (faces.length !== 12) fail(`it has ${faces.length} layers, not 12`);
   const spans = faces.map((f) => {
-    const arms = f.poly.filter((p) => size(p) > 1).map(angle);
+    const arms = f.poly.filter((p) => size(p) > 1).map((p) => (angle(p) + 360) % 360);
     return [Math.min(...arms), Math.max(...arms)];
   });
   for (const span of spans) {
     for (const i of [0, 1]) {
-      if (Math.abs(span[i] - spans[11][i]) * (Math.PI / 180) * 90 > TOLERANCE) fail('the layers do not line up');
+      if (Math.abs(span[i] - spans[11][i]) * (Math.PI / 180) * FAR > TOLERANCE) fail('the layers do not line up');
     }
   }
+
+  // Chop: every layer ends at the outer cut line on the top face.
+  const top = faces[11];
+  const [low, high] = spans[11].map((deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)]);
+  const chopped = clipSide(clipSide(sheet.outer.map((p) => apply(top.map, p)), low, true), high, false);
+  const turnOver = (points) => points.map(([x, y]) => [-x, y]);
+  stages['chopped, from the back'] = {
+    layers: [turnOver(chopped)], printed: printedOn(faces[0], sheet).map(turnOver), rays: { A: [], B: [], C: [] },
+  };
   return faces;
 }
 
@@ -233,28 +251,34 @@ export function foldAndCut(sheet) {
 
   // What falls away is read from the top face only.
   const toTop = undo(top.map);
-  // Corners of lower layers that stick out past the top one come away with the hatched part.
-  const hatched = (folded) => {
-    const p = apply(toTop, folded);
-    return inside(p, sheet.waste) || !inside(p, [sheet.square]);
-  };
+  // Whatever is outside the chop comes away too, on every layer, however far it sticks out.
+  const goes = (p) => inside(p, sheet.waste) || !inside(p, [sheet.outer]);
+  const hatched = (folded) => goes(apply(toTop, folded));
   const back = top.poly.map((p) => apply(toTop, p));
   const edges = [];
-  for (const side of sheet.waste.flatMap((loop) => sidesOf(loop))) {
-    const s = clipSegment(side, back);
-    if (!s || size(minus(s[1], s[0])) < 1e-6) continue;
-    // An edge of the flake has hatching on one side and paper that stays on the other.
+  // Two loops can share part of a side, so each side is judged piece by piece between their corners.
+  const loops = [...sheet.waste, sheet.outer];
+  const pieces = loops.flatMap((loop) => sidesOf(loop)).flatMap(([a, b]) => {
+    const d = minus(b, a);
+    const stops = loops.flat().filter((p) => gap(p, [[a, b]]) < 0.01).map((p) => dot(minus(p, a), d) / (dot(d, d) || 1));
+    const at = [0, ...stops.filter((t) => t > 0 && t < 1).sort((x, y) => x - y), 1].map((t) => add(a, times(d, t)));
+    return sidesOf(at, false);
+  });
+  for (const piece of pieces) {
+    const s = clipSegment(piece, back);
+    if (!s || size(minus(s[1], s[0])) < 0.01) continue;
+    // An edge of the flake has something that falls away on one side and paper that stays on the other.
     const m = times(add(s[0], s[1]), 0.5);
     const n = times(unit([-(s[1][1] - s[0][1]), s[1][0] - s[0][0]]), 0.01);
     const [p, q] = [add(m, n), minus(m, n)];
-    const [pOn, qOn] = [p, q].map((x) => inside(x, [sheet.square]));
-    if (pOn && qOn && inside(p, sheet.waste) !== inside(q, sheet.waste)) edges.push(s.map((x) => apply(top.map, x)));
+    if (goes(p) !== goes(q)) edges.push(s.map((x) => apply(top.map, x)));
   }
   const drift = apart(edges, guide);
   if (drift > TOLERANCE) fail(`the hatching stops ${drift.toFixed(2)} mm from the cut lines`);
   if (hatched(apply(top.map, times(add(back[0], add(back[1], back[2])), 0.001)))) fail('the centre is hatched');
 
   return {
+    top: { cuts: guide, span: top.poly.filter((p) => size(p) > 1).map((p) => unit(p)), b: rayOnTop(sheet, top) },
     outline: faces.flatMap((f) => edges.map((s) => s.map((p) => apply(undo(f.map), p)))),
     keeps: (p) => {
       const face = faces.find((f) => inside(p, [f.poly.map((q) => apply(undo(f.map), q))]));
@@ -263,14 +287,33 @@ export function foldAndCut(sheet) {
   };
 }
 
+/** Where line B lies on the top of the cone. */
+const rayOnTop = (sheet, top) => {
+  const rays = readFoldLetters(sheet).filter((r) => r.n === 'B').map((r) => apply(top.map, r.d));
+  return rays.find((d) => top.poly.some((p) => size(p) > 1 && size(minus(unit(p), d)) * FAR < TOLERANCE)) ?? fail('no line B along the cone');
+};
+
+/**
+ * How far the lines on the folded cone are from the wedge the person designed, in mm. `cuts` are the
+ * wedge's own cut lines, with the centre at (0, 0), the point edge along x and the valley edge at 30
+ * degrees. Uses nothing that unfolding made, so a mistake there cannot hide in both.
+ */
+export function compareWedge(paper, cuts) {
+  // On this sheet line B runs through two of the flake's points, so it is the cone's point edge.
+  const { b, span } = paper.top;
+  const side = Math.sign(span.map((d) => det(b, d)).reduce((x, y) => (Math.abs(y) > Math.abs(x) ? y : x), 0));
+  const lay = ([x, y]) => [x * b[0] - side * y * b[1], x * b[1] + side * y * b[0]];
+  return apart(paper.top.cuts, cuts.flatMap((line) => sidesOf(line, false)).map((s) => s.map(lay)));
+}
+
 /** How far the paper flake is from the loops shown on screen (already in sheet position), in mm. */
 export function compare(paper, loops) {
   const screen = loops.flatMap((loop) => sidesOf(loop));
   const g = apart(paper.outline, screen);
   if (g > TOLERANCE) return g;
   // The outlines agree. Check that the same side of them is paper, at points off the fold lines.
-  for (let x = -88; x <= 88; x += 5.3) {
-    for (let y = -87.37; y <= 88; y += 5.17) {
+  for (let x = -99; x <= 99; x += 5.3) {
+    for (let y = -99.37; y <= 99; y += 5.17) {
       if (gap([x, y], screen) > TOLERANCE && inside([x, y], loops) !== paper.keeps([x, y])) return Infinity;
     }
   }
@@ -280,22 +323,23 @@ export function compare(paper, loops) {
 /**
  * Check a step drawing against the paper at that stage. Returns the turn, in degrees, that lays the
  * paper on the drawing, or null if no turn does. Never tries a mirror image, which paper cannot do.
- * `drawn` is { paper: [loop], creases: [{ n, line }], printed: [polyline] }.
+ * `drawn` is { paper: [loop], creases: [{ n, line }], printed: [polyline] }. `edge` is how far the
+ * paper's own edges may be out, for a drawing of Letter held against A4.
  */
-export function matchDrawing(drawn, stage) {
-  const near = (points, segments) => points.every((p) => gap(p, segments) <= TOLERANCE);
+export function matchDrawing(drawn, stage, edge = TOLERANCE) {
+  const near = (points, segments, within = TOLERANCE) => points.every((p) => gap(p, segments) <= within);
   const paper = drawn.paper.flatMap((loop) => sidesOf(loop));
   const printed = drawn.printed.flatMap((line) => sidesOf(line, false));
   for (let degrees = 0; degrees < 360; degrees += 15) {
     const d = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
     const lay = (p) => apply([d[0], -d[1], d[1], d[0]], p);
     const layers = stage.layers.map((poly) => poly.map(lay));
-    const paperFits = !paper.length || (near(walk(paper), layers.flatMap((l) => sidesOf(l)))
-      && layers.flat().every((p) => gap(p, paper) <= TOLERANCE || drawn.paper.some((loop) => inside(p, [loop]))));
+    const paperFits = !paper.length || (near(walk(paper), layers.flatMap((l) => sidesOf(l)), edge)
+      && layers.flat().every((p) => gap(p, paper) <= edge || drawn.paper.some((loop) => inside(p, [loop]))));
     // What is drawn last lies on top, as it does in the hand.
-    const topFits = !paper.length || near(walk(sidesOf(drawn.paper.at(-1))), sidesOf(layers.at(-1)));
+    const topFits = !paper.length || near(walk(sidesOf(drawn.paper.at(-1))), sidesOf(layers.at(-1)), edge);
     const creasesFit = drawn.creases.every(({ n, line }) =>
-      near(line, stage.rays[n].map((ray) => [[0, 0], times(lay(ray), 130)])));
+      near(line, stage.rays[n].map((ray) => [[0, 0], times(lay(ray), 190)])));
     if (paperFits && topFits && creasesFit && (!printed.length || apart(printed, stage.printed.map((s) => s.map(lay))) <= TOLERANCE)) return degrees;
   }
   return null;
@@ -303,7 +347,7 @@ export function matchDrawing(drawn, stage) {
 
 /** The sheet before any fold, as a stage. */
 export const flatStage = (sheet) => ({
-  layers: [sheet.square],
+  layers: [sheet.paper],
   rays: Object.fromEntries(['A', 'B', 'C'].map((n) => [n, readFoldLetters(sheet).filter((r) => r.n === n).map((r) => r.d)])),
   printed: sheet.cuts.flatMap((line) => sidesOf(line, false)),
 });
@@ -333,13 +377,16 @@ export const parsePath = (d) =>
     return pts;
   });
 
+const largest = (loops) => loops.reduce((a, b) => (areaOf(b) > areaOf(a) ? b : a));
+
 /** Read a sheet from the page's SVG. Only the marks a person can see are used, found by role. */
-export function readSvg(svg) {
+export function readSvg(svg, paper = LETTER) {
   const attr = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
   const tags = (role) => [...svg.matchAll(/<(\w+)[^>]*>/g)].map((m) => ({ tag: m[0], at: m.index })).filter(({ tag }) => attr(tag, 'data-role') === role);
   const paths = (role) => tags(role).flatMap(({ tag }) => parsePath(attr(tag, 'd')));
   return {
-    square: paths('square')[0],
+    paper,
+    outer: largest(paths('cut')),
     folds: paths('fold'),
     cuts: paths('cut').map((loop) => [...loop, loop[0]]),
     waste: paths('waste'),

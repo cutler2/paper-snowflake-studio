@@ -7,9 +7,9 @@ import { fromData, toData } from '../src/design.js';
 import { split, unfold } from '../src/geometry.js';
 import { newDesign, shapeLine, tryCut } from '../src/rules.js';
 import { sheetSvg } from '../src/sheet.js';
-import { compare, foldAndCut, readSvg } from './fold-checker.mjs';
+import { compare, compareWedge, foldAndCut, readSvg } from './fold-checker.mjs';
 import { GRID_ERROR, bridgeFaults, largestCircle } from './raster.mjs';
-import { flakeOnSheet, randomDesign } from './support.mjs';
+import { flakeOnSheet, randomDesign, wedgeCuts } from './support.mjs';
 
 const RANDOM_DESIGNS = 200;
 
@@ -17,6 +17,9 @@ function provePaperMatches(design, name) {
   const paper = foldAndCut(readSvg(sheetSvg(design.outline)));
   const gap = compare(paper, flakeOnSheet(design));
   assert.ok(gap <= 0.5, `${name}: paper and screen are ${gap} mm apart`);
+  // The sheet and the flake on screen are both unfolded by the app, so hold the paper to the wedge too.
+  const off = compareWedge(paper, wedgeCuts(design));
+  assert.ok(off <= 0.05, `${name}: the folded paper is ${off} mm from the wedge`);
 }
 
 function proveWithinLimits(design, name) {
@@ -59,7 +62,7 @@ export function proveDesigns(difficulty) {
       for (const height of limits.heights) {
         for (const edge of ['point', 'valley']) {
           const fits = [];
-          for (let at = limits.centre; at < 70; at += 2) {
+          for (let at = limits.centre; at < 80; at += 2) {
             const made = tryCut(newDesign(difficulty), { type: 'shape', shape, edge, at, height });
             if (made.ok) fits.push(made.design);
           }

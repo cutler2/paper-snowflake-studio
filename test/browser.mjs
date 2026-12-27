@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after } from 'node:test';
-import { parsePath, readSvg } from './fold-checker.mjs';
+import { LETTER, parsePath, readSvg } from './fold-checker.mjs';
 import { turned } from './support.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -57,7 +57,7 @@ export async function open(options = {}) {
     /** Everything that a refused cut must leave alone. */
     design: () => page.evaluate(() => ['wedge-path', 'flake-path'].map((id) => document.getElementById(id).getAttribute('d')).join()),
     /** The flake on screen as loops, y up, turned to lie as the sheet prints it. */
-    flakeOnSheet: async () => turned(parsePath(await page.getAttribute('#flake-path', 'd')), -45),
+    flakeOnSheet: async () => turned(parsePath(await page.getAttribute('#flake-path', 'd')), 0),
     sheet: async () => readSvg(await page.innerHTML('#paper')),
     pdf: async (options) => {
       const file = join(scratch, `${Math.random()}.pdf`);
@@ -77,44 +77,47 @@ export function pdfPages(file) {
 const MM = 25.4 / 72;
 
 /** Read a sheet back from a PDF, by the look of its lines. Positions are mm from the centre dot. */
-export function readPdf(file) {
+export function readPdf(file, paper = LETTER) {
   const svg = String(run('pdftocairo', '-svg', file, '-'));
-  const found = [];
+  const all = [];
   for (const [tag] of svg.matchAll(/<path[^>]*>/g)) {
     const get = (name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
     const m = get('transform')?.match(/matrix\(([^)]*)\)/)?.[1].split(',').map(Number) ?? [1, 0, 0, 1, 0, 0];
-    if (!get('d') || /C/.test(get('d'))) continue;
+    if (!get('d')) continue;
     // parsePath turns y upwards, so turn it back before applying the transform.
     const loops = parsePath(get('d')).filter((l) => l.length > 1).map((loop) => loop.map(([x, y]) => [
       (m[0] * x + m[2] * -y + m[4]) * MM, -(m[1] * x + m[3] * -y + m[5]) * MM,
     ]));
-    if (loops.length) found.push({ loops, width: Number(get('stroke-width') ?? 0) * Math.abs(m[0]) * MM, fill: get('fill') });
+    if (loops.length) all.push({ loops, width: Number(get('stroke-width') ?? 0) * Math.abs(m[0]) * MM, fill: get('fill'), round: /C/.test(get('d')) });
   }
-  const span = (loop) => Math.max(...loop.map((p) => p[0])) - Math.min(...loop.map((p) => p[0]));
-  const isSquare = (loop) => Math.abs(span(loop) - 180) < 1 && loop.length <= 5;
-  const outline = found.find((f) => f.width > 0.8 && isSquare(f.loops[0]));
-  const xs = outline.loops[0].map((p) => p[0]);
-  const ys = outline.loops[0].map((p) => p[1]);
-  const middle = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-  const centred = (loops) => loops.map((loop) => loop.map((p) => [p[0] - middle[0], p[1] - middle[1]]));
+  // The centre dot is the only round thing in the middle of the page.
+  const page = [paper[2][0], -paper[2][1]];
+  const middleOf = ({ loops }) => [0, 1].map((k) => (Math.min(...loops[0].map((p) => p[k])) + Math.max(...loops[0].map((p) => p[k]))) / 2);
+  const centre = all.filter((f) => f.round).map(middleOf).find((p) => Math.hypot(p[0] - page[0], p[1] - page[1]) < 3);
+  const shift = ([x, y]) => [x - centre[0], y - centre[1]];
+  const found = all.filter((f) => !f.round).map((f) => ({ ...f, loops: f.loops.map((loop) => loop.map(shift)) }));
+  const span = (loop) => Math.max(...loop.map((p) => p[1])) - Math.min(...loop.map((p) => p[1]));
   const open = (loop) => (Math.hypot(loop[0][0] - loop.at(-1)[0], loop[0][1] - loop.at(-1)[1]) < 1e-3 ? loop.slice(0, -1) : loop);
-  const inSquare = (loops) => centred(loops).every((l) => l.every((p) => Math.abs(p[0]) < 91 && Math.abs(p[1]) < 91));
+  const inFlake = (loops) => loops.flat().every((p) => Math.hypot(...p) < 101);
 
+  // The letters on the fold lines are in larger type than anything else that is one letter long.
   const words = String(run('pdftotext', '-bbox', file, '-'));
   const letters = [...words.matchAll(/xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([ABC])</g)]
-    .map(([, x0, y0, x1, y1, n]) => ({ n, p: [((+x0 + +x1) / 2) * MM - middle[0], -((+y0 + +y1) / 2) * MM - middle[1]] }))
-    .filter(({ p }) => Math.abs(p[0]) < 90 && Math.abs(p[1]) < 90);
-  const waste = found.find((f) => f.fill && f.fill !== 'none' && isSquare(f.loops[0]) && f.loops.length > 1);
+    .filter(([, , y0, , y1]) => (y1 - y0) * MM > 3.9)
+    .map(([, x0, y0, x1, y1, n]) => ({ n, p: shift([((+x0 + +x1) / 2) * MM, -((+y0 + +y1) / 2) * MM]) }));
+  const waste = found.find((f) => /^rgb\(90\.1/.test(f.fill) && f.loops.length > 1);
+  const cuts = found.filter((f) => Math.abs(f.width - 0.5) < 0.02 && inFlake(f.loops)).flatMap((f) => f.loops);
   return {
-    size: span(outline.loops[0]),
-    square: centred([open(outline.loops[0])])[0],
+    // The real sheet, which a printer never lines up perfectly with the print.
+    paper: paper.map(([x, y]) => shift([x + page[0], y + page[1]])),
+    outer: open(cuts.reduce((a, b) => (span(b) > span(a) ? b : a))),
     // Chromium prints a dashed line as many small dark grey boxes. Take the middles of the two end ones.
     folds: found.filter((f) => f.fill?.startsWith('rgb(26.6') && f.loops.length > 20).map((f) => {
-      const ends = centred(f.loops).map((box) => [0, 1].map((k) => box.reduce((sum, p) => sum + p[k], 0) / box.length)).sort((p, q) => Math.hypot(...q) - Math.hypot(...p));
+      const ends = f.loops.map((box) => [0, 1].map((k) => box.reduce((sum, p) => sum + p[k], 0) / box.length)).sort((p, q) => Math.hypot(...q) - Math.hypot(...p));
       return [ends[0], ends.find((p) => p[0] * ends[0][0] + p[1] * ends[0][1] < 0)];
     }),
-    cuts: found.filter((f) => Math.abs(f.width - 0.5) < 0.05 && inSquare(f.loops)).flatMap((f) => centred(f.loops)).map((l) => [...open(l), l[0]]),
-    waste: centred(waste.loops).map(open),
+    cuts: cuts.map((l) => [...open(l), l[0]]),
+    waste: (waste?.loops ?? []).map(open),
     letters,
   };
 }

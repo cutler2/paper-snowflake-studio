@@ -326,7 +326,7 @@ $('wedge').addEventListener('keydown', (event) => {
       slide(arrow[0] ? (arrow[0] > 0 ? 'point' : 'valley') : edge, at + arrow[1] * step);
     }
   } else if (arrow) {
-    point = [Math.min(38, Math.max(-38, point[0] + arrow[0] * step)), Math.min(94, Math.max(-4, point[1] + arrow[1] * step))];
+    point = [Math.min(41, Math.max(-41, point[0] + arrow[0] * step)), Math.min(104, Math.max(-4, point[1] + arrow[1] * step))];
     say('');
     drawMarks();
   } else if (event.key === 'Enter') {
@@ -366,25 +366,24 @@ function across(degrees, open) {
 const times = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3]];
 
 /**
- * Open the wedge the way real paper opens: fold C first, then the two folds B, then fold A.
- * On screen, fold A runs through the flake's points at -30 and 150 degrees.
+ * Open the wedge the way the real paper opens: fold C first, then fold B, then fold A. The flake
+ * lies here as it lies on the printed sheet, so the cone starts at the bottom left.
  */
 function openPaper(done) {
   const own = state.design.outline.map((v) => v.p);
   const layers = [];
   for (let k = 0; k < 6; k++) {
     for (const flip of [false, true]) {
-      const from = (((FLAKE_TURN + 60 * k + (flip ? -15 : 15) + 30) % 360) + 360) % 360; // middle, measured from fold A
-      const behind = from > 180;
-      const at = behind ? 360 - from : from;
-      const folds = (open) => {
-        let m = behind ? across(-30, open[2]) : [1, 0, 0, 1];
-        let middle = at;
-        if (at < 60) [m, middle] = [times(across(30, open[1]), m), 120 - at];
-        if (at > 120) [m, middle] = [times(across(90, open[1]), m), 240 - at];
-        return middle < 90 ? times(across(60, open[0]), m) : m;
-      };
-      layers.push({ d: pathData([own.map((p) => turn(p, k, flip))], FLAKE_TURN), folds });
+      let at = (FLAKE_TURN + 60 * k + (flip ? -15 : 15) + 360) % 360; // the middle of this section
+      const folds = []; // [direction, which of the three folds], as the sheet was folded
+      if (at < 180) [at] = [360 - at, folds.push([0, 2])];
+      if (at > 270) [at] = [540 - at, folds.push([90, 1])];
+      if (at < 210) folds.push([30, 0]);
+      if (at > 240) folds.push([60, 0]);
+      layers.push({
+        d: pathData([own.map((p) => turn(p, k, flip))], FLAKE_TURN),
+        folds: (open) => folds.reduce((m, [degrees, i]) => times(across(degrees, open[i]), m), [1, 0, 0, 1]),
+      });
     }
   }
   $('opening').innerHTML = layers.map(({ d }) => `<path d="${d}"/>`).join('');
@@ -487,7 +486,7 @@ function paperGrain() {
 paperGrain();
 
 // Every other section slightly darker, like paper that has been folded.
-$('facets').innerHTML = '<rect class="grain" x="-96" y="-96" width="192" height="192"/>'
-  + Array.from({ length: 6 }, (_, k) => `<path fill="#1b5a87" fill-opacity=".045" d="${pathData([[[0, 0], ...[60 * k, 60 * k + 30].map((a) => spin([110, 0], a))]], FLAKE_TURN)}"/>`).join('');
+$('facets').innerHTML = '<rect class="grain" x="-106" y="-106" width="212" height="212"/>'
+  + Array.from({ length: 6 }, (_, k) => `<path fill="#1b5a87" fill-opacity=".045" d="${pathData([[[0, 0], ...[60 * k, 60 * k + 30].map((a) => spin([120, 0], a))]], FLAKE_TURN)}"/>`).join('');
 
 draw();

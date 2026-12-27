@@ -88,7 +88,7 @@ for (const [level, half] of [['medium', 2], ['hard', 1.5]]) {
 
 test('a cut-out may not nearly break through to the outside, even if the flake stays in one piece', () => {
   // The roof tip of a house 0.4 from the point of the flake.
-  refuses('easy', shape('house', 'point', 65.6, 24), 'bridge');
+  refuses('easy', shape('house', 'point', 75.6, 24), 'bridge');
 });
 
 test('two cuts that meet at one point of a fold are refused', () => {
@@ -114,7 +114,7 @@ test('lines that miss an edge, cross themselves, or snip the centre are refused'
 });
 
 test('shapes off the paper, off the fold, or on a used stretch are refused', () => {
-  refuses('easy', shape('house', 'point', 75, 24), 'shape-off');
+  refuses('easy', shape('house', 'point', 80, 24), 'shape-off');
   refuses('easy', shape('house', 'valley', -5, 24), 'shape-off');
   const { design } = accepts('easy', shape('house', 'point', 40, 24));
   refuses('easy', shape('house', 'point', 45, 24), 'shape-off', design);

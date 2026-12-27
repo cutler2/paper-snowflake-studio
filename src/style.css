@@ -122,6 +122,6 @@ button[aria-disabled="true"], button[aria-disabled="true"]:hover {
 @media print {
   #app, .defs { display: none; }
   html, body { height: auto; min-height: 0; background: none; }
-  #paper { display: block; padding-top: 13.5mm; }
-  #paper svg { display: block; margin: 0 auto; }
+  /* Centred on whatever paper is in the printer, just short of the page so that it never spills over. */
+  #paper { display: grid; place-items: center; height: 99.9vh; overflow: hidden; }
 }

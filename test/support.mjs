@@ -71,3 +71,7 @@ export const turned = (loops, degrees) => {
 
 /** The flake shown on screen, turned to lie where the sheet prints it. */
 export const flakeOnSheet = (design) => turned(unfold(design.outline), SHEET_TURN);
+
+/** The cut lines of the folded wedge itself, taken straight from its labelled sides. */
+export const wedgeCuts = ({ outline }) =>
+  outline.flatMap(({ p, edge }, i) => (edge === 'cut' || edge === 'trim' ? [[p, outline[(i + 1) % outline.length].p]] : []));

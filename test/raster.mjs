@@ -80,7 +80,7 @@ function flood({ w, h }, open, start, seen) {
 
 /** Reasons the flake breaks the bridge test, if any. `loops[0]` is the outside. */
 export function bridgeFaults(loops, bridge, maxSliver) {
-  const grid = fill(loops, [-92, -92, 92, 92]);
+  const grid = fill(loops, [-102, -102, 102, 102]);
   const { cells, w, h } = grid;
   const depth = distances(grid, (c) => !cells[c]);
   const thin = bridge / 2 - GRID_ERROR;

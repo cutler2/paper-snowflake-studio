@@ -58,16 +58,18 @@ One idea keeps the geometry small. The kept wedge is always **one simple outline
 ## How it is proven (tests and checks)
 `npm run check` builds, then runs everything below. Browser tests open the built file from disk (`file://`).
 
-**The checker** reads the sheet's SVG. It takes the square, the lettered fold lines, the cut lines and the hatched area. It folds the square as flat faces in printed order, tracking position, layer order and which side is out, and expects 12 faces. It removes the hatched area seen on the top face from all 12 layers and unfolds. It then compares outlines in both directions, at points every 0.25 mm. In a smaller sample it reads the same lines from the actual PDF through `pdftocairo -svg`.
+**The checker** reads the sheet's SVG. It takes the lettered fold lines, the cut lines and the hatched area, and is told the paper: Letter or A4. It folds that whole rectangle as flat faces in printed order, tracking position, layer order and which side is out, and expects 12 faces. It removes everything outside the outer cut line, and the hatched area seen on the top face, from all 12 layers and unfolds. It then compares outlines in both directions, at points every 0.25 mm. In a smaller sample it reads the same lines from the actual PDF through `pdftocairo -svg`.
+
+It also compares the cut lines on the folded top face with the design's own wedge outline. The sheet and the screen flake both come from `unfold()`, so comparing only those two would miss a mistake in it.
 
 | Criterion | Proof |
 |---|---|
 | 1, 3, 4, 5, 6 | Browser tests with real pointer input. One test per message, comparing design and count before and after. |
-| 2 | All 48 combinations of shape, height, edge and difficulty: six copies, each mirror-symmetrical |
+| 2 | All 48 combinations of shape, height, edge and difficulty: six copies, each mirror-symmetrical and matching a silhouette written out in the test |
 | 7, 8 | Checker on every one of those, and on at least 200 seeded random designs per difficulty, mixing shapes and free cuts. The run must include designs using every allowed cut. A failure prints its seed. |
 | 9 | Separate raster check: distance map on a 0.25 mm grid, then a flood fill from the centre. The grid is accurate to about 0.35, so exact limits are covered by the just-under and just-over tests in step 3. |
 | 10 | Download the PNG. Check its size, compare its edge with the on-screen outline within 0.5, and allow only paper and background colours, and blends of the two. |
-| 11 | PDFs on Letter and A4: page count, square size, and bounds of all ink, with browser headers both on and off |
+| 11 | PDFs on Letter and A4: page count, flake size and centre, and bounds of all ink, with browser headers both on and off |
 | 12 | Six drawings and captions present, all greys. QA judges whether it is understandable. |
 | 18, 19 | Full task run by keyboard only, mouse only and touch only |
 | 20, 21 | Computed contrast, focus ring on every control, live-region text. No real screen reader is available here, so criterion 21 is only partly proven. |
@@ -78,6 +80,8 @@ One idea keeps the geometry small. The kept wedge is always **one simple outline
 | 13 to 17 | **Unconfirmed.** Needs real paper. |
 
 ## Arithmetic checked
+*This is the first round, for a flake of radius 90 in a 180 square. See "The new fold" for the current sheet.*
+
 From a throwaway prototype outside the repo, using draft shapes and the bridge test with rule 2 above.
 
 - **Each shape fits at every offered height, on both edges, at every difficulty.** Tightest case, Easy at height 30: the base can sit from 25 to 50.5 along the point edge and from 25 to 39.5 along the valley edge.
@@ -120,6 +124,47 @@ All five recommendations are accepted, and `spec.md` is updated.
 - **"Tidied" compares the cut with the drawn line only where that was on the paper.** Snapping counts as a change when it moves an end by more than 1. A crossing drawn after the line has left the paper is ignored too. Simulated drags that wander up to 0.5 mm never trigger the message; a round arch on Easy does, because three straight lines cannot follow it.
 - **Grey hatching in the drawings only means "falls away".** A part that moves has no fill, only its fold line and arrow.
 - **The "fold" labels sit beside the longest uncut stretch of each fold**, and go when less than 8 mm is left outside the centre.
+
+## The new fold
+The CEO chose a different fold on 2026-12-26, so the square, and everything above that describes it, is replaced by this.
+
+**Where the folds fall.** The flake's points lie at 90, 30, -30, -90, -150 and 150 degrees from the page's horizontal, and the valleys half way between.
+
+| Line | Direction | Wedge edge on it |
+|---|---|---|
+| A | 0, the horizontal centre line | valley, both ends |
+| B | 90, the vertical centre line | point, both ends |
+| C, shallow pair | 30 and 150 | point |
+| C, steep pair | 60 and 120 | valley |
+
+**Which part faces out.** Fold A leaves print on both faces, and no later fold can turn both outer faces blank, so cut lines always show on both sides. *Which* quadrant faces out depends on the way fold B goes:
+
+| Fold A | Fold B | Outer faces of the quarters |
+|---|---|---|
+| top half goes behind | right half goes behind | bottom left in front, bottom right at the back |
+| top half goes behind | one half comes over the front | top left and top right |
+
+So the captions name a direction, and the steps sit where that direction leaves them:
+
+1. **Fold A, top half behind.** The bottom half stays in front, upright. Step 2 is there.
+2. **Fold B, right half behind.** The bottom left quadrant stays in front, still upright. Step 3 is there.
+3. **Fold C, top third over the front, then the right third over it.** The front of the cone is now the bottom right quadrant from line B to the steep line C. Step 4, the chop, is there. The back of the cone is the same quadrant beyond that line, with step 5.
+4. Steps 1 and 6 and the notes are in the top half. They are hidden while folded and not needed then. The part chopped off opens into a frame, so step 6 can be read again.
+
+This puts step 1 at the top left of the page and steps 2 to 5 in order from left to right along the bottom. The mirror of it, with the *bottom* half going behind, would put step 1 at the foot of the page.
+
+The checker works all this out from its own folding: each step's box must lie on the face the person is looking at, and upright.
+
+**It fits at 100.** Each corner outside the flake has about 4,700 mm² inside the margins that suit both papers (184 by 253), split about evenly by the steep line C. No step is printed across a fold that it has to survive.
+
+**The page is centred by the browser**, so one layout serves both papers. The drawings are of a Letter sheet. On A4 their outline is up to 9 mm out at full size, about 1 mm as drawn. Folds, order and pattern are the same.
+
+**The order of chop and cut.** The outer cut line is chopped along first, even where a cut has bitten into it. Cut lines are still only the final outline.
+
+## Fixes after review
+- **A line may run along an edge before or after it cuts.** That part cuts nothing and is skipped at either end.
+- **Loading is strict.** By hand, a line is tidied and may snap by 4. In a loaded design, a cut that would be made more than 0.5 from how it is written is refused, naming the cut and the reason. Each cut is rebuilt from the fields the format names, types are checked, and nothing makes it throw.
+- **Known limit:** keyboard cutting does not speak the position of the scissors point, so someone who cannot see the screen can place shapes but not aim a free cut.
 
 ## Risks
 - **Real paper may disagree with the numbers.** They sit in `src/config.js`, so changing one is a single edit and a re-run.
