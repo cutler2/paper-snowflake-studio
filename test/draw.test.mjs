@@ -94,10 +94,17 @@ test('5, 6: a heart across a crease, a long stroke with a tail, and a circle ins
   await app.page.tap('#undo');
   await app.drag(circle(polar(60, 13), 7), { steps: 1 });
   assert.equal(await app.count(), 1);
-  assert.equal(await app.message(), 'Scissors cannot reach the middle of a panel, so your shape moved to the fold.');
+  assert.equal(await app.message(), 'Scissors can only cut out a whole shape at a fold, so yours moved there.');
   const hole = (await app.flake()).slice(1).find((loop) => loop.every((p) => p[0] > 40 && Math.abs(p[1]) < 10));
   const ys = hole.map((p) => p[1]);
   assert.ok(Math.abs(Math.max(...ys) + Math.min(...ys)) < 0.1, 'centered on the crease');
+  // A heart across the crease but off its middle goes there too, and says so only if it went far.
+  for (const [off, text] of [[2, ''], [5, 'Scissors can only cut out a whole shape at a fold, so yours moved there.']]) {
+    await app.page.tap('#undo');
+    await app.drag(heart(62, 30, 0.2).map(([x, y]) => [x, y + off]), { steps: 1 });
+    assert.deepEqual([await app.count(), await app.message()], [1, text]);
+    assert.equal((await app.flake()).length, 7);
+  }
 });
 
 for (const size of PHONES) {

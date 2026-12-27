@@ -107,6 +107,60 @@ test('6: a circle in the middle of a panel moves to the fold, centered on it', (
   assert.deepEqual([onto(13), onto(15), onto(17)], [true, true, false]);
 });
 
+/** A stroke moved straight across the crease at `degrees`, after being drawn on the point crease. */
+const beside = (line, off, degrees) => turn(line.map(([x, y]) => [x, y + off]), degrees);
+
+test('6: a whole shape across a crease but off its middle is centered there, and says so if it moved far', () => {
+  const shapes = { heart: heart(62, 29, 0.1), 'shaky heart': wobbly(heart(62, 29, 0.1), seeded(5), 0.35), circle: circle([60, 0], 14) };
+  for (const [name, line] of Object.entries(shapes)) {
+    for (const degrees of [0, 30, 210, 240]) {
+      for (const level of LEVELS) {
+        const { design } = cuts(level, beside(line, 0, degrees));
+        for (const off of [1, 2, 4, 6, -2, -6]) {
+          const moved = cuts(level, beside(line, off, degrees));
+          const what = `${name}, ${level}, ${off} mm off the crease at ${degrees}`;
+          assert.ok(sameFlake(design, moved.design) <= 0.5, what);
+          assert.equal(moved.notice, Math.abs(off) > 3 ? 'moved' : cuts(level, beside(line, 0, degrees)).notice, what);
+        }
+      }
+    }
+  }
+  // The message needs 8 points as well as 3 mm.
+  assert.notEqual(cuts('easy', beside(shapes.circle, 4, 0), WHOLE).notice, 'moved');
+  assert.equal(cuts('easy', beside(shapes.circle, 5, 0), WHOLE).notice, 'moved');
+});
+
+test('6: a loop with its middle further off is cut where it was drawn, or centered if that is refused', () => {
+  const line = heart(62, 25.4, 0.1); // 28 mm wide
+  for (const degrees of [0, 30]) {
+    assert.equal(cuts('easy', beside(line, 9, degrees)).notice, 'folded');
+    const far = cuts('easy', beside(line, 12, degrees));
+    assert.equal(far.notice, 'moved');
+    assert.ok(sameFlake(far.design, cuts('easy', beside(line, 0, degrees)).design) <= 0.5);
+  }
+});
+
+test('6: a loop that cannot be cut at the middle of its crease is cut where it was drawn, or refused there', () => {
+  // Too small either way: the reason is for where it was drawn.
+  const small = cutStroke(newDesign('easy'), circle([60, 1], 3), CLOSE);
+  assert.deepEqual([small.ok, small.code, small.panel], [false, 'small', 0]);
+  // Beside earlier cuts, there can be room where it was drawn and not at the middle.
+  const random = seeded(61);
+  let [fell, tried] = [0, 0];
+  while (fell < 5 && tried++ < 3000) {
+    let design = newDesign('hard');
+    for (let i = 0; i < 4; i++) design = cutStroke(design, randomStroke(random), CLOSE).design ?? design;
+    const [at, size] = [35 + random() * 50, 5 + random() * 5];
+    const off = size * 0.45;
+    if (cutStroke(design, circle([at, 0], size), CLOSE).ok) continue;
+    const result = cutStroke(design, circle([at, off], size), CLOSE);
+    if (!result.ok) continue;
+    fell++;
+    assert.notEqual(result.notice, 'moved');
+  }
+  assert.equal(fell, 5, `only ${fell} in ${tried}`);
+});
+
 test('6: a loop that does not fit on one fold tries the other, and one that fits nowhere is refused', () => {
   const taken = tryCut(newDesign('hard'), { type: 'shape', shape: 'house', edge: 'point', at: 52, height: 18 }).design;
   const moved = cutStroke(taken, circle(polar(62, 14.9), 4), CLOSE);

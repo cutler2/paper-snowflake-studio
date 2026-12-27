@@ -28,7 +28,7 @@ export function message(code, difficulty) {
     'as-tight': 'That is as tight as scissors can turn through 12 layers.',
     tidied: 'Tidied your cut so scissors can follow it. Undo if it is not what you wanted.',
     folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Undo if it is not what you wanted.',
-    moved: 'Scissors cannot reach the middle of a panel, so your shape moved to the fold.',
+    moved: 'Scissors can only cut out a whole shape at a fold, so yours moved there.',
     // Only a loaded design can meet these. By hand, lines are tidied and heights are offered.
     leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
     slit: 'That cut runs so close to an edge that it leaves a thin slit scissors cannot follow. Start or finish it where it turns away from the edge.',

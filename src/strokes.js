@@ -96,13 +96,53 @@ const longestOf = (runs) => runs.reduce((a, b) => (lengthOf(b.line) > lengthOf(a
 export function cutStroke(design, stroke, scale) {
   const { outline, difficulty, cuts } = design;
   const limits = DIFFICULTIES[difficulty];
-  const { other, ...sizes } = onPaper(scale);
-  const attempt = (line, quick) => tryCut(design, { type: 'free', points: line }, { ...sizes, quick });
-  if (cuts.length >= limits.maxCuts) return { ...attempt(stroke, true), panel: panelOf(stroke[0]) };
+  const sizes = onPaper(scale);
+  if (cuts.length >= limits.maxCuts) return { ...tryCut(design, { type: 'free', points: stroke }), panel: panelOf(stroke[0]) };
 
   const loop = closeLoop(stroke, outline, limits, sizes.reach);
-  const folded = foldStroke(loop ?? stroke);
-  const all = stretches(places(folded), outline, Boolean(loop));
+  const asDrawn = () => cutFolded(design, loop ?? stroke, Boolean(loop), sizes);
+  const crease = loop && nearestCrossed(loop);
+  if (!crease) return asDrawn();
+
+  // A whole shape a little off a crease would lose its shape to the fold, so its middle goes there first.
+  const centered = () => {
+    const moved = loop.map(([x, y]) => [x + crease.by[0], y + crease.by[1]]);
+    const result = cutFolded(design, moved, true, sizes);
+    return result.ok && Math.hypot(...crease.by) > sizes.other ? { ...result, notice: 'moved' } : result;
+  };
+  const [first, second] = crease.near ? [centered, asDrawn] : [asDrawn, centered];
+  const result = first();
+  if (result.ok) return result;
+  const other = second();
+  // If neither can be cut, the reason is about the stroke where it was drawn.
+  return other.ok || crease.near ? other : result;
+}
+
+/**
+ * Of the creases a loop crosses, the one nearest its middle: { by, near }, or null if it crosses none.
+ * `by` takes its middle straight across to that crease. `near` is whether it already lies within a
+ * part of the loop's half width, LOOP.near, of it.
+ */
+function nearestCrossed(ring) {
+  let best = null;
+  for (let k = 0; k < 12; k++) {
+    const [c, s] = [Math.cos(30 * k * DEG), Math.sin(30 * k * DEG)];
+    const across = ring.map(([x, y]) => c * y - s * x);
+    const crosses = ring.some(([x, y], i) => i && across[i - 1] * across[i] <= 0 && c * x + s * y > 0);
+    const [from, to] = [Math.min(...across), Math.max(...across)];
+    const middle = (from + to) / 2;
+    if (!crosses || from >= 0 || to <= 0 || (best && Math.abs(middle) >= Math.abs(best.middle))) continue;
+    best = { middle, by: [s * middle, -c * middle], near: Math.abs(middle) <= ((to - from) / 2) * LOOP.near };
+  }
+  return best;
+}
+
+/** Fold a stroke, or a closed loop, where it lies, and cut the best part of it. */
+function cutFolded(design, line, closed, { other, ...sizes }) {
+  const { outline } = design;
+  const attempt = (points, quick) => tryCut(design, { type: 'free', points }, { ...sizes, quick });
+  const folded = foldStroke(line);
+  const all = stretches(places(folded), outline, closed);
   if (!all.length) return { ...attempt(places(folded)), panel: folded[0].panel };
   // A hand that only wanders along an edge has not made a cut there.
   const deep = all.filter((run) => isDeep(run, outline));
@@ -110,9 +150,9 @@ export function cutStroke(design, stroke, scale) {
   const longest = longestOf(runs);
   const joins = (p, onEdge) => onEdge || nearestOnOutline(p, outline).dist <= sizes.reach;
 
-  if (loop && !runs.some((run) => run.from || run.to)) {
+  if (closed && !runs.some((run) => run.from || run.to)) {
     const slid = slideToFold(design, longest.line, attempt);
-    if (slid) return { ...slid, notice: 'moved' };
+    if (slid) return { ...slid.result, notice: slid.by > other ? 'moved' : null };
   }
 
   const tried = runs
@@ -135,7 +175,10 @@ export function cutStroke(design, stroke, scale) {
   return { ...(refused ?? attempt(longest.line)), panel: folded[Math.round((longest.start + longest.end) / 2)].panel };
 }
 
-/** Slide a loop that no scissors could reach straight to a fold, until its middle lies there, or as near as is allowed. */
+/**
+ * Slide a loop that no scissors could reach straight to a fold, until its middle lies there, or as near
+ * as is allowed: { result, by }, where `by` is how far it moved, or null if it fits on neither fold.
+ */
 function slideToFold(design, ring, attempt) {
   const folds = [
     { out: [0, -1], far: ring.map(([, y]) => y) },
@@ -152,7 +195,7 @@ function slideToFold(design, ring, attempt) {
       const moved = ring.map(([x, y]) => [x + out[0] * by, y + out[1] * by]);
       const runs = stretches(moved, design.outline, true);
       const result = runs.length && attempt(longestOf(runs).line, true);
-      if (result?.ok) return result;
+      if (result?.ok) return { result, by: Math.abs(by) };
     }
   }
   return null;

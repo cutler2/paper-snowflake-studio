@@ -58,7 +58,8 @@ export const ON_SCREEN = {
 };
 // A stroke this long is a closed loop if the gap between its ends is at most this part of its length.
 // `shift` is how far from its middle it may lie on the fold it moves to, as a part of its width.
-export const LOOP = { length: 12, gap: 0.25, shift: 0.2 };
+// If it crosses a crease, and its middle is within `near` of its half width of it, it is centered there.
+export const LOOP = { length: 12, gap: 0.25, shift: 0.2, near: 0.5 };
 
 // Tolerances
 export const ON_EDGE = 1e-6;

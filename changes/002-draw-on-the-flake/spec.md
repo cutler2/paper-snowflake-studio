@@ -48,6 +48,7 @@ All tools and both modes end in the same rules as spec 001. For Freehand:
 3. **Choose one.** Stretches less than half as long as the longest are ignored, so a stray tail never becomes the cut. Of the others, the allowed one that removes the most paper is the cut, and the folds repeat it in every panel.
 4. **Tidy it** into straight lines and smooth bends, as few as the difficulty allows, as close to the drawn stroke as possible. Wobble up to 3 pt (at least 0.7 mm, at most 1.5 mm) is ignored.
 5. **If no stretch touches an edge** but the stroke is a closed loop, slide it straight to the nearest crease until its middle lies on the crease. If that is refused, try up to 20% of its width either way, then the other crease. A tie goes to the point crease. A loop counts as closed when it is at least 12 mm long and its ends are no further apart than a quarter of its length.
+   A loop that crosses a crease is **centered** on it, because one a little off would lose its shape to the fold. If its middle is within half its half-width of the crease, it is slid straight across until its middle lies there, and then cut. If that is refused, it is cut where it was drawn. If its middle is further off, it is cut where it was drawn, and centered only if that is refused. Of several creases crossed, the one nearest its middle counts.
 6. **Otherwise refuse it**, giving the reason for the longest stretch.
 
 One stroke is never more than one cut. The cut shows within 0.3 seconds of lifting the finger.
@@ -116,7 +117,7 @@ Hints and messages share the line under the flake. A message replaces the hint, 
 | All cuts used. Shown when a stroke starts, and nothing is drawn | "All 3 cuts are used. Undo one to change it." |
 | Cut made, but more than 1 mm and 5 pt from the stretch drawn. Joining an end to an edge does not count | "Tidied your cut so scissors can follow it. Undo if it is not what you wanted." |
 | Cut made, but another part of the stroke, once folded, was more than 3 mm and 8 pt from it | "Your line crossed a fold, so one part was cut and the folds repeat it. Undo if it is not what you wanted." |
-| Loop slid to a crease | "Scissors cannot reach the middle of a panel, so your shape moved to the fold." |
+| Loop slid more than 3 mm and 8 pt to a crease | "Scissors can only cut out a whole shape at a fold, so yours moved there." |
 | Shape is off the paper or fold | "A shape needs uncut fold behind it. Slide it along." |
 | Shape fits nowhere | "There is no room left for this shape. Try a smaller one, or undo a cut." |
 | Unfold or Print with no cuts | "Make a cut first." |
@@ -185,7 +186,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 3. On an uncut Easy flake, a Freehand stroke from the centered crease 46 mm out, to 13 mm beside it at 62 mm, and back to the crease at 80 mm gives six whole diamonds, no outline more than 1.5 mm from the drawn one.
 4. The same stroke drawn in each of the two main panels, and in the whole view, gives the same flake within 0.5 mm.
 5. A closed heart drawn across a crease is one cut and gives six matching shapes. A long stroke with a short tail across a crease cuts the long part. If the long part is refused, nothing is cut.
-6. On an uncut Easy flake, a 14 mm circle drawn around a place 60 mm from the center and 13 degrees from a point crease becomes a shape centered on that crease, with the "moved to the fold" message.
+6. On an uncut Easy flake, a 14 mm circle drawn around a place 60 mm from the center and 13 degrees from a point crease becomes a shape centered on that crease, with the "moved there" message. A heart drawn across either kind of crease with its middle 2, 4 or 6 mm off it gives the same flake as one drawn on it, within 0.5 mm.
 7. In the close-up, an end 14 pt short of an edge joins it at each phone size. One 7 mm short does not, and the stroke is refused.
 8. An even arch drawn with Freehand on Easy stays a curve: the cut is within 1.5 mm of the stroke all along, and no "Tidied" message shows.
 9. A stroke interrupted by a second finger cuts nothing and shows no message. Neither does a tap in Freehand.

@@ -143,6 +143,11 @@ The old screen keeps working through step A, so `npm run check` stays whole.
 - **Arrow keys pressed one after another on a dot are one Undo step**, and small steps can leave an edge although the dot joins it while near.
 - **"Saving shows that it is working"** was a test of the old button. It returns with Save picture in Stage 2. The test page checks the picture itself and a picture that cannot be made.
 
+### After QA and review of Stage 1
+- **A whole shape across a crease is centered on it.** Drawn 2 mm off, a heart became a tulip, and further off a blob with two points. The change lead changed step 5 and criterion 6 of the spec. `cutStroke` slides the loop on the open flake, then folds and cuts it like any other stroke. The larger half is still the one cut: in pictures it kept hearts recognizable, except ones tilted by 14 degrees or more, whose point splits.
+- **The "moved" message has new words**, because the old ones were only true in the middle of a panel. It shows only after a move of more than 3 mm and 8 pt.
+- **Left for later:** while a loop is being drawn, the live copies show it where it is, not where it will be centered. A shape whose middle is more than half its half-width from the crease still gives a double shape, as the spec says.
+
 ### C. Tests for criteria 1 to 21 and 25 to 27
 Written with the code in A and B. Step C fills the gaps, runs everything together and gives QA the results.
 
