@@ -110,11 +110,11 @@ for (const [level, { name, maxCuts, minOpening, minCircle, bridge, centre }] of 
   });
 }
 
-test('a snapped or simplified cut is made and says so; a tidy one says nothing', async () => {
+test('a simplified cut is made and says so; a tidy or snapped one says nothing', async () => {
   const app = await open();
   await app.drag([45, 3], [45, 12], [60, 12], [60, 3]);
   assert.equal(await app.count(), 1);
-  assert.equal(await app.message(), TIDIED);
+  assert.equal(await app.message(), '', 'snapping an end within 4 does not count');
   await app.page.click('#undo');
   await app.drag([42, -0.5], [44, 11], [50, 14], [58, 13], [62, 7], [63, -0.5]);
   assert.equal(await app.count(), 1, await app.message());
