@@ -13,7 +13,7 @@ People come to make a snowflake, but the first version asks them to cut a folded
 3. On a phone, **Turn** moves the close-up one crease over, so either kind of crease can sit in the center: the one that runs to a point, or the one between two points. The creases are 30 degrees apart. Turning never changes the cuts.
 4. There are three ways to draw. **Freehand** cuts when you lift your finger. **Line** makes straight lines with corners, and **Curve** is a line you bend by pulling its middle. Line and Curve can be adjusted before you tap Cut.
 5. **Surprise** is a second mode. You snip the folded triangle, and the flake stays hidden until you unfold it. Switching modes keeps your cuts.
-6. Shapes open from one button instead of taking a button each. House, tree and heart move there.
+6. Shapes open from one button instead of taking a button each. House, tree and heart move there, with no categories yet, so nobody opens an empty one. The next change adds six sets: Basics (geometric shapes only), Winter, Holiday (with the tree), Faith, Home (with the house and heart) and Nature.
 7. You can print with the folding steps or with the pattern only.
 8. Moving up a difficulty keeps your design instead of clearing it. **(assumption)**
 
@@ -41,7 +41,7 @@ Adults and children designing at home, now on a phone as well as a computer or t
 - Still usable by keyboard and with a screen reader, as the first version is.
 
 ## Not doing
-- New shape sets (Winter, Holiday and Faith, beside today's Basics), keeping a shape in the paper, and center cuts. They are the next change, and the layout leaves room for them.
+- New shape sets, keeping a shape in the paper, and center cuts. They are the next change, and the layout leaves room for them.
 - Generated flakes, falling or melting snow, and a splash screen. They come after that.
 
 ## How we will know it worked
