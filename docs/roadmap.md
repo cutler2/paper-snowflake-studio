@@ -18,4 +18,4 @@ Owned by the PM.
 - The master thread is a Claude Project; each change runs in its own thread.
 - CEO gates are the intent and the release. The PM approves specs and plans.
 - Change artifacts live in `changes/NNN-short-name/`.
-- The first version is design on screen, choose a difficulty, print, and save a picture. The AI prompt is the change after it (CEO, 2026-12-27).
+- The first version is design on screen, choose a difficulty, print, and save a picture. The AI prompt is the change after it (CEO, 2026-12-26).

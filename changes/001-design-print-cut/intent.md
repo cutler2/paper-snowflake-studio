@@ -1,8 +1,8 @@
 # Intent: Design, print and cut a snowflake
 
-Status: approved by CEO on 2026-12-27
+Status: approved by CEO on 2026-12-26
 
-The CEO's answers of 2026-12-27 are built in. Points marked **(assumption)** are the PM's and can be corrected.
+The CEO's answers of 2026-12-26 are built in. Points marked **(assumption)** are the PM's and can be corrected.
 
 ## Problem
 The most interesting paper snowflakes mean something: their shapes come from what a family did that year. Making one is hard, though. You have to picture how a cut will look unfolded, fold six points correctly, and start again when a cut goes wrong. Most people never get past simple triangles. **(assumption: the difficulties come from general knowledge of the craft, not user research)**
