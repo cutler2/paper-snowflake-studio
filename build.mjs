@@ -21,10 +21,10 @@ ${await read('licenses/jsbn.txt')}
 -->
 `;
 
-/** One HTML file from a script, a list of style sheets and a page with a place for each. Paths are from this folder. */
-async function bundle({ script, styles, page }) {
+/** The page as one HTML file, with its script and styles in the places kept for them. */
+async function bundle() {
   const { outputFiles } = await build({
-    entryPoints: [fileURLToPath(new URL(script, dir))],
+    entryPoints: [fileURLToPath(new URL('src/ui.js', dir))],
     bundle: true,
     minify: true,
     format: 'iife',
@@ -32,15 +32,15 @@ async function bundle({ script, styles, page }) {
     write: false,
   });
   const code = outputFiles[0].text.replaceAll('</script', '<\\/script');
-  const css = (await Promise.all(styles.map(read))).join('\n');
-  return (await read(page))
+  const css = (await Promise.all(['src/style.css', 'src/print.css'].map(read))).join('\n');
+  return (await read('src/index.html'))
     .replace('<meta charset="utf-8">\n', (start) => start + notices)
     .replace('/* STYLE */', () => css)
     .replace('/* SCRIPT */', () => code);
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const html = await bundle({ script: 'src/ui.js', styles: ['src/style.css', 'src/print.css'], page: 'src/index.html' });
+  const html = await bundle();
   await mkdir(new URL('dist/', dir), { recursive: true });
   await writeFile(new URL('dist/paper-snowflake-studio.html', dir), html);
   console.log(`Built dist/paper-snowflake-studio.html (${Math.round(html.length / 1024)} kB)`);

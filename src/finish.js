@@ -9,6 +9,26 @@ import { openPaper } from './unfold.js';
 import { FLAKE } from './view.js';
 
 const $ = (id) => document.getElementById(id);
+const AGAIN = 600; // ms after a print or a save is done in which another press is the same one, as in a double tap
+
+/**
+ * An action that does one thing at a time. It is given `current`, which says whether its screen is still the one it was
+ * pressed on. `renew`, for when the screen opens again, lets go of an action that is still under way.
+ */
+function single(action) {
+  let now = null;
+  return {
+    async press() {
+      if (now) return;
+      const mine = {};
+      now = mine;
+      const current = () => now === mine;
+      await action(current);
+      setTimeout(() => { if (current()) now = null; }, AGAIN);
+    },
+    renew() { now = null; },
+  };
+}
 
 /** `design` gives the design as it is now, and `restart` puts an uncut one in its place. Returns what Unfold does. */
 export function createFinish({ design, restart }) {
@@ -34,35 +54,37 @@ export function createFinish({ design, restart }) {
     const d = pathData(unfold(outline));
     for (const name of ['shade', 'paper', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', d);
     say('saved');
+    showSaving(false);
+    save.renew();
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     opening(!still);
     if (!still) stop = openPaper(outline, $('opening'), () => opening(false));
     openScreen('finish', $('unfold'), () => opening(false));
   }
 
-  let saving = false;
-  async function save() {
-    if (saving) return;
-    const show = (on) => {
-      saving = on;
-      $('save').textContent = on ? 'Saving…' : 'Save picture';
-      $('save').setAttribute('aria-disabled', String(on));
-    };
+  function showSaving(on) {
+    $('save').textContent = on ? 'Saving…' : 'Save picture';
+    $('save').setAttribute('aria-disabled', String(on));
+  }
+
+  const save = single(async (current) => {
+    const { outline } = design(); // as it is now, whatever is pressed during the wait
     say('saved');
-    show(true);
+    showSaving(true);
     // Drawing the picture holds up the page, so first let it show that it is working.
     await new Promise((done) => { setTimeout(done, 50); });
-    const saved = await savePicture(design().outline).catch(() => false);
-    show(false);
+    const saved = await savePicture(outline).catch(() => false);
+    if (!current()) return;
+    showSaving(false);
     if (!saved) say('saved', 'not-saved');
-  }
+  });
 
   onPress('keep-designing', closeScreen);
   onPress('new-flake', () => {
     closeScreen();
     restart();
   });
-  onPress('save', save);
+  onPress('save', save.press);
   onPress('to-print', () => {
     prepare();
     for (const steps of [true, false]) {
@@ -70,6 +92,7 @@ export function createFinish({ design, restart }) {
         .setAttribute('href', `data:image/svg+xml,${encodeURIComponent(sheetSvg(design().outline, { steps }))}`);
     }
     say('printed');
+    printIt.renew();
     openScreen('printing', $('to-print'));
   });
 
@@ -85,6 +108,7 @@ export function createFinish({ design, restart }) {
   }
 
   function choose(on) {
+    say('printed');
     steps = on;
     $('steps').setAttribute('aria-checked', String(steps));
     for (const [id, chosen] of [['with-steps', steps], ['pattern-only', !steps]]) {
@@ -103,10 +127,12 @@ export function createFinish({ design, restart }) {
     choose(!steps);
     $(steps ? 'with-steps' : 'pattern-only').focus();
   });
-  onPress('print', async () => {
+  const printIt = single(async (current) => {
     say('printed');
-    if (!(await openPrint().catch(() => false))) say('printed', 'not-printed');
+    const opened = await openPrint().catch(() => false);
+    if (!opened && current()) say('printed', 'not-printed');
   });
+  onPress('print', printIt.press);
   onPress('close', closeScreen);
   addEventListener('beforeprint', () => {
     prepare(); // for the browser's own Print, from any screen

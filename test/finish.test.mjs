@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { build } from 'esbuild';
+import { newDesign } from '../src/rules.js';
 import { DIAMOND, open, pdfPages, readPdf } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { A4, compare, foldAndCut } from './fold-checker.mjs';
@@ -126,6 +128,17 @@ test('31: New flake is uncut at the same difficulty, and one Undo restores the d
   assert.deepEqual([await app.drawn(), await page.textContent('#count')], [drawn, 'Cuts: 2 of 5']);
 });
 
+test('31: New flake clears Redo, also of a line that was taken back', async () => {
+  const app = await open(still);
+  await app.cut(DIAMOND);
+  await app.drag([[26, 0], [32, 9], [38, 0]]);
+  await app.page.tap('#undo');
+  assert.ok(await app.ready('redo'));
+  await app.unfold();
+  await app.page.tap('#new-flake');
+  assert.deepEqual([await app.ready('redo'), await app.ready('undo')], [false, true]);
+});
+
 test('Unfold with no cuts says to make one, and it gives way to Cancel and Cut while a line waits', async () => {
   const app = await open();
   const { page } = app;
@@ -222,8 +235,95 @@ test('34: Print opens the print window, and says so if it did not, until it does
     assert.equal(await said(), 'The print window did not open. Try Print in your browser’s own menu.');
     await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
     assert.equal(await said(), '', 'it was only late');
+    await page.waitForTimeout(700); // or the next press counts as this one
   }
   assert.deepEqual(app.errors, []);
+});
+
+/** Press a button twice, this far apart, as a finger does. */
+const twice = (page, id, gap) => page.evaluate(async ([name, ms]) => {
+  const press = () => document.getElementById(name).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  press();
+  if (ms) await new Promise((done) => { setTimeout(done, ms); });
+  press();
+}, [id, gap]);
+
+test('34: a double tap on Print or Save does it once, and a later press does it again', async () => {
+  const app = await open(still);
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await page.evaluate(() => {
+    window.done = 0;
+    window.print = () => { window.done++; dispatchEvent(new Event('beforeprint')); };
+    HTMLAnchorElement.prototype.click = () => { window.done++; };
+  });
+  for (const id of ['save', 'print']) {
+    if (id === 'print') await app.printScreen();
+    await page.evaluate(() => { window.done = 0; });
+    let times = 0;
+    for (const gap of [0, 100, 280]) {
+      await twice(page, id, gap);
+      await page.waitForTimeout(1300);
+      assert.equal(await page.evaluate(() => window.done), ++times, `${id}, ${gap} ms apart`);
+    }
+  }
+  assert.deepEqual(app.errors, []);
+});
+
+test('34: a failure that comes late does not show on a screen opened again since, which works as new', async () => {
+  const app = await open(still);
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await page.evaluate(() => {
+    window.tries = 0;
+    window.print = () => { window.tries++; };
+    HTMLCanvasElement.prototype.toBlob = (done) => { window.tries++; setTimeout(() => done(null), 1800); };
+  });
+  const text = (id) => page.textContent(`#${id}`);
+  await app.printScreen();
+  await page.tap('#print');
+  await page.tap('#close');
+  await page.waitForTimeout(350);
+  await app.printScreen();
+  await page.waitForTimeout(1500);
+  assert.equal(await text('printed'), '');
+  // A press on the new screen counts, even while the old one is still waiting.
+  await page.waitForTimeout(700);
+  await page.tap('#print');
+  await page.tap('#close');
+  await page.waitForTimeout(350);
+  await app.printScreen();
+  await page.tap('#print');
+  assert.equal(await page.evaluate(() => window.tries), 3);
+  await page.waitForFunction(() => document.getElementById('printed').textContent);
+
+  await page.tap('#close');
+  await page.waitForTimeout(350);
+  await page.tap('#save');
+  await page.waitForFunction(() => window.tries === 4);
+  await page.tap('#keep-designing');
+  await app.unfold();
+  assert.deepEqual([await text('save'), await page.getAttribute('#save', 'aria-disabled')], ['Save picture', 'false']);
+  await page.waitForTimeout(1800);
+  assert.deepEqual([await text('saved'), await text('save')], ['', 'Save picture']);
+});
+
+test('34: the message about printing goes at the next action', async () => {
+  const app = await open(still);
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await app.printScreen();
+  await page.evaluate(() => { window.print = () => {}; });
+  for (const id of ['steps', 'with-steps']) {
+    await page.tap('#print');
+    await page.waitForFunction(() => document.getElementById('printed').textContent);
+    await page.tap(`#${id}`);
+    assert.equal(await page.textContent('#printed'), '', id);
+    await page.waitForTimeout(700);
+  }
 });
 
 test('34: Save picture shows that it is working, and gives the flake as a 2000 square picture in two colours and their blends', async () => {
@@ -277,6 +377,44 @@ test('34: Save picture shows that it is working, and gives the flake as a 2000 s
   assert.ok(found.back[2] > found.back[0], 'the background is blue');
 });
 
+test('Save takes the flake as it is when pressed, not as it is after the wait', async () => {
+  const app = await open(still);
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.unfold();
+  const press = async (...ids) => {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate((all) => {
+      for (const id of all) document.getElementById(id).click();
+    }, ids)]);
+    return readFile(await file.path());
+  };
+  const wanted = await press('save');
+  await page.waitForTimeout(800);
+  const got = await press('save', 'new-flake');
+  assert.equal(await app.count(), 0);
+  assert.ok(got.equals(wanted));
+});
+
+test('a download that is refused later counts as a picture that was not saved', async () => {
+  const { outputFiles } = await build({
+    entryPoints: [new URL('../src/picture.js', import.meta.url).pathname],
+    bundle: true,
+    format: 'iife',
+    globalName: 'picture',
+    write: false,
+    plugins: [{
+      name: 'refuse',
+      setup: ({ onLoad }) => onLoad({ filter: /download\.js$/ }, () => ({ contents: 'export const download = () => Promise.reject(new Error("refused"));' })),
+    }],
+  });
+  const { page } = await open();
+  const result = await page.evaluate(`(() => {
+    ${outputFiles[0].text}
+    return picture.savePicture(${JSON.stringify(newDesign('easy').outline)}).then(() => 'saved', (error) => error.message);
+  })()`);
+  assert.equal(result, 'refused'); // and the next test shows what the page then says
+});
+
 test('a picture the browser cannot make is owned up to', async () => {
   const app = await open(still);
   const { page } = app;
@@ -287,6 +425,7 @@ test('a picture the browser cannot make is owned up to', async () => {
     await page.tap('#save');
     await page.waitForFunction(() => document.getElementById('saved').textContent);
     assert.deepEqual([await page.textContent('#saved'), await page.textContent('#save')], ['The picture could not be saved. Try again.', 'Save picture']);
+    await page.waitForTimeout(700); // or the next press counts as this one
   }
 });
 
@@ -350,6 +489,25 @@ test('41: where history throws or does nothing, the buttons still open and close
     }
     assert.deepEqual(app.errors, []);
   }
+});
+
+test('41: where only going back does nothing, Back still closes the screens opened after that', async () => {
+  const app = await open(still);
+  const { page } = app;
+  await page.evaluate(() => { history.go = () => {}; });
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await page.tap('#keep-designing');
+  await app.unfold();
+  await app.printScreen();
+  await page.waitForTimeout(1000);
+  assert.equal(await page.evaluate(() => history.state.screens), 2);
+  for (const left of ['finish', '']) {
+    await page.evaluate(() => history.back());
+    await page.waitForTimeout(350);
+    assert.equal(await shown(app), left);
+  }
+  assert.deepEqual(app.errors, []);
 });
 
 test('41: after a reload with a screen open, the page starts at the drawing and Unfold and Back still work', async () => {

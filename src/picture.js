@@ -6,7 +6,7 @@ import { pathData, unfold } from './geometry.js';
 const SIZE = 2000;
 const BACKGROUND = '#bcd7ea';
 
-/** Offers the picture as a download. Resolves to whether there was a picture to offer. */
+/** Offers the picture as a download. Resolves to whether there was a picture to offer, and rejects if it was refused. */
 export async function savePicture(outline) {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
@@ -20,6 +20,6 @@ export async function savePicture(outline) {
   ctx.fill(new Path2D(pathData(unfold(outline), 90)), 'evenodd');
   const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'));
   if (!blob) return false;
-  download(blob, 'snowflake.png');
+  await download(blob, 'snowflake.png');
   return true;
 }

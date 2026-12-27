@@ -639,6 +639,7 @@ $('level').addEventListener('click', () => openMenu(
 const unfold = createFinish({
   design: () => state.design,
   restart() {
+    dropLine(); // a line taken back may still be waiting in Redo
     change(history.go(state, newDesign(state.design.difficulty)));
     draw();
     $('stage').focus({ preventScroll: true });

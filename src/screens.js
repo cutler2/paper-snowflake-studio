@@ -1,6 +1,7 @@
 // The screens that open over the drawing: what is out of reach meanwhile, where focus goes, and the Back button.
 const $ = (id) => document.getElementById(id);
 const SECOND_TAP = 300; // ms
+const LOST = 1000; // ms to wait for the browser to go back, before taking it that it will not
 
 const open = []; // the lowest first: { id, back, closed }
 const under = () => $(open.at(-1)?.id ?? 'app');
@@ -36,23 +37,29 @@ export function closeScreen() {
 // Each open screen has a step of its own in the browser's history, which Back takes away. In a frame,
 // history may throw or do nothing, and then only the buttons close a screen.
 
-let going = false; // on the way back past the steps of screens that a button closed
+let going = null; // a timer, while on the way back past the steps of screens that a button closed
 
-function settle() {
+/** Give each open screen its step, and take away those left over, unless the browser has just failed to do that. */
+function settle(goBack = true) {
   if (going) return;
   try {
     const steps = history.state?.screens ?? 0;
-    if (steps > open.length) {
+    if (steps > open.length && goBack) {
       history.go(open.length - steps);
-      going = true;
+      going = setTimeout(() => {
+        going = null;
+        settle(false);
+      }, LOST);
     }
     for (let i = steps; i < open.length; i++) history.pushState({ screens: i + 1 }, '');
   } catch { /* no history here */ }
 }
 
 addEventListener('popstate', ({ state }) => {
-  if (going) going = false;
-  else while (open.length > (state?.screens ?? 0)) hide();
+  if (going) {
+    clearTimeout(going);
+    going = null;
+  } else while (open.length > (state?.screens ?? 0)) hide();
   settle();
 });
 

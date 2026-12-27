@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { openPrint } from '../src/print.js';
 import { sheetSvg } from '../src/sheet.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { unfold } from '../src/geometry.js';
@@ -276,4 +277,37 @@ test('every step drawing shows the real sheet at that stage, turned but never di
       }
     }
   }
+});
+
+test('asking to print leaves no listener or timer behind, whatever comes of it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const page = { listeners: new Set(), timers: new Set() };
+  const { setTimeout: set, clearTimeout: clear } = globalThis;
+  const fakes = {
+    addEventListener: (type, heard) => page.listeners.add(heard),
+    removeEventListener: (type, heard) => page.listeners.delete(heard),
+    setTimeout: (act, ms) => {
+      const id = set(() => { page.timers.delete(id); act(); }, ms);
+      page.timers.add(id);
+      return id;
+    },
+    clearTimeout: (id) => { page.timers.delete(id); clear(id); },
+  };
+  const before = Object.fromEntries([...Object.keys(fakes), 'print'].map((name) => [name, globalThis[name]]));
+  t.after(() => Object.assign(globalThis, before));
+  Object.assign(globalThis, fakes);
+  const left = () => [page.listeners.size, page.timers.size];
+
+  globalThis.print = () => { for (const heard of [...page.listeners]) heard(); };
+  assert.equal(await openPrint(), true);
+  assert.deepEqual(left(), [0, 0], 'it opened');
+  globalThis.print = () => {};
+  const asked = openPrint();
+  assert.deepEqual(left(), [1, 1]);
+  t.mock.timers.tick(1500);
+  assert.equal(await asked, false);
+  assert.deepEqual(left(), [0, 0], 'nothing happened');
+  globalThis.print = () => { throw new Error('blocked'); };
+  assert.equal(await openPrint().catch(() => false), false);
+  assert.deepEqual(left(), [0, 0], 'it was refused');
 });

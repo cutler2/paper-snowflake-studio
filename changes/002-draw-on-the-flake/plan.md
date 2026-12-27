@@ -68,7 +68,7 @@ It also found four problems, all handled in step A:
 | `src/rules.js` | Bends, reach as an option, the new messages, and an exact mode for waiting lines |
 | `src/geometry.js` | Only what bends need. `simplifyTo` goes, because the fit replaces it |
 | `src/design.js`, `src/state.js`, `src/config.js` | Version 2; Redo and difficulty steps; bend radius, reach and wobble numbers |
-| `build.mjs` | Exports its bundling step, so the test page below is built the same way |
+| `build.mjs` | Exports its bundling step, so the test page below is built the same way. Both are gone since Stage 2 |
 | `src/sheet.js`, `src/picture.js` | **Unchanged** |
 | `test/` | See "Tests" |
 | `CLAUDE.md` | Only if the time for `npm run check` changes |
@@ -277,6 +277,14 @@ The CEO tried Stage 1 and asked to go on. This slice covers criteria 27, 31 to 3
 - **"Letter paper, one page" in the layout** became "One page, on Letter or A4 paper", since both work.
 - **`picture.js` changed in one place**: its last lines moved to `download.js`. The picture is the same.
 - **The opening** needed no change for a center hole. Its test stops the clock and compares the paper with one twelfth, a quarter, half and the whole of the flake, and checks that the hole is open from the first moment.
+
+### After QA and review of the first slice
+- **One press, one print or picture.** Another press is ignored while the first is under way and for 0.6 seconds after. Opening the screen again starts afresh: a late failure from before does not show there, and a new press counts.
+- **Save uses the flake as it was when pressed**, and waits for `download()`, which may return a promise. A rejected one shows "The picture could not be saved. Try again."
+- **The message about a blocked print goes at the next choice**, not only at the next Print.
+- **New flake drops a taken-back line**, which kept Redo enabled.
+- **If the browser has not gone back within a second, the page stops waiting**, so Back still closes the screens opened after that.
+- **Accepted, no change:** the browser's own Print works on an uncut flake. After a reload with a screen open, Back needs one extra press. The wording of the blocked print message stays.
 
 ## Order of work: Stage 2, in outline
 Items 3, 4 and 5 are detailed above, and the test page is gone. The rest is detailed when its turn comes.
