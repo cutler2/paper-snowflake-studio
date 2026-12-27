@@ -112,6 +112,32 @@ test('25: with the keyboard alone: a Line with a corner, a Curve, moving a dot, 
   assert.deepEqual(app.errors, []);
 });
 
+test('25: arrow keys that cannot move a dot add no Undo step, and Undo still takes back the line', async () => {
+  const app = await open();
+  const { page } = app;
+  await app.drag(DIAMOND);
+  await app.tool('line');
+  await app.drag([[32, 9], [37, 9]]);
+  const line = await app.dots();
+  assert.equal(line.length, 2);
+  await page.evaluate(() => document.querySelector('.dot').focus());
+  await press(page, 'Shift+ArrowUp'); // onto the end dot, where it cannot go
+  assert.deepEqual(await app.dots(), line);
+  // Going on is a step of its own, not part of drawing the line.
+  await press(page, 'Shift+ArrowUp');
+  assert.notDeepEqual(await app.dots(), line);
+  await press(page, 'Control+z');
+  assert.deepEqual([await app.dots(), await app.count()], [line, 1]);
+  await press(page, 'Shift+ArrowUp');
+  assert.ok(await app.ready('redo'), 'a move that changes nothing keeps Redo');
+  await page.tap('#undo');
+  assert.deepEqual([await app.dots(), await app.count()], [[], 1], 'the line goes, and the cut stays');
+  await page.tap('#undo');
+  assert.equal(await app.count(), 0);
+  await page.tap('#redo');
+  assert.equal(await app.count(), 1);
+});
+
 test('25: a question takes focus, keeps it, and gives it back', async () => {
   const app = await open();
   const { page } = app;

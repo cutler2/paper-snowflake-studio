@@ -146,6 +146,8 @@ The old screen keeps working through step A, so `npm run check` stays whole.
 ### After QA and review of Stage 1
 - **A whole shape across a crease is centered on it.** Drawn 2 mm off, a heart became a tulip, and further off a blob with two points. The change lead changed step 5 and criterion 6 of the spec. `cutStroke` slides the loop on the open flake, then folds and cuts it like any other stroke. The larger half is still the one cut: in pictures it kept hearts recognizable, except ones tilted by 14 degrees or more, whose point splits.
 - **The "moved" message has new words**, because the old ones were only true in the middle of a panel. It shows only after a move of more than 3 mm and 8 pt.
+- **A dot that is moved nowhere adds no Undo step.** One such step made Undo take back a cut while a line waited. Undo and Redo now go by the number of steps left, not by whether the line looks different.
+- **Redo puts a returning line's dots near the middle of the view**, because the view may have turned while the line was gone.
 - **Left for later:** while a loop is being drawn, the live copies show it where it is, not where it will be centered. A shape whose middle is more than half its half-width from the crease still gives a double shape, as the spec says.
 
 ### C. Tests for criteria 1 to 21 and 25 to 27

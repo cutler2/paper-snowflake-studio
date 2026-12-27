@@ -20,6 +20,9 @@ export const back = ({ past, line, future }) =>
 export const forward = ({ past, line, future }) =>
   (future.length ? { past: [...past, line], line: future[0], future: future.slice(1) } : { past, line, future });
 
+/** Whether two versions of a line are the same, so that moving a dot nowhere is not a step. */
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 // ---- Places ----
 
 const swap = (points, index, p) => points.map((q, i) => (i === index ? p : q));
@@ -77,7 +80,7 @@ export function dotsOf(line) {
 
 /** Move one dot: { line, atLimit }, where `atLimit` says that a bend stopped it. */
 export function move(line, { kind, index }, p, on) {
-  const same = { line, atLimit: false };
+  const still = { line, atLimit: false };
   if (kind === 'middle') {
     const [a, b] = line.points;
     const wanted = { a, b, via: hold(p, on) };
@@ -85,19 +88,19 @@ export function move(line, { kind, index }, p, on) {
     return { line: { ...line, via, bent: true }, atLimit: dist(via, wanted.via) > 1e-6 };
   }
   const { points } = line;
-  if (kind === 'corner') return { ...same, line: { ...line, points: swap(points, index, hold(p, on)) } };
+  if (kind === 'corner') return { ...still, line: { ...line, points: swap(points, index, hold(p, on)) } };
 
   const other = points[kind === 'start' ? 1 : points.length - 2];
   const end = line.tool === 'curve' || !other ? join(p, on) : joinFrom(other, p, on);
-  if (other && dist(end, other) < APART) return same;
+  if (other && dist(end, other) < APART) return still;
   const moved = { ...line, points: swap(points, index, end) };
   if (line.tool === 'curve') {
-    if (!line.via) return { ...same, line: moved };
+    if (!line.via) return { ...still, line: moved };
     const bend = moveEnds({ a: points[0], b: points[1], via: line.via }, ...moved.points);
     const { via } = loosen(bend, on.limits.minRadius);
     return { line: { ...moved, via }, atLimit: dist(via, bend.via) > 1e-6 };
   }
-  return { ...same, line: { ...moved, finished: line.finished || (kind === 'end' && points.length > 1 && onEdge(end, on.outline)) } };
+  return { ...still, line: { ...moved, finished: line.finished || (kind === 'end' && points.length > 1 && onEdge(end, on.outline)) } };
 }
 
 /**

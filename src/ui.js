@@ -34,7 +34,9 @@ let atLimit = false; // a bend has just been stopped at its tightest
 let active = null; // the finger or mouse button that is down
 let note = null; // { text, fine, stroke, spot }: what was just said, until the next touch or key
 let point = [0, 60]; // the scissors point: mm right of the flake's center and up, as seen
-let nudged = null; // { dot, p }: where the arrow keys have taken a dot, before it joins an edge
+// { i, p, stored }: which dot the arrow keys are moving, where they have taken it before it joins an edge, and
+// whether that is an undo step yet.
+let nudged = null;
 
 const view = createView($('area'));
 
@@ -224,13 +226,15 @@ function stepTo(own, whole) {
   stop();
   nudged = null;
   atLimit = false;
-  const next = own(waiting);
-  if (next.line !== waiting.line) {
+  const [next, design] = [own(waiting), whole(state)];
+  if (next.past.length !== waiting.past.length) {
+    // The view may have turned while there was no line, so its dots go to the copy nearest the middle.
+    if (!waiting.line) panel = view.middlePanel(draft.shapeOf(next.line), panel);
     waiting = next;
     judge();
-  } else if (whole(state).design !== state.design) {
+  } else if (design.past.length !== state.past.length) {
     if (!waiting.line) waiting = draft.NONE;
-    change(whole(state));
+    change(design);
   }
   draw();
 }
@@ -371,7 +375,7 @@ $('stage').addEventListener('pointerup', (event) => {
     clearTimeout(resting);
     const next = active.line;
     active = null;
-    if (next && next !== waiting.line && next.points.length > 1) keep(next);
+    if (next && !draft.same(next, waiting.line) && next.points.length > 1) keep(next);
     else judge();
   }
   draw();
@@ -433,9 +437,10 @@ function moveDot(i, by) {
   if (dot.kind === 'middle') panel = draft.bendSide(waiting.line, panel, fromPanel(target, panel));
   const wanted = draft.hold(fromPanel(target, panel), on());
   const result = draft.move(waiting.line, dot, wanted, on());
-  keep(result.line, followsOn);
+  const changed = !draft.same(result.line, waiting.line);
+  if (changed) keep(result.line, followsOn && nudged.stored);
   ({ atLimit } = result);
-  nudged = { i, p: atLimit && dot.kind === 'middle' ? result.line.via : wanted };
+  nudged = { i, p: atLimit && dot.kind === 'middle' ? result.line.via : wanted, stored: changed || Boolean(followsOn && nudged.stored) };
   draw();
 }
 

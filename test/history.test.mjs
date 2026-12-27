@@ -56,6 +56,20 @@ test('17: with a line waiting, Undo and Redo step through its dots first', async
   assert.equal(await app.count(), 1);
 });
 
+test('17: a line brought back by Redo after a Turn has its dots near the middle of the view', async () => {
+  const app = await open();
+  await app.tool('line');
+  await app.drag([[46, 0], [60, -13]]); // in the panel that Turn takes to the side
+  await app.page.tap('#undo');
+  await app.turn();
+  await app.page.tap('#redo');
+  const dots = await app.dots();
+  assert.equal(dots.length, 2);
+  // Seen from the crease now in the center, both are inside the two main panels.
+  const centre = await app.place([0, 0]);
+  for (const { at } of dots) assert.ok(Math.abs(at[0] - centre[0]) <= (centre[1] - at[1]) * Math.tan(Math.PI / 6) + 1, String(at));
+});
+
 test('18: going up keeps every cut, and going down keeps a design that fits, as one step each', async () => {
   const app = await open();
   await app.drag(DIAMOND);
