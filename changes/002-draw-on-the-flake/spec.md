@@ -159,10 +159,11 @@ Hints and messages share the line under the flake. A message replaces the hint, 
 | Unfold or Print with no cuts | "Make a cut first." |
 | Picture could not be saved | "The picture could not be saved. Try again." |
 
-If several apply to a cut that was made, only the lowest one in the table shows.
+If several apply to a cut that was made, only the lowest one in the table shows. While a splitting line is ready, its hint shows instead of the "Tidied" and "crossed a fold" messages, because which piece falls away matters more.
 
 | Hint | When |
 |---|---|
+| "All 3 cuts are used. Undo one to change it." | Any tool, ready, with every cut used. The number is the level's own |
 | "Draw from one fold line to the next" | Freehand, ready |
 | "Lift your finger to see the cut" | Freehand, drawing |
 | "Drag from a fold line to start" | Line or Curve, ready |

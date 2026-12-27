@@ -7,7 +7,7 @@
 // with Flip cut, or null. A draft keeps every version, also of lines drawn again, so that dots, flips
 // and new lines have their own undo steps.
 import { along, loosen, moveEnds } from './bends.js';
-import { DIFFICULTIES, MERGE } from './config.js';
+import { DIFFICULTIES, MERGE, ON_EDGE } from './config.js';
 import { VALLEY, dist, fromPanel, inPolygon, joinAt, lerp, nearestOnOutline } from './geometry.js';
 import { message, tryCut } from './rules.js';
 import { panelOf } from './strokes.js';
@@ -23,8 +23,13 @@ export const back = ({ past, line, future }) =>
 export const forward = ({ past, line, future }) =>
   (future.length ? { past: [...past, line], line: future[0], future: future.slice(1) } : { past, line, future });
 
-/** Whether two versions of a line are the same, so that moving a dot nowhere is not a step. */
-export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Whether two versions of a line are the same, but for rounding, so that moving a dot nowhere is not a step. */
+export const same = (a, b) => {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < ON_EDGE;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return a === b;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => same(a[key], b[key]));
+};
 
 // ---- Places ----
 

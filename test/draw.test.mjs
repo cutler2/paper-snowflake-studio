@@ -253,6 +253,9 @@ test('19: with all cuts used, a stroke draws nothing and says so, whatever the t
     await refused(assert, app, 'All 3 cuts are used. Undo one to change it.', () => app.slide(DIAMOND));
     assert.equal((await app.copies('main')).length, 0);
     await app.lift();
+    // The next touch ends the message, and the hint still says so.
+    await app.page.touchscreen.tap(195, 20);
+    assert.deepEqual([await app.message(), await app.hint()], ['', 'All 3 cuts are used. Undo one to change it.']);
   }
 });
 

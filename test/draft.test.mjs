@@ -148,6 +148,14 @@ test('17: a draft steps back and forward through its dots, and a new change clea
   assert.deepEqual(draft.back(draft.back(d)), draft.back(d), 'nothing before the first dot');
 });
 
+test('moving a dot nowhere is no change, but for rounding', () => {
+  const line = { ...make('line', [[46, 0], [60, 14], [78, 0]]), panel: 1 };
+  assert.ok(draft.same(line, { ...line, points: line.points.map((p) => p.map((v) => v + 1e-12)) }));
+  for (const other of [{ ...line, panel: 0 }, { ...line, falls: 'center' }, { ...line, points: line.points.slice(1) }, { ...line, points: [[46.01, 0], ...line.points.slice(1)] }, null]) {
+    assert.ok(!draft.same(line, other) && !draft.same(other, line));
+  }
+});
+
 test('C11: a Freehand line has a dot at each end, corner and bend, and those too close together are left out in order', () => {
   const line = draft.propose({ points: [[40, 0], [50, 12], [60, 10], [70, 0]], via: [[44, 7], null, [67, 6]] });
   const dots = draft.dotsOf(line);

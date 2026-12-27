@@ -206,6 +206,41 @@ test('C9: a circle round the center in the whole view is one centered hole', asy
   for (const p of flake[1]) assert.ok(Math.abs(Math.hypot(...p) - 24) < 2);
 });
 
+test('C9: a large circle round the center waits with the middle tinted too, and can be flipped', async () => {
+  const app = await open();
+  await app.page.tap('#small');
+  await app.drag(circle([0, 0], 45, 0.1), { steps: 1 });
+  const middleGoes = async () => { const tint = await tinted(app); return [[5, 1], [85, 3]].map((p) => covers(tint, p)); };
+  assert.deepEqual([await middleGoes(), await app.hint(), await app.ready()], [[true, false], MIDDLE, true]);
+  await app.page.tap('#flip');
+  assert.deepEqual(await middleGoes(), [false, true]);
+  await app.page.tap('#undo');
+  assert.ok(await cutTinted(app) > 500);
+  assert.equal(round(await app.flake()), 1);
+});
+
+test('a splitting line says which piece falls away, not that it was tidied or crossed a fold', async () => {
+  const app = await open();
+  // Both of these are so on other lines: one more corner than Easy can take, and a part in the next panel.
+  for (const stroke of [
+    [polar(40, 30), polar(46, 25), polar(38, 20), polar(47, 14), polar(38, 8), polar(46, 4), [40, 0]],
+    [polar(40, 0), polar(40, 15), polar(40, 30), polar(48, 38), polar(56, 50)],
+  ]) {
+    await app.drag(stroke);
+    assert.deepEqual([await app.message(), await app.hint(), await flips(app)], ['', MIDDLE, true]);
+  }
+});
+
+test('flipped to keep only a tiny middle, a line says to flip it back', async () => {
+  const app = await open();
+  await app.drag(across(18));
+  assert.ok(await app.ready());
+  await app.page.tap('#flip');
+  await refused(assert, app, 'That would leave only a tiny middle. Flip the cut to make a hole.', () => app.page.locator('#cut').tap({ force: true }));
+  await app.page.tap('#flip');
+  assert.ok(await app.ready());
+});
+
 test('C11: Freehand dots are never closer than 28 points, moving any of them changes the line, and Cut makes what is shown', async (t) => {
   const random = seeded(11);
   let [tried, least, dots] = [0, Infinity, 0];
@@ -277,6 +312,25 @@ test('C12: a stroke begun just outside a Freehand dot starts again, and one begu
   assert.equal(await app.hint(), 'Lift your finger to see the cut');
   assert.equal((await app.dots()).length, 0, 'the old line is out of the way');
   await app.lift();
+});
+
+test('a redraw that is dropped leaves the old dots in their panel', async () => {
+  for (const tool of ['line', 'curve']) {
+    const app = await open();
+    await app.tool(tool);
+    await app.drag([[40, 0], polar(46, 28)]);
+    const old = await app.dots();
+    for (const drop of ['touchCancel', 'a second finger', 'lifted where it began']) {
+      const [a, b] = await Promise.all([[60, 0], polar(66, -26)].map(app.place));
+      await app.slide([a, b, ...(drop.startsWith('lifted') ? [a] : [])], { onPage: true });
+      await app.settle();
+      if (drop === 'touchCancel') await app.touch(drop);
+      else if (drop === 'a second finger') await app.touch('touchStart', b, [100, 300]);
+      await app.lift().catch(() => {});
+      await app.settle();
+      assert.deepEqual(await app.dots(), old, `${tool}, ${drop}`);
+    }
+  }
 });
 
 test('a refused stroke leaves the waiting line as it was, and shows beside it', async () => {

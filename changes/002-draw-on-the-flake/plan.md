@@ -187,6 +187,9 @@ Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, 
 - **A loop around the center always starts with the middle falling away.** `cutStroke` returns this as `asked`, and the proposed line keeps it as if chosen with Flip cut, so it also stays while dots are moved. Any stroke that counts as closed and has the center inside is such a loop, also with a gap at its ends.
 - **The ring taken by a larger hole passes the circle test.** It was exempt, so a strip of 0.06 mm was accepted. Only the first tip is exempt now.
 - **"Tiny middle" has its own message.** A loaded design keeps the old one, because it has nothing to flip.
+- **Showing a line in another panel is not a change to it.** Turn, a change of view and Undo now record the panel without a step. Lines are compared but for rounding. Arrow keys that bring a dot back to where they began take their step away again.
+- **A dropped redraw puts the panel back**, also when the finger lifts where it began.
+- **Accepted:** Redo does not bring back an uncut proposal after undoing past a cut. The proposal's own steps end when it is cut.
 
 ### C. Tests for criteria 1 to 21 and 25 to 27
 Written with the code in A and B. Step C fills the gaps, runs everything together and gives QA the results.

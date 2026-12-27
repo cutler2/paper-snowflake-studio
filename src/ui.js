@@ -69,6 +69,7 @@ function announce(text) {
 function hint() {
   const now = line();
   if (active?.stroke) return 'Lift your finger to see the cut';
+  if (!now && full()) return message('no-cuts-left', state.design.difficulty);
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
   if (tool === 'free') return now ? 'Move the dots, draw it again, or tap Cut' : 'Draw from one fold line to the next';
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
@@ -207,6 +208,12 @@ function change(next) {
   judge();
 }
 
+/** Show the waiting line in another panel. That is no change to the line, so it is no step either. */
+function moveTo(next) {
+  panel = next;
+  waiting = { ...waiting, line: { ...waiting.line, panel } };
+}
+
 /** The waiting line has not changed if it is only the same again in the same panel. */
 const isNew = (next) => !draft.same({ ...next, panel }, waiting.line);
 
@@ -260,8 +267,8 @@ function stepTo(own, whole) {
   const [next, design] = [own(waiting), whole(state)];
   if (next.past.length !== waiting.past.length) {
     // Back to where this version was, or if the view has turned since, to the copy nearest the middle.
-    if (next.line) panel = view.middlePanel(draft.shapeOf(next.line), next.line.panel);
     waiting = next;
+    if (next.line) moveTo(view.middlePanel(draft.shapeOf(next.line), next.line.panel));
     judge();
   } else if (design.past.length !== state.past.length) {
     if (!waiting.line) waiting = draft.NONE;
@@ -325,6 +332,7 @@ function isClear({ p }) {
 /** Drop whatever the finger was doing, as if it had not begun. */
 function stop() {
   if (!active) return;
+  ({ panel } = active);
   active = null;
   clearTimeout(resting);
   judge();
@@ -378,7 +386,7 @@ $('stage').addEventListener('pointerdown', (event) => {
     return;
   }
   $('stage').setPointerCapture(event.pointerId);
-  active = { id: event.pointerId, from, last: from, dot, again, moved: false };
+  active = { id: event.pointerId, from, last: from, dot, again, moved: false, panel };
   if (tool === 'free' && !dot) active.stroke = [view.toFlake(from)];
   draw();
 });
@@ -412,7 +420,8 @@ $('stage').addEventListener('pointerup', (event) => {
         // A finger can wander off the drawing area, or under its buttons, where no dot could be taken.
         if (!draft.dotsOf(next).every(isClear)) panel = view.middlePanel(draft.shapeOf(next), panel);
         keep(next);
-        if (verdict.ok && result.notice) say(result.notice, { fine: true });
+        // Which piece goes matters more than how the line was tidied.
+        if (verdict.ok && result.notice && !verdict.splits) say(result.notice, { fine: true });
       } else note = { text: result.message, stroke, spot: result.spot?.map((p) => toPanel(p, result.panel)) };
     }
   } else {
@@ -420,10 +429,13 @@ $('stage').addEventListener('pointerup', (event) => {
     const open = waiting.line && !dot && draft.isOpen(waiting.line, on());
     if (moved || open) follow(moved ? at : from);
     clearTimeout(resting);
-    const next = active.line;
+    const { line: next, panel: before } = active;
     active = null;
     if (next && isNew(next) && next.points.length > 1) keep(next);
-    else judge();
+    else {
+      panel = before;
+      judge();
+    }
   }
   draw();
 });
@@ -486,8 +498,12 @@ function moveDot(id, by) {
   const result = draft.move(waiting.line, dot, wanted, on());
   const changed = isNew(result.line);
   if (changed) keep(result.line, followsOn && nudged.stored);
+  const { past } = waiting;
+  // Back where the keys began, there is nothing to undo.
+  const stored = (changed || Boolean(followsOn && nudged.stored)) && !draft.same(past.at(-1), waiting.line);
+  if (changed && !stored) waiting = { ...waiting, past: past.slice(0, -1) };
   ({ atLimit } = result);
-  nudged = { id, p: atLimit && dot.kind === 'middle' ? result.line.via[dot.index] : wanted, stored: changed || Boolean(followsOn && nudged.stored) };
+  nudged = { id, p: atLimit && dot.kind === 'middle' ? result.line.via[dot.index] : wanted, stored };
   draw();
 }
 
@@ -570,7 +586,7 @@ const onPress = (id, action) => $(id).addEventListener('click', () => {
 function lookAgain(change, words) {
   stop();
   change();
-  if (waiting.line) panel = view.middlePanel(draft.shapeOf(waiting.line), panel);
+  if (waiting.line) moveTo(view.middlePanel(draft.shapeOf(waiting.line), panel));
   moveScissors([0, 0]);
   nudged = null;
   judge();
