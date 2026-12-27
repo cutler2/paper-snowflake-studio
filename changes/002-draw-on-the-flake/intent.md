@@ -15,24 +15,24 @@ People come to make a snowflake, but the first version asks them to cut a folded
 5. **Surprise** is a second mode. You snip the folded triangle, and the flake stays hidden until you unfold it. Switching modes keeps your cuts.
 6. Shapes open from one button instead of taking a button each. House, tree and heart move there, with no categories yet, so nobody opens an empty one. The next change adds six sets: Basics (geometric shapes only), Winter, Holiday (with the tree), Faith, Home (with the house and heart) and Nature.
 7. You can print with the folding steps or with the pattern only.
-8. Moving up a difficulty keeps your design instead of clearing it. **(assumption)**
+8. There is no difficulty to choose. See 10.
 
 9. The middle can be cut. A line right across the panels near the center makes one hole there and leaves the outside alone. When a line goes right across, **Flip cut** switches between removing the inside and the outside. Near the center, the inside goes first. Another cut at the center reshapes the same hole. **(added after the CEO tried the first trial, 2026-12-27)**
 
-10. **Proposed on 2026-12-27, waiting for the CEO's approval.** Difficulty is judged from the finished flake, not from how many times someone drew. Cuts that merge count once. A bar adds up what the scissors have to do: 2 points for each separate cut, 1 for a straight line, 2 for a curve, 1 for a sharp corner. It is full at 15 for Easy, 25 for Medium and 40 for Hard. This replaces the fixed number of cuts. An edit that leaves the bar no fuller is always allowed. Limits on thin strips, small openings and tight bends stay. A proposal past the end of the bar offers the next level up.
+10. **The page tells you how hard your flake is, and never stops you for it.** The difficulty selector goes. A scale fills as you design and labels the flake Easy, Medium, Hard or Expert. It judges the finished flake, not how many times someone drew, so cuts that merge count once. It adds up what the scissors have to do: 2 points for each separate cut, 1 for a straight line, 2 for a curve, 1 for a sharp corner, and more for thin strips and small openings. Easy goes up to 15, Medium to 25, Hard to 40. A proposed cut shows what it would add. Only cuts likely to tear the paper, or too small for scissors, are refused, by one set of limits for every flake: the ones Hard has today. **(asked for by the CEO after the second trial, 2026-12-27. The points, bands and the choice of Hard's limits are assumptions until flakes are cut from paper.)**
 
-A finished line, curve or freehand stroke is one cut. Each design still has to fold from a whole Letter sheet, stay in one piece and fit its difficulty.
+A finished line, curve or freehand stroke is one cut. Each design still has to fold from a whole Letter sheet, stay in one piece and be possible to cut with scissors.
 
 ## What stays, what is replaced, what goes
 The old screen is deleted in the same change that adds the new one, so nobody builds on it by mistake.
 
 | | Parts of the first version |
 |---|---|
-| **Stays** | The folding method and printed page. The difficulty rules and cut counts. The checks that a printed flake matches the screen. The design format. The unfold animation. Saving a picture. |
+| **Stays** | The folding method and printed page. The limits that keep paper from tearing. The checks that a printed flake matches the screen. The design format. The unfold animation. Saving a picture. |
 | **Replaced** | The main screen and its layout, on phone and computer. How drawing and placing shapes work on screen. The tests of that screen. |
-| **Removed** | The view with the triangle and flake side by side. The row of four tool buttons. The rule that phones are not a goal. Changing difficulty upward no longer clears the design. |
+| **Removed** | The view with the triangle and flake side by side. The row of four tool buttons. The rule that phones are not a goal. The difficulty selector, the fixed number of cuts, and the question asked when moving down a level. |
 
-The difficulty rules need one addition. Today a cut is a limited number of straight lines, so an even curve would be flattened. One smooth bend will count as one line, and every other limit still applies. **(assumption)**
+The paper limits need one addition. Today a cut is a limited number of straight lines, so an even curve would be flattened. One smooth bend will count as one line, and every other limit still applies. **(assumption)**
 
 The triangle survives only as Surprise mode. The first version's spec stays in its folder as history, and the new spec says which of its criteria no longer apply.
 
