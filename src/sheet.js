@@ -95,7 +95,7 @@ const ghost = (points) => `<path d="${path(points, false)}" class="line ghost"/>
 const crease = (points) => `<path d="${path(points, false)}" class="line crease"/>`;
 const dot = '<circle r="3.4"/>';
 const number = ([x, y], value, k) =>
-  `<circle cx="${n(x)}" cy="${n(-y)}" r="${n(2 / k)}" fill="#fff" class="line"/><text x="${n(x)}" y="${n(-y + 1.05 / k)}" text-anchor="middle" font-size="${n(3 / k)}" font-weight="700">${value}</text>`;
+  `<circle cx="${n(x)}" cy="${n(-y)}" r="${n(2.1 / k)}" fill="#fff" class="line"/><text x="${n(x)}" y="${n(-y + 1.12 / k)}" text-anchor="middle" font-size="${n(3.2 / k)}" font-weight="700">${value}</text>`;
 
 /** A curved arrow from a to b. `bend` pushes the middle sideways; `behind` draws it dashed. */
 function arrow(a, b, bend, k, behind = false) {

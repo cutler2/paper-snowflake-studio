@@ -157,7 +157,9 @@ export function fold(sheet) {
   foldAlong(ones[0], true, 1);
   turn(turnTo(ones[0]));
   if (faces.at(-1).poly.some((p) => p[1] < -1e-6)) turn([-1, 0, 0, -1]);
-  if (faces.at(-1).poly.length !== 3 || faces.length !== 2) fail('fold 1 does not make a triangle');
+  // Two corners closer than the tolerance are one corner of real paper.
+  const corners = faces.at(-1).poly.filter((p, i, all) => size(minus(p, all[(i + 1) % all.length])) > TOLERANCE);
+  if (corners.length !== 3 || faces.length !== 2) fail('fold 1 does not make a triangle');
 
   // Fold 2: the right third over, then the left third on top.
   const twos = shown(2, faces.at(-1)).sort((a, b) => angle(a) - angle(b));

@@ -248,7 +248,7 @@ export function pinch(outline) {
   return null;
 }
 
-const turn = ([x, y], sixths, flip) => {
+export const turn = ([x, y], sixths, flip) => {
   const c = Math.cos(sixths * 60 * DEG);
   const s = Math.sin(sixths * 60 * DEG);
   const yy = flip ? -y : y;
