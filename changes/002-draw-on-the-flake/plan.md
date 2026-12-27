@@ -241,8 +241,36 @@ Written with the code in A and B. Step C fills the gaps, runs everything togethe
 | 27 | Press every enabled control in every state and require a visible change; no words from the list of later features |
 | 22, 23, 24 | **Unconfirmed** until the CEO tries it on an iPhone. Chromium is the only browser here. |
 
+## Stage 2, first slice: Unfold, Print and Save picture
+The CEO tried Stage 1 and asked to go on. This slice covers criteria 27, 31 to 33, what can be tested here of 34, and 39 and 41 for these two screens. Shapes, Surprise and the computer layout come later and do not appear.
+
+**Screens.** Unfold and Print lie over the drawing screen, which stays laid out underneath but cannot be used. So Keep designing returns to the same view, Turn and tool with nothing to restore.
+
+| File | Change |
+|---|---|
+| `src/screens.js` | **New.** Opens and closes the two screens: focus, what is out of reach, and Back |
+| `src/print.js` | **New.** `openPrint()` opens the print window and says whether it seems to have opened |
+| `src/download.js` | **New.** `download(blob, name)`, taken out of `picture.js`. It is the only place a file is offered |
+| `src/finish.js` | **New.** What the two screens do |
+| `src/sheet.js` | `sheetSvg(outline, { steps })`. Without steps, the six steps are left out and nothing else |
+| `src/ui.js`, `src/index.html`, `src/style.css`, `src/view.js`, `src/rules.js`, `build.mjs` | Unfold in the action row, New flake, the two screens, the messages, the print styles |
+
+**Unfold.** The button fills the action row while no line waits. With no cuts it is dashed, and pressing it says "Make a cut first." The four buttons come when the opening ends. A tap within 0.3 seconds of a button appearing is ignored, because it is the second half of a double tap on the button that was there before: Cut, then Unfold, then New flake.
+
+**Print.** Both pictures are the real sheet, drawn as pictures of the page. The browser's own Print command also gives the sheet, from any screen.
+
+**When nothing happens.** A browser announces a print with `beforeprint`, and a blocked one never does. If none comes within 1.5 seconds, the page says "The print window did not open. Try Print in your browser's own menu." If it comes late, the message goes. A browser gives no sign of a blocked download, so the page never says that a picture was saved. It only says when the picture could not be made or offered.
+
+**Back.** Each open screen has one step in the browser's history, added by the tap that opens it, because Chrome skips steps added without one. Closing a screen by button takes its step away. If history does not work, as it may not in a frame, the buttons still do. Menus and the difficulty question get the same with the Shapes sheet.
+
+**Tests**
+- `test/sheets.json` holds 19 designs with the fingerprint of the sheet each had before this change. The sheet with steps must still match. Pattern only must be that sheet with the steps taken out.
+- Every design in the proof of criterion 20, and new ones that mix shapes with hand-drawn cuts, also has its fold and cut marks compared between the versions.
+- `finish.test.mjs`: 31, 34, 41 and the messages, on the real page. `print.test.mjs`, `layout.test.mjs` and `access.test.mjs` cover the new screens.
+- The test page goes. Printing tests put their sheet into the real page. One test draws its cuts by touch and folds what the page itself prints, in both versions.
+
 ## Order of work: Stage 2, in outline
-It starts after the CEO has tried Stage 1 on an iPhone. This section is then detailed, with whatever the trial changed.
+Items 3, 4, 5 and most of 7 are detailed above. The rest is detailed when its turn comes.
 1. Shapes sheet, reusing `firstFit` and the shape rules. It adds "try the centered crease first".
 2. Mode switch and Surprise: the wedge as a third view in `view.js`, with no flake on the page until Unfold.
 3. Unfold screen on `unfold.js`, then New flake.
