@@ -1,0 +1,277 @@
+// Criteria 25 to 27: keys, screen readers, contrast, motion, and no dead buttons.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DIAMOND, open } from './browser.mjs';
+
+const active = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent);
+/** Focus must always be visible, wherever it is. */
+async function seen(page) {
+  const ok = await page.evaluate(() => {
+    const e = document.activeElement;
+    if (e === document.body) return true;
+    const { outlineStyle, outlineWidth } = getComputedStyle(e, e.matches('.dot') ? '::before' : null);
+    return outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2 && e.getBoundingClientRect().width > 0;
+  });
+  assert.ok(ok, `no focus ring on ${await active(page)}`);
+}
+async function press(page, ...keys) {
+  for (const key of keys) {
+    await page.keyboard.press(key);
+    await seen(page);
+  }
+}
+async function tabTo(page, name, key = 'Tab') {
+  for (let i = 0; i < 20; i++) {
+    if ((await active(page)).startsWith(name)) return;
+    await press(page, key);
+  }
+  assert.fail(`${key} never reached ${name}`);
+}
+const times = (n, key) => Array(n).fill(key);
+const desktop = { viewport: { width: 390, height: 664 }, hasTouch: false, isMobile: false };
+
+test('25: with the keyboard alone: a Line with a corner, a Curve, moving a dot, cancel, turn, view, undo, redo and difficulty', async () => {
+  const app = await open(desktop);
+  const { page } = app;
+  const names = async () => (await app.dots()).map((d) => d.name);
+  await tabTo(page, 'stage');
+  assert.ok(await page.isVisible('#keys'));
+  assert.ok(await page.getAttribute('#main .point', 'd'), 'the scissors point shows');
+
+  // Enter in Freehand becomes a Line and places the first dot, on the crease 60 from the center.
+  await press(page, 'Enter');
+  assert.equal(await page.textContent('#tool'), 'Line');
+  assert.match(await app.message(), /this is now a Line/);
+  assert.deepEqual(await names(), ['Start dot, on a fold line']);
+  await press(page, ...times(2, 'Shift+ArrowRight'), ...times(3, 'ArrowRight'), 'Shift+ArrowUp', 'Enter');
+  assert.deepEqual(await names(), ['Start dot, on a fold line', 'End dot, not on an edge']);
+  await press(page, 'Shift+ArrowUp', ...times(2, 'Shift+ArrowUp'), ...times(2, 'Shift+ArrowLeft'), ...times(3, 'ArrowLeft'), 'Enter');
+  assert.deepEqual(await names(), ['Start dot, on a fold line', 'Corner dot 1', 'End dot, on a fold line']);
+
+  // Move the corner, one mm at a time, as one step.
+  await tabTo(page, 'Corner dot 1');
+  const before = (await app.dots())[1].at;
+  await press(page, ...times(3, 'ArrowLeft'));
+  assert.ok(Math.abs((await app.dots())[1].at[0] - before[0] + 3 * 3.58) < 0.5);
+  await press(page, 'Control+z');
+  assert.ok(Math.abs((await app.dots())[1].at[0] - before[0]) < 0.1);
+  // Small steps can take an end off its crease, although it joins the crease while it is near.
+  await tabTo(page, 'End dot');
+  await press(page, ...times(7, 'ArrowRight'));
+  assert.equal((await names())[2], 'End dot, not on an edge');
+  await press(page, 'Control+z');
+  await press(page, 'Enter');
+  assert.equal(await app.count(), 1, await app.message());
+  assert.equal(await active(page), 'stage');
+
+  // Turn and the whole flake, and back.
+  await tabTo(page, 'turn');
+  await press(page, 'Enter');
+  assert.match(await page.getAttribute('#turn', 'aria-label'), /between two points/);
+  await press(page, 'Enter');
+  await tabTo(page, 'small', 'Shift+Tab');
+  await press(page, 'Enter');
+  assert.equal(await page.getAttribute('#small', 'aria-label'), 'Show close-up');
+  await press(page, 'Enter');
+
+  // A Curve lower down the same crease. Its middle dot takes focus as soon as there is one.
+  await tabTo(page, 'tool');
+  await press(page, 'Enter');
+  assert.equal(await active(page), 'Line');
+  await press(page, 'ArrowDown', 'Enter');
+  assert.deepEqual([await active(page), await page.textContent('#tool')], ['tool', 'Curve']);
+  await tabTo(page, 'stage', 'Shift+Tab');
+  await press(page, ...times(7, 'Shift+ArrowDown'));
+  // The scissors point was left at 80, so this is from 45 to 25.
+  await press(page, 'Enter', ...times(4, 'Shift+ArrowDown'), 'Enter');
+  assert.equal(await active(page), 'Middle dot', `${await names()} ${await app.message()}`);
+  await press(page, ...times(9, 'ArrowRight'));
+  assert.ok(await app.ready(), await app.message());
+  await press(page, 'Escape');
+  assert.deepEqual([await names(), await active(page), await app.count()], [[], 'stage', 1]);
+  await press(page, 'Enter', ...times(4, 'Shift+ArrowUp'), 'Enter', ...times(9, 'ArrowLeft'), 'Enter');
+  assert.equal(await app.count(), 2, await app.message());
+
+  await press(page, 'Control+z');
+  assert.equal(await app.count(), 1);
+  await press(page, 'Control+Shift+z');
+  assert.equal(await app.count(), 2);
+  await press(page, 'Meta+z', 'Control+y');
+  assert.equal(await app.count(), 2);
+  await tabTo(page, 'undo', 'Shift+Tab');
+  await press(page, 'Enter');
+  assert.equal(await app.count(), 1);
+  await press(page, 'Tab', 'Enter');
+  assert.equal(await app.count(), 2);
+
+  await press(page, 'Tab', 'Enter', 'ArrowDown', 'ArrowDown', 'Enter');
+  assert.equal(await page.textContent('#count'), 'Cuts: 2 of 8');
+  assert.equal(await active(page), 'level');
+  await press(page, 'Enter', 'Escape');
+  assert.equal(await active(page), 'level');
+  assert.deepEqual(app.errors, []);
+});
+
+test('25: a question takes focus, keeps it, and gives it back', async () => {
+  const app = await open();
+  const { page } = app;
+  await app.level('hard');
+  await app.drag([[13, 0], [17, 5], [23, 0]]);
+  await page.focus('#level');
+  await press(page, 'Enter', 'ArrowUp', 'ArrowUp', 'Enter');
+  assert.equal(await active(page), 'keep');
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    assert.ok(!(await page.evaluate(() => document.getElementById('app').contains(document.activeElement))), 'the page behind is out of reach');
+  }
+  await page.keyboard.press('Control+z');
+  assert.equal(await app.count(), 1, 'and its keys do nothing');
+  await page.keyboard.press('Escape');
+  assert.equal(await active(page), 'level');
+});
+
+test('26: messages, the count, dots and Turn are there for screen readers, and every control has a name', async () => {
+  const app = await open();
+  const { page } = app;
+  const speaking = await page.evaluate(() => ['message', 'count', 'said'].map((id) => document.getElementById(id).getAttribute('role')));
+  assert.deepEqual(speaking, ['status', 'status', 'status']);
+  await page.evaluate(() => {
+    window.heard = { message: [], count: [], said: [] };
+    for (const [id, list] of Object.entries(window.heard)) {
+      const e = document.getElementById(id);
+      new MutationObserver(() => { if (e.textContent) list.push(e.textContent); }).observe(e, { childList: true, characterData: true, subtree: true });
+    }
+  });
+  const heard = async () => {
+    await page.waitForTimeout(80);
+    return page.evaluate(() => window.heard);
+  };
+  await app.drag([[50, 9], [70, 12]]);
+  await app.message();
+  await app.drag([[50, 9], [70, 12]]);
+  assert.equal((await heard()).message.length, 2, 'the same refusal is read twice');
+  assert.deepEqual((await heard()).count, [], 'nothing was cut, so the count stays quiet');
+  await app.drag(DIAMOND);
+  assert.deepEqual((await heard()).count, ['Cuts: 1 of 3']);
+  await app.turn();
+  assert.match((await heard()).said.at(-1), /between two points is in the center/);
+  await app.tool('line');
+  await app.drag([[46, 30], [54, 28]]);
+  const { nodes } = await app.cdp.send('Accessibility.getFullAXTree');
+  const controls = nodes.filter((n) => !n.ignored && ['button', 'application', 'group'].includes(n.role?.value));
+  assert.ok(controls.length >= 11, `${controls.length} controls`);
+  for (const node of controls) assert.ok(node.name?.value, `a ${node.role.value} has no name`);
+  const spoken = controls.map((n) => n.name.value);
+  for (const name of ['Undo', 'Redo', 'Difficulty: Easy', 'Show whole flake', 'Turn. The fold line between two points is in the center', 'Line. Drawing tool: Line', 'Cancel', 'Cut']) assert.ok(spoken.includes(name), name);
+  assert.ok(spoken.some((name) => name.startsWith('Start dot, ')));
+});
+
+const light = (rgb) => {
+  const [R, G, B] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+};
+const contrast = (a, b) => {
+  const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const rgb = (css) => css.match(/[\d.]+/g).slice(0, 3).map(Number);
+
+test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls and focus at least 3 to 1', async () => {
+  const app = await open({ deviceScaleFactor: 3 }); // as on an iPhone
+  const measure = () => app.page.evaluate(() => {
+    const css = (e, part) => getComputedStyle(e, part);
+    const shown = (e) => e.getClientRects().length && css(e).visibility === 'visible';
+    const behind = (e) => {
+      for (let n = e; n; n = n.parentElement) if (!/, 0\)$/.test(css(n).backgroundColor)) return css(n).backgroundColor;
+      return 'rgb(223, 234, 243)'; // the darkest end of the page's background
+    };
+    const own = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    return {
+      text: [...document.querySelectorAll('#app *, #over *')].filter((e) => shown(e) && own(e)).map((e) => [e.textContent, css(e).color, behind(e)]),
+      borders: [...document.querySelectorAll('#app button:not(#small, .main), #level')].filter(shown).map((e) => [e.id, css(e).borderTopColor, behind(e.parentElement)]),
+      strokes: ['.outline', '.creases', '.line', '.spot'].map((name) => [name, css(document.querySelector(`#main ${name}`)).stroke]),
+      dots: [...document.querySelectorAll('.dot')].map((e) => css(e, '::before').borderTopColor),
+      focus: css(document.documentElement).getPropertyValue('--focus'),
+    };
+  });
+  const surfaces = [[255, 255, 255], [219, 232, 242]]; // paper, and the drawing area behind it
+  const check = async (state) => {
+    const { text, borders, strokes, dots } = await measure();
+    for (const [what, a, b] of text) assert.ok(contrast(rgb(a), rgb(b)) >= 4.5, `${state}: "${what}" is ${contrast(rgb(a), rgb(b)).toFixed(2)}`);
+    for (const [what, a, b] of borders) assert.ok(contrast(rgb(a), rgb(b)) >= 3, `${state}: the edge of ${what}`);
+    // Creases lie only on paper.
+    for (const [what, a] of strokes) for (const b of what === '.creases' ? surfaces.slice(0, 1) : surfaces) assert.ok(contrast(rgb(a), b) >= 3, `${state}: ${what} is ${contrast(rgb(a), b).toFixed(2)}`);
+    for (const a of dots) for (const b of surfaces) assert.ok(contrast(rgb(a), b) >= 3);
+  };
+  await check('start');
+  await app.drag([[50, 9], [70, 12]]);
+  await app.message();
+  await check('refused');
+  await app.tool('line');
+  await app.drag(DIAMOND.slice(0, 2));
+  await check('a waiting line');
+  await app.page.focus('#stage');
+  await check('keys');
+  await app.page.tap('#tool');
+  await check('menu');
+  for (const b of [...surfaces, [223, 234, 243]]) assert.ok(contrast([10, 75, 181], b) >= 3, 'focus ring');
+  assert.equal((await measure()).focus.trim(), '#0a4bb5');
+  // As painted, with the paper's grain and shading over it, creases are still clear.
+  await app.page.keyboard.press('Escape');
+  await app.page.tap('#cancel');
+  const shot = (await app.page.screenshot()).toString('base64');
+  const at = await app.place([70, 0]);
+  const [darkest, usual] = await app.page.evaluate(async ([data, [x, y]]) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const ctx = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const sum = (p) => p[0] + p[1] + p[2];
+    const read = (left) => { const { data: d } = ctx.getImageData(left * 3, (y - 40) * 3, 6, 120); return Array.from({ length: 720 }, (_, i) => [...d.slice(i * 4, i * 4 + 3)]).sort((a, b) => sum(a) - sum(b)); };
+    return [read(x - 1)[0], read(x + 12)[360]];
+  }, [shot, at]);
+  assert.ok(contrast(darkest, usual) >= 3, `creases are ${contrast(darkest, usual).toFixed(2)}`);
+});
+
+test('26: with reduced motion, Turn is instant', async () => {
+  const app = await open({ reducedMotion: 'reduce' });
+  const moving = await app.page.evaluate(() => {
+    document.getElementById('turn').click();
+    return document.getAnimations().length;
+  });
+  assert.equal(moving, 0);
+  const m = await app.page.evaluate(() => { const { a, b } = document.querySelector('#main .paper').getScreenCTM(); return Math.atan2(-b, a) * 180 / Math.PI; });
+  assert.ok(Math.abs(m - 60) < 1e-6);
+});
+
+test('27: every button that can be pressed does something, and nothing names a later feature', async () => {
+  const states = {
+    start: async () => {},
+    cuts: async (app) => { await app.drag(DIAMOND); await app.drag([[26, 0], [32, 9], [38, 0]]); await app.page.tap('#undo'); },
+    waiting: async (app) => { await app.tool('line'); await app.drag(DIAMOND.slice(0, 2)); await app.drag(DIAMOND.slice(1)); await app.page.tap('#undo'); await app.page.tap('#redo'); },
+    whole: async (app) => { await app.page.tap('#small'); },
+    question: async (app) => { await app.level('hard'); await app.drag([[13, 0], [17, 5], [23, 0]]); await app.level('easy'); },
+    'tool menu': async (app) => { await app.page.tap('#tool'); },
+    'level menu': async (app) => { await app.page.tap('#level'); },
+  };
+  const usable = () => [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility === 'visible' && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]'));
+  for (const [state, prepare] of Object.entries(states)) {
+    const app = await open();
+    await prepare(app);
+    const count = await app.page.evaluate(`(${usable})().length`);
+    assert.ok(count >= 2, state);
+    for (let i = 0; i < count; i++) {
+      const own = i ? await open() : app;
+      if (i) await prepare(own);
+      const name = await own.page.evaluate(`(() => { const b = (${usable})()[${i}]; b.dataset.press = ''; return b.id || b.textContent; })()`);
+      const look = () => own.page.evaluate(() => ['app', 'over'].map((id) => document.getElementById(id).outerHTML.replace(/data-press=""/g, '')).join());
+      const before = await look();
+      await own.page.tap('[data-press]');
+      assert.notEqual(await look(), before, `${state}: ${name} does nothing`);
+      const words = await own.page.evaluate(() => [...document.querySelectorAll('body, body *')].flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('title')]).join(' ') + document.body.innerText);
+      assert.doesNotMatch(words, /Shapes|Surprise|Unfold|Print|Save|Ideas|Keep the shape|Start over|Center\b|later/, `${state}: ${name}`);
+      await own.context.close();
+    }
+  }
+});

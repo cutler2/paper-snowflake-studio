@@ -62,6 +62,7 @@ It also found four problems, all handled in step A:
 | `src/strokes.js` | **New.** Fold a stroke, split it, choose the stretch, slide a loop to a crease. Starts from the trial's `symmetry.js`. |
 | `src/draft.js` | **New.** The waiting Line or Curve as plain data: dots, moves, limits, its own steps. No page code, so it is tested without a browser. |
 | `src/unfold.js`, `src/print.css` | **Moved** out of `ui.js` and `style.css` without changing what they do |
+| `src/menu.js` | **New.** The menus and the difficulty question |
 | `src/view.js` | **New.** The two views, Turn, and drawing the paper, live line and dots |
 | `src/ui.js`, `src/index.html`, `src/style.css` | **Replaced.** Same names, new contents, so no old copy exists beside the new |
 | `src/rules.js` | Bends, reach as an option, the new messages, and an exact mode for waiting lines |
@@ -128,6 +129,19 @@ The old screen keeps working through step A, so `npm run check` stays whole.
 **One path for every tool.** Freehand calls `strokes.js`. Line and Curve send their exact pieces through the same rules in exact mode, where nothing is tidied or moved. The dots' own limits live in `draft.js`.
 
 **Undo.** Cuts and difficulty changes are one history with Redo. A waiting line has its own steps, used first, so dropping it leaves Redo for cuts alone.
+
+**Built differently from the plan above, and why:**
+- **The old screen went in the third commit of step B, not the first**, so that every commit has a page that works.
+- **`src/menu.js` is new.** It holds the two menus and the difficulty question, which take focus and give it back the same way.
+- **The title stands where the mode switch will be** in Stage 2, so the drawing area is already its final size. The drawing area runs to the sides of the screen, which makes the flake slightly larger than an inset one.
+- **The message line has room for three lines**, because the longest message needs them at 360 wide.
+- **The key guide sits beside the tool button**, which is empty in Stage 1. Stage 2 has to find it a place when Shapes arrives.
+- **In the whole view the flake is a little smaller, and on short screens to the right of the middle**, so the small picture never covers it.
+- **A Curve that stands on one crease can be pulled to either side of it.** The folds make both the same, and otherwise the middle dot stuck to the crease when pulled the other way.
+- **An unfinished line is dashed in blue with a hint.** It turns red, with a reason, only in a place that cannot be cut. Pressing Cut on an unfinished one gives the reason.
+- **If a bend is at its limit and also cannot be cut**, the reason it cannot be cut shows.
+- **Arrow keys pressed one after another on a dot are one Undo step**, and small steps can leave an edge although the dot joins it while near.
+- **"Saving shows that it is working"** was a test of the old button. It returns with Save picture in Stage 2. The test page checks the picture itself and a picture that cannot be made.
 
 ### C. Tests for criteria 1 to 21 and 25 to 27
 Written with the code in A and B. Step C fills the gaps, runs everything together and gives QA the results.
