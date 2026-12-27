@@ -1,0 +1,221 @@
+// The one gate every cut passes through, whether drawn, placed or loaded.
+import ClipperLib from 'clipper-lib';
+import { DIFFICULTIES, LIMIT_SLACK, MAX_SLIVER, MERGE, ON_EDGE, RADIUS, SHAPES, SNAP } from './config.js';
+import {
+  VALLEY, area, dist, distToLine, freshOutline, mergeClose, nearestOnOutline, pinch, selfCrossing,
+  simplify, simplifyTo, split, stretchesOnPaper, unfold,
+} from './geometry.js';
+
+/** A design is { difficulty, cuts, outline }. It is never changed in place. */
+export const newDesign = (difficulty) => ({ difficulty, cuts: [], outline: freshOutline() });
+
+export function message(code, difficulty) {
+  const { name, maxCuts, maxLines } = DIFFICULTIES[difficulty];
+  return {
+    'no-edge': 'Scissors have to start and finish at an edge. Take the line to an edge.',
+    centre: 'That would cut into the centre, which holds the flake together. Stay outside the marked area.',
+    bridge: 'That leaves a strip too thin to survive. Leave more paper here.',
+    small: 'That is too small to cut through 12 layers. Make it bigger.',
+    crosses: 'The line crosses itself. Try a simpler one.',
+    'shape-off': 'A shape needs uncut fold behind it. Slide it along.',
+    'shape-none': 'There is no room left for this shape. Try a smaller one, or undo a cut.',
+    'no-cuts-left': `All ${maxCuts} cuts are used. Undo one to change it.`,
+    tidied: 'Tidied your cut so scissors can follow it. Undo if it is not what you wanted.',
+    // Only a loaded design can meet these two. By hand, lines are simplified and heights are offered.
+    'too-many-lines': `That cut has too many corners. ${name} allows ${maxLines} straight lines in one cut.`,
+    'wrong-height': `That shape is not a size ${name} offers.`,
+  }[code];
+}
+
+// ---- Shrinking and growing outlines, in Clipper's integers ----
+
+const SCALE = 10000;
+const toInts = (loops) => loops.map((loop) => loop.map(([x, y]) => ({ X: Math.round(x * SCALE), Y: Math.round(y * SCALE) })));
+const toMm = (path) => path.map(({ X, Y }) => [X / SCALE, Y / SCALE]);
+
+function offset(paths, by) {
+  const tool = new ClipperLib.ClipperOffset(2, 0.01 * SCALE);
+  tool.AddPaths(paths, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
+  const out = [];
+  tool.Execute(out, by * SCALE);
+  return out;
+}
+
+function combine(type, subject, clip) {
+  const tool = new ClipperLib.Clipper();
+  tool.AddPaths(subject, ClipperLib.PolyType.ptSubject, true);
+  tool.AddPaths(clip, ClipperLib.PolyType.ptClip, true);
+  const out = [];
+  const fill = ClipperLib.PolyFillType.pftNonZero;
+  tool.Execute(type, out, fill, fill);
+  return out;
+}
+const { ctDifference, ctIntersection } = ClipperLib.ClipType;
+
+const areaMm = (path) => ClipperLib.Clipper.Area(path) / SCALE ** 2;
+const real = (paths) => paths.filter((p) => Math.abs(areaMm(p)) > 0.01);
+
+const fitsCircle = (piece, diameter) =>
+  offset(toInts([area(piece) > 0 ? piece : [...piece].reverse()]), -(diameter - LIMIT_SLACK) / 2).length > 0;
+
+/** The bridge test. Returns null if the flake is strong enough, or the weak area on the wedge. */
+export function weakSpot(outline, bridge, near) {
+  const loops = unfold(outline);
+  const flake = toInts(loops);
+  const shrunk = real(offset(flake, -(bridge - LIMIT_SLACK) / 2));
+  const outers = shrunk.filter((p) => areaMm(p) > 0);
+  const strong =
+    outers.length === 1 &&
+    shrunk.length === loops.length &&
+    ClipperLib.Clipper.PointInPolygon({ X: 0, Y: 0 }, outers[0]) !== 0 &&
+    // Twice the slack, because Clipper draws the round growth as short straight lines.
+    combine(ctDifference, flake, offset(shrunk, MAX_SLIVER + 2 * LIMIT_SLACK)).every((p) => Math.abs(areaMm(p)) < 1e-4);
+  if (strong) return null;
+
+  // What does not come back when the shrunken flake is grown again was too thin.
+  const wedge = toInts([[[0, 0], [200, 0], [200 * VALLEY[0], 200 * VALLEY[1]]]]);
+  const regrown = shrunk.length ? offset(shrunk, bridge / 2 + 0.05) : [];
+  const lost = combine(ctIntersection, combine(ctDifference, flake, regrown), wedge)
+    .filter((p) => areaMm(p) > 0.3)
+    .map((p) => ({ line: toMm(p), size: areaMm(p) }));
+  const touching = lost.filter(({ line }) => line.some((p) => distToLine(p, near) < 0.5));
+  const worst = (touching.length ? touching : lost).sort((a, b) => b.size - a.size)[0];
+  return worst ? worst.line : near;
+}
+
+// ---- Cuts ----
+
+export function shapeLine({ shape, edge, at, height }) {
+  const along = edge === 'point' ? [1, 0] : VALLEY;
+  const out = edge === 'point' ? [0, 1] : [VALLEY[1], -VALLEY[0]];
+  return SHAPES[shape].half.map(([u, v]) =>
+    [0, 1].map((k) => (at + u * height) * along[k] + v * height * out[k]));
+}
+
+const lengthOf = (line) => line.slice(1).reduce((sum, p, i) => sum + dist(p, line[i]), 0);
+const circle = ([x, y], r = 4) =>
+  Array.from({ length: 24 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 12), y + r * Math.sin((i * Math.PI) / 12)]);
+
+/** Drop points that only run along an edge at the start of a line. */
+function dropAlongEdge(line, outline) {
+  const onEdge = (p) => nearestOnOutline(p, outline).dist < MERGE;
+  let i = 0;
+  while (i + 2 < line.length && onEdge(line[i]) && onEdge(line[i + 1])
+    && onEdge([(line[i][0] + line[i + 1][0]) / 2, (line[i][1] + line[i + 1][1]) / 2])) i++;
+  return line.slice(i);
+}
+
+/**
+ * Make a drawn line into one that runs from edge to edge in few enough straight lines.
+ * `wobble` is how far a hand-drawn line may stray from straight before a corner counts.
+ */
+function tidy(drawn, outline, maxLines, wobble) {
+  let line = mergeClose(drawn);
+  if (line.length < 2) return { code: 'small', spot: line.length ? circle(line[0]) : null };
+  const crossesAt = selfCrossing(wobble ? simplify(line, 1) : line);
+
+  const runs = stretchesOnPaper(line, outline);
+  // A hand that wobbles over the edge before setting off has not made a cut yet.
+  const deep = (run) => run.line.some((p) => nearestOnOutline(p, outline).dist > 1);
+  const run = (wobble && runs.find((r) => deep(r) || lengthOf(r.line) > 10)) || runs[0];
+  if (!run) return { code: 'no-edge', spot: circle(nearestOnOutline(line[0], outline).point) };
+
+  line = run.line;
+  let moved = 0;
+  for (const [i, onEdge] of [[0, run.from], [line.length - 1, run.to]]) {
+    if (onEdge) continue;
+    const near = nearestOnOutline(line[i], outline);
+    if (near.dist > SNAP) return { code: 'no-edge', spot: circle(line[i]) };
+    moved = Math.max(moved, near.dist);
+    line[i] = near.point;
+  }
+  line = dropAlongEdge(mergeClose(line), outline);
+  line = dropAlongEdge([...line].reverse(), outline).reverse();
+  line = simplifyTo(line, maxLines, wobble);
+  // Straightening can carry the line over a notch, so it again ends where it first leaves.
+  const [again] = stretchesOnPaper(line, outline);
+  if (!again) return { code: 'small', spot: circle(line[0]) };
+  if (lengthOf(again.line) < lengthOf(line) - ON_EDGE) line = mergeClose(again.line);
+
+  // Compare with everything drawn from where the cut starts.
+  const start = drawn.reduce((best, p, i) => (dist(p, line[0]) < dist(drawn[best], line[0]) ? i : best), 0);
+  const adjusted = moved > 1 || drawn.slice(start).some((p) => distToLine(p, line) > 1);
+  const crossing = crossesAt ?? selfCrossing(line);
+  if (crossing) return { code: 'crosses', spot: circle(crossing) };
+  return { line, adjusted };
+}
+
+/**
+ * Try one cut. Returns { ok: true, design, adjusted } or { ok: false, code, message, spot }.
+ *
+ * A cut is { type: 'free', points } or { type: 'shape', shape, edge, at, height }.
+ * `wobble` is only given for lines dragged by hand; `strict` refuses what a hand could never send.
+ */
+export function tryCut(design, cut, { wobble = 0, strict = false } = {}) {
+  const { difficulty, outline, cuts } = design;
+  const limits = DIFFICULTIES[difficulty];
+  const refuse = (code, spot = null) => ({ ok: false, code, message: message(code, difficulty), spot });
+
+  if (cuts.length >= limits.maxCuts) return refuse('no-cuts-left');
+
+  let line;
+  let adjusted = false;
+  let made = cut;
+  if (cut.type === 'shape') {
+    if (!limits.heights.includes(cut.height)) return refuse('wrong-height');
+    line = shapeLine(cut);
+    const far = cut.at + cut.height * SHAPES[cut.shape].half.at(-1)[0];
+    const reach = ({ p }) => Math.hypot(...p);
+    const onFold = outline.some((v, i) => {
+      const [a, b] = [reach(v), reach(outline[(i + 1) % outline.length])];
+      return v.edge === cut.edge && Math.min(a, b) <= cut.at + ON_EDGE && far <= Math.max(a, b) + ON_EDGE;
+    });
+    const [run] = stretchesOnPaper(line, outline);
+    if (!onFold || !run || lengthOf(run.line) < lengthOf(line) - 1e-4) return refuse('shape-off', line);
+  } else {
+    if (strict && cut.points.length - 1 > limits.maxLines) return refuse('too-many-lines', cut.points);
+    const tidied = tidy(cut.points, outline, limits.maxLines, wobble);
+    if (tidied.code) return refuse(tidied.code, tidied.spot);
+    ({ line, adjusted } = tidied);
+    made = { type: 'free', points: line };
+  }
+
+  if (distToLine([0, 0], line) < limits.centre - LIMIT_SLACK) {
+    const nearest = line.slice(1).map((p, i) => closestToCentre(line[i], p)).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+    return refuse('centre', circle(nearest));
+  }
+
+  const { kept, removed } = split(outline, line);
+  if (
+    dist(line[0], line.at(-1)) < limits.minOpening - LIMIT_SLACK ||
+    removed.length < 3 || Math.abs(area(removed)) < 0.01 || !fitsCircle(removed, limits.minCircle)
+  ) return refuse('small', removed.length > 2 ? removed : circle(line[0]));
+
+  const pinched = pinch(kept);
+  if (pinched) return refuse('bridge', circle(pinched));
+  const weak = weakSpot(kept, limits.bridge, line);
+  if (weak) return refuse('bridge', weak);
+
+  return { ok: true, adjusted, design: { difficulty, cuts: [...cuts, made], outline: kept } };
+}
+
+function closestToCentre(a, b) {
+  const d = [b[0] - a[0], b[1] - a[1]];
+  const t = Math.min(1, Math.max(0, -(a[0] * d[0] + a[1] * d[1]) / (d[0] ** 2 + d[1] ** 2 || 1)));
+  return [a[0] + t * d[0], a[1] + t * d[1]];
+}
+
+/**
+ * The first place a shape fits, or null. Working inwards from the outside of the flake, along the
+ * point edge first, leaves the most room for further shapes.
+ */
+export function firstFit(design, shape, height) {
+  if (design.cuts.length >= DIFFICULTIES[design.difficulty].maxCuts) return null;
+  for (const edge of ['point', 'valley']) {
+    for (let at = RADIUS - Math.ceil(height * 0.7); at >= DIFFICULTIES[design.difficulty].centre; at--) {
+      const cut = { type: 'shape', shape, edge, at, height };
+      if (tryCut(design, cut).ok) return cut;
+    }
+  }
+  return null;
+}

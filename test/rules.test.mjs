@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DIFFICULTIES } from '../src/config.js';
+import { fromData, toData } from '../src/design.js';
+import { area, unfold } from '../src/geometry.js';
+import { firstFit, message, newDesign, tryCut } from '../src/rules.js';
+import { bridgeFaults } from './raster.mjs';
+
+const free = (...points) => ({ type: 'free', points });
+const shape = (name, edge, at, height) => ({ type: 'shape', shape: name, edge, at, height });
+/** A box cut into the point edge. */
+const box = (from, to, depth) => free([from, 0], [from, depth], [to, depth], [to, 0]);
+
+const accepts = (level, cut, design = newDesign(level)) => {
+  const result = tryCut(design, cut);
+  assert.ok(result.ok, `expected to be accepted, got ${result.code}`);
+  return result;
+};
+const refuses = (level, cut, code, design = newDesign(level)) => {
+  const before = JSON.stringify(design);
+  const result = tryCut(design, cut);
+  assert.equal(result.ok, false, 'expected to be refused');
+  assert.equal(result.code, code);
+  assert.equal(result.message, message(code, level));
+  assert.equal(JSON.stringify(design), before, 'a refusal must not change the design');
+  return result;
+};
+
+for (const [level, limits] of Object.entries(DIFFICULTIES)) {
+  test(`${level}: bridge just over the limit is accepted, just under is refused`, () => {
+    // The corner nearest the valley edge is half the bridge from that fold.
+    const depthFor = (bridge) => (20 - bridge / 2) / Math.cos(Math.PI / 6);
+    const good = accepts(level, box(40, 55, depthFor(limits.bridge + 0.05)));
+    assert.deepEqual(bridgeFaults(unfold(good.design.outline), limits.bridge, 10), []);
+    assert.ok(refuses(level, box(40, 55, depthFor(limits.bridge - 0.05)), 'bridge').spot.length > 2);
+  });
+  test(`${level}: opening just over and just under`, () => {
+    accepts(level, box(45, 45.05 + limits.minOpening, 12));
+    refuses(level, box(45, 44.95 + limits.minOpening, 12), 'small');
+  });
+  test(`${level}: largest circle just over and just under`, () => {
+    accepts(level, box(45, 62, limits.minCircle + 0.05));
+    refuses(level, box(45, 62, limits.minCircle - 0.05), 'small');
+  });
+  test(`${level}: centre zone just outside and just inside`, () => {
+    const notch = (from) => free([from, 0], [from + 14, 7], [from + 21, 0]);
+    // On Easy and Medium the notch is also far enough from the other fold.
+    accepts(level, notch(limits.centre + 0.05));
+    refuses(level, notch(limits.centre - 0.05), 'centre');
+  });
+  test(`${level}: all cuts used`, () => {
+    let design = newDesign(level);
+    const spots = [];
+    for (let at = limits.centre; at < 85; at += limits.minOpening + limits.bridge + 0.2) {
+      for (const edge of ['point', 'valley']) spots.push([edge, at]);
+    }
+    for (const [edge, at] of spots) {
+      if (design.cuts.length === limits.maxCuts) break;
+      // Triangles on either fold, small enough to leave room for each other.
+      const w = limits.minOpening + 0.1;
+      const depth = limits.minCircle * 1.5;
+      const turn = edge === 'point' ? 0 : Math.PI / 6;
+      const points = [[at, 0], [at + w * 0.2, depth], [at + w * 0.8, depth], [at + w, 0]].map(([x, y]) => {
+        const s = edge === 'point' ? y : -y;
+        return [x * Math.cos(turn) - s * Math.sin(turn), x * Math.sin(turn) + s * Math.cos(turn)];
+      });
+      const result = tryCut(design, free(...points));
+      if (result.ok) design = result.design;
+    }
+    assert.equal(design.cuts.length, limits.maxCuts);
+    const refused = refuses(level, box(45, 60, 12), 'no-cuts-left', design);
+    assert.match(refused.message, new RegExp(`All ${limits.maxCuts} cuts are used`));
+  });
+}
+
+for (const [level, half] of [['medium', 2], ['hard', 1.5]]) {
+  // The shrunken flake reaches furthest into the root of the tongue on its middle line, where it
+  // is half a bridge from both root corners. The tongue's own corners are the furthest points.
+  const root = Math.sqrt((DIFFICULTIES[level].bridge / 2) ** 2 - half ** 2);
+  const longest = Math.sqrt(10 ** 2 - half ** 2) - root;
+  test(`${level}: a thin tip may stick out by 10 but no more`, () => {
+    const tongue = (length) =>
+      free([30 + length, 0], [30 + length, half], [30, half], [30, 10], [60, 10], [60, 0]);
+    accepts(level, tongue(longest - 0.05));
+    refuses(level, tongue(longest + 0.05), 'bridge');
+  });
+}
+
+test('a cut-out may not nearly break through to the outside, even if the flake stays in one piece', () => {
+  // The roof tip of a house 0.4 from the point of the flake.
+  refuses('easy', shape('house', 'point', 65.6, 24), 'bridge');
+});
+
+test('two cuts that meet at one point of a fold are refused', () => {
+  const { design } = accepts('easy', free([30, 0], [40, 10], [50, 0]));
+  refuses('easy', free([50, 0], [60, 10], [70, 0]), 'bridge', design);
+});
+
+test('a cut right across keeps the centre side', () => {
+  const { design } = accepts('easy', free([60, 0], [52, 30.02]));
+  assert.equal(unfold(design.outline).length, 1);
+  assert.ok(area(design.outline.map((v) => v.p)) < 1000);
+  assert.deepEqual(design.outline[0].p, [0, 0]);
+});
+
+test('lines that miss an edge, cross themselves, or snip the centre are refused', () => {
+  refuses('easy', free([50, 0], [50, 12]), 'no-edge');
+  refuses('easy', free([50, 10], [60, 10]), 'no-edge');
+  refuses('easy', free([-40, 0], [-40, 20]), 'no-edge');
+  refuses('easy', free([40, 0], [60, 20], [60, 5], [40, 15], [30, 0]), 'crosses');
+  refuses('easy', free([15, 0], [13, 7.5]), 'centre');
+  refuses('easy', free([50, 0], [50, 0.01]), 'small');
+  refuses('easy', free([50, 0], [60, 0]), 'small');
+});
+
+test('shapes off the paper, off the fold, or on a used stretch are refused', () => {
+  refuses('easy', shape('house', 'point', 75, 24), 'shape-off');
+  refuses('easy', shape('house', 'valley', -5, 24), 'shape-off');
+  const { design } = accepts('easy', shape('house', 'point', 40, 24));
+  refuses('easy', shape('house', 'point', 45, 24), 'shape-off', design);
+});
+
+test('ends within 4 snap to the edge, and only a visible change is reported as tidied', () => {
+  const far = accepts('easy', free([45, 3.5], [45, 12], [60, 12], [60, 3.5]));
+  assert.ok(far.adjusted);
+  assert.deepEqual(far.design.cuts[0].points[0], [45, 0]);
+  assert.equal(accepts('easy', free([45, 0.5], [45, 12], [60, 12], [60, 0.5])).adjusted, false);
+  refuses('easy', free([45, 4.5], [45, 12], [60, 12], [60, 0]), 'no-edge');
+});
+
+test('a line begins where it enters the paper and ends where it first leaves', () => {
+  const { design, adjusted } = accepts('easy', free([45, -10], [50, 14], [62, -8], [75, 14]));
+  assert.ok(adjusted);
+  const [first, last] = [design.cuts[0].points[0], design.cuts[0].points.at(-1)];
+  assert.ok(Math.abs(first[1]) < 1e-9 && first[0] > 45 && first[0] < 50);
+  assert.ok(Math.abs(last[1]) < 1e-9 && last[0] > 50 && last[0] < 62);
+});
+
+test('a wobbly drag becomes straight lines within the limit', () => {
+  const drag = Array.from({ length: 60 }, (_, i) => {
+    const t = (i / 59) * Math.PI;
+    return [55 - 11 * Math.cos(t) + 0.2 * Math.sin(i * 2), 13 * Math.sin(t) + 0.2 * Math.cos(i * 3)];
+  });
+  const result = tryCut(newDesign('easy'), { type: 'free', points: drag }, { wobble: 0.7 });
+  assert.ok(result.ok, result.code);
+  assert.equal(result.design.cuts[0].points.length, 4);
+  assert.ok(result.adjusted);
+});
+
+test('a shape is offered at the first place it fits, or nowhere', () => {
+  let design = newDesign('easy');
+  for (const name of ['house', 'tree', 'heart']) {
+    const cut = firstFit(design, name, 24);
+    assert.ok(cut, `a ${name} should fit beside the others`);
+    ({ design } = accepts('easy', cut, design));
+  }
+  assert.equal(firstFit(design, 'house', 24), null);
+});
+
+test('a loaded design that breaks its difficulty is refused, naming the cut and the reason', () => {
+  const easy = (...cuts) => ({ version: 1, difficulty: 'easy', cuts });
+  const good = shape('house', 'point', 50, 24);
+  const cases = [
+    [easy(good, box(25, 33, 12)), 2, 'small'],
+    [easy(shape('tree', 'point', 40, 18)), 1, 'wrong-height'],
+    [easy(good, shape('tree', 'point', 26, 24)), 2, 'bridge'],
+    [easy(shape('tree', 'point', 19, 24)), 1, 'centre'],
+    [easy(shape('tree', 'point', 80, 24)), 1, 'shape-off'],
+    [easy(free([40, 0], [42, 12], [50, 14], [58, 12], [60, 0])), 1, 'too-many-lines'],
+    [easy(free([50, 0], [50, 12])), 1, 'no-edge'],
+    [easy(...Array.from({ length: 4 }, () => good)), 2, 'shape-off'],
+  ];
+  for (const [data, cut, code] of cases) {
+    const result = fromData(data);
+    assert.equal(result.ok, false);
+    assert.deepEqual([result.cut, result.code], [cut, code]);
+    assert.ok(result.message.length > 20);
+  }
+  const full = [box(25, 36, 7), shape('house', 'point', 52, 24), shape('heart', 'valley', 45, 24)];
+  assert.ok(fromData(easy(...full)).ok, JSON.stringify(fromData(easy(...full))));
+  assert.deepEqual(['cut', 'code'].map((k) => fromData(easy(...full, good))[k]), [4, 'no-cuts-left']);
+});
+
+test('unreadable designs are refused without throwing', () => {
+  const bad = [
+    null, 7, {}, { version: 2 }, { version: 1, difficulty: 'toString', cuts: [] }, { version: 1, difficulty: 'easy' },
+    ...[null, {}, { type: 'free', points: [[1, 2]] }, { type: 'free', points: [[1, NaN], [2, 3]] },
+      shape('boat', 'point', 40, 24), shape('constructor', 'point', 40, 24), shape('house', 'trim', 40, 24), shape('house', 'point', '40', 24),
+    ].map((cut) => ({ version: 1, difficulty: 'easy', cuts: [cut] })),
+  ];
+  for (const data of bad) assert.equal(fromData(data).code, 'unreadable', JSON.stringify(data));
+});
+
+test('plain data keeps the difficulty, order and kind of every cut', () => {
+  const { design } = accepts('medium', shape('heart', 'valley', 40, 18));
+  assert.deepEqual(toData(design), { version: 1, difficulty: 'medium', cuts: [shape('heart', 'valley', 40, 18)] });
+});
