@@ -41,7 +41,7 @@ Adults and children designing at home, now on a phone as well as a computer or t
 - Still usable by keyboard and with a screen reader, as the first version is.
 
 ## Not doing
-- New shape sets, keeping a shape in the paper, and center cuts. They are the next change, and the layout leaves room for them.
+- New shape sets (Winter, Holiday and Faith, beside today's Basics), keeping a shape in the paper, and center cuts. They are the next change, and the layout leaves room for them.
 - Generated flakes, falling or melting snow, and a splash screen. They come after that.
 
 ## How we will know it worked
