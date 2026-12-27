@@ -20,21 +20,37 @@ export function score(outline) {
   const cuts = cutLines.length;
   if (!cuts) return { points: 0, label: null, fill: 0, cuts, before: 0, lines: 0, corners: 0 };
 
-  const all = cutLines.map(({ line }) => tidy(partsOf(mergeClose(line))));
-  const parts = all.flat();
-  const curves = parts.filter((part) => part.curve);
-  const lines = parts.length - curves.length;
-  const halfTurns = curves.reduce((sum, { turn }) => sum + Math.ceil(Math.abs(turn) / Math.PI - 0.01), 0);
-  const corners = all.flatMap((line) => line.slice(1).filter((part, i) => Math.abs(turnTo(line[i].out, part.in)) > SCORE.cornerFrom * DEG)).length;
-  const before = SCORE.cut * cuts + SCORE.line * lines + SCORE.curve * halfTurns + SCORE.corner * corners;
+  const all = cutLines.map(({ line }) => read(line));
+  const [before, lines, corners] = ['points', 'lines', 'corners'].map((key) => all.reduce((sum, one) => sum + one[key], 0));
 
   const opening = Math.min(...cutLines.map((one) => one.opening));
-  const radius = Math.min(...curves.map((part) => part.radius));
-  const { points: added, least = 0 } = SCORE.tightness.find((step) =>
-    opening >= step.opening - LIMIT_SLACK && radius >= step.radius - LIMIT_SLACK && (!step.strip || holds(outline, step.strip)));
-  const points = Math.max(least, before + added);
+  const radius = Math.min(...all.map((one) => one.radius));
+  /** Which step of tightness these reach. The strip is slow to measure, so it is asked for last. */
+  const stepOf = (bend) => SCORE.tightness.find((step) =>
+    opening >= step.opening - LIMIT_SLACK && bend >= step.radius - LIMIT_SLACK && (!step.strip || holds(outline, step.strip)));
+  const tightness = stepOf(radius);
+  // A tight bend alone adds its points, but does not rule out Easy.
+  let points = before + tightness.points;
+  if (tightness.least > points) points = Math.max(points, stepOf(Infinity).least ?? 0);
 
   return { points, ...placeOf(points), cuts, before, lines, corners };
+}
+
+/**
+ * One cut line: { points, lines, corners, radius }. A line has no direction, but where one part ends and the
+ * next begins can depend on it, so it is read both ways and the simpler reading counts.
+ */
+function read(line) {
+  const [a, b] = [line, [...line].reverse()].map((way) => {
+    const parts = tidy(partsOf(mergeClose(way)));
+    const curves = parts.filter((part) => part.curve);
+    const lines = parts.length - curves.length;
+    const halfTurns = curves.reduce((sum, { turn }) => sum + Math.ceil(Math.abs(turn) / Math.PI - 0.01), 0);
+    const corners = parts.slice(1).filter((part, i) => Math.abs(turnTo(parts[i].out, part.in)) > SCORE.cornerFrom * DEG).length;
+    const points = SCORE.cut + SCORE.line * lines + SCORE.curve * halfTurns + SCORE.corner * corners;
+    return { points, lines, corners, radius: Math.min(...curves.map((part) => part.radius)) };
+  });
+  return (a.points - b.points || b.radius - a.radius) > 0 ? b : a;
 }
 
 /** Where a number of points comes on the scale. Each label has an equal part of it. */
@@ -69,7 +85,10 @@ function cutLinesOf(outline) {
 // { a, b, in, out, turn, length, curve, radius }: where it starts and ends, which way it is going there,
 // and how far it turns in between.
 
-const STRAY = 0.2; // mm a curve may lie from the short lines that stand for it. The Heart is drawn in coarse steps
+const STRAY = 0.2; // mm a curve may lie from the short lines that stand for it. The Heart is drawn in coarse steps...
+const FINE = 0.03; // ...but a bend in finer ones
+const COARSE = 4; // how many places in a row have to look smooth before coarse steps are taken for a curve
+const KINK = 2; // mm. No curve is this tight, so it is a corner beside a very short line
 const SWAY = 8 * DEG; // a curve may turn back this much and still be one
 const FLATTER = 3; // a line this many times as long as those beside it, and this many mm, is straight
 
@@ -79,8 +98,15 @@ function partsOf(line) {
   const way = Array.from({ length: n }, (_, i) => heading(line[i], line[i + 1]));
   /** How far the line turns at each place, with nothing at its two ends. */
   const turns = Array.from({ length: n + 1 }, (_, i) => (i && i < n ? turnTo(way[i - 1], way[i]) : 0));
-  const smooth = turns.map((turn, i) => i > 0 && i < n && Math.abs(turn) <= SCORE.cornerFrom * DEG
-    && (Math.min(length[i - 1], length[i]) * Math.abs(turn)) / 8 <= STRAY);
+  const strays = (i) => (Math.min(length[i - 1], length[i]) * Math.abs(turns[i])) / 8;
+  const soft = turns.map((turn, i) => i > 0 && i < n && Math.abs(turn) <= SCORE.cornerFrom * DEG && strays(i) <= STRAY
+    && (length[i - 1] + length[i]) / 2 >= KINK * Math.abs(turn));
+  const smooth = soft.map((yes, i) => {
+    let [from, to] = [i, i];
+    while (soft[from - 1]) from--;
+    while (soft[to + 1]) to++;
+    return yes && (strays(i) <= FINE || to - from + 1 >= COARSE);
+  });
   const straight = length.map((size, i) => {
     const beside = [i, i + 1].filter((k) => smooth[k]);
     if ((size * beside.reduce((sum, k) => sum + Math.abs(turns[k]), 0)) / 16 > STRAY) return true;
@@ -102,7 +128,9 @@ function partsOf(line) {
     else runs.push({ from: i, to: i + 1, turn: 0 });
   }
 
-  return runs.map(({ from, to, turn }) => {
+  return runs.flatMap(({ from, to, turn }) => {
+    // Two short lines are only that. Any two could be part of some curve.
+    if (to - from === 2) return [straightPart(line[from], line[from + 1]), straightPart(line[from + 1], line[to])];
     // Its true heading at each end is half a step's turn beyond that of its first and last short line.
     const [first, last] = to - from > 1 ? [turns[from + 1] / 2, turns[to - 1] / 2] : [0, 0];
     const size = length.slice(from, to).reduce((sum, v) => sum + v, 0);

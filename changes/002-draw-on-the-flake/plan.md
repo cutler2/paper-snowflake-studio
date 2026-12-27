@@ -335,12 +335,19 @@ A throwaway version gave: line 3, petal 4, diamond 5, House 7, Tree 13, Heart 6 
 - **Freehand over a waiting line** shows the scale of the flake as it is while the finger is down, and the new cut's when it lifts.
 - **The count is no longer a live region**, or it would be spoken twice.
 - **Your snowflake** has slightly less space around its title and the new line, so that the flake is still at least 85% of the screen width at 375 by 548.
-- **An 18 mm Heart is Medium** because of its tight bends, and larger ones are Easy. The change lead accepted this.
+- **An 18 mm Heart gets 6 points for its tight bends**, 12 in all, and stays Easy. Larger ones get none.
+- **After QA and review:**
+  - The minimum of 16 is asked of the strip and the opening alone. A tight bend adds its 6 and no more.
+  - Each cut line is read in both directions and the simpler reading counts, so the way round the outline makes no difference. A joint tighter than 2 mm is a corner beside a very short line, not a bend.
+  - Two short lines are never a curve, and coarse steps, as in the Heart, are one only if at least four joints in a row look smooth. Of 3,000 random straight-only cuts, 4 now differ from a count by hand, by 1 point. Before, 161 did, by up to 3.
+  - A redraw that is refused judges the waiting line again. Cut, Cancel, Flip cut and a change of tool pressed by key during a drag first put the dot back.
 - **Tests.** Each drawn part must hold at least 14 of each label, which makes 40 over the three parts. The frilly generator has two kinds, one that keeps its cuts apart. The gap measure in `fold-checker.mjs` was rewritten in plain numbers, with the same answers, because Expert flakes made it slow. The page's Expert flake is a row of twelve teeth, then random strokes.
 - **Run time is longer than expected.** See the end of "Run time".
 
 **Risks**
-- Curve or line is a judgment on short pieces. Lines under about 5 mm that meet at a shallow angle may count as one curve. That changes a point or two, and could move a flake near a band's edge.
+- **Curve or line is a judgment on short pieces.** Five or more short straight lines that follow an even curve score as a curve. In a trial of chains made to look round, 5% differed from a count by hand, by up to 5 points. Dragging a dot across that threshold makes the scale jump by as much, or by 6 where a bend becomes tight. Accepted.
+- **A tiny nick in a curve** can split it in two, which adds 2 points. Accepted.
+- **The last 2 mm or so of a tight bend may be missed.** If a later cut leaves only two or three short lines of a bend, its true radius cannot be told from them, so its tightness may count as less. `randomDrawing(169)` keeps 2.2 mm of a 3 mm bend and is read as 4.9 mm. Accepted.
 - With no limit on cuts, a very long outline could slow every step. The gate covers ten cuts, and the tests report the time at 25.
 
 ## Order of work: Stage 2, in outline

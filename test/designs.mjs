@@ -161,7 +161,7 @@ export function proveDesigns(part) {
       proveReloads(design, name);
       if (proveMistakesShow(design, name)) onValley++;
     }
-    assert.ok(counts[8], 'no design has eight cuts');
+    assert.ok(counts[8] >= 2, `only ${counts[8] ?? 0} designs have eight cuts`);
     assert.ok(onValley > 7, `only ${onValley} designs have a hole on the valley edge`);
     t.diagnostic(`designs by number of cuts: ${JSON.stringify(counts)}, worst gap ${worst.toFixed(4)} mm`);
   });

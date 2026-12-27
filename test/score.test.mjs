@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { between, flatten, tightest } from '../src/bends.js';
 import { LIMITS } from '../src/config.js';
+import { fromMiddle } from '../src/geometry.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { placeOf, score } from '../src/score.js';
 import { cutStroke } from '../src/strokes.js';
 import { mirror, polar, through, trace, turn } from './drawing.mjs';
-import { seeded } from './support.mjs';
+import { randomDesign, randomDrawing, randomHole, seeded } from './support.mjs';
 
 const free = (points, via, falls) => ({ type: 'free', points, ...(via && { via }), ...(falls && { falls }) });
 const add = (design, cut) => {
@@ -117,14 +118,15 @@ test('S6: tightness counts once, for the worst of the thinnest strip, the smalle
   const strip = (mm) => box(40, 55, (20 - mm / 2) / Math.cos(Math.PI / 6));
   const opening = (mm) => box(50, 50 + mm, 8);
   const bend = (mm) => free([[66, 0], [82, 0]], [[74, 64 / (2 * mm)]]);
+  // A bend this tight adds its 6, but only a strip or an opening rules out Easy.
   const cases = [[strip, 9, 7, 5], [opening, 11, 8, 6], [bend, 6, 4.5, 3.5]];
   for (const [make, ...sizes] of cases) {
     // With another cut or two the total can be past 16, which is the least for the tightest.
     const rest = make === strip ? [free([[72, 0], [77, 6], [84, 0]])] : [{ ...shape('tree', 24), edge: 'valley' }];
     sizes.forEach((mm, i) => {
       const { points, before, label } = judge(make(mm));
-      assert.equal(points, [before, before + 3, 16][i], `${make.name} ${mm}`);
-      assert.equal(label, i < 2 ? 'Easy' : 'Medium');
+      assert.equal(points, [before, before + 3, make === bend ? 10 : 16][i], `${make.name} ${mm}`);
+      assert.equal(label, i < 2 || make === bend ? 'Easy' : 'Medium');
       const more = judge(...rest, make(mm));
       if (more.before >= 10) assert.equal(more.points - more.before, [0, 3, 6][i], `${make.name} ${mm}, with more cuts`);
     });
@@ -166,7 +168,7 @@ test('S6: the tightest radius is that of the bend itself, also where a later cut
     const { points, before } = score([{ p: [0, 0], edge: 'point' }, ...kept.slice(0, -1).map((p) => ({ p, edge: 'cut' })),
       { p: kept.at(-1), edge: 'point' }, { p: [100, 0], edge: 'trim' }, { p: polar(100 * Math.cos(Math.PI / 6), 30), edge: 'valley' }]);
     assert.equal(before, 4);
-    assert.equal(points, radius >= 5 ? 4 : radius >= 4 ? 7 : 16, `radius ${radius}`);
+    assert.equal(points, radius >= 5 ? 4 : radius >= 4 ? 7 : 10, `radius ${radius}`);
   }
 });
 
@@ -183,4 +185,25 @@ test('S7: steps and nicks too small to see do not count, corners do from 25 degr
   assert.equal(plain([[-20, 0], ...arc(170)]), 5);
   const [x, y] = arc(120).at(-1);
   assert.equal(plain([...arc(120), ...arc(120).slice(1).map((p) => { const [u, v] = polar(1, 120); return [x + p[0] * u + p[1] * v, y + p[0] * v - p[1] * u]; })]), 6);
+});
+
+test('S7: two straight lines within 5 degrees of each other are one, and a few short ones are not a curve', () => {
+  assert.equal(judge(free([[84, 0], [87.77, 7.67], [91, 15.59]])).before, 3);
+  assert.equal(plain([[0, 0], [4, 0], [4 + polar(4, 20)[0], polar(4, 20)[1]]]), 4, 'two, 20 degrees apart');
+  assert.equal(plain([[0, 0], [4, 0], [4 + polar(4, 20)[0], polar(4, 20)[1]], [4 + polar(4, 20)[0] + polar(4, 40)[0], polar(4, 20)[1] + polar(4, 40)[1]]]), 5, 'three');
+});
+
+/** The folded triangle turned over: the same flake, with its outline walked the other way. */
+function turnedOver(outline) {
+  const other = { point: 'valley', valley: 'point' };
+  return fromMiddle(outline.map(({ p }, i) => {
+    const { edge } = outline.at(i - 1);
+    return { p: turn([[p[0], -p[1]]], 30)[0], edge: other[edge] ?? edge };
+  }).reverse());
+}
+
+test('S3: which way round the outline is walked makes no difference', () => {
+  const all = [randomDrawing(41), randomDesign(38), randomDesign(147), randomDesign(180), randomHole(24), randomHole(45), randomHole(51)];
+  for (let seed = 1; seed <= 60; seed++) all.push(randomDrawing(1000 + seed), randomDesign(1000 + seed), randomHole(1000 + seed));
+  all.forEach(({ outline }, i) => assert.equal(told({ outline: turnedOver(outline) }), told({ outline }), `flake ${i}`));
 });

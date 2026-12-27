@@ -20,7 +20,7 @@ export const SCORE = {
   tightness: [
     { strip: 8, opening: 10, radius: 5, points: 0 },
     { strip: 6, opening: 7, radius: 4, points: 3 },
-    { strip: 0, opening: 0, radius: 0, points: 6, least: 16 }, // `least` is the fewest points such a flake has in all
+    { strip: 0, opening: 0, radius: 0, points: 6, least: 16 }, // `least` is the fewest points a flake has if its strip or opening is this tight
   ],
   // Each fills a quarter of the scale, up to this many points.
   labels: [{ name: 'Easy', most: 15 }, { name: 'Medium', most: 25 }, { name: 'Hard', most: 40 }, { name: 'Expert', most: 60 }],

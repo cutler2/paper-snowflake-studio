@@ -244,6 +244,7 @@ function dropLine() {
 }
 
 function cutLine() {
+  stop();
   if (!waiting.line) return;
   judge();
   if (verdict.ok) {
@@ -261,6 +262,7 @@ function cutLine() {
 }
 
 function cancel() {
+  stop();
   dropLine();
   if ($('stage').contains(document.activeElement) || document.activeElement === $('cancel')) $('stage').focus({ preventScroll: true });
   draw();
@@ -268,6 +270,7 @@ function cancel() {
 
 /** Take the other piece away instead. */
 function flip() {
+  stop();
   nudged = null;
   keep({ ...waiting.line, falls: verdict.falls === 'center' ? 'outside' : 'center' });
   draw();
@@ -297,6 +300,7 @@ const redo = () => stepTo(draft.forward, history.redo);
 
 function chooseTool(name) {
   if (name === tool) return;
+  stop();
   dropLine();
   tool = name;
   draw();
@@ -420,7 +424,10 @@ $('stage').addEventListener('pointerup', (event) => {
         keep(next);
         // Which piece goes matters more than how the line was tidied.
         if (verdict.ok && result.notice && !verdict.splits) say(result.notice, { fine: true });
-      } else note = { text: result.message, stroke, spot: result.spot?.map((p) => toPanel(p, result.panel)) };
+      } else {
+        note = { text: result.message, stroke, spot: result.spot?.map((p) => toPanel(p, result.panel)) };
+        judge(); // the waiting line is back, and may last have been judged with a dot elsewhere
+      }
     }
   } else {
     // Off the dots, a tap adds the next line too.

@@ -57,6 +57,80 @@ test('S8: it follows a dot while that moves, and a flip', async () => {
   assert.notDeepEqual(still(outside), still(middle));
 });
 
+test('S8, S10: a refused drawing again puts back the waiting cut, with its own scale, tint and Cut', async () => {
+  const app = await open();
+  const all = async () => ({ scale: await app.scale(), ink: await app.ink(), tint: await app.copies('main', 'fall'), ready: await app.ready() });
+  await app.drag([[55, 0], [62, 8], [69, 0]]);
+  const before = await all();
+  assert.deepEqual([before.scale.change, before.ready, before.tint.length > 0], ['adds', true, true]);
+  // The start dot goes up the crease, past where the line can be cut, and then well into the paper.
+  const { at } = (await app.dots())[0];
+  const up = await app.place([62, 0]);
+  await app.slide([at, up, [up[0] + 40, up[1]]], { onPage: true });
+  await app.lift();
+  await app.settle();
+  assert.equal(await app.message(), 'Scissors have to start and finish at an edge. Take the line to an edge.');
+  assert.deepEqual(await all(), before);
+  await app.page.tap('#cut');
+  await app.settle();
+  const after = await app.scale();
+  assert.deepEqual([after.label, await app.count()], [before.scale.label, 1]);
+  near(after.full, before.scale.full + before.scale.by);
+});
+
+test('S8, S10: a drag that is interrupted puts back the waiting cut, with its own scale and Cut', async () => {
+  const app = await open();
+  const all = async () => [await app.scale(), await app.ink(), await app.ready()];
+  await app.drag([[55, 0], [62, 8], [69, 0]]);
+  const before = await all();
+  const second = async () => app.page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 99, isPrimary: false })));
+  for (const [name, stop] of Object.entries({ cancel: () => app.touch('touchCancel'), second, escape: () => app.page.keyboard.press('Escape') })) {
+    // Once as a moved dot, and once as a line begun again.
+    for (const aside of [0, 40]) {
+      const { at } = (await app.dots())[0];
+      const up = await app.place([62, 0]);
+      await app.slide([at, up, [up[0] + aside, up[1]]], { onPage: true });
+      await stop();
+      await app.settle();
+      // Escape also drops the waiting line itself.
+      if (name === 'escape') {
+        assert.deepEqual((await app.scale()).words, 'No cuts yet');
+      } else assert.deepEqual(await all(), before, `${name} ${aside}`);
+      if (name !== 'cancel') await app.lift();
+      await app.settle();
+      if (name === 'escape') await app.drag([[55, 0], [62, 8], [69, 0]]);
+      assert.deepEqual(await all(), before, `${name} ${aside}, after lifting`);
+    }
+  }
+});
+
+test('S8: a button pressed by key while a dot is dragged acts on the waiting cut as it was', async () => {
+  for (const id of ['cut', 'cancel']) {
+    const app = await open();
+    await app.drag([[55, 0], [62, 8], [69, 0]]);
+    const { full, by } = await app.scale();
+    const { at } = (await app.dots())[2];
+    await app.slide([at, await app.place([80, 0])], { onPage: true });
+    await app.page.evaluate((name) => document.getElementById(name).click(), id);
+    await app.settle();
+    await app.lift();
+    await app.settle();
+    const after = await app.scale();
+    assert.deepEqual([await app.count(), after.change, (await app.dots()).length], [id === 'cut' ? 1 : 0, 0, 0], id);
+    near(after.full, id === 'cut' ? full + by : 0);
+  }
+});
+
+test('the bar is as wide with 0 cuts as with 12', async () => {
+  const app = await open();
+  const wide = (text) => app.page.evaluate((words) => {
+    if (words) document.getElementById('count').textContent = words;
+    return document.getElementById('bar').getBoundingClientRect().width;
+  }, text);
+  const first = await wide();
+  for (const text of ['1 cut', '9 cuts', '12 cuts']) assert.equal(await wide(text), first, text);
+});
+
 test('S9: a waiting cut that makes the flake easier shows what would go and the lower label, and Cut makes just that', async () => {
   const app = await open();
   await app.cut([[84, -20], [80, 0], [84, 20]]);
