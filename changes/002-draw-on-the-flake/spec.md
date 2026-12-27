@@ -16,7 +16,7 @@ Nothing merges to `main` between the stages. The Stage 1 page shows only what wo
 
 ## User flow
 1. The page opens in **Design** on Easy, close up on the top point. A dashed line shows how to start. The whole flake sits in the corner.
-2. Draw. The line appears in all twelve panels as the finger moves. Freehand cuts on lifting the finger. Line and Curve wait for **Cut**.
+2. Draw. The line appears in all twelve panels as the finger moves. Lifting it proposes a cut, tinted so you see what will fall away. Adjust it, or draw it again, then tap **Cut**.
 3. **Turn** centers the other crease. **Shapes** adds a house, tree or heart.
 4. **Unfold** plays the opening, then offers **Print**, **Save picture**, **Keep designing** and **New flake**.
 5. **Print** offers the page with or without folding steps.
@@ -28,7 +28,7 @@ Nothing merges to `main` between the stages. The Stage 1 page shows only what wo
 ### Phone screen
 - Top to bottom: mode switch (Stage 2) with Undo and Redo; difficulty and "Cuts: 1 of 3"; the drawing area; a message line; the tool row; the action row. Everything fits the visible part of the screen without scrolling. The message line always has room for two lines and the action row keeps its space when empty, so the flake never jumps.
 - The close-up shows two whole panels, with the flake's center at the bottom and neighboring panels fainter. Its scale is the largest that fits both Turn positions with 16 pt clear at the sides, and is the same in both. That is at least 3.4 pt per mm in a visible area of 390 by 664, and at least 2.5 in 375 by 548.
-- The area around the center where cuts are not allowed is lightly tinted.
+- Until the center is cut, the area around it that a cut may not nibble at is lightly tinted. Once there is a hole, the tint goes.
 - The dashed starting line shows only while the flake is uncut and nothing is being drawn. It goes at the first touch.
 - **Small flake:** shows every cut and the line being drawn, and turns with the close-up. Tapping it shows the whole flake in the drawing area. The small picture then shows the close-up, and tapping that goes back. Drawing works the same in both. It never covers the two close-up panels, or the paper in the whole view.
 - **Turn:** rotates the view exactly 30 degrees clockwise, and the next tap rotates it back. It takes at most 0.25 seconds, or none with reduced motion. It changes no cut, count or undo step. It is hidden in the whole view, where every crease is visible.
@@ -51,9 +51,43 @@ All tools and both modes end in the same rules as spec 001. For Freehand:
    A loop that crosses a crease is **centered** on it, because one a little off would lose its shape to the fold. If its middle is within half its half-width of the crease, it is slid straight across until its middle lies there, and then cut. If that is refused, it is cut where it was drawn. If its middle is further off, it is cut where it was drawn, and centered only if that is refused. Of several creases crossed, the one nearest its middle counts.
 6. **Otherwise refuse it**, giving the reason for the longest stretch.
 
-One stroke is never more than one cut. The cut shows within 0.3 seconds of lifting the finger.
+One stroke is never more than one cut. The proposal shows within 0.3 seconds of lifting the finger, and the cut within 0.3 seconds of tapping Cut.
+
+### Every cut is proposed first
+The CEO asked for this after the first trial. Freehand, Line and Curve all end in a **waiting line**. Nothing is cut or counted until Cut.
+
+**Freehand**
+- Lifting the finger shows the tidied cut, not the raw stroke: the same line that Cut will make, with the paper that would fall away tinted in every panel.
+- It has the same dots as Line and Curve: one at each end and corner, and one in the middle of each bend. Dots closer than 28 pt to another are left out, keeping ends first, then corners, then middles, so a finger can always tell them apart. A left-out dot's part of the line stays where it is.
+- A line that runs from edge to edge but cannot be cut also waits, dashed and with its reason, so its dots can put it right. A stroke that reaches no edge, or crosses itself, has nothing to adjust and is refused as below.
+
+**Drawing it again.** With any finished waiting line, a drag that does not begin on a dot starts a new one, with the tool now chosen, in place of the old. No Cancel is needed. Freehand dots have a 32 pt touch area instead of 44, so that starting again near one is easy. Undo brings the replaced line back.
 
 The trial in `feasibility/symmetry.js` follows the same idea. This spec differs on purpose in three places: short stretches are ignored, a loop goes to its middle first, and bends are kept.
+
+### Cuts that split the flake in two
+In the first trial, a line across the panels near the center removed everything outside it. On an uncut Easy flake, a line 24 mm out left 7% of the paper, because the engine always kept the piece that holds the center.
+
+**What stays.** A piece of the folded triangle makes a whole flake only if it touches both creases. So after any line:
+- If one piece touches both creases, it stays and the other falls away, with no question. Every bite, notch and shape works this way, as today.
+- If both do, the line runs from one crease to the other, and either piece may go. This is a **splitting line**, and the person chooses.
+- If neither does, the line joins the center hole to the outside. It is refused.
+
+**Choosing the piece.**
+- While a splitting line waits, the action row shows **Cancel**, **Flip cut** and **Cut**. For any other line there is no Flip cut.
+- First choice: the middle falls away if the line, on average, lies nearer the center (or the hole's edge) than the outside. Otherwise the outside does.
+- **Flip cut** changes which piece falls away, and the tint moves at once. The choice stays while dots are moved, once the person has made it.
+- If the piece now chosen cannot go, the line is dashed with the reason, as for any waiting line, and Flip cut still works.
+- Flip cut is one of the waiting line's own Undo steps. The count goes up only on Cut. One Undo brings the paper back.
+
+**One hole.**
+- The middle that falls away leaves one hole around the center. It counts as one cut.
+- A later splitting line can enlarge the hole or trim the outside. A bite that starts and ends on the hole's edge, or runs from it to a crease, changes the hole's shape. There is never a second center hole, and cut paper never comes back except by Undo.
+- The narrowest-bridge limit applies to the ring that is left.
+- Snipping the tip needs no opening or circle test, because scissors cross the whole cone. The line must be at least 8, 6 and 5 mm from the center (Easy, Medium, Hard). These are estimates for the paper trial.
+- A closed loop drawn around the center is a splitting line. It is never slid to a crease.
+
+**Elsewhere.** The design format records which piece fell away for a splitting line; a cut without it keeps the center, so version 1 designs still load as they were. The printed page hatches the tip like any other waste. The center dot and fold lines stay printed, since they are needed for folding.
 
 ### Smooth bends
 **One smooth bend counts as one line.** A bend curves one way only, turns less than half a circle, and is never tighter than this radius:
@@ -78,7 +112,7 @@ Both make a waiting line with dots. It is mirrored in all panels, and the paper 
 
 **Line**
 - Drag to make a start dot and an end dot. While the end is not on an edge, dragging from it, or dragging or tapping anywhere off the dots, adds the next line and leaves a corner.
-- When the end meets an edge the line is finished. From then on every dot can be dragged to a new place, and touches off the dots do nothing.
+- When the end meets an edge the line is finished. From then on every dot can be dragged to a new place, and a drag off the dots starts a new line.
 - At the most lines allowed, no more are added. Dragging the end then moves it, so it can still be taken to an edge.
 
 **Curve**
@@ -107,7 +141,8 @@ Hints and messages share the line under the flake. A message replaces the hint, 
 | Case | Message |
 |---|---|
 | Neither end, or only one, reaches an edge | "Scissors have to start and finish at an edge. Take the line to an edge." |
-| Enters the center area | "That would cut into the center, which holds the flake together. Stay outside the tinted area." |
+| Enters the tinted area without going right across, or would leave only a tiny middle | "The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area." |
+| Joins the center hole to the outside | "That would cut the flake into pieces. Stop before the center hole." |
 | Strip too thin | "That leaves a strip too thin to survive. Leave more paper here." |
 | Opening or piece too small | "That is too small to cut through 12 layers. Make it bigger." |
 | Crosses itself | "The line crosses itself. Try a simpler one." |
@@ -115,8 +150,8 @@ Hints and messages share the line under the flake. A message replaces the hint, 
 | Most lines used, end not on an edge | "Easy allows 3 lines in one cut. Drag the last dot to an edge." |
 | Middle dot at its limit | "That is as tight as scissors can turn through 12 layers." |
 | All cuts used. Shown when a stroke starts, and nothing is drawn | "All 3 cuts are used. Undo one to change it." |
-| Cut made, but more than 1 mm and 5 pt from the stretch drawn. Joining an end to an edge does not count | "Tidied your cut so scissors can follow it. Undo if it is not what you wanted." |
-| Cut made, but another part of the stroke, once folded, was more than 3 mm and 8 pt from it | "Your line crossed a fold, so one part was cut and the folds repeat it. Undo if it is not what you wanted." |
+| Proposed, but more than 1 mm and 5 pt from the stretch drawn. Joining an end to an edge does not count | "Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted." |
+| Proposed, but another part of the stroke, once folded, was more than 3 mm and 8 pt from it | "Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted." |
 | Loop slid more than 3 mm and 8 pt to a crease | "Scissors can only cut out a whole shape at a fold, so yours moved there." |
 | Shape is off the paper or fold | "A shape needs uncut fold behind it. Slide it along." |
 | Shape fits nowhere | "There is no room left for this shape. Try a smaller one, or undo a cut." |
@@ -128,11 +163,13 @@ If several apply to a cut that was made, only the lowest one in the table shows.
 | Hint | When |
 |---|---|
 | "Draw from one fold line to the next" | Freehand, ready |
-| "Lift your finger to cut" | Freehand, drawing |
+| "Lift your finger to see the cut" | Freehand, drawing |
 | "Drag from a fold line to start" | Line or Curve, ready |
 | "Drag on to add a corner, or to an edge to finish" | Line, not finished |
 | "Move the dots, then tap Cut" | Line finished |
 | "Pull the middle dot to bend it" | Curve, both ends set |
+| "The blue part falls away. Flip it, or tap Cut" | A splitting line, ready |
+| "Move the dots, draw it again, or tap Cut" | Freehand, any other line ready |
 
 ### Shapes (Stage 2)
 - One **Shapes** button opens a sheet from the bottom with House, Tree, Heart, Smaller, Bigger, **Cut it out** and Close. There are no categories or empty boxes. The close-up shrinks to stay wholly visible above it, and Turn still works.
@@ -182,14 +219,14 @@ Keep the current paper, background and type. Every control has a touch area of a
 **Drawing**
 
 1. The page opens on Easy with an uncut close-up of the top point, the dashed starting line, the small flake and "Cuts: 0 of 3".
-2. While a Freehand stroke is still in progress, its line shows in all twelve panels of the small flake and in both main panels, each copy matching the others by turning or mirroring. Lifting makes one cut and the count goes up by one.
+2. While a Freehand stroke is still in progress, its line shows in all twelve panels of the small flake and in both main panels, each copy matching the others by turning or mirroring. Lifting proposes one cut and the count stays. Cut makes it, and the count goes up by one.
 3. On an uncut Easy flake, a Freehand stroke from the centered crease 46 mm out, to 13 mm beside it at 62 mm, and back to the crease at 80 mm gives six whole diamonds, no outline more than 1.5 mm from the drawn one.
 4. The same stroke drawn in each of the two main panels, and in the whole view, gives the same flake within 0.5 mm.
 5. A closed heart drawn across a crease is one cut and gives six matching shapes. A long stroke with a short tail across a crease cuts the long part. If the long part is refused, nothing is cut.
 6. On an uncut Easy flake, a 14 mm circle drawn around a place 60 mm from the center and 13 degrees from a point crease becomes a shape centered on that crease, with the "moved there" message. A heart drawn across either kind of crease with its middle 2, 4 or 6 mm off it gives the same flake as one drawn on it, within 0.5 mm.
 7. In the close-up, an end 14 pt short of an edge joins it at each phone size. One 7 mm short does not, and the stroke is refused.
 8. An even arch drawn with Freehand on Easy stays a curve: the cut is within 1.5 mm of the stroke all along, and no "Tidied" message shows.
-9. A stroke interrupted by a second finger cuts nothing and shows no message. Neither does a tap in Freehand.
+9. A stroke interrupted by a second finger cuts nothing and shows no message. Neither does a tap in Freehand. If a line was waiting, it is still there.
 
 **Line and Curve**
 
@@ -215,11 +252,27 @@ Keep the current paper, background and type. Every control has a touch area of a
 
 21. At all phone sizes everything is visible with no page scrolling, overlap or clipped text, and the scale is at least that given under "Phone screen". Every control and dot has a 44 by 44 pt touch area.
 22. **[Phone]** Twenty strokes in every direction, including fast ones, double taps and ones that start outside the paper, never scroll, bounce, refresh, zoom or select anything. On Android with gesture navigation, a stroke begun on the two main panels does not trigger Back.
-23. **[Phone]** The line keeps up with the finger on a Hard flake with seven cuts, and the cut shows within 0.3 seconds of lifting.
+23. **[Phone]** The line keeps up with the finger on a Hard flake with seven cuts, and the proposal shows within 0.3 seconds of lifting.
 24. **[Phone]** Someone who has not used it makes a flake they meant to make, without help. The CEO says whether drawing on the close-up feels right. Stage 2 starts after that.
 25. With the keyboard alone, a person can make a Line with a corner and a Curve, move a dot, cancel, turn, change view, undo, redo and change difficulty. Focus is always visible.
 26. Messages, the count, dot names and the Turn position are exposed to screen readers. The contrast figures under "Look" are met. With reduced motion set, Turn does not animate.
 27. No button on the page does nothing, and none names a later feature.
+
+**Center cuts** (numbered apart so other numbers stay)
+
+- **C1.** On an uncut Easy flake, a Freehand line across both main panels about 24 mm from the center waits with the middle tinted. Cut leaves one hole and an unchanged outside.
+- **C2.** The same line 80 mm out waits with the outside tinted. In both cases Flip cut moves the tint to the other piece, and Cut removes exactly the tinted paper.
+- **C3.** Lines that bite, notch or trim a corner wait with their one piece tinted, and offer no Flip cut.
+- **C4.** After a hole, a second line nearer the outside than the old hole, but still near the center, gives one larger hole. A bite on the hole's edge changes its shape. In every case the flake has exactly one hole around the center, or none.
+- **C5.** A line from the hole to the outside is refused with its message, and nothing changes.
+- **C6.** One Undo after a center cut restores the whole flake, and Redo cuts it again. Undo while the line waits takes back a Flip first.
+- **C7.** Line and Curve can make a splitting line, move its dots, flip and cut. By keyboard, Flip cut is reached by Tab, and which piece falls away is announced.
+- **C8.** Criterion 20 holds with at least 60 random designs per difficulty that have a center hole: paper matches screen, limits are met, and they reload the same.
+- **C9.** A circle drawn around the center in the whole view gives a centered hole.
+- **C11.** After a Freehand stroke, Cut makes exactly the line and tint shown. Moving any dot changes it, and dots are never closer than 28 pt.
+- **C12.** With a line waiting, a new stroke replaces it without Cancel, in all three tools. One Undo brings the old line back, and no cut is made.
+- **C13.** A Freehand line that leaves too thin a strip waits dashed. Moving a dot can make it cuttable.
+- **C10.** The printed page for a flake with a hole folds and cuts to the same flake, and its steps still make sense.
 
 ### Stage 2: the rest
 **Shapes and Surprise**
@@ -249,7 +302,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 | | Criteria of spec 001 |
 |---|---|
 | **Still apply, unchanged** | 2, 3, 8, 9, 10, 13, 14, 15, 16, 17, 20, 21, 25. Numbers 13 to 17 still need real paper, and use the page with steps. |
-| **Still apply, changed** | **4:** the messages are those above. **5:** "both views" is now the flake, or the triangle in Surprise. **6:** New flake replaces Start over, Redo is added, and difficulty follows criterion 18. **7:** designs also come from strokes on the open flake and include bends. **11:** holds for both printed versions. **12:** holds with steps on. **18, 19:** the tasks are those in 25 and 38. **24:** Safari on iPhone and Chrome on Android must be confirmed, not only reported as untested. **26:** the button is Keep designing. **27:** the format also holds bends. |
+| **Still apply, changed** | **9:** "one piece containing the center" is one piece around the center, which may have a hole. **4:** the messages are those above. **5:** "both views" is now the flake, or the triangle in Surprise. **6:** New flake replaces Start over, Redo is added, and difficulty follows criterion 18. **7:** designs also come from strokes on the open flake and include bends. **11:** holds for both printed versions. **12:** holds with steps on. **18, 19:** the tasks are those in 25 and 38. **24:** Safari on iPhone and Chrome on Android must be confirmed, not only reported as untested. **26:** the button is Keep designing. **27:** the format also holds bends. |
 | **No longer apply** | **1**, replaced by 2, 10, 11 and 28. **22**, replaced by 36 and 37. **23**, replaced by 21. |
 
 ## Concerns
