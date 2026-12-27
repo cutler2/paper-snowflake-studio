@@ -79,7 +79,7 @@ The scale tells the person how hard the flake is to cut. It never refuses, warns
 |---|---|---|---|---|
 | All three within | 8 | 10 | 5 | 0 |
 | Otherwise, all three within | 6 | 7 | 4 | 3 |
-| Anything tighter | | | | 6, and never fewer than 16 in total, so the flake is at least Medium |
+| Anything tighter | | | | 6. If the strip or opening is this tight, never fewer than 16 in total, so the flake is at least Medium |
 
 **While a cut waits**
 - If it can be cut, the scale shows what the flake would become. The part it adds is striped and outlined, next to the solid part, and the new label is highlighted. It follows as dots move or the cut is flipped.
@@ -326,7 +326,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 - **S3.** For at least 50 designs, the same finished outline made in a different order, or in fewer or more cuts, gives the same points, label and count.
 - **S4.** The same cut drawn in any of the twelve panels, in either Turn position or in the whole view, gives the same points, label and count.
 - **S5.** 15 points is Easy, 16 Medium, 25 Medium, 26 Hard, 40 Hard and 41 Expert. At 15, 25 and 40 the bar is full to exactly one, two and three quarters. At 20 it is filled to three eighths. At 60 and at 100 it is full.
-- **S6.** A flake with its thinnest strip at 9, 7 and 5 mm, all else roomy, adds 0, 3 and 6. So does one with its smallest opening at 11, 8 and 6 mm, and one with its tightest bend at 6, 4.5 and 3.5 mm. A flake with all three at the tightest adds 6, not 18. One straight cut that leaves a 5 mm strip is Medium, with 16 points.
+- **S6.** A flake with its thinnest strip at 9, 7 and 5 mm, all else roomy, adds 0, 3 and 6. So does one with its smallest opening at 11, 8 and 6 mm, and one with its tightest bend at 6, 4.5 and 3.5 mm. A flake with all three at the tightest adds 6, not 18. One straight cut that leaves a 5 mm strip is Medium, with 16 points. One petal with a 3.5 mm bend is Easy, with 10.
 - **S7.** Adding a 0.5 mm step or nick to a line changes no points. A corner of 20 degrees adds none, and one of 30 adds 1. A curve turning 170 degrees scores 2, and one turning 200 scores 4.
 - **S8.** A waiting cut that can be made shows its added part and the new label before Cut, and the count does not change. After Cut, the solid bar and label are exactly those shown. Cancel puts the scale back.
 - **S9.** A waiting cut that makes the flake easier shows the part that would go, and the lower label. After Cut, the bar and label match it.
@@ -384,4 +384,4 @@ The change lead accepted recommendations 1 to 9. Numbers 10 to 12 are new with t
 9. **Drawing by screen reader alone is still not possible**, as in the first version. Shapes can be placed and cut. **Recommend** accepting it and saying so at release.
 10. **The points and bands are untested.** Nobody has checked on paper that an Easy flake is easier to cut than a Medium one. **Recommend** cutting one flake of each label in the paper trial and adjusting the numbers after it.
 11. **A first flake is no longer held to roomy limits.** A newcomer can now make a 4 mm strip with their first cut. **Decided:** allow it, and never call such a flake Easy. The lowest total for the tightest flakes is 16, which is Medium. Watch for it in the paper trial.
-12. **Freehand wobble may add points.** A shaky line can be tidied into more lines and bends than the person meant. **Recommend** comparing the label of the same shape drawn by hand and with Line or Curve in the iPhone trial.
+12. **Freehand wobble may add points.** QA found that a small circle or heart drawn by hand often changed label, mostly because tidying made one tight bend. **Decided:** a tight bend adds its points but does not by itself make a flake Medium; only a thin strip or small opening does. Compare hand-drawn shapes again in the iPhone trial.
