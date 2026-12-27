@@ -1,6 +1,6 @@
 # Intent: Draw directly on the snowflake
 
-Status: draft
+Status: approved by CEO on 2026-12-27, with the layout
 
 The layout and journey are sketched in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected.
 
