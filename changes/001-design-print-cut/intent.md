@@ -5,17 +5,19 @@ Status: approved by CEO on 2026-12-26
 The CEO's answers of 2026-12-26 are built in. Points marked **(assumption)** are the PM's and can be corrected.
 
 ## Problem
-The most interesting paper snowflakes mean something: their shapes come from what a family did that year. Making one is hard, though. You have to picture how a cut will look unfolded, fold six points correctly, and start again when a cut goes wrong. Most people never get past simple triangles. **(assumption: the difficulties come from general knowledge of the craft, not user research)**
+The best paper snowflakes are custom, personal and meaningful to the people who make them. Making one is hard, though. You have to picture how a cut will look unfolded, fold six points correctly, and start again when a cut goes wrong. Most people never get past simple triangles. **(assumption: the difficulties come from general knowledge of the craft, not user research)**
 
 ## Proposed outcome
 A web page where adults and children together:
 1. Pick a difficulty: easy, medium or hard.
-2. Design on a folded wedge of paper, by cutting freely or by placing simple shapes that stand for their year, such as a house, a tree or a boat. Any cut can be undone.
+2. Design on a folded wedge of paper, by cutting freely or by placing simple shapes that mean something to them, such as a house, a tree or a heart. Any cut can be undone.
 3. Unfold it on screen and see the finished snowflake.
 4. Print one page showing where to fold and where to cut, and make it in real paper.
 5. If they like, save the finished flake as a picture to send to people themselves.
 
-Difficulty sets how many cuts there are and how fine they get. **(assumption)** The ready-to-place shapes are the PM's suggestion, so that a flake can be about your year before AI is added. **(assumption)**
+Difficulty is real: it sets how many cuts there are and how fine they get, and a design that breaks its limits is refused. **(assumption)** The ready-to-place shapes are the PM's suggestion, so that a flake can be personal before AI is added. **(assumption)**
+
+What will set the product apart is AI that helps you make a flake and keeps it right for the difficulty you chose. The AI is the next change. This version builds the difficulty rules and a design format that the AI can use.
 
 ## First version and later
 
