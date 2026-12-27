@@ -184,7 +184,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 4. The same stroke drawn in each of the two main panels, and in the whole view, gives the same flake within 0.5 mm.
 5. A closed heart drawn across a crease is one cut and gives six matching shapes. A long stroke with a short tail across a crease cuts the long part. If the long part is refused, nothing is cut.
 6. On an uncut Easy flake, a 14 mm circle drawn around a place 60 mm from the center and 13 degrees from a point crease becomes a shape centered on that crease, with the "moved to the fold" message.
-7. An end 14 pt short of an edge joins it at each phone size. One 7 mm short does not, and the stroke is refused.
+7. In the close-up, an end 14 pt short of an edge joins it at each phone size. One 7 mm short does not, and the stroke is refused.
 8. An even arch drawn with Freehand on Easy stays a curve: the cut is within 1.5 mm of the stroke all along, and no "Tidied" message shows.
 9. A stroke interrupted by a second finger cuts nothing and shows no message. Neither does a tap in Freehand.
 
