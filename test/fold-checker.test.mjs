@@ -1,7 +1,7 @@
 // The checker has to be trusted before anything it checks, so it is proved on hand-made sheets.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { A4, LETTER, compare, compareWedge, flatStage, fold, foldAndCut, matchDrawing } from './fold-checker.mjs';
+import { A4, LETTER, compare, compareWedge, flatStage, fold, foldAndCut, gap, matchDrawing, nearest, sidesOf, walk } from './fold-checker.mjs';
 
 const RAD = Math.PI / 180;
 const polar = (r, deg) => [r * Math.cos(deg * RAD), r * Math.sin(deg * RAD)];
@@ -121,4 +121,19 @@ test('a drawing whose pattern is turned on its paper, or of another shape of pap
   assert.equal(matchDrawing(drawn(90, A4), flatStage(sheet)), null);
   const square = [[-108, -108], [108, -108], [108, 108], [-108, 108]];
   assert.equal(matchDrawing(drawn(90, square), flatStage(sheet), 10), null);
+});
+
+test('the quick lookup of the nearest line gives the same answer as trying every line', () => {
+  const sheets = [{}, { paper: A4 }, ...Object.values(broken).map(([options]) => options)];
+  for (const options of sheets) {
+    const { sheet, loop } = handMade(options);
+    const lines = sheet.cuts.flatMap((line) => sidesOf(line, false));
+    const sets = [lines, sidesOf(loop), sidesOf(sheet.paper), sheet.folds, lines.slice(0, 1)];
+    for (const segments of sets) {
+      const near = nearest(segments);
+      const tried = [...walk(lines), ...walk(sheet.folds)].filter((_, i) => i % 7 === 0);
+      for (const p of [...tried, ...sheet.paper, [0, 0], [500, -300]]) assert.equal(near(p), gap(p, segments));
+    }
+  }
+  assert.equal(nearest([])([1, 2]), Infinity);
 });

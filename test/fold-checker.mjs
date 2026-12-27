@@ -47,10 +47,50 @@ export function gap(p, segments) {
   }
   return best;
 }
-const sidesOf = (loop, closed = true) =>
+
+const CELL = 4;
+/**
+ * The same answer as `gap` for many points against one set of segments. Each segment is filed under
+ * every square its box touches, and squares are searched outwards until nothing nearer can be left.
+ */
+export function nearest(segments) {
+  const filed = new Map();
+  const at = (v) => Math.floor(v / CELL);
+  const key = (i, j) => `${i},${j}`;
+  let reach = 0;
+  for (const s of segments) {
+    const [xs, ys] = [0, 1].map((k) => [at(Math.min(s[0][k], s[1][k])), at(Math.max(s[0][k], s[1][k]))]);
+    reach = Math.max(reach, ...[...xs, ...ys].map(Math.abs));
+    for (let i = xs[0]; i <= xs[1]; i++) {
+      for (let j = ys[0]; j <= ys[1]; j++) {
+        if (!filed.has(key(i, j))) filed.set(key(i, j), []);
+        filed.get(key(i, j)).push(s);
+      }
+    }
+  }
+  return (p) => {
+    const [x, y] = p.map(at);
+    const last = reach + Math.max(Math.abs(x), Math.abs(y));
+    let best = Infinity;
+    // What is not filed within `ring` squares is more than `ring` squares away.
+    for (let ring = 0; ring <= last; ring++) {
+      for (let i = x - ring; i <= x + ring; i++) {
+        const step = Math.abs(i - x) === ring ? 1 : 2 * ring;
+        for (let j = y - ring; j <= y + ring; j += step) {
+          const here = filed.get(key(i, j));
+          if (here) best = Math.min(best, gap(p, here));
+        }
+      }
+      if (best <= ring * CELL) break;
+    }
+    return best;
+  };
+}
+
+export const sidesOf = (loop, closed = true) =>
   loop.slice(0, closed ? undefined : -1).map((p, i) => [p, loop[(i + 1) % loop.length]]);
 
-const walk = (segments) =>
+export const walk = (segments) =>
   segments.flatMap(([a, b]) => {
     const n = Math.max(1, Math.ceil(size(minus(b, a)) / STEP));
     return Array.from({ length: n + 1 }, (_, i) => add(a, times(minus(b, a), i / n)));
@@ -68,9 +108,10 @@ export function inside(p, loops) {
 }
 
 /** Largest distance from any point of one set of lines to the other set. */
-function worstGap(from, to) {
+export function worstGap(from, to) {
+  const near = nearest(to);
   let worst = 0;
-  for (const p of walk(from)) worst = Math.max(worst, gap(p, to));
+  for (const p of walk(from)) worst = Math.max(worst, near(p));
   return worst;
 }
 
@@ -311,10 +352,11 @@ export function compare(paper, loops) {
   const screen = loops.flatMap((loop) => sidesOf(loop));
   const g = apart(paper.outline, screen);
   if (g > TOLERANCE) return g;
+  const near = nearest(screen);
   // The outlines agree. Check that the same side of them is paper, at points off the fold lines.
   for (let x = -99; x <= 99; x += 5.3) {
     for (let y = -99.37; y <= 99; y += 5.17) {
-      if (gap([x, y], screen) > TOLERANCE && inside([x, y], loops) !== paper.keeps([x, y])) return Infinity;
+      if (near([x, y]) > TOLERANCE && inside([x, y], loops) !== paper.keeps([x, y])) return Infinity;
     }
   }
   return g;
