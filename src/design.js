@@ -1,13 +1,16 @@
 // A design as plain data, so that something other than a hand can make one.
 //
 // { version: 2, difficulty: 'easy' | 'medium' | 'hard', cuts: [...] } where a cut is
-//   { type: 'free', points: [[x, y], ...], via: [null, [x, y], ...] }  or
+//   { type: 'free', points: [[x, y], ...], via: [null, [x, y], ...], falls: 'center' }  or
 //   { type: 'shape', shape: 'house' | 'tree' | 'heart', edge: 'point' | 'valley', at, height }
 // in mm, with the centre at [0, 0], the point edge along x and the valley edge at 30 degrees.
 //
 // `via` has one entry for each piece between two points. It is null for a straight line, or the place
 // a smooth bend passes through half way along: a quadratic Bezier at t = 0.5. It may be left out if
-// every piece is straight. Version 1 is the same without `via`.
+// every piece is straight.
+//
+// `falls` is there only if a line from fold to fold takes the center away and leaves a hole. Without
+// it, the center stays. Version 1 is the same without `via` and `falls`.
 import { DIFFICULTIES, SHAPES } from './config.js';
 import { newDesign, tryCut } from './rules.js';
 
@@ -28,10 +31,13 @@ function readCut(cut, version) {
     const copy = (list) => Array.from(list, (p) => (isPlace(p) ? [p[0], p[1]] : p));
     const points = copy(cut.points);
     if (!points.every(isPlace)) return null;
-    if (version === 1 || cut.via === undefined) return { type: 'free', points };
+    if (version === 1) return { type: 'free', points };
+    if (cut.falls !== undefined && cut.falls !== 'center') return null;
+    const falls = cut.falls && { falls: cut.falls };
+    if (cut.via === undefined) return { type: 'free', points, ...falls };
     const via = Array.isArray(cut.via) ? copy(cut.via) : [];
     if (via.length !== points.length - 1 || !via.every((p) => p === null || isPlace(p))) return null;
-    return via.some(Boolean) ? { type: 'free', points, via } : { type: 'free', points };
+    return { type: 'free', points, ...(via.some(Boolean) && { via }), ...falls };
   }
   if (cut?.type !== 'shape') return null;
   const { shape, edge, at, height } = cut;

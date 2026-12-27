@@ -117,19 +117,20 @@ test('two cuts that meet at one point of a fold are refused', () => {
   refuses('easy', free([50, 0], [60, 10], [70, 0]), 'bridge', design);
 });
 
-test('a cut right across keeps the centre side', () => {
-  const { design } = accepts('easy', free([60, 0], [52, 30.02]));
+test('a loaded cut right across that says nothing keeps the centre side, as in version 1', () => {
+  const { ok, design } = fromData({ version: 1, difficulty: 'easy', cuts: [free([30, 0], [26, 15.01])] });
+  assert.ok(ok);
   assert.equal(unfold(design.outline).length, 1);
-  assert.ok(area(design.outline.map((v) => v.p)) < 1000);
+  assert.ok(area(design.outline.map((v) => v.p)) < 300);
   assert.deepEqual(design.outline[0].p, [0, 0]);
 });
 
-test('lines that miss an edge, cross themselves, or snip the centre are refused', () => {
+test('lines that miss an edge, cross themselves, or nibble at the centre are refused', () => {
   refuses('easy', free([50, 0], [50, 12]), 'no-edge');
   refuses('easy', free([50, 10], [60, 10]), 'no-edge');
   refuses('easy', free([-40, 0], [-40, 20]), 'no-edge');
   refuses('easy', free([40, 0], [60, 20], [60, 5], [40, 15], [30, 0]), 'crosses');
-  refuses('easy', free([15, 0], [13, 7.5]), 'centre');
+  refuses('easy', free([15, 0], [20, 6], [30, 0]), 'centre');
   refuses('easy', free([50, 0], [50, 0.01]), 'small');
   refuses('easy', free([50, 0], [60, 0]), 'small');
 });

@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIFFICULTIES, MAX_SLIVER, SHAPES } from '../src/config.js';
 import { fromData, toData } from '../src/design.js';
-import { split, unfold } from '../src/geometry.js';
+import { unfold } from '../src/geometry.js';
 import { newDesign, shapeLine, tryCut } from '../src/rules.js';
 import { sheetSvg } from '../src/sheet.js';
 import { bendFaults, bendAt, drawCut, followFaults, measure } from './bend-checker.mjs';
-import { compare, compareWedge, foldAndCut, readSvg } from './fold-checker.mjs';
+import { compare, compareWedge, foldAndCut, inside, readSvg } from './fold-checker.mjs';
 import { GRID_ERROR, bridgeFaults, largestCircle } from './raster.mjs';
-import { flakeOnSheet, randomDesign, randomDrawing, wedgeCuts } from './support.mjs';
+import { flakeOnSheet, randomDesign, randomDrawing, randomHole, wedgeCuts } from './support.mjs';
 
 const RANDOM_DESIGNS = 200;
 
@@ -58,6 +58,19 @@ function proveMistakesShow(design, name) {
   return true;
 }
 
+/** Whether there is a hole in the middle, by looking at the flake. There may only ever be one. */
+export function hole(design) {
+  const round = unfold(design.outline).filter((loop) => inside([0, 0], [loop])).length;
+  assert.ok(round === 1 || round === 2, `${round} lines go round the middle`);
+  return round === 2;
+}
+
+/** Whether a line ends on both folds. */
+const runsAcross = (line) => {
+  const [a, b] = [line[0], line.at(-1)].map(([x, y]) => (Math.atan2(y, x) * 180) / Math.PI);
+  return Math.abs(Math.abs(a - b) - 30) < 0.01;
+};
+
 function proveWithinLimits(design, name) {
   const limits = DIFFICULTIES[design.difficulty];
   assert.ok(design.cuts.length <= limits.maxCuts, name);
@@ -69,17 +82,21 @@ function proveWithinLimits(design, name) {
       assert.ok(cut.points.length - 1 <= limits.maxLines, `${name}: too many lines`);
       assert.deepEqual(bendFaults(cut, limits.minRadius), [], name);
     } else assert.ok(limits.heights.includes(cut.height), `${name}: height`);
-    assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= limits.minOpening - 0.02, `${name}: opening`);
+    const next = tryCut(folded, cut, { strict: true });
+    assert.ok(next.ok, `${name}: ${next.message}`);
+    // Snipping the middle off crosses the whole cone, so it only has to keep clear of the very tip.
+    const snips = cut.falls === 'center';
+    const least = snips ? limits.tip : hole(folded) && !runsAcross(line) ? 0 : limits.centre;
+    if (!snips) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= limits.minOpening - 0.02, `${name}: opening`);
     for (let i = 1; i < line.length; i++) {
       for (let t = 0; t <= 1; t += cut.via ? 0.5 : 0.02) {
         const r = Math.hypot(...[0, 1].map((k) => line[i - 1][k] + (line[i][k] - line[i - 1][k]) * t));
-        assert.ok(r >= limits.centre - 0.02, `${name}: enters the centre`);
+        assert.ok(r >= least - 0.02, `${name}: comes within ${r} of the centre`);
       }
     }
-    const { removed } = split(folded.outline, line);
-    assert.ok(largestCircle(removed) >= limits.minCircle - 2 * GRID_ERROR, `${name}: small piece`);
-    const next = tryCut(folded, cut, { strict: true });
-    assert.ok(next.ok, `${name}: ${next.message}`);
+    if (!snips) assert.ok(largestCircle(next.removed) >= limits.minCircle - 2 * GRID_ERROR, `${name}: small piece`);
+    // Once there is a hole it stays, and only a snip makes one.
+    assert.equal(hole(next.design), hole(folded) || snips, `${name}: hole`);
     // The paper has to follow the bends themselves, not only its own short lines.
     if (cut.type === 'free') assert.deepEqual(followFaults(cut, wedgeCuts(next.design), wedgeCuts(folded)), [], name);
     folded = next.design;
@@ -141,6 +158,70 @@ export function proveDesigns(difficulty) {
     t.diagnostic(`designs by number of cuts: ${JSON.stringify(counts)}, worst gap ${worst.toFixed(4)} mm`);
   });
 }
+
+/** The proof must also notice a hole that is printed wrongly, whatever else is on the sheet. */
+function proveHoleMistakesShow(design, name) {
+  const sheet = readSvg(sheetSvg(design.outline));
+  const wedge = wedgeCuts(design);
+  const wide = (loop) => Math.max(...loop.map((p) => p[0])) - Math.min(...loop.map((p) => p[0]));
+  const isHole = (loop) => inside([0, 0], [loop]) && wide(loop) < wide(sheet.outer) - 1;
+  const ring = sheet.waste.find(isHole);
+  assert.ok(ring && sheet.cuts.filter(isHole).length === 1, `${name}: no single hole on the sheet`);
+  const near = Math.min(...ring.map((p) => Math.hypot(...p)));
+  const change = (f) => (loops) => loops.flatMap((loop) => (isHole(loop) ? f(loop) : [loop]));
+  const scaled = change((loop) => [loop.map(([x, y]) => [x * (1 + 1 / near), y * (1 + 1 / near)])]);
+  const lopsided = change((loop) => [loop.map(([x, y]) => [x + 1, y])]);
+  const gone = change(() => []);
+  const verdict = (spoiled) => {
+    try {
+      const paper = foldAndCut(spoiled);
+      return Math.min(compareWedge(paper, wedge), compare(paper, flakeOnSheet(design))) > 0.5 ? 'does not match' : 'fine';
+    } catch (error) {
+      return error.message;
+    }
+  };
+  assert.equal(verdict(sheet), 'fine', name);
+  assert.equal(verdict({ ...sheet, cuts: scaled(sheet.cuts), waste: scaled(sheet.waste) }), 'does not match', `${name}: 1 mm too large`);
+  assert.equal(verdict({ ...sheet, cuts: gone(sheet.cuts), waste: gone(sheet.waste) }), 'does not match', `${name}: hole missing`);
+  assert.match(verdict({ ...sheet, cuts: lopsided(sheet.cuts), waste: lopsided(sheet.waste) }), /cut lines on layer/, `${name}: off the middle`);
+  assert.match(verdict({ ...sheet, waste: gone(sheet.waste) }), /hatching/, `${name}: not hatched`);
+  assert.match(verdict({ ...sheet, cuts: gone(sheet.cuts) }), /hatching/, `${name}: hatched with no line to cut`);
+}
+
+const HOLED_DESIGNS = 60;
+
+/** C8: designs with a center hole, made by the first cut or a later one, and often reshaped by the next. */
+export function proveHoles(difficulty) {
+  const limits = DIFFICULTIES[difficulty];
+  test(`C8: ${difficulty}: ${HOLED_DESIGNS} designs with a center hole match paper, stay within limits and reload`, (t) => {
+    const counts = {};
+    let [later, enlarged, reshaped, trimmed, worst] = [0, 0, 0, 0, 0];
+    for (let seed = 1, made = 0; made < HOLED_DESIGNS; seed++) {
+      const design = randomHole(difficulty, seed);
+      if (!design.cuts.some((cut) => cut.falls)) continue;
+      made++;
+      counts[design.cuts.length] = (counts[design.cuts.length] ?? 0) + 1;
+      const name = `${difficulty} hole ${seed}`;
+      assert.ok(hole(design), name);
+      worst = Math.max(worst, provePaperMatches(design, name));
+      proveWithinLimits(design, name);
+      proveReloads(design, name);
+      proveMistakesShow(design, name);
+      proveHoleMistakesShow(design, name);
+      const first = design.cuts.findIndex((cut) => cut.falls);
+      if (first) later++;
+      const before = holeOf({ ...design, cuts: design.cuts.slice(0, first + 1) });
+      if (design.cuts.slice(first + 1).some((cut) => cut.falls)) enlarged++;
+      else if (holeOf(design) !== before) reshaped++;
+      if (design.cuts.some((cut) => !cut.falls && runsAcross([cut.points[0], cut.points.at(-1)]))) trimmed++;
+    }
+    t.diagnostic(`designs by number of cuts: ${JSON.stringify(counts)}; hole made after another cut ${later}, enlarged ${enlarged}, bitten ${reshaped}, outside trimmed ${trimmed}; worst gap ${worst.toFixed(4)} mm`);
+    assert.ok(later >= 10 && enlarged >= 5 && reshaped >= 5 && trimmed >= 5, `${later} later, ${enlarged} enlarged, ${reshaped} bitten, ${trimmed} trimmed`);
+  });
+}
+
+/** The edge of the hole, as text to compare. */
+const holeOf = (design) => JSON.stringify(unfold(fromData(toData(design)).design.outline).find((loop, i) => i && inside([0, 0], [loop])));
 
 /** Designs drawn by hand on the open flake, with freehand strokes, exact lines and exact bends. */
 export function proveDrawings(difficulty) {

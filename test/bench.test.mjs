@@ -4,10 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { openBench } from './browser.mjs';
 
+const HOLE = { type: 'free', points: [[20, 0], [20, 11.547]], falls: 'center' };
 const shape = (name, at, edge = 'point') => ({ type: 'shape', shape: name, edge, at, height: 24 });
 
 test('the opening takes at most 2 seconds and ends flat, on the same outline as the flake', async () => {
-  const app = await openBench([shape('house', 50), shape('heart', 50, 'valley')]);
+  const app = await openBench([HOLE, shape('house', 50), shape('heart', 50, 'valley')]);
   const { took, flat, last } = await app.page.evaluate(() => new Promise((resolve) => {
     const stage = document.getElementById('opening');
     const box = (e) => (({ x, y, width, height }) => [x, y, width, height])(e.getBBox());
@@ -30,7 +31,7 @@ test('the opening takes at most 2 seconds and ends flat, on the same outline as 
 });
 
 test('the saved picture is 2000 square and matches the flake, in two colours and their blends', async () => {
-  const app = await openBench([shape('tree', 50), shape('heart', 50, 'valley')]);
+  const app = await openBench([HOLE, shape('tree', 50), shape('heart', 50, 'valley')]);
   const [download] = await Promise.all([app.page.waitForEvent('download'), app.page.evaluate(() => window.bench.save())]);
   assert.equal(download.suggestedFilename(), 'snowflake.png');
   const png = await readFile(await download.path());

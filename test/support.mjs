@@ -5,7 +5,7 @@ import { joinAt, nearestOnOutline, unfold } from '../src/geometry.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { SHEET_TURN } from '../src/sheet.js';
 import { cutStroke } from '../src/strokes.js';
-import { randomStroke } from './drawing.mjs';
+import { acrossMiddle, randomStroke } from './drawing.mjs';
 
 export const LEVELS = Object.keys(DIFFICULTIES);
 
@@ -79,6 +79,12 @@ function drawByHand(random, design, limits) {
 }
 
 export const randomDrawing = (difficulty, seed) => randomDesign(difficulty, seed, 200, drawByHand);
+
+/** The same, but with a stroke right across the panels now and then, and bites that start in the middle. */
+const drawHole = (random, design, limits) => (random() < 0.5
+  ? cutStroke(design, acrossMiddle(random), pick(random, SCALES))
+  : drawByHand(random, design, limits));
+export const randomHole = (difficulty, seed) => randomDesign(difficulty, seed, 80, drawHole);
 
 const placeCut = (random, design, limits) => tryCut(design, randomCut(random, design, limits));
 

@@ -1,8 +1,8 @@
 // Drawing on the open flake: folds a stroke back onto the wedge and makes it one real cut.
 import { flatten, toPieces } from './bends.js';
 import { DIFFICULTIES, LOOP, ON_SCREEN } from './config.js';
-import { VALLEY, area, dist, distToLine, inPolygon, lerp, nearestOnOutline, split, stretchesOnPaper } from './geometry.js';
-import { isDeep, message, tryCut } from './rules.js';
+import { VALLEY, dist, distToLine, inPolygon, lerp, nearestOnOutline, stretchesOnPaper } from './geometry.js';
+import { isDeep, removedBy, tryCut } from './rules.js';
 
 const DEG = Math.PI / 180;
 const lengthOf = (line) => line.slice(1).reduce((sum, p, i) => sum + dist(p, line[i]), 0);
@@ -85,7 +85,6 @@ function stretches(line, outline, closed) {
   return [...runs.slice(1, -1), { ...last, line: [...last.line, ...first.line.slice(1)], to: first.to }];
 }
 
-const removedBy = (outline, line) => Math.abs(area(split(outline, line).removed));
 const longestOf = (runs) => runs.reduce((a, b) => (lengthOf(b.line) > lengthOf(a.line) ? b : a));
 
 /**
@@ -101,7 +100,8 @@ export function cutStroke(design, stroke, scale) {
 
   const loop = closeLoop(stroke, outline, limits, sizes.reach);
   const asDrawn = () => cutFolded(design, loop ?? stroke, Boolean(loop), sizes);
-  const crease = loop && nearestCrossed(loop);
+  // A loop round the centre is a line right across every panel.
+  const crease = loop && !inPolygon([0, 0], loop) && nearestCrossed(loop);
   if (!crease) return asDrawn();
 
   // A whole shape a little off a crease would lose its shape to the fold, so its middle goes there first.

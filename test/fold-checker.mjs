@@ -316,7 +316,14 @@ export function foldAndCut(sheet) {
   }
   const drift = apart(edges, guide);
   if (drift > TOLERANCE) fail(`the hatching stops ${drift.toFixed(2)} mm from the cut lines`);
-  if (hatched(apply(top.map, times(add(back[0], add(back[1], back[2])), 0.001)))) fail('the centre is hatched');
+  // Unfolded, what stays is one flake only if some of it lies along each side of the cone. A hole in the
+  // middle is cut on a line right across the cone, so hatching there with no such line fails above.
+  const sides = top.poly.filter((p) => size(p) > 1).map(unit);
+  const middle = unit(sides.reduce(add));
+  for (const d of sides) {
+    const along = Array.from({ length: 199 }, (_, i) => add(times(d, (i + 1) / 2), times(minus(middle, d), 0.05)));
+    if (along.every(hatched)) fail('nothing is left along one side of the cone');
+  }
 
   return {
     top: { cuts: guide, span: top.poly.filter((p) => size(p) > 1).map((p) => unit(p)), b: rayOnTop(sheet, top) },

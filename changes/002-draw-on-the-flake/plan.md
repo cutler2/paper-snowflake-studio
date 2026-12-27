@@ -151,6 +151,19 @@ The old screen keeps working through step A, so `npm run check` stays whole.
 - **Very shaky circles can still come out with a straight side or two.** With 1 mm of wobble on a 24 mm circle, that is about one in seven. Preferring bends in closed loops was tried and dropped: it left most of those as they were, and bent the straight sides of drawn diamonds and squares.
 - **Left for later:** while a loop is being drawn, the live copies show it where it is, not where it will be centered. A shape whose middle is more than half its half-width from the crease still gives a double shape, as the spec says.
 
+### Center cuts, and proposing every cut first
+Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, Flip cut and drawing again, older tests.
+
+**Which piece stays.**
+- `split` returns both pieces, and says of each whether it has some of both folds. `divide` in `rules.js` picks: if only one does, it stays. If both do, `falls` is `'center'` or `'outside'`. If neither does, the cut is refused.
+- An outline still starts in the middle. With a hole, it starts where the hole meets the point fold, and the hole's sides come last. So unfolding, the sheet, the picture and the opening needed no change.
+- In the format, a cut that takes the middle has `falls: 'center'`. Without it the center stays, as in version 1. It is the only value allowed. A loaded cut that says so but does not run from fold to fold is refused. The version stays 2, because version 2 was never released.
+- The strength test asks that what is left reaches both folds, instead of holding the center point.
+
+**How it is proven.** The fold checker used to fail any sheet with a hatched center. Now it asks for some paper along both sides of the cone. Hatching without a line, or a line without hatching, still fails. `holes-*.test.mjs` makes 60 designs with a hole for each difficulty. Each is also spoiled five ways: hole 1 mm too large, off the middle, missing, not hatched, or hatched with no line. The grid check starts where the paper is widest if the middle is gone.
+
+**The printed page needed no change.** The tip is hatched in the pattern and in step 5, whose words still fit: "Cut the other solid lines. Shaded parts fall away." Step 4 chops "the wide end along the outer solid line", which cannot be mistaken for the tip.
+
 ### C. Tests for criteria 1 to 21 and 25 to 27
 Written with the code in A and B. Step C fills the gaps, runs everything together and gives QA the results.
 

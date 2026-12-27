@@ -79,6 +79,17 @@ const KINDS = {
   },
 };
 
+/** A stroke that has to do with the middle: across one panel or more, all the way round, or a bite out from the center. */
+export function acrossMiddle(random) {
+  const [r, from, bow, waves] = [5 + random() ** 1.5 * 70, random() * 360, random() * 0.5, 1 + random() * 3];
+  const wide = random() < 0.3 ? 360 : 34 + random() * 60;
+  if (random() < 0.35) {
+    const [deep, half] = [r * 0.5 + 8 + random() * 14, 10 + random() * 20];
+    return wobbly(trace((t) => polar(r * 0.5 + deep * Math.sin(Math.PI * t), from + half * (t - 0.5))), random, 0.2);
+  }
+  return wobbly(trace((t) => polar(r * (1 + bow * Math.sin(t * waves * 6.28)), from + wide * t)), random, random() * 0.4);
+}
+
 export function randomStroke(random) {
   const kinds = Object.values(KINDS);
   return wobbly(kinds[Math.floor(random() * kinds.length)](random), random, random() * 0.4);

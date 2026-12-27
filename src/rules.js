@@ -5,7 +5,7 @@ import {
 } from './config.js';
 import { between, fit, flatten, loosen, moveEnds, toCut, toPieces, tooTight } from './bends.js';
 import {
-  VALLEY, area, dist, distToLine, freshOutline, joinAt, lerp, mergeClose, nearestOnOutline, offFold, openEdges, pinch, selfCrossing,
+  VALLEY, area, dist, distToLine, freshOutline, fromMiddle, goesRound, hasHole, joinAt, lerp, mergeClose, nearestOnOutline, offFold, openEdges, pinch, selfCrossing,
   sideOf, simplify, split, straightToEdge, stretchesOnPaper,
 } from './geometry.js';
 
@@ -16,7 +16,8 @@ export function message(code, difficulty) {
   const { name, maxCuts, maxLines, minRadius } = DIFFICULTIES[difficulty];
   return {
     'no-edge': 'Scissors have to start and finish at an edge. Take the line to an edge.',
-    centre: 'That would cut into the center, which holds the flake together. Stay outside the tinted area.',
+    centre: 'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.',
+    joins: 'That would cut the flake into pieces. Stop before the center hole.',
     bridge: 'That leaves a strip too thin to survive. Leave more paper here.',
     small: 'That is too small to cut through 12 layers. Make it bigger.',
     crosses: 'The line crosses itself. Try a simpler one.',
@@ -26,14 +27,15 @@ export function message(code, difficulty) {
     meets: 'The line meets an edge part way. Move a dot.',
     'most-lines': `${name} allows ${maxLines} lines in one cut. Drag the last dot to an edge.`,
     'as-tight': 'That is as tight as scissors can turn through 12 layers.',
-    tidied: 'Tidied your cut so scissors can follow it. Undo if it is not what you wanted.',
-    folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Undo if it is not what you wanted.',
+    tidied: 'Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted.',
+    folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.',
     moved: 'Scissors can only cut out a whole shape at a fold, so yours moved there.',
     // Only a loaded design can meet these. By hand, lines are tidied and heights are offered.
     leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
     slit: 'That cut runs so close to an edge that it leaves a thin slit scissors cannot follow. Start or finish it where it turns away from the edge.',
     'too-many-lines': `That cut has too many corners. ${name} allows ${maxLines} lines or bends in one cut.`,
     'too-tight': `That bend is too tight for scissors. ${name} allows a radius of ${minRadius} mm or more.`,
+    'not-across': 'That cut does not run from one fold to the other, so the center cannot fall away.',
     'wrong-height': `That shape is not a size ${name} offers.`,
   }[code];
 }
@@ -73,18 +75,16 @@ const fitsCircle = (piece, diameter) =>
 // alone, because the flake is that section mirrored 12 times: from any place in it, nothing on
 // another section is nearer than the same thing on its own. That is far quicker than the whole flake.
 
-/** How many closed outlines the flake has: one round the middle, and six for each cut-out on a fold. */
+/** How many closed outlines the flake has: one round the outside, one round a centre hole, and six for each cut-out on a fold. */
 const countLoops = (outline) => openEdges(outline).reduce((sum, line) => sum + (sideOf(line[0]) === sideOf(line.at(-1)) ? 6 : 1), 0);
 
-/** What is left of the section, as an outline like any other, or null if it is not one piece round the centre. */
+/** What is left of the section, as an outline like any other, or null if it is not one piece that reaches both folds. */
 function asOutline(shrunk) {
   if (shrunk.length !== 1) return null;
   const line = toMm(shrunk[0]);
-  const centre = line.findIndex((p) => Math.hypot(...p) < ON_FOLD);
-  if (centre < 0) return null;
-  const round = [...line.slice(centre), ...line.slice(0, centre)];
   const edge = (a, b) => ['point', 'valley'].find((side) => Math.max(offFold(a, side), offFold(b, side)) < ON_FOLD) ?? 'cut';
-  return round.map((p, i) => ({ p, edge: edge(p, round[(i + 1) % round.length]) }));
+  const outline = line.map((p, i) => ({ p, edge: edge(p, line[(i + 1) % line.length]) }));
+  return goesRound(outline) ? fromMiddle(outline) : null;
 }
 
 /**
@@ -300,21 +300,26 @@ function tidy(points, outline, { maxLines, minRadius, minOpening }, { wobble, re
 }
 
 /**
- * Try one cut. Returns { ok: true, design, adjusted, removed } or { ok: false, code, message, spot,
- * removed }, where `removed` is the piece of the wedge that falls away, if the cut gets that far.
+ * Try one cut. Returns { ok: true, design, adjusted, ... } or { ok: false, code, message, spot, ... }.
+ * Both also have what is known of the cut by then: `cut` is it in the design format, once it has been
+ * tidied, `removed` the piece of the wedge that falls away, `splits` whether the line runs from fold
+ * to fold so that either piece could go, and `falls` which of them does: 'center' or 'outside'.
  *
- * A cut is { type: 'free', points, via } or { type: 'shape', shape, edge, at, height }. A line drawn
+ * A cut is { type: 'free', points, via, falls } or { type: 'shape', shape, edge, at, height }. A line drawn
  * by hand has only `points`, and is tidied: `wobble` is how far it may stray before that counts,
  * `reach` how far its ends may be from an edge, and `tidied` how much change is worth a message.
  * `strict` takes a cut as it is written, as when loading, and refuses what a hand could never send.
  * `exact` does the same for a waiting line, whose ends are already on an edge.
+ * `falls` is which piece of a splitting line was asked for by hand. Without it, the line decides. A
+ * loaded cut says so itself, and keeps the centre if it says nothing.
  * `quick` is for asking whether a cut fits, not where it fails. `strength: false` leaves out the slow
  * test for thin strips, for a line that is still moving.
  */
-export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, quick = false, strength = true } = {}) {
+export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, falls, quick = false, strength = true } = {}) {
   const { difficulty, outline, cuts } = design;
   const limits = DIFFICULTIES[difficulty];
-  const refuse = (code, spot = null, removed = null) => ({ ok: false, code, message: message(code, difficulty), spot, removed });
+  let result = { cut: null, removed: null, splits: false, falls: null };
+  const refuse = (code, spot = null) => ({ ok: false, code, message: message(code, difficulty), spot, ...result });
 
   if (cuts.length >= limits.maxCuts) return refuse('no-cuts-left');
 
@@ -338,6 +343,7 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
       if (drawn.code) return refuse(drawn.code, drawn.spot);
       made = drawn.cut;
       ({ adjusted } = drawn);
+      result = { ...result, cut: made };
     }
     // A cut made by hand passes the same rules as a loaded one, so it can always be loaded again.
     const read = asWritten(made, outline, limits, exact);
@@ -345,24 +351,72 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
     ({ line, cut: made } = read);
   }
 
-  if (distToLine([0, 0], line) < limits.centre - LIMIT_SLACK) {
+  const parts = divide(outline, line, strict ? cut.falls ?? 'outside' : falls);
+  if (cut.falls && strict && !parts.splits) return refuse('not-across', line);
+  const { kept } = parts;
+  result = { ...result, removed: parts.removed, splits: parts.splits, falls: parts.falls };
+  const snips = parts.falls === 'center';
+  if (snips) made = { ...made, falls: 'center' };
+
+  if (!kept && hasHole(outline)) {
+    const ends = [line[0], line.at(-1)].sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    return refuse('joins', circle(ends[0]));
+  }
+  const near = distToLine([0, 0], line) + LIMIT_SLACK;
+  // Once the centre is gone there is nothing left to nibble at, but a middle that stays has to be worth keeping.
+  if (!snips && near < limits.centre && (parts.splits || !hasHole(outline))) {
     const nearest = line.slice(1).map((p, i) => closestToCentre(line[i], p)).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
     return refuse('centre', circle(nearest));
   }
-
-  const { kept, removed } = split(outline, line);
-  if (
-    dist(line[0], line.at(-1)) < limits.minOpening - LIMIT_SLACK ||
-    removed.length < 3 || Math.abs(area(removed)) < 0.01 || !fitsCircle(removed, limits.minCircle)
-  ) return refuse('small', removed.length > 2 ? removed : circle(line[0]), removed);
+  const { removed } = parts;
+  // Scissors that cut the middle off cross the whole cone, so there is no narrow opening to get into.
+  const small = snips ? near < limits.tip
+    : dist(line[0], line.at(-1)) < limits.minOpening - LIMIT_SLACK || !fitsCircle(removed, limits.minCircle);
+  if (small || removed.length < 3 || Math.abs(area(removed)) < 0.01) return refuse('small', removed.length > 2 ? removed : circle(line[0]));
 
   const pinched = pinch(kept);
-  if (pinched) return refuse('bridge', circle(pinched), removed);
+  if (pinched) return refuse('bridge', circle(pinched));
   const weak = strength && weakSpot(kept, limits.bridge, line, quick);
-  if (weak) return refuse('bridge', weak, removed);
+  if (weak) return refuse('bridge', weak);
 
-  return { ok: true, adjusted, removed, design: { difficulty, cuts: [...cuts, made], outline: kept } };
+  return { ok: true, adjusted, ...result, cut: made, design: { difficulty, cuts: [...cuts, made], outline: kept } };
 }
+
+/**
+ * What a line does to the paper: { kept, removed, splits, falls }. If only one piece can make a flake,
+ * that one stays. If both can, `splits` is true, and `falls` is the one that comes away: 'center' or
+ * 'outside', as asked for, or else whichever the line lies nearer to. `kept` is null if neither can.
+ */
+function divide(outline, line, asked) {
+  const [middle, rest] = split(outline, line);
+  if (!middle.whole || !rest.whole) {
+    const [stays, goes] = middle.whole ? [middle, rest] : [rest, middle];
+    return { kept: stays.whole, removed: stays.whole && goes.p, splits: false, falls: null };
+  }
+  const falls = asked ?? (nearerMiddle(line, outline) ? 'center' : 'outside');
+  const [stays, goes] = falls === 'center' ? [rest, middle] : [middle, rest];
+  return { kept: stays.whole, removed: goes.p, splits: true, falls };
+}
+
+/** Whether a line lies, on average, nearer to the centre or the hole's edge than to the outside. */
+function nearerMiddle(line, outline) {
+  const edges = openEdges(outline);
+  const from = (side) => edges.find((edge) => sideOf(edge[0]) === side && sideOf(edge.at(-1)) !== side);
+  const [outside, middle] = [from('point'), from('valley') ?? [[0, 0], [0, 0]]];
+  let sum = 0;
+  line.slice(1).forEach((b, i) => {
+    // Its middle, for each short part, weighed by how long that is.
+    const n = Math.ceil(dist(line[i], b));
+    for (let k = 0; k < n; k++) {
+      const p = lerp(line[i], b, (k + 0.5) / n);
+      sum += (dist(line[i], b) / n) * (distToLine(p, outside) - distToLine(p, middle));
+    }
+  });
+  return sum > 0;
+}
+
+/** How much paper a line would take, or 0 if it cannot be a cut. */
+export const removedBy = (outline, line) => Math.abs(area(divide(outline, line).removed ?? []));
 
 function closestToCentre(a, b) {
   const d = [b[0] - a[0], b[1] - a[1]];

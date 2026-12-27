@@ -6,18 +6,19 @@ export const SLIT_WIDTH = 1; // a line this near an edge leaves a slit too thin 
 export const SLIT_LENGTH = 2; // ...if it goes on for longer than this
 export const AS_WRITTEN = 0.5; // a loaded cut may differ this much from how it is written, and no more
 
+// `centre` is how near the centre a cut may come if the centre stays, and `tip` if it is snipped off.
 export const DIFFICULTIES = {
   easy: {
     name: 'Easy', maxCuts: 3, maxLines: 3, minOpening: 10, minCircle: 6, minRadius: 5,
-    bridge: 8, centre: 20, heights: [24, 30],
+    bridge: 8, centre: 20, tip: 8, heights: [24, 30],
   },
   medium: {
     name: 'Medium', maxCuts: 5, maxLines: 5, minOpening: 7, minCircle: 4, minRadius: 4,
-    bridge: 6, centre: 15, heights: [18, 24, 30],
+    bridge: 6, centre: 15, tip: 6, heights: [18, 24, 30],
   },
   hard: {
     name: 'Hard', maxCuts: 8, maxLines: 8, minOpening: 5, minCircle: 3, minRadius: 3,
-    bridge: 4, centre: 10, heights: [18, 24, 30],
+    bridge: 4, centre: 10, tip: 5, heights: [18, 24, 30],
   },
 };
 
@@ -60,6 +61,8 @@ export const ON_SCREEN = {
 // `shift` is how far from its middle it may lie on the fold it moves to, as a part of its width.
 // If it crosses a crease, and its middle is within `near` of its half width of it, it is centered there.
 export const LOOP = { length: 12, gap: 0.25, shift: 0.2, near: 0.5 };
+
+export const DOTS_APART = 28; // points between two dots on a Freehand line, or a finger cannot tell which it has
 
 // Tolerances
 export const ON_EDGE = 1e-6;

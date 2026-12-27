@@ -2,8 +2,9 @@
 // Coordinates are mm, y up, centre of the flake at the origin. The point edge lies along
 // angle 0 and the valley edge along 30 degrees.
 //
-// An outline is an array of { p: [x, y], edge } running anticlockwise from the centre, where
-// `edge` labels the side from this corner to the next: 'point', 'valley', 'trim' or 'cut'.
+// An outline is an array of { p: [x, y], edge } running anticlockwise, where `edge` labels the side
+// from this corner to the next: 'point', 'valley', 'trim' or 'cut'. It starts at the centre or, once
+// that is cut away, where the centre hole meets the point edge. The hole's own sides then come last.
 import { MERGE, ON_EDGE, RADIUS } from './config.js';
 
 const DEG = Math.PI / 180;
@@ -169,9 +170,27 @@ export function simplify(line, tolerance) {
   return [...simplify(line.slice(0, index + 1), tolerance).slice(0, -1), ...simplify(line.slice(index), tolerance)];
 }
 
+/** Whether a piece has some of both folds, so that it opens into one that goes all the way round. */
+export const goesRound = (outline) => ['point', 'valley'].every((side) => outline.some(({ edge }) => edge === side));
+
+/** Whether the centre has been cut away. */
+export const hasHole = (outline) => outline.at(-1).edge !== 'valley';
+
+/** Turn an outline that goes round so that it starts in the middle: the one place where the point fold follows the valley. */
+export function fromMiddle(outline) {
+  const foldBefore = (i) => {
+    let k = i;
+    do k = (k + outline.length - 1) % outline.length; while (!isFold(outline[k].edge));
+    return outline[k].edge;
+  };
+  const start = outline.findIndex(({ edge }, i) => edge === 'point' && foldBefore(i) === 'valley');
+  return [...outline.slice(start), ...outline.slice(0, start)];
+}
+
 /**
- * Cut the outline along a line whose two ends lie on it.
- * Returns { kept, removed }: `kept` is an outline that still starts at the centre.
+ * Cut the outline along a line whose two ends lie on it. Returns the two pieces, each { p, whole }:
+ * `p` has its corners, and `whole` is it as an outline, or null if it does not go round and so cannot
+ * be a flake. If both go round, the first is the middle one.
  */
 export function split(outline, line) {
   let a = joinAt(line[0], outline);
@@ -184,10 +203,11 @@ export function split(outline, line) {
   const corner = (p, edge) => ({ p, edge });
   const cutForward = [a.p, ...middle].map((p) => corner(p, 'cut'));
   const cutBack = [b.p, ...[...middle].reverse()].map((p) => corner(p, 'cut'));
-  // The outline from the centre to a, along the cut to b, and on round to the centre.
-  const kept = [...outline.slice(0, a.index + 1), ...cutForward, corner(b.p, outline[b.index].edge), ...outline.slice(b.index + 1)];
-  const removed = [corner(a.p, outline[a.index].edge), ...outline.slice(a.index + 1, b.index + 1), ...cutBack];
-  return { kept: dropEmptySides(kept), removed: dropEmptySides(removed).map((v) => v.p) };
+  // One piece goes from the start of the outline to a, along the cut to b, and on round. The other is the rest.
+  return [
+    [...outline.slice(0, a.index + 1), ...cutForward, corner(b.p, outline[b.index].edge), ...outline.slice(b.index + 1)],
+    [corner(a.p, outline[a.index].edge), ...outline.slice(a.index + 1, b.index + 1), ...cutBack],
+  ].map(dropEmptySides).map((piece) => ({ p: piece.map((v) => v.p), whole: goesRound(piece) ? fromMiddle(piece) : null }));
 }
 
 const dropEmptySides = (outline) =>

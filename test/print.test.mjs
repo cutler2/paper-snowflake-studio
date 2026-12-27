@@ -5,7 +5,7 @@ import { newDesign, tryCut } from '../src/rules.js';
 import { unfold } from '../src/geometry.js';
 import { openBench, pdfPages, readPdf, renderPdf, run } from './browser.mjs';
 import { A4, LETTER, compare, compareWedge, flatStage, fold, foldAndCut, inside, matchDrawing, readDrawings, readSvg } from './fold-checker.mjs';
-import { LEVELS, flakeOnSheet, randomDesign, wedgeCuts } from './support.mjs';
+import { LEVELS, flakeOnSheet, randomDesign, randomHole, wedgeCuts } from './support.mjs';
 
 const PAPERS = { Letter: [215.9, 279.4], A4: [210, 297] };
 const SHEETS = { Letter: LETTER, A4 };
@@ -15,8 +15,17 @@ const SHAPE = (shape) => ({ type: 'shape', shape, edge: 'point', at: 50, height:
 /** The captions differ when the chop is the only cut there is. */
 const TO_CUT = {
   'with a shape to cut': SHAPE('house'),
+  'with a hole to cut': { type: 'free', points: [[24, 0], [24, 13.8564]], falls: 'center' },
   'with nothing left after the chop': { type: 'free', points: [[60, 0], [52, 30.0222]] },
 };
+
+/** A design with a center hole and at least one more cut. */
+function holed(level) {
+  for (let seed = 1; ; seed++) {
+    const design = randomHole(level, seed);
+    if (design.cuts.length > 1 && design.cuts.some((cut) => cut.falls)) return design;
+  }
+}
 
 /** What is printed around the flake: titles, captions, drawings and fold letters, as boxes in mm, y up. */
 const stepBoxes = (page) => page.evaluate(() => {
@@ -125,12 +134,13 @@ test('step 4 sends people to step 5 before it is cut off, and step 5 says how to
     .map(([, g]) => g.replace(/<\/tspan><tspan[^>]*>/g, ' ').replace(/<[^>]*>/g, ''));
   const house = tryCut(newDesign('easy'), { type: 'shape', shape: 'house', edge: 'point', at: 50, height: 24 }).design;
   const across = tryCut(newDesign('easy'), { type: 'free', points: [[60, 0], [52, 30.02]] }).design;
-  for (const design of [house, across]) {
+  const hole = tryCut(newDesign('easy'), TO_CUT['with a hole to cut'], { strict: true }).design;
+  for (const design of [house, across, hole]) {
     const [, , , four, five] = captions(design);
     assert.match(four, /First read step 5, on the back\. Then cut off/);
     assert.match(five, /[Uu]nfold gently.*blank side is the good side/);
   }
-  assert.match(captions(house)[4], /Cut the other solid lines/);
+  for (const design of [house, hole]) assert.match(captions(design)[4], /Cut the other solid lines\. Shaded parts fall away/);
   // Here the chop is the only cut there is.
   assert.doesNotMatch(captions(across)[4], /other solid lines|shaded/);
   assert.match(captions(across)[4], /No more lines to cut/);
@@ -139,8 +149,8 @@ test('step 4 sends people to step 5 before it is cut off, and step 5 says how to
 test('the printed file itself folds and cuts into the flake on screen', async () => {
   const app = await openBench([]);
   for (const level of LEVELS) {
-    for (const seed of [3, 11, 20]) {
-      const design = randomDesign(level, seed);
+    for (const seed of [3, 11, 20, 'hole']) {
+      const design = seed === 'hole' ? holed(level) : randomDesign(level, seed);
       await app.page.evaluate((svg) => { document.getElementById('paper').innerHTML = svg; }, sheetSvg(design.outline));
       const format = seed === 11 ? 'A4' : 'Letter';
       const sheet = readPdf(await app.pdf({ format }), SHEETS[format]);
@@ -244,8 +254,8 @@ test('the uncut wedge prints as a plain hexagon', () => {
 
 test('every step drawing shows the real sheet at that stage, turned but never distorted', () => {
   for (const level of LEVELS) {
-    for (const seed of [3, 11, 20]) {
-      const svg = sheetSvg(randomDesign(level, seed).outline);
+    for (const seed of [3, 11, 20, 'hole']) {
+      const svg = sheetSvg((seed === 'hole' ? holed(level) : randomDesign(level, seed)).outline);
       // The drawings are of Letter, so on A4 only the paper's own edges may differ, by half of 297 less 279.4.
       for (const [name, paper, edge] of [['Letter', LETTER, 0.5], ['A4', A4, 9.4]]) {
         const sheet = readSvg(svg, paper);

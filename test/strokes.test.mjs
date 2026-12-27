@@ -233,7 +233,7 @@ test('9, 19: strokes that are refused say why, name their panel, and change noth
   const before = JSON.stringify(design);
   const cases = {
     'no-edge': through([50, 9], [70, 12]),
-    centre: through([14, -1], [11, 9]),
+    centre: through([14, -1], [20, 7], [27, -1]),
     bridge: through([35, 0], [35, 17], [60, 17], [60, 0]),
     small: through([50, 0], [53, 9], [56, 0]),
     crosses: through([40, 0], [60, 20], [60, 5], [40, 15], [34, 0]),

@@ -81,17 +81,19 @@ function flood({ w, h }, open, start, seen) {
   }
 }
 
-/** Reasons the flake breaks the bridge test, if any. `loops[0]` is the outside. */
+/** Reasons the flake breaks the bridge test, if any. `loops[0]` is the outside. The flake may have a hole round its middle. */
 export function bridgeFaults(loops, bridge, maxSliver) {
   const grid = fill(loops, [-102, -102, 102, 102]);
   const { cells, w, h } = grid;
   const depth = distances(grid, (c) => !cells[c]);
   const thin = bridge / 2 - GRID_ERROR;
   const centre = Math.floor(h / 2) * w + Math.floor(w / 2);
+  // With no paper in the middle, start where the paper is widest. All that is strong has to be joined to it.
+  const start = cells[centre] ? centre : depth.reduce((best, d, c) => (d > depth[best] ? c : best), 0);
   const faults = [];
   const joined = new Uint8Array(w * h);
-  if (depth[centre] < thin) return ['nothing left at the centre'];
-  flood(grid, (c) => depth[c] >= thin, centre, joined);
+  if (depth[start] < thin) return ['nothing left at the centre'];
+  flood(grid, (c) => depth[c] >= thin, start, joined);
   if (depth.some((d, c) => d > bridge / 2 + GRID_ERROR && !joined[c])) faults.push('a strong part hangs by a thin strip');
 
   const gone = new Uint8Array(w * h);
