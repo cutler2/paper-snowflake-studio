@@ -1,0 +1,170 @@
+# Spec: Design, print and cut a snowflake
+
+Status: approved by PM (change lead) on 2026-12-26, with the answers under Concerns
+
+All sizes are in millimetres on the printed paper at 100% scale, on screen as well as in print.
+
+## User flow
+One page, one screen, no sign-in.
+
+1. The page opens on **Easy** with an uncut folded wedge and, beside it, the unfolded flake. A line says: "Cut the folded paper. Watch it unfold."
+2. Choose Easy, Medium or Hard.
+3. Make cuts with **Free cut** or a **House, Tree or Boat**. The flake updates after every cut. **Undo** steps back.
+4. **Unfold** opens the finished flake large, so everyone can admire it. **Back to cutting** returns.
+5. **Print** gives one page with the pattern and the folding steps.
+6. **Save picture** saves the finished flake as a PNG.
+
+## Behaviour and visual direction
+
+### The paper
+- The sheet has a printed 180 square. The person cuts it out along its outline. The same layout fits Letter and A4, so there is no paper-size choice.
+- The flake is a hexagon inside that square, 90 from centre to point. The folded wedge is 30 degrees and 12 layers:
+  - **Point edge**: a fold, 90 long, which becomes the flake's six points.
+  - **Valley edge**: a fold, 78 long, between the points.
+  - **Trim**: a straight 45 cut across the wide end. It is always present, already made on screen, and not counted as one of the person's cuts.
+
+### Fold sequence
+Every fold runs through the centre dot, on printed dashed lines numbered 1 to 3.
+
+1. Cut out the square.
+2. **Fold 1:** printed side **out**, fold corner to corner into a triangle.
+3. **Fold 2:** with the long edge at the bottom, fold the right third over along a line 2, then the left third on top along the other line 2.
+4. **Fold 3:** fold in half along line 3 to make the narrow wedge.
+5. Cut along the solid lines through all layers. The shaded parts fall away, in any order.
+6. Unfold gently. The blank side is the good side.
+
+The cut lines are printed in all 12 sections, mirrored at each fold line. With the printed side out at fold 1, both outer faces of the wedge always show the cut lines, whichever way later folds go.
+
+### Difficulty
+
+| | Easy | Medium | Hard |
+|---|---|---|---|
+| Cuts, besides the trim | up to 3 | up to 5 | up to 8 |
+| Straight lines in one free cut | up to 3 | up to 5 | up to 8 |
+| Opening where a cut meets the edge, at least | 10 | 7 | 5 |
+| Largest circle that fits in the removed piece, at least | 6 | 4 | 3 |
+| Narrowest bridge in the unfolded flake | 8 | 6 | 4 |
+| Uncut zone around the centre (radius) | 20 | 15 | 10 |
+| Shape heights offered | 24, 30 | 18, 24, 30 | 18, 24, 30 |
+
+- **Bridge test:** shrink the unfolded flake inward on all sides by half the bridge width. What is left must be one piece containing the centre. A thinner sliver may stick out from it by at most 10.
+- The uncut zone is marked on the wedge. "Cuts used: 1 of 3" is always visible.
+- Changing difficulty with cuts made starts a fresh wedge. Undo brings the old design and difficulty back.
+
+### What a cut does
+- A cut is a line from one edge of the remaining paper to an edge, including edges made by earlier cuts. It divides the wedge in two. **The part holding the centre stays. The other part falls away at once**, on the wedge and the flake.
+- Because the kept wedge is always one part that includes the centre, the unfolded flake is always one piece.
+- No interior holes. Snipping off the centre is refused.
+
+**Free cut.** Either drag a line, or tap an edge, tap each corner, then tap an edge to finish. The two ends snap to an edge within 4. A dragged line becomes straight lines, within the limit for the difficulty. If a line leaves the paper, the cut ends where it first leaves.
+
+**Shapes.** Each is half a silhouette with its centre line on a fold edge, upright towards the outside of the flake. It unfolds into six whole shapes.
+- Choosing one shows a preview on the wedge and on the flake, at the first place it fits. Drag or tap along either fold edge to move it. **Smaller** and **Bigger** step through the heights. **Cut it out** makes the cut, and **Cancel** drops it.
+- Half-widths are 40% of the height for the house and tree, and 50% for the boat.
+- A shape must lie wholly on remaining paper with its centre line on an uncut stretch of fold.
+
+**Unfold** replaces the wedge and flake with the flake alone, as large as fits, opening from the folded wedge in at most 2 seconds. With reduced motion set on the device, it appears at once. Escape or **Back to cutting** returns with the design unchanged. Print and Save picture work from both views.
+
+**Undo** goes back one step at a time to the uncut wedge. **Start over** clears the design and can itself be undone.
+
+### Messages
+Messages appear next to the wedge, stay until the next action, and are announced to screen readers. A refused cut changes nothing and uses no cut. The problem spot is outlined on the wedge.
+
+| Case | Message |
+|---|---|
+| Does not reach an edge | "Scissors have to start and finish at an edge. Take the line to an edge." |
+| Enters the centre zone | "That would cut into the centre, which holds the flake together. Stay outside the marked area." |
+| Bridge too thin | "That leaves a strip too thin to survive. Leave more paper here." |
+| Opening or piece too small | "That is too small to cut through 12 layers. Make it bigger." |
+| Line crosses itself | "The line crosses itself. Try a simpler one." |
+| Shape is off the paper or fold | "A shape needs uncut fold behind it. Slide it along." |
+| Shape fits nowhere | "There is no room left for this shape. Try a smaller one, or undo a cut." |
+| No cuts left | "All 3 cuts are used. Undo one to change it." |
+| Adjusted: end snapped, line simplified or ended early | Cut is made: "Tidied your cut so scissors can follow it. Undo if it is not what you wanted." |
+
+### Printed page
+- One page, black and grey only, with nothing closer than 13 to the paper edge on Letter or A4.
+- Top strip: the six steps above, each a small drawing with a short caption, in type of at least 9 pt. It also says "Print at 100%", "Fold first, cut last" and "12 layers are thick: a grown-up may need to help cut".
+- Below: the square, with a heavy outline, centre dot, dashed fold lines, solid cut lines and light hatching on everything that falls away. Fold numbers sit only in the hatched area, so they are cut off.
+- If a printer shrinks the page, folding and cutting still work, only smaller.
+
+### Picture
+`snowflake.png`, 2000 by 2000 pixels: the flake on a plain pale blue background, with no fold lines, text or logo.
+
+Unfold, Print and Save picture are unavailable until there is one cut, with "Make a cut first" shown beside them.
+
+### Privacy
+After the page loads it makes no network requests. It stores nothing. Leaving or reloading with cuts made triggers the browser's own "leave page?" prompt.
+
+### Keyboard
+All controls are reachable by Tab, with a visible focus ring. With the wedge focused:
+
+| | Free cut | Shape |
+|---|---|---|
+| Arrows | Move the scissors point 1, or 5 with Shift | Up and Down slide it; Left and Right change edge |
+| Enter | Add a point; on an edge, start or finish | Cut it out |
+| + and - | | Bigger, smaller |
+| Escape | Cancel the line | Cancel the shape |
+
+Ctrl+Z or Cmd+Z undoes anywhere on the page. A short key guide is visible when the wedge has focus.
+
+### Look and layout
+- White paper with a faint texture on a pale, cool background, and plain type. No cartoon graphics or ads. Nothing beyond this for now.
+- Landscape: wedge and flake side by side. Portrait: wedge above flake. Touch targets are at least 44 by 44 pixels.
+- Phone: everything is readable by scrolling down. Designing comfortably there is not a goal.
+
+## Acceptance criteria
+**[Paper]** means only a person with a printer, paper and scissors can confirm it.
+
+**Designing**
+1. A cut can be made with each of the four tools (Free cut, House, Tree, Boat), and wedge and flake both update without another action.
+2. Each shape, on each fold edge, unfolds into six whole, symmetrical shapes.
+3. At each difficulty, the cut after the last allowed one is refused with the "No cuts left" message.
+4. Each case in the Messages table can be triggered and shows its message. For refusals, design and cut count are unchanged.
+5. A free cut from the point edge to the valley edge keeps the centre side and removes the rest from both views.
+6. After three cuts, three Undos return to the uncut wedge. One Undo restores the design after Start over, and after a change of difficulty.
+
+**Matches paper**
+
+7. For every shape at every offered height on both edges, and at least 200 random accepted designs per difficulty: take the cut and fold lines from the print output, fold them mathematically in the printed order, remove the hatched parts through all 12 layers, and unfold. The result matches the on-screen flake with no outline more than 0.5 apart. The checker does not reuse the app's own unfolding code.
+8. In the same designs, the 12 printed sections coincide when folded, within 0.5, and both outer faces of the folded wedge carry the cut lines.
+9. Every design in 7 is one piece containing the centre and meets every limit for its difficulty.
+10. The saved picture shows the same outline as the on-screen flake, is 2000 by 2000 pixels, and has no fold lines or text.
+
+**Printing**
+
+11. Printing to PDF on Letter and on A4 gives exactly one page each. The square measures 180, within 1, and nothing is within 13 of the page edge.
+12. The page shows all six steps, each with drawing and caption, and is understandable in black and white.
+13. **[Paper]** On a real printer at default settings, nothing is cut off and all lines and captions are readable.
+14. **[Paper]** After folding by the sheet, the cut lines are visible on the outside of the wedge.
+15. **[Paper]** Someone who has never made one, given only the page and a printer, ends up holding an easy flake in one piece without help.
+16. **[Paper]** An adult and child complete an easy flake together with ordinary scissors.
+17. **[Paper]** One medium and one hard flake, each using every allowed cut, can be cut with ordinary scissors, unfold without tearing, and look like the screen.
+
+**Access and devices**
+
+18. With the keyboard alone, a person can choose a difficulty, make a free cut with a corner in it, place, move, resize and cut a shape, cancel, undo, start over, unfold, return, print and save.
+19. The same tasks, apart from the key shortcuts, work with mouse alone and with touch alone.
+20. Focus is always visible. Text contrast is at least 4.5:1. Wedge outline, cut lines, controls and focus ring are at least 3:1. No message relies on colour alone.
+21. Messages and the cut count are announced by a screen reader.
+22. At 1280 by 720 and 1024 by 768, wedge, flake and all controls are visible without scrolling. At 768 by 1024 nothing overlaps or scrolls sideways.
+23. At 360 by 640 the page opens with no sideways scrolling, overlap or clipped text.
+24. It works in current Chrome, Safari, Firefox and Edge.
+
+**Privacy**
+
+25. From page load to saved picture, the browser's network log shows only the page's own files loading, and nothing after that. Cookies and site storage stay empty.
+
+**Unfolding**
+
+26. Unfold plays the opening in at most 2 seconds and ends on the same outline as the live flake. With reduced motion set, there is no animation. Going back leaves the design, cut count and undo history unchanged.
+
+## Concerns
+Decided by the change lead.
+
+1. **The [Paper] criteria and difficulty numbers need real paper.** Keep the numbers in one place. Report criteria 13 to 17 as unconfirmed, not passed, and ask the CEO to cut one easy and one hard flake as part of the release.
+2. **The live flake alone left out the approved "unfold it on screen" step.** The live flake stays, and an Unfold view is added (criterion 26).
+3. **Three shapes are few for "your year".** Accepted. Add more once these cut well on paper.
+4. **The centre can never be snipped.** Accepted, because it keeps the one-piece rule simple.
+5. **Closing the page loses the design.** Accepted, with the leave-page prompt.
+6. **Easy still means 12 layers.** Accepted. Easy relies on few, large cuts and the note about grown-up help.
