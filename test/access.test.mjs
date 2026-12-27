@@ -115,7 +115,7 @@ test('25: with the keyboard alone: a Line with a corner, a Curve, moving a dot, 
 test('25: arrow keys that cannot move a dot add no Undo step, and Undo still takes back the line', async () => {
   const app = await open();
   const { page } = app;
-  await app.drag(DIAMOND);
+  await app.cut(DIAMOND);
   await app.tool('line');
   await app.drag([[32, 9], [37, 9]]);
   const line = await app.dots();
@@ -142,7 +142,7 @@ test('25: a question takes focus, keeps it, and gives it back', async () => {
   const app = await open();
   const { page } = app;
   await app.level('hard');
-  await app.drag([[13, 0], [17, 5], [23, 0]]);
+  await app.cut([[13, 0], [17, 5], [23, 0]]);
   await page.focus('#level');
   await press(page, 'Enter', 'ArrowUp', 'ArrowUp', 'Enter');
   assert.equal(await active(page), 'keep');
@@ -178,6 +178,8 @@ test('26: messages, the count, dots and Turn are there for screen readers, and e
   assert.equal((await heard()).message.length, 2, 'the same refusal is read twice');
   assert.deepEqual((await heard()).count, [], 'nothing was cut, so the count stays quiet');
   await app.drag(DIAMOND);
+  assert.deepEqual((await heard()).count, [], 'and a waiting line is not counted');
+  await app.page.tap('#cut');
   assert.deepEqual((await heard()).count, ['Cuts: 1 of 3']);
   await app.turn();
   assert.match((await heard()).said.at(-1), /between two points is in the center/);
@@ -215,7 +217,7 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
     return {
       text: [...document.querySelectorAll('#app *, #over *')].filter((e) => shown(e) && own(e)).map((e) => [e.textContent, css(e).color, behind(e)]),
       borders: [...document.querySelectorAll('#app button:not(#small, .main), #level')].filter(shown).map((e) => [e.id, css(e).borderTopColor, behind(e.parentElement)]),
-      strokes: ['.outline', '.creases', '.line', '.spot'].map((name) => [name, css(document.querySelector(`#main ${name}`)).stroke]),
+      strokes: ['.outline', '.creases', '.line', '.spot', '.wrong'].map((name) => [name, css(document.querySelector(`#main ${name}`)).stroke]),
       dots: [...document.querySelectorAll('.dot')].map((e) => css(e, '::before').borderTopColor),
       focus: css(document.documentElement).getPropertyValue('--focus'),
     };
@@ -274,10 +276,11 @@ test('26: with reduced motion, Turn is instant', async () => {
 test('27: every button that can be pressed does something, and nothing names a later feature', async () => {
   const states = {
     start: async () => {},
-    cuts: async (app) => { await app.drag(DIAMOND); await app.drag([[26, 0], [32, 9], [38, 0]]); await app.page.tap('#undo'); },
+    cuts: async (app) => { await app.cut(DIAMOND); await app.cut([[26, 0], [32, 9], [38, 0]]); await app.page.tap('#undo'); },
     waiting: async (app) => { await app.tool('line'); await app.drag(DIAMOND.slice(0, 2)); await app.drag(DIAMOND.slice(1)); await app.page.tap('#undo'); await app.page.tap('#redo'); },
+    splitting: async (app) => { await app.drag([[24, -15], [24, 15]]); },
     whole: async (app) => { await app.page.tap('#small'); },
-    question: async (app) => { await app.level('hard'); await app.drag([[13, 0], [17, 5], [23, 0]]); await app.level('easy'); },
+    question: async (app) => { await app.level('hard'); await app.cut([[13, 0], [17, 5], [23, 0]]); await app.level('easy'); },
     'tool menu': async (app) => { await app.page.tap('#tool'); },
     'level menu': async (app) => { await app.page.tap('#level'); },
   };

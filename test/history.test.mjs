@@ -11,7 +11,7 @@ test('17: three undos reach the uncut flake, three redos bring the cuts back, an
   const app = await open();
   const seen = [await app.drawn()];
   for (const stroke of CUTS) {
-    await app.drag(stroke);
+    await app.cut(stroke);
     seen.push(await app.drawn());
   }
   assert.equal(await app.count(), 3);
@@ -27,14 +27,14 @@ test('17: three undos reach the uncut flake, three redos bring the cuts back, an
   assert.ok(!(await app.ready('redo')));
   await app.page.tap('#undo');
   assert.ok(await app.ready('redo'));
-  await app.drag([polar(56, 30), polar(64, 20), polar(73, 30)]);
+  await app.cut([polar(56, 30), polar(64, 20), polar(73, 30)]);
   assert.equal(await app.count(), 3, await app.message());
   assert.ok(!(await app.ready('redo')));
 });
 
 test('17: with a line waiting, Undo and Redo step through its dots first', async () => {
   const app = await open();
-  await app.drag(CUTS[1]);
+  await app.cut(CUTS[1]);
   await app.tool('line');
   await app.drag([[60, 0], [70, 12]]);
   await app.drag([[70, 12], [84, 0]]);
@@ -72,7 +72,7 @@ test('17: a line brought back by Redo after a Turn has its dots near the middle 
 
 test('18: going up keeps every cut, and going down keeps a design that fits, as one step each', async () => {
   const app = await open();
-  await app.drag(DIAMOND);
+  await app.cut(DIAMOND);
   const drawn = await app.drawn();
   for (const [level, most] of [['medium', 5], ['hard', 8], ['easy', 3]]) {
     await app.level(level);
@@ -89,7 +89,7 @@ test('18: going up keeps every cut, and going down keeps a design that fits, as 
 test('18: a design that does not fit asks first, Keep and Escape change nothing, and one Undo brings it back', async () => {
   const app = await open();
   await app.level('hard');
-  await app.drag([[13, 0], [17, 5], [23, 0]]); // nearer the center than Easy allows
+  await app.cut([[13, 0], [17, 5], [23, 0]]); // nearer the center than Easy allows
   assert.equal(await app.count(), 1, await app.message());
   const before = await app.design();
   await app.level('easy');

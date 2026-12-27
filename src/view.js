@@ -5,7 +5,7 @@
 // the close-up while the other shows the whole. Each has two layers: the paper, redrawn only when it
 // changes, and the ink over it, which follows the finger.
 import { DIFFICULTIES } from './config.js';
-import { pathData, toPanel, unfold } from './geometry.js';
+import { hasHole, pathData, toPanel, unfold } from './geometry.js';
 
 const PANELS = 12;
 const SMALL = 92; // the small picture is a circle this wide, 6 from the corner
@@ -60,7 +60,7 @@ const PICTURE = `
     <path class="veil" fill-rule="evenodd"/>
   </svg>
   <svg class="ink-layer" aria-hidden="true">
-    <g class="spin"><g>${copies('fall')}</g><g>${copies('line')}</g><path class="spot"/></g>
+    <g class="spin"><g>${copies('fall')}</g><g>${copies('line')}</g><path class="spot"/><path class="wrong"/></g>
     <path class="point"/>
   </svg>`;
 
@@ -69,7 +69,7 @@ function makePicture(root) {
   const one = (name) => root.querySelector(`.${name}`);
   const all = (name) => [...root.querySelectorAll(`.${name}`)];
   const [spins, falls, lines] = [all('spin'), all('fall'), all('line')];
-  let [fallNow, lineNow, everywhere] = ['', '', true];
+  let [fallNow, lineNow] = ['', ''];
   return {
     place({ x, y, scale }, degrees, close) {
       for (const spin of spins) spin.style.transform = `translate(${x}px, ${y}px) rotate(${-degrees}deg) scale(${scale})`;
@@ -83,12 +83,13 @@ function makePicture(root) {
       for (const name of ['shade', 'paper', 'outline']) one(name).setAttribute('d', d);
       one('keep').setAttribute('r', centre);
     },
-    /** One path, repeated in every panel or drawn once where it is. */
-    ink({ line, fall, spot, repeat }) {
-      if (line !== lineNow || repeat !== everywhere) lines.forEach((path, n) => path.setAttribute('d', repeat || n === 0 ? line : ''));
+    /** `line` and `fall` are repeated in every panel. The others are drawn once, where they are. */
+    ink({ line, fall, spot, wrong }) {
+      if (line !== lineNow) lines.forEach((path) => path.setAttribute('d', line));
       if (fall !== fallNow) falls.forEach((path) => path.setAttribute('d', fall));
-      [fallNow, lineNow, everywhere] = [fall, line, repeat];
+      [fallNow, lineNow] = [fall, line];
       one('spot').setAttribute('d', spot);
+      one('wrong').setAttribute('d', wrong);
     },
     point: (d) => one('point').setAttribute('d', d),
   };
@@ -151,18 +152,18 @@ export function createView(area) {
     drawPaper({ outline, difficulty }) {
       const d = pathData(unfold(outline));
       document.getElementById('flake-clip-path').setAttribute('d', d);
-      for (const picture of [main, small]) picture.paper(d, DIFFICULTIES[difficulty].centre);
+      for (const picture of [main, small]) picture.paper(d, hasHole(outline) ? 0 : DIFFICULTIES[difficulty].centre);
     },
     /**
      * Draw what is not cut yet. `line` is on the wedge or the flake, `fall` is the paper that would fall
-     * away, on the wedge, and `spot` is an outline on the flake. `repeat` draws the line in all panels.
+     * away, on the wedge. `spot` is an outline on the flake, and `wrong` a stroke on it that was refused.
      */
-    drawInk({ line = null, fall = null, spot = null, repeat = true, kind = '' }) {
+    drawInk({ line = null, fall = null, spot = null, wrong = null, kind = '' }) {
       const ink = {
         line: line ? pathData([line], 0, false) : '',
         fall: fall ? pathData([fall]) : '',
         spot: spot ? pathData([spot]) : '',
-        repeat,
+        wrong: wrong ? pathData([wrong], 0, false) : '',
       };
       for (const picture of [main, small]) picture.ink(ink);
       area.dataset.ink = kind;

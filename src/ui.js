@@ -1,18 +1,18 @@
 // The page: turns touch, mouse and keys into cuts and waiting lines, and says what is going on.
-import { DIFFICULTIES } from './config.js';
+import { DIFFICULTIES, DOTS_APART } from './config.js';
 import { atDifficulty } from './design.js';
 import * as draft from './draft.js';
 import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
 import { ask, isOpen as somethingOpen, openMenu } from './menu.js';
 import { message, newDesign } from './rules.js';
 import * as history from './state.js';
-import { cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
+import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
 import { createView } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const TAP = 6; // points a finger may move and still be tapping
 const CLOSE = 1.5; // points between two places on a stroke that are worth telling apart
-const TOUCH = 22; // how near a dot a finger has to be to take it
+const TOUCH = { free: 16, line: 22, curve: 22 }; // how near a dot a finger has to be to take it
 const PAUSE = 120; // ms a dot rests before the slow test for thin strips
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -27,14 +27,15 @@ const START_TURNED = START.map(([x, y]) => [x * VALLEY[0] + y * VALLEY[1], x * V
 
 let state = history.start('easy');
 let tool = 'free';
-let waiting = draft.NONE; // the Line or Curve, with its own steps
+let waiting = draft.NONE; // the line that is not cut yet, with its own steps. Each version keeps its `panel`
 let panel = 0; // which panel the waiting line's dots are in
 let verdict = null; // what `draft.judge` said about it
 let atLimit = false; // a bend has just been stopped at its tightest
 let active = null; // the finger or mouse button that is down
-let note = null; // { text, fine, stroke, spot }: what was just said, until the next touch or key
+let note = null; // { text, fine, stroke, spot }: what was just said, and a refused stroke, until the next touch or key
 let point = [0, 60]; // the scissors point: mm right of the flake's center and up, as seen
-// { i, p, stored }: which dot the arrow keys are moving, where they have taken it before it joins an edge, and
+let fell = null; // which piece a screen reader was last told would fall away
+// { id, p, stored }: which dot the arrow keys are moving, where they have taken it before it joins an edge, and
 // whether that is an undo step yet.
 let nudged = null;
 
@@ -67,14 +68,16 @@ function announce(text) {
 
 function hint() {
   const now = line();
-  if (tool === 'free') return active?.stroke ? 'Lift your finger to cut' : 'Draw from one fold line to the next';
+  if (active?.stroke) return 'Lift your finger to see the cut';
+  if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
+  if (tool === 'free') return now ? 'Move the dots, draw it again, or tap Cut' : 'Draw from one fold line to the next';
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
   if (tool === 'curve') return 'Pull the middle dot to bend it';
   return now.finished ? 'Move the dots, then tap Cut' : 'Drag on to add a corner, or to an edge to finish';
 }
 
 /** Why the waiting line cannot be cut, if it is not simply unfinished or still being made. */
-const reason = () => (verdict && !verdict.ok && !verdict.waiting && !active?.making ? verdict.message : null);
+const reason = () => (verdict && !verdict.ok && !verdict.waiting && !active?.making && !active?.stroke ? verdict.message : null);
 
 function drawWords(again = false) {
   const text = note?.text ?? reason() ?? (atLimit ? message('as-tight', state.design.difficulty) : '');
@@ -86,44 +89,59 @@ function drawWords(again = false) {
 
 // ---- Drawing ----
 
-const dots = [];
+const dots = new Map(); // the dots on the page, by their ids
+/** The dots of the waiting line that a finger or a key can take now. */
+function dotsNow() {
+  const now = line();
+  if (!now || active?.stroke) return [];
+  const all = draft.dotsOf(now);
+  return now.tool === 'free' ? draft.thin(all, DOTS_APART / view.scale, active?.dot?.id ?? nudged?.id) : all;
+}
+
 /** The dots are real elements, so that Tab reaches them and a screen reader can name them. */
 function drawDots() {
-  const now = line();
-  const places = now ? draft.dotsOf(now) : [];
-  while (dots.length > places.length) {
-    const gone = dots.pop();
-    if (gone === document.activeElement) $('stage').focus({ preventScroll: true });
-    gone.remove();
+  const places = dotsNow();
+  for (const [id, dot] of dots) {
+    if (places.some((place) => place.id === id)) continue;
+    dots.delete(id);
+    if (dot === document.activeElement) $('stage').focus({ preventScroll: true });
+    dot.remove();
   }
-  places.forEach((dot, i) => {
-    if (!dots[i]) {
-      dots[i] = document.createElement('div');
-      Object.assign(dots[i], { className: 'dot', tabIndex: 0 });
-      dots[i].setAttribute('role', 'button');
-      dots[i].addEventListener('blur', () => { nudged = null; });
-      $('stage').append(dots[i]);
+  let before = null;
+  for (const place of [...places].reverse()) {
+    let dot = dots.get(place.id);
+    if (!dot) {
+      dot = document.createElement('div');
+      dot.tabIndex = 0;
+      dot.setAttribute('role', 'button');
+      dot.addEventListener('blur', () => { nudged = null; });
+      dots.set(place.id, dot);
+      // In order along the line. Those already there are in order, and moving one would lose its focus.
+      $('stage').insertBefore(dot, before);
     }
-    const [x, y] = view.toArea(toPanel(dot.p, panel));
-    dots[i].style.transform = `translate(${x}px, ${y}px)`;
-    const name = draft.nameOf(dot, state.design.outline);
-    if (dots[i].getAttribute('aria-label') !== name) dots[i].setAttribute('aria-label', name);
-  });
+    before = dot;
+    dot.className = `dot ${line().tool}`;
+    const [x, y] = view.toArea(toPanel(place.p, panel));
+    dot.style.transform = `translate(${x}px, ${y}px)`;
+    const name = draft.nameOf(place, state.design.outline);
+    if (dot.getAttribute('aria-label') !== name) dot.setAttribute('aria-label', name);
+  }
 }
 
 function drawInk() {
   const now = line();
-  const shown = note?.stroke;
-  if (active?.stroke && active.moved) view.drawInk({ line: active.stroke, kind: 'live' });
-  else if (shown) view.drawInk({ line: shown, spot: note.spot, repeat: false, kind: 'refused' });
+  const wrong = note?.stroke;
+  if (active?.stroke) view.drawInk({ line: active.moved ? active.stroke : null, kind: 'live' });
   else if (now) {
     view.drawInk({
       line: draft.shapeOf(now),
       fall: verdict?.removed,
-      spot: verdict?.spot && !verdict.waiting && !active ? verdict.spot.map((p) => toPanel(p, panel)) : null,
+      spot: note?.spot ?? (verdict?.spot && !verdict.waiting && !active ? verdict.spot.map((p) => toPanel(p, panel)) : null),
+      wrong,
       kind: verdict?.ok ? 'live' : reason() ? 'waiting' : 'unfinished',
     });
-  } else if (!state.design.cuts.length && !active) view.drawInk({ line: view.turned ? START_TURNED : START, kind: 'start' });
+  } else if (wrong) view.drawInk({ wrong, spot: note.spot, kind: 'refused' });
+  else if (!state.design.cuts.length && !active) view.drawInk({ line: view.turned ? START_TURNED : START, kind: 'start' });
   else view.drawInk({});
   drawDots();
   const p = scissors();
@@ -143,6 +161,13 @@ function drawControls() {
   enable('redo', waiting.future.length || state.future.length);
   $('actions').classList.toggle('empty', !waiting.line);
   enable('cut', verdict?.ok);
+  // A button that goes away gives its focus back to the flake.
+  const splits = Boolean(waiting.line && verdict?.splits);
+  if (document.activeElement === $('flip') && !splits) $('stage').focus({ preventScroll: true });
+  $('flip').hidden = !splits;
+  const falls = splits ? verdict.falls : null;
+  if (falls && falls !== fell) announce(falls === 'center' ? 'The middle falls away.' : 'The outside falls away.');
+  fell = falls;
   $('small').setAttribute('aria-label', view.whole ? 'Show close-up' : 'Show whole flake');
   $('turn').hidden = view.whole;
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
@@ -182,14 +207,13 @@ function change(next) {
   judge();
 }
 
-function finish(result) {
-  change(history.go(state, result.design));
-  if (result.notice) say(result.notice, { fine: true });
-}
+/** The waiting line has not changed if it is only the same again in the same panel. */
+const isNew = (next) => !draft.same({ ...next, panel }, waiting.line);
 
-/** Put a change to the waiting line in place, as a step of its own unless it follows on from the last. */
+/** Put a change to the waiting line in place, or another line, as a step of its own unless it follows on from the last. */
 function keep(next, followsOn = false) {
-  waiting = followsOn ? draft.amend(waiting, next) : draft.step(waiting, next);
+  const line = { ...next, panel };
+  waiting = followsOn ? draft.amend(waiting, line) : draft.step(waiting, line);
   judge();
 }
 
@@ -204,9 +228,9 @@ function cutLine() {
   if (!waiting.line) return;
   judge();
   if (verdict.ok) {
-    const result = verdict;
+    const { design } = verdict;
     dropLine();
-    finish(result);
+    change(history.go(state, design));
     $('stage').focus({ preventScroll: true });
     draw();
     return;
@@ -222,14 +246,21 @@ function cancel() {
   draw();
 }
 
+/** Take the other piece away instead. */
+function flip() {
+  nudged = null;
+  keep({ ...waiting.line, falls: verdict.falls === 'center' ? 'outside' : 'center' });
+  draw();
+}
+
 function stepTo(own, whole) {
   stop();
   nudged = null;
   atLimit = false;
   const [next, design] = [own(waiting), whole(state)];
   if (next.past.length !== waiting.past.length) {
-    // The view may have turned while there was no line, so its dots go to the copy nearest the middle.
-    if (!waiting.line) panel = view.middlePanel(draft.shapeOf(next.line), panel);
+    // Back to where this version was, or if the view has turned since, to the copy nearest the middle.
+    if (next.line) panel = view.middlePanel(draft.shapeOf(next.line), next.line.panel);
     waiting = next;
     judge();
   } else if (design.past.length !== state.past.length) {
@@ -278,10 +309,17 @@ const placeOf = (event) => {
 
 function dotAt(at) {
   if (!waiting.line) return null;
-  const near = draft.dotsOf(waiting.line)
+  const near = dotsNow()
     .map((dot) => ({ ...dot, at: view.toArea(toPanel(dot.p, panel)) }))
     .sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
-  return dist(near.at, at) <= TOUCH ? near : null;
+  return dist(near.at, at) <= TOUCH[waiting.line.tool] ? near : null;
+}
+
+/** Whether a dot is in view, with no button over it. */
+function isClear({ p }) {
+  const [x, y] = view.toArea(toPanel(p, panel));
+  const { left, top } = $('area').getBoundingClientRect();
+  return document.elementFromPoint(left + x, top + y)?.closest('#stage');
 }
 
 /** Drop whatever the finger was doing, as if it had not begun. */
@@ -294,9 +332,9 @@ function stop() {
 
 let resting;
 function follow(at) {
-  const { from, dot } = active;
+  const { from, dot, again } = active;
   const p = view.toFlake(at);
-  const old = waiting.line;
+  const old = again ? null : waiting.line;
   let next = old;
   atLimit = false;
   if (!old) {
@@ -330,15 +368,18 @@ $('stage').addEventListener('pointerdown', (event) => {
   $('stage').classList.remove('keyed');
   nudged = null;
   atLimit = false;
-  if (full() && !waiting.line) {
+  const from = placeOf(event);
+  const dot = dotAt(from);
+  // A finished line can be drawn again, in place of the old one.
+  const again = Boolean(waiting.line?.finished && !dot);
+  if (full() && (again || !waiting.line)) {
     say('no-cuts-left');
     draw(true);
     return;
   }
   $('stage').setPointerCapture(event.pointerId);
-  const from = placeOf(event);
-  active = { id: event.pointerId, from, last: from, dot: dotAt(from), moved: false };
-  if (tool === 'free') active.stroke = [view.toFlake(from)];
+  active = { id: event.pointerId, from, last: from, dot, again, moved: false };
+  if (tool === 'free' && !dot) active.stroke = [view.toFlake(from)];
   draw();
 });
 
@@ -352,7 +393,7 @@ $('stage').addEventListener('pointermove', (event) => {
     active.last = at;
     active.stroke?.push(view.toFlake(at));
   }
-  if (tool !== 'free' && active.moved) follow(placeOf(event));
+  if (!active.stroke && active.moved) follow(placeOf(event));
   if (active.moved || active.stroke) drawSoon();
 });
 
@@ -365,8 +406,14 @@ $('stage').addEventListener('pointerup', (event) => {
     if (moved) {
       stroke.push(view.toFlake(at));
       const result = cutStroke(state.design, stroke, view.scale);
-      if (result.ok) finish(result);
-      else note = { text: result.message, stroke, spot: result.spot?.map((p) => toPanel(p, result.panel)) };
+      if (canWait(result)) {
+        const next = draft.propose(result.cut);
+        ({ panel } = result);
+        // A finger can wander off the drawing area, or under its buttons, where no dot could be taken.
+        if (!draft.dotsOf(next).every(isClear)) panel = view.middlePanel(draft.shapeOf(next), panel);
+        keep(next);
+        if (verdict.ok && result.notice) say(result.notice, { fine: true });
+      } else note = { text: result.message, stroke, spot: result.spot?.map((p) => toPanel(p, result.panel)) };
     }
   } else {
     // Off the dots, a tap adds the next line too.
@@ -375,7 +422,7 @@ $('stage').addEventListener('pointerup', (event) => {
     clearTimeout(resting);
     const next = active.line;
     active = null;
-    if (next && !draft.same(next, waiting.line) && next.points.length > 1) keep(next);
+    if (next && isNew(next) && next.points.length > 1) keep(next);
     else judge();
   }
   draw();
@@ -429,35 +476,35 @@ function moveScissors(by) {
 }
 
 /** Move the dot that has focus. It is moved from where the keys last took it, so that small steps can leave an edge. */
-function moveDot(i, by) {
-  const dot = draft.dotsOf(waiting.line)[i];
-  const followsOn = nudged?.i === i;
+function moveDot(id, by) {
+  const dot = dotsNow().find((one) => one.id === id);
+  const followsOn = nudged?.id === id;
   const [x, y] = view.toArea(toPanel(followsOn ? nudged.p : dot.p, panel));
   const target = view.toFlake([x + by[0] * view.scale, y - by[1] * view.scale]);
   if (dot.kind === 'middle') panel = draft.bendSide(waiting.line, panel, fromPanel(target, panel));
   const wanted = draft.hold(fromPanel(target, panel), on());
   const result = draft.move(waiting.line, dot, wanted, on());
-  const changed = !draft.same(result.line, waiting.line);
+  const changed = isNew(result.line);
   if (changed) keep(result.line, followsOn && nudged.stored);
   ({ atLimit } = result);
-  nudged = { i, p: atLimit && dot.kind === 'middle' ? result.line.via : wanted, stored: changed || Boolean(followsOn && nudged.stored) };
+  nudged = { id, p: atLimit && dot.kind === 'middle' ? result.line.via[dot.index] : wanted, stored: changed || Boolean(followsOn && nudged.stored) };
   draw();
 }
 
 /** Enter on the flake or a dot: place the next dot, or cut a line that is ready. */
 function enter() {
-  if (full() && !waiting.line) {
+  const old = waiting.line;
+  if (old && !draft.isOpen(old, on())) {
+    cutLine();
+    return;
+  }
+  if (full() && !old) {
     say('no-cuts-left');
     draw(true);
     return;
   }
   const switched = tool === 'free';
   if (switched) chooseTool('line');
-  const old = waiting.line;
-  if (old && !draft.isOpen(old, on())) {
-    cutLine();
-    return;
-  }
   const p = scissors();
   if (!old) {
     panel = panelOf(p);
@@ -467,7 +514,7 @@ function enter() {
       // The first line decides which side of a crease the whole line is on.
       const start = toPanel(old.points[0], panel);
       const side = draft.panelFor(start, p, on().reach);
-      if (side !== panel) waiting = draft.amend(waiting, draft.begin(tool, fromPanel(start, side), on()));
+      if (side !== panel) waiting = draft.amend(waiting, { ...draft.begin(tool, fromPanel(start, side), on()), panel: side });
       panel = side;
     }
     const next = draft.extend(waiting.line, fromPanel(p, panel), on());
@@ -475,15 +522,15 @@ function enter() {
   }
   if (switched) note = { text: 'Freehand needs a finger or a mouse, so this is now a Line.', fine: true };
   draw();
-  if (tool === 'curve' && waiting.line.points.length > 1) dots[1].focus({ preventScroll: true });
+  if (tool === 'curve' && waiting.line.points.length > 1) dots.get('middle0').focus({ preventScroll: true });
 }
 
 $('stage').addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || active) return;
   const by = ARROWS[event.key]?.map((v) => v * (event.shiftKey ? 5 : 1));
-  const i = dots.indexOf(event.target);
+  const [id] = [...dots].find(([, dot]) => dot === event.target) ?? [];
   $('stage').classList.add('keyed');
-  if (by && i >= 0) moveDot(i, by);
+  if (by && id) moveDot(id, by);
   else if (by) {
     moveScissors(by);
     drawInk();
@@ -536,6 +583,7 @@ onPress('redo', redo);
 onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
 onPress('small', () => lookAgain(view.toggleWhole, () => (view.whole ? 'Whole flake.' : 'Close-up.')));
 onPress('cancel', cancel);
+onPress('flip', flip);
 $('cut').addEventListener('click', cutLine); // even when it cannot cut, to repeat why
 $('tool').addEventListener('click', () => openMenu(
   $('tool'), 'Drawing tool', Object.entries(TOOLS).map(([value, { label, icon: picture }]) => ({ value, label, icon: picture })), tool, chooseTool,

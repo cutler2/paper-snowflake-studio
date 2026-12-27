@@ -91,6 +91,12 @@ export async function open(options = {}) {
       await lift();
       await settle();
     },
+    /** Draw a stroke and, if it left a line waiting, tap Cut. */
+    async cut(places, how) {
+      await this.drag(places, how);
+      if (await page.isVisible('#cut')) await page.locator('#cut').tap({ force: true });
+      await settle();
+    },
     async tap(p) {
       await page.touchscreen.tap(...(await place(p)));
       await settle();

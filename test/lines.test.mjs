@@ -45,9 +45,8 @@ test('10: a line with a corner, dot by dot, is only cut by Cut, and Cancel drops
   assert.equal(await app.hint(), 'Move the dots, then tap Cut');
   assert.equal(await app.ink(), 'live');
   assert.deepEqual([await app.drawn(), await app.count()], [before, 0]);
-  // Touches off the dots now do nothing.
+  // A tap off the dots does nothing now.
   await app.tap([70, 25]);
-  await app.drag([[88, 3], [70, 25]]);
   assert.equal((await names(app)).length, 3);
 
   await app.page.tap('#cancel');
@@ -116,7 +115,7 @@ test('12: a line that cannot be cut is dashed, says why, and Cut only repeats it
   for (const [i, bad, text, good] of [
     [3, [74, 9], NO_EDGE, [70, 0]],
     [2, [60, 0], 'The line meets an edge part way. Move a dot.', [66, 14]],
-    [1, [6, 3], 'That would cut into the center, which holds the flake together. Stay outside the tinted area.', [48, 14]],
+    [1, [6, 3], 'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.', [48, 14]],
     [1, polar(55, 28), 'That leaves a strip too thin to survive. Leave more paper here.', [48, 14]],
   ]) {
     await pull(app, i, bad);

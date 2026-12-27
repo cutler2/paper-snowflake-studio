@@ -10,7 +10,7 @@ import { DIAMOND, open } from './browser.mjs';
 
 test('nothing is requested after loading, and nothing is stored', async () => {
   const app = await open();
-  await app.drag(DIAMOND);
+  await app.cut(DIAMOND);
   await app.drag([[50, 6], [60, 40]]); // refused
   await app.tool('line');
   await app.drag(DIAMOND.slice(0, 2));
@@ -58,7 +58,7 @@ test('older browsers are asked to confirm leaving too', async () => {
     return [event.defaultPrevented, event.returnValue];
   });
   assert.deepEqual(await answer(), [false, '']);
-  await app.drag(DIAMOND);
+  await app.cut(DIAMOND);
   const [stopped, value] = await answer();
   assert.ok(stopped && value);
 });
@@ -66,7 +66,7 @@ test('older browsers are asked to confirm leaving too', async () => {
 test('leaving with cuts made asks first', async () => {
   for (const cut of [true, false]) {
     const app = await open();
-    if (cut) await app.drag(DIAMOND);
+    if (cut) await app.cut(DIAMOND);
     const asked = [];
     app.page.on('dialog', (d) => {
       asked.push(d.type());
@@ -82,12 +82,31 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   const page = await (await open()).context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
-  await page.setContent('<body style="margin:0;height:100vh"><iframe sandbox="allow-scripts" style="border:0;width:100%;height:520px"></iframe>');
+  await page.setContent('<meta name="viewport" content="width=device-width"><body style="margin:0;height:100vh"><iframe sandbox="allow-scripts" style="border:0;width:100%;height:520px"></iframe>');
   await page.evaluate((text) => { document.querySelector('iframe').srcdoc = text; }, html);
   const frame = await (await page.waitForSelector('iframe')).contentFrame();
   await frame.waitForSelector('#main .paper[d^=M]', { state: 'attached' });
   const seen = await frame.evaluate(() => [innerHeight, document.getElementById('app').getBoundingClientRect().height, document.documentElement.scrollHeight]);
   assert.deepEqual(seen, [520, 520, 520]);
+  // As the CEO sees it, with a splitting line waiting: nothing scrolls and all three buttons are in view.
+  await page.setViewportSize({ width: 390, height: 620 });
+  await page.evaluate(() => { document.querySelector('iframe').style.height = '620px'; });
+  await frame.waitForFunction(() => innerHeight === 620);
+  await frame.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  const at = await frame.evaluate(() => {
+    const m = document.querySelector('#main .paper').getScreenCTM();
+    return [[24, -15], [24, 15]].map(([x, y]) => { const p = new DOMPoint(x, -y).matrixTransform(m); return [p.x, p.y]; });
+  });
+  await page.mouse.move(...at[0]);
+  await page.mouse.down();
+  await page.mouse.move(...at[1], { steps: 8 });
+  await page.mouse.up();
+  await frame.waitForSelector('#flip:not([hidden])');
+  const low = await frame.evaluate(() => [document.documentElement.scrollHeight, document.documentElement.scrollWidth, ...['cancel', 'flip', 'cut'].map((id) => document.getElementById(id).getBoundingClientRect().bottom)]);
+  assert.deepEqual(low.slice(0, 2), [620, 390]);
+  assert.ok(low.slice(2).every((y) => y <= 620), String(low));
+  await frame.click('#cut');
+  assert.equal(await frame.textContent('#count'), 'Cuts: 1 of 3');
   await frame.evaluate(() => { document.getElementById('turn').click(); });
   assert.match(await frame.getAttribute('#turn', 'aria-label'), /between two points/);
   assert.deepEqual(errors, []);

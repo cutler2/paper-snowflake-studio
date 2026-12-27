@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIFFICULTIES } from '../src/config.js';
+import { judge, propose } from '../src/draft.js';
 import { fromData, toData } from '../src/design.js';
 import { unfold } from '../src/geometry.js';
 import { newDesign, tryCut } from '../src/rules.js';
-import { cutStroke, onPaper, panelOf } from '../src/strokes.js';
+import { canWait, cutStroke, onPaper, panelOf } from '../src/strokes.js';
 import { bendFaults, drawCut } from './bend-checker.mjs';
 import { gap, nearest, sidesOf, worstGap } from './fold-checker.mjs';
 import { circle, heart, mirror, polar, randomStroke, through, trace, turn, wobbly } from './drawing.mjs';
@@ -276,6 +277,31 @@ test('a sketch with too much in it for Easy is cut, and says it was tidied', () 
   const stroke = through([40, 0], [42, 10], [49, 5], [54, 15], [60, 5], [66, 10], [68, 0]);
   assert.equal(cuts('easy', stroke).notice, 'tidied');
   assert.equal(cuts('hard', stroke).notice, null);
+});
+
+test('C11: the line a stroke proposes is judged just as the stroke was, and cuts to the same design', () => {
+  const random = seeded(110);
+  let [made, refused] = [0, 0];
+  for (const level of LEVELS) {
+    let design = newDesign(level);
+    for (let i = 0; i < 500; i++) {
+      const result = cutStroke(design, randomStroke(random), CLOSE);
+      if (!canWait(result)) {
+        assert.ok(!result.ok);
+        continue;
+      }
+      const shown = judge(design, propose(result.cut), {});
+      assert.deepEqual([shown.ok, shown.code, shown.falls, shown.removed], [result.ok, result.code, result.falls, result.removed]);
+      if (!result.ok) refused++;
+      else {
+        made++;
+        assert.deepEqual(shown.design, result.design);
+        design = random() < 0.2 ? newDesign(level) : result.design;
+      }
+      if (design.cuts.length === DIFFICULTIES[level].maxCuts) design = newDesign(level);
+    }
+  }
+  assert.ok(made > 100 && refused > 100, `${made} cut, ${refused} refused`);
 });
 
 test('panels are counted anticlockwise from the point crease', () => {

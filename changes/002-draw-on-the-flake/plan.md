@@ -126,7 +126,7 @@ The old screen keeps working through step A, so `npm run check` stays whole.
 
 **Any screen size.** Until Stage 2, a computer and an upright tablet get the phone screen, centered. A phone on its side gets the drawing area beside the controls, checked by screenshot; its criterion (37) is in Stage 2.
 
-**One path for every tool.** Freehand calls `strokes.js`. Line and Curve send their exact pieces through the same rules in exact mode, where nothing is tidied or moved. The dots' own limits live in `draft.js`.
+**One path for every tool.** Freehand calls `strokes.js`. What it proposes, and Line and Curve, send their exact pieces through the same rules in exact mode, where nothing is tidied or moved. The dots' own limits live in `draft.js`.
 
 **Undo.** Cuts and difficulty changes are one history with Redo. A waiting line has its own steps, used first, so dropping it leaves Redo for cuts alone.
 
@@ -164,6 +164,23 @@ Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, 
 
 **The printed page needed no change.** The tip is hatched in the pattern and in step 5, whose words still fit: "Cut the other solid lines. Shaded parts fall away." Step 4 chops "the wide end along the outer solid line", which cannot be mistaken for the tip.
 
+**Proposing.**
+- `cutStroke` is as before. It also returns the tidied cut when that is refused, so any line from edge to edge can wait. The page judges the waiting line with the same exact rules as Line and Curve, and Cut makes that result. A test holds the two answers together over 1,500 strokes.
+- `draft.js` now holds one kind of line for all three tools: points, and a middle for each bend, as in the design format. Flip cut's choice is part of the line, so Undo steps through dots, flips and lines drawn again alike.
+- Each version of a line remembers its panel, so Undo brings a replaced line back where it was.
+- `thin` leaves out crowded dots. The dot being moved goes first until it is let go, so it cannot vanish under the finger.
+
+**Readings of the spec, for the change lead**
+1. **C2, "the same line 80 mm out":** a straight line there meets the outside of the paper, not the side creases, so by C3 it trims points and has no Flip cut. I read C2 as a line that meets the creases 80 mm out, which has to curve.
+2. **C2, flipped at 80 mm on Easy:** the ring left is under 8 mm wide, so the tint moves but the line waits dashed with the strip message. At 70 mm both pieces can be cut.
+3. **Too near the tip** (under 8, 6 or 5 mm) says "That is too small to cut through 12 layers." A middle that stays has to keep outside the old center zone, also when it has a hole, and otherwise gives the center message.
+4. **Making a hole larger** needs no opening or circle test either, since scissors cross the whole cone again.
+5. **C11 against two ends:** on Hard, two ends can be under 28 pt apart. The end dot is then left out, as C11 says "never". It comes back when the start dot is moved away.
+6. **Criterion 21's 44 pt dots** hold for Line and Curve. Freehand's are 32, as "Drawing it again" says.
+7. **A refused stroke while a line waits** shows beside that line, which stays as it was and can still be cut.
+8. **A dot that would be off the drawing area or under a button** takes its line to the copy in the middle.
+9. **With all cuts used**, a loaded or relevelled waiting line cannot be drawn again. The stroke gives the "all cuts are used" message.
+
 ### C. Tests for criteria 1 to 21 and 25 to 27
 Written with the code in A and B. Step C fills the gaps, runs everything together and gives QA the results.
 
@@ -172,7 +189,7 @@ Written with the code in A and B. Step C fills the gaps, runs everything togethe
 - **At most one redraw per screen frame**, however many touch events arrive. The page builds the line's path once and gives it to all 24 copies, 12 in each view. Points closer than 1.5 pt apart are skipped.
 - **No blur or shadow filters** on anything that changes, and the paper texture is a plain image.
 - **While a dot is dragged**, the quick checks run on every frame and the strength test only when the finger pauses or lifts. So a line that leaves a thin strip may turn dashed a moment later than the others. Cut always runs the full test first.
-- **On lifting the finger**, the drawn line stays until the cut replaces it.
+- **On lifting the finger**, the drawn line stays until the proposal replaces it.
 - **Tested with the processor slowed 4 times** in Chromium: redraw within one frame (16 ms) and cut within 300 ms, on a Hard flake with seven cuts. This is a guard against getting slower, not evidence for criterion 23.
 - **If the iPhone still lags:** draw the live line on a canvas, which touches one function in `view.js`. The strength test already uses the flake's symmetry, since step A.
 
@@ -196,6 +213,9 @@ Written with the code in A and B. Step C fills the gaps, runs everything togethe
 | 19 | One case for each Stage 1 message, comparing design, count and Undo before and after |
 | 20 | `designs-*.test.mjs` with both checkers and the grid check |
 | 21 | `layout.test.mjs` at three sizes, with the longest message, a waiting line and the difficulty question open |
+| C1 to C7, C9, C11 to C13 | `propose.test.mjs` and `draw.test.mjs` by touch, C7 also by keyboard; `center.test.mjs`, `draft.test.mjs` and `strokes.test.mjs` for the engine |
+| C8 | `holes-*.test.mjs` with both checkers and the grid check |
+| C10 | `fold-checker.test.mjs`, and `print.test.mjs` on the printed file, its step words and drawings |
 | 25, 26 | `access.test.mjs`: keyboard only, visible focus, names, announcements, contrast, reduced motion |
 | 27 | Press every enabled control in every state and require a visible change; no words from the list of later features |
 | 22, 23, 24 | **Unconfirmed** until the CEO tries it on an iPhone. Chromium is the only browser here. |

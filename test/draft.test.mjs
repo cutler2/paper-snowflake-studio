@@ -1,4 +1,4 @@
-// The waiting Line and Curve as data: dots, joins, limits and steps. Sizes are mm on the folded wedge.
+// The waiting line as data: dots, joins, limits and steps. Sizes are mm on the folded wedge.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIFFICULTIES } from '../src/config.js';
@@ -146,6 +146,53 @@ test('17: a draft steps back and forward through its dots, and a new change clea
   assert.equal(draft.step(d, longer).future.length, 0);
   assert.equal(draft.back(d).line, null);
   assert.deepEqual(draft.back(draft.back(d)), draft.back(d), 'nothing before the first dot');
+});
+
+test('C11: a Freehand line has a dot at each end, corner and bend, and those too close together are left out in order', () => {
+  const line = draft.propose({ points: [[40, 0], [50, 12], [60, 10], [70, 0]], via: [[44, 7], null, [67, 6]] });
+  const dots = draft.dotsOf(line);
+  assert.deepEqual(dots.map(({ id, kind }) => [id, kind]), [
+    ['start', 'start'], ['middle0', 'middle'], ['corner1', 'corner'], ['corner2', 'corner'], ['middle2', 'middle'], ['end', 'end'],
+  ]);
+  assert.deepEqual(dots.map((d) => draft.nameOf(d, easy.outline)), ['Start dot, on a fold line', 'Middle dot of bend 1', 'Corner dot 1', 'Corner dot 2', 'Middle dot of bend 2', 'End dot, on a fold line']);
+  const ids = (least, held) => draft.thin(dots, least, held).map(({ id }) => id);
+  assert.deepEqual(ids(1), dots.map(({ id }) => id));
+  assert.deepEqual(ids(7.5), ['start', 'middle0', 'corner1', 'corner2', 'end']);
+  assert.deepEqual(ids(11), ['start', 'corner1', 'end']);
+  assert.deepEqual(ids(11, 'corner2'), ['start', 'corner2', 'end'], 'the dot being moved stays');
+  assert.deepEqual(ids(40), ['start']);
+});
+
+test('C11: moving a dot of a Freehand line takes the bends beside it along, no tighter than allowed, and leaves the rest', () => {
+  const line = draft.propose({ points: [[40, 0], [50, 14], [66, 14], [74, 0]], via: [[43, 8.5], [58, 17], null] });
+  const { minRadius } = DIFFICULTIES.easy;
+  const moved = (kind, index, p) => draft.move(line, { kind, index }, p, on(easy));
+  const corner = moved('corner', 1, [52, 16]).line;
+  assert.deepEqual([corner.points[0], corner.points[1], corner.points[2], corner.via[2]], [[40, 0], [52, 16], [66, 14], null]);
+  assert.notDeepEqual(corner.via.slice(0, 2), line.via.slice(0, 2));
+  const end = moved('end', 3, [80, 2]).line;
+  assert.deepEqual([end.points[3], end.via], [[80, 0], line.via]);
+  const middle = moved('middle', 1, [58, 15]).line;
+  assert.deepEqual([middle.points, middle.via], [line.points, [line.via[0], [58, 15], null]]);
+  const random = seeded(12);
+  let stopped = 0;
+  for (let i = 0; i < 300; i++) {
+    const dots = draft.dotsOf(line);
+    const result = draft.move(line, dots[Math.floor(random() * dots.length)], [30 + random() * 60, random() * 30], on(easy));
+    assert.deepEqual(bendFaults(draft.cutOf(result.line), minRadius), []);
+    assert.ok(draft.cutOf(result.line).points.flat().every(Number.isFinite));
+    stopped += result.atLimit;
+  }
+  assert.ok(stopped > 20);
+});
+
+test('C6: the piece chosen by Flip cut stays with the line, and only counts while it splits the flake', () => {
+  const line = { ...make('line', [[30, 0], polar(30, 30)]), falls: 'outside' };
+  assert.deepEqual([draft.judge(easy, line).falls, draft.judge(easy, { ...line, falls: null }).falls], ['outside', 'center']);
+  const { line: moved } = draft.move(line, dot(line, 'end'), polar(34, 30), on(easy));
+  assert.equal(draft.judge(easy, moved).falls, 'outside');
+  const notch = { ...make('line', [[46, 0], [60, 14], [78, 0]]), falls: 'center' };
+  assert.deepEqual([draft.judge(easy, notch).ok, draft.judge(easy, notch).falls], [true, null]);
 });
 
 test('dots are named by where they are', () => {

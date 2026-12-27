@@ -87,10 +87,13 @@ function stretches(line, outline, closed) {
 
 const longestOf = (runs) => runs.reduce((a, b) => (lengthOf(b.line) > lengthOf(a.line) ? b : a));
 
+/** Whether a stroke left a line from edge to edge, so that it can wait for Cut or for its dots to put it right. */
+export const canWait = ({ cut, code }) => Boolean(cut) && code !== 'no-edge' && code !== 'crosses';
+
 /**
  * One stroke on the open flake is one cut, which the folds repeat. `scale` is how many screen points
- * the flake has for each mm. Returns what tryCut returns, with `notice`, the code of a message about
- * a cut that was made, or null, or with `panel`, where the refused part of the stroke was drawn.
+ * the flake has for each mm. Returns what tryCut returns, with `panel`, where that part of the stroke
+ * was drawn, and `notice`, the code of a message about how the cut differs from the stroke, or null.
  */
 export function cutStroke(design, stroke, scale) {
   const { outline, difficulty, cuts } = design;
@@ -148,11 +151,12 @@ function cutFolded(design, line, closed, { other, ...sizes }) {
   const deep = all.filter((run) => isDeep(run, outline));
   const runs = deep.length ? deep : all;
   const longest = longestOf(runs);
+  const panelAt = ({ start, end }) => folded[Math.round((start + end) / 2)].panel;
   const joins = (p, onEdge) => onEdge || nearestOnOutline(p, outline).dist <= sizes.reach;
 
   if (closed && !runs.some((run) => run.from || run.to)) {
     const slid = slideToFold(design, longest.line, attempt);
-    if (slid) return { ...slid.result, notice: slid.by > other ? 'moved' : null };
+    if (slid) return { ...slid.result, panel: panelAt(longest), notice: slid.by > other ? 'moved' : null };
   }
 
   const tried = runs
@@ -168,11 +172,11 @@ function cutFolded(design, line, closed, { other, ...sizes }) {
       const { points, via } = result.design.cuts.at(-1);
       const made = flatten(toPieces(points, via));
       const elsewhere = runs.some((r) => r !== run && r.line.some((p) => distToLine(p, made) > other));
-      return { ...result, notice: elsewhere ? 'folded' : result.adjusted ? 'tidied' : null };
+      return { ...result, panel: panelAt(run), notice: elsewhere ? 'folded' : result.adjusted ? 'tidied' : null };
     }
     if (run === longest) refused = result;
   }
-  return { ...(refused ?? attempt(longest.line)), panel: folded[Math.round((longest.start + longest.end) / 2)].panel };
+  return { ...(refused ?? attempt(longest.line)), panel: panelAt(longest) };
 }
 
 /**

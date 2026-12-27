@@ -15,7 +15,7 @@ const heading = async (app, picture) => app.page.evaluate((id) => {
 
 test('15: Turn takes both pictures exactly 30 degrees clockwise and back, and changes nothing else', async () => {
   const app = await open();
-  await app.drag(DIAMOND);
+  await app.cut(DIAMOND);
   const [before, scale] = [await app.design(), await scaleOf(app)];
   for (const wanted of [60, 90, 60]) {
     await app.turn();
@@ -60,7 +60,7 @@ test('15: a waiting line stays in view when the flake turns, and gives the same 
 
 test('16: the small flake swaps the views, and comes back to the same turn', async () => {
   const app = await open();
-  await app.drag(DIAMOND);
+  await app.cut(DIAMOND);
   await app.turn();
   const before = await app.design();
   const close = [await scaleOf(app), await app.place([50, 0])];

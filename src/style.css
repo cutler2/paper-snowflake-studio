@@ -88,12 +88,17 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .fall { fill: var(--live); fill-opacity: .2; }
 [data-ink="start"] .line, [data-ink="unfinished"] .line { stroke-dasharray: 6 7; }
 [data-ink="start"] #small .line, [data-ink="unfinished"] #small .line { stroke-dasharray: 2 3; stroke-width: 1.2; }
-[data-ink="waiting"] .line, [data-ink="refused"] .line { stroke: var(--alarm); stroke-dasharray: 7 7; }
-[data-ink="waiting"] #small .line, [data-ink="refused"] #small .line { stroke-dasharray: 3 3; }
+[data-ink="waiting"] .line, .wrong { stroke: var(--alarm); stroke-dasharray: 7 7; }
+[data-ink="waiting"] #small .line, #small .wrong { stroke-dasharray: 3 3; }
+.wrong { stroke-width: 3; }
+#small .wrong { stroke-width: 1.8; }
 .spot { fill: var(--alarm); fill-opacity: .14; stroke: var(--alarm); stroke-width: 2; stroke-dasharray: 3 4; }
 .point { stroke: var(--focus); stroke-width: 2.2; }
 .dot { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; pointer-events: none; }
 .dot::before { content: ""; position: absolute; inset: 15px; background: #fff; border: 3px solid var(--live); border-radius: 50%; }
+/* A Freehand line has more dots, and a new stroke has to be able to start beside them. */
+.dot.free { left: -16px; top: -16px; width: 32px; height: 32px; }
+.dot.free::before { inset: 9px; }
 .dot:focus-visible { outline: none; }
 .dot:focus-visible::before { outline: 3px solid var(--focus); outline-offset: 3px; }
 
@@ -108,10 +113,9 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #tool { min-width: 110px; }
 #keys { flex: 1; visibility: hidden; font-size: 13px; line-height: 1.12; }
 #app:has(#stage.keyed:focus-within) #keys { visibility: visible; }
-#cancel { flex: 1; }
-#cut { flex: 2; }
+#actions button { flex: 1; padding: 0 8px; min-height: 46px; }
+#flip[hidden] + #cut { flex: 2; }
 #actions.empty { visibility: hidden; }
-#actions button { min-height: 46px; }
 
 /* ---- Over it ---- */
 #over { position: fixed; inset: 0; z-index: 1; }

@@ -6,7 +6,7 @@ import { message } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { PHONES, phone, scaleOf } from './screen.mjs';
 
-const CODES = ['no-edge', 'centre', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'as-tight', 'no-cuts-left', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
+const CODES = ['no-edge', 'centre', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'as-tight', 'no-cuts-left', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
 
 /** Problems with the page as it stands. */
 const faults = (page) => page.evaluate(() => {
@@ -55,7 +55,7 @@ for (const size of PHONES) {
       }
       await app.turn();
     }
-    await app.drag(DIAMOND);
+    await app.cut(DIAMOND);
     await app.tool('line');
     await app.drag([[30, 0], [36, 10]]);
     await fine('a waiting line');
@@ -63,6 +63,10 @@ for (const size of PHONES) {
     await page.tap('#small');
     await fine('the whole flake');
     await page.tap('#small');
+    await app.tool('free');
+    await app.drag([[30, -18], [30, 18]]);
+    assert.ok(await page.isVisible('#flip'));
+    await fine('three buttons');
     for (const code of CODES) {
       for (const level of Object.keys(DIFFICULTIES)) {
         const lines = await page.evaluate((text) => {
@@ -89,7 +93,7 @@ for (const size of PHONES) {
     await page.tap('#undo');
     await app.level('hard');
     await app.tool('free');
-    await app.drag([[13, 0], [17, 5], [23, 0]]);
+    await app.cut([[13, 0], [17, 5], [23, 0]]);
     await app.level('easy');
     assert.ok(await page.isVisible('.question'));
     await fine('the question');
