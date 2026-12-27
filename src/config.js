@@ -2,6 +2,7 @@
 
 export const RADIUS = 100; // centre to point of the flake
 export const SNAP = 4; // a cut's end jumps to an edge this near
+export const AS_WRITTEN = 0.5; // a loaded cut may differ this much from how it is written, and no more
 
 export const DIFFICULTIES = {
   easy: {

@@ -1,6 +1,8 @@
 // The one gate every cut passes through, whether drawn, placed or loaded.
 import ClipperLib from 'clipper-lib';
-import { DIFFICULTIES, LIMIT_SLACK, MAX_SLIVER, MERGE, ON_EDGE, RADIUS, SHAPES, SNAP } from './config.js';
+import {
+  AS_WRITTEN, DIFFICULTIES, LIMIT_SLACK, MAX_SLIVER, MERGE, ON_EDGE, RADIUS, SHAPES, SNAP,
+} from './config.js';
 import {
   VALLEY, area, dist, distToLine, freshOutline, mergeClose, nearestOnOutline, pinch, selfCrossing,
   simplify, simplifyTo, split, stretchesOnPaper, unfold,
@@ -21,7 +23,8 @@ export function message(code, difficulty) {
     'shape-none': 'There is no room left for this shape. Try a smaller one, or undo a cut.',
     'no-cuts-left': `All ${maxCuts} cuts are used. Undo one to change it.`,
     tidied: 'Tidied your cut so scissors can follow it. Undo if it is not what you wanted.',
-    // Only a loaded design can meet these two. By hand, lines are simplified and heights are offered.
+    // Only a loaded design can meet these. By hand, lines are tidied and heights are offered.
+    leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
     'too-many-lines': `That cut has too many corners. ${name} allows ${maxLines} straight lines in one cut.`,
     'wrong-height': `That shape is not a size ${name} offers.`,
   }[code];
@@ -100,24 +103,33 @@ const lengthOf = (line) => line.slice(1).reduce((sum, p, i) => sum + dist(p, lin
 const circle = ([x, y], r = 4) =>
   Array.from({ length: 24 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 12), y + r * Math.sin((i * Math.PI) / 12)]);
 
-/** Drop points that only run along an edge at the start of a line. */
+/** Whether a straight line lies along an edge, where it cuts nothing. */
+const alongEdge = (a, b, outline) =>
+  [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]].every((p) => nearestOnOutline(p, outline).dist < MERGE);
+
+/** Drop what only runs along an edge at either end of a line. */
 function dropAlongEdge(line, outline) {
-  const onEdge = (p) => nearestOnOutline(p, outline).dist < MERGE;
-  let i = 0;
-  while (i + 2 < line.length && onEdge(line[i]) && onEdge(line[i + 1])
-    && onEdge([(line[i][0] + line[i + 1][0]) / 2, (line[i][1] + line[i + 1][1]) / 2])) i++;
-  return line.slice(i);
+  let [from, to] = [0, line.length - 1];
+  while (from + 1 < to && alongEdge(line[from], line[from + 1], outline)) from++;
+  while (to - 1 > from && alongEdge(line[to - 1], line[to], outline)) to--;
+  return line.slice(from, to + 1);
 }
+
+const strays = (from, to, by) => from.some((p) => distToLine(p, to) > by) || to.some((p) => distToLine(p, from) > by);
 
 /**
  * Make a drawn line into one that runs from edge to edge in few enough straight lines.
  * `wobble` is how far a hand-drawn line may stray from straight before a corner counts.
+ * `strict` refuses a line that would not be cut as it is written.
  */
-function tidy(drawn, outline, maxLines, wobble) {
+function tidy(drawn, outline, maxLines, wobble, strict) {
   let line = mergeClose(drawn);
   if (line.length < 2) return { code: 'small', spot: line.length ? circle(line[0]) : null };
 
-  const runs = stretchesOnPaper(line, outline);
+  const all = stretchesOnPaper(line, outline);
+  // Running along an edge cuts nothing, so it does not count as the cut unless there is no other.
+  const cutting = all.filter((r) => r.line.slice(1).some((p, i) => !alongEdge(r.line[i], p, outline)));
+  const runs = cutting.length ? cutting : all;
   // A hand that wobbles over the edge before setting off has not made a cut yet.
   const deep = (run) => run.line.some((p) => nearestOnOutline(p, outline).dist > 1);
   const run = (wobble && runs.find((r) => deep(r) || lengthOf(r.line) > 10)) || runs[0];
@@ -130,22 +142,22 @@ function tidy(drawn, outline, maxLines, wobble) {
   for (const [i, onEdge] of [[0, run.from], [line.length - 1, run.to]]) {
     if (onEdge) continue;
     const near = nearestOnOutline(line[i], outline);
-    if (near.dist > SNAP) return { code: 'no-edge', spot: circle(line[i]) };
+    if (near.dist > (strict ? AS_WRITTEN : SNAP)) return { code: 'no-edge', spot: circle(line[i]) };
     line[i] = near.point;
   }
   line = dropAlongEdge(mergeClose(line), outline);
-  line = dropAlongEdge([...line].reverse(), outline).reverse();
+  const snapped = line;
   line = simplifyTo(line, maxLines, wobble);
   // Straightening can carry the line over a notch, so it again ends where it first leaves.
   const [again] = stretchesOnPaper(line, outline);
   if (!again) return { code: 'small', spot: circle(line[0]) };
   if (lengthOf(again.line) < lengthOf(line) - ON_EDGE) line = mergeClose(again.line);
 
-  const strays = (from, to) => from.some((p) => distToLine(p, to) > 1);
-  const adjusted = strays(drawnOnPaper, line) || strays(line, drawnOnPaper);
   const crossing = crossesAt ?? selfCrossing(line);
   if (crossing) return { code: 'crosses', spot: circle(crossing) };
-  return { line, adjusted };
+  if (strict && strays(dropAlongEdge(mergeClose(drawn), outline), line, AS_WRITTEN)) return { code: 'leaves', spot: drawn };
+  // Snapping an end to the edge is expected, so only what happens after it counts as a change.
+  return { line, adjusted: strays(snapped, line, 1) };
 }
 
 /**
@@ -178,7 +190,7 @@ export function tryCut(design, cut, { wobble = 0, strict = false, quick = false 
     if (!onFold || !run || lengthOf(run.line) < lengthOf(line) - 1e-4) return refuse('shape-off', line);
   } else {
     if (strict && cut.points.length - 1 > limits.maxLines) return refuse('too-many-lines', cut.points);
-    const tidied = tidy(cut.points, outline, limits.maxLines, wobble);
+    const tidied = tidy(cut.points, outline, limits.maxLines, wobble, strict);
     if (tidied.code) return refuse(tidied.code, tidied.spot);
     ({ line, adjusted } = tidied);
     made = { type: 'free', points: line };
@@ -216,7 +228,7 @@ function closestToCentre(a, b) {
 export function firstFit(design, shape, height) {
   if (design.cuts.length >= DIFFICULTIES[design.difficulty].maxCuts) return null;
   for (const edge of ['point', 'valley']) {
-    for (let at = RADIUS - Math.ceil(height * 0.7); at >= DIFFICULTIES[design.difficulty].centre; at--) {
+    for (let at = RADIUS - Math.ceil(height * 0.7); at >= DIFFICULTIES[design.difficulty].centre; at -= 0.5) {
       const cut = { type: 'shape', shape, edge, at, height };
       if (tryCut(design, cut, { quick: true }).ok) return cut;
     }

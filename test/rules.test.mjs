@@ -91,6 +91,27 @@ test('a cut-out may not nearly break through to the outside, even if the flake s
   refuses('easy', shape('house', 'point', 75.6, 24), 'bridge');
 });
 
+test('a line may run along an edge before or after it cuts, on either fold and in either direction', () => {
+  const plain = [[45, 0], [52, 12], [60, 0]];
+  const onValley = ([x, y]) => [x * Math.cos(Math.PI / 6) + y * 0.5, x * 0.5 - y * Math.cos(Math.PI / 6)];
+  const lines = {
+    before: [[30, 0], ...plain], after: [...plain, [75, 0]], both: [[30, 0], ...plain, [75, 0]],
+    'in two steps': [[25, 0], [32, 0], ...plain], 'a hair inside': [[30, 0.001], [38, -0.001], ...plain],
+  };
+  for (const [name, line] of Object.entries(lines)) {
+    for (const [fold, lay] of [['point', (p) => p], ['valley', onValley]]) {
+      for (const way of ['forward', 'backward']) {
+        const turn = (l) => (way === 'forward' ? l : [...l].reverse()).map(lay);
+        const wanted = accepts('medium', free(...turn(plain))).design.outline;
+        const { design, adjusted } = accepts('medium', free(...turn(line)));
+        design.outline.forEach(({ p }, i) => assert.ok(Math.hypot(p[0] - wanted[i].p[0], p[1] - wanted[i].p[1]) < 0.01, `${name} ${fold} ${way}`));
+        assert.equal(adjusted, false, `${name} ${fold} ${way}`);
+        assert.ok(fromData({ version: 1, difficulty: 'medium', cuts: [free(...turn(line))] }).ok, `${name} ${fold} ${way}: loading`);
+      }
+    }
+  }
+});
+
 test('two cuts that meet at one point of a fold are refused', () => {
   const { design } = accepts('easy', free([30, 0], [40, 10], [50, 0]));
   refuses('easy', free([50, 0], [60, 10], [70, 0]), 'bridge', design);
@@ -120,9 +141,9 @@ test('shapes off the paper, off the fold, or on a used stretch are refused', () 
   refuses('easy', shape('house', 'point', 45, 24), 'shape-off', design);
 });
 
-test('ends within 4 snap to the edge, and only a visible change is reported as tidied', () => {
+test('ends within 4 snap to the edge, and snapping is not reported as tidied', () => {
   const far = accepts('easy', free([45, 3.5], [45, 12], [60, 12], [60, 3.5]));
-  assert.ok(far.adjusted);
+  assert.equal(far.adjusted, false, 'snapping an end does not count');
   assert.deepEqual(far.design.cuts[0].points[0], [45, 0]);
   assert.equal(accepts('easy', free([45, 0.5], [45, 12], [60, 12], [60, 0.5])).adjusted, false);
   refuses('easy', free([45, 4.5], [45, 12], [60, 12], [60, 0]), 'no-edge');
@@ -211,6 +232,59 @@ test('a loaded design that breaks its difficulty is refused, naming the cut and 
   const full = [box(25, 36, 7), shape('house', 'point', 52, 24), shape('heart', 'valley', 45, 24)];
   assert.ok(fromData(easy(...full)).ok, JSON.stringify(fromData(easy(...full))));
   assert.deepEqual(['cut', 'code'].map((k) => fromData(easy(...full, good))[k]), [4, 'no-cuts-left']);
+});
+
+test('loading never makes a cut other than the one written', () => {
+  const load = (points, level = 'easy') => fromData({ version: 1, difficulty: level, cuts: [shape('house', 'valley', 50, 24), free(...points)] });
+  const refused = [
+    ['a second notch after the line leaves the paper', [[40, 0], [47, 12], [55, 0], [62, -4], [66, 0], [72, 12], [80, 0]], 'leaves', 'hard'],
+    ['a start outside the paper', [[45, -2], [52, 13], [60, 0]], 'leaves'],
+    ['an end outside the paper', [[45, 0], [52, 13], [60, -2]], 'leaves'],
+    ['an edge touched on the way', [[40, 0], [47, 12], [55, 0], [62, 12]], 'leaves', 'medium'],
+    ['an end 3.9 from the edge', [[45, 0], [45, 12], [60, 12], [60, 3.9]], 'no-edge'],
+    ['an end 0.6 from the edge', [[45, 0.6], [45, 12], [60, 12], [60, 0]], 'no-edge'],
+  ];
+  for (const [name, points, code, level] of refused) {
+    const result = load(points, level);
+    assert.deepEqual([result.ok, result.cut, result.code], [false, 2, code], name);
+    assert.ok(result.message.length > 20);
+  }
+  // A small slip at an edge is still allowed, on either side of it.
+  const { ok, code, design } = load([[45, 0.4], [45, 8], [60, 8], [60, -0.4]]);
+  assert.ok(ok, code);
+  assert.deepEqual(design.cuts[1].points, [[45, 0], [45, 8], [60, 8], [60, 0]]);
+});
+
+test('loading checks types strictly, keeps only known fields and never throws', () => {
+  const good = shape('house', 'point', 40, 24);
+  const easy = (...cuts) => ({ version: 1, difficulty: 'easy', cuts });
+  const line = [[45, 0], [45, 12], [60, 12], [60, 0]];
+  const holed = [...line];
+  delete holed[1];
+  const trap = { type: 'free', get points() { throw new Error('trap'); } };
+  const bad = {
+    'difficulty in a list': { ...easy(good), difficulty: ['easy'] },
+    'version as text': { ...easy(good), version: '1' },
+    'a list with a hole': easy({ type: 'free', points: holed }),
+    'a point with holes': easy({ type: 'free', points: [new Array(2), ...line] }),
+    'an empty slot for a cut': easy(...new Array(1)),
+    'a huge number': easy({ type: 'free', points: [[1e300, 1e300], ...line.slice(1)] }),
+    'only huge numbers': easy({ type: 'free', points: [[1e300, 0], [0, 1e300]] }),
+    'shape in a list': easy({ ...good, shape: ['house'] }),
+    'edge in a list': easy({ ...good, edge: ['point'] }),
+    'a huge place': easy({ ...good, at: 1e300 }),
+    'a function for a line': easy({ type: 'free', points: () => line }),
+    'a field that throws': easy(trap),
+    'cuts that throw': { version: 1, difficulty: 'easy', get cuts() { throw new Error('trap'); } },
+  };
+  for (const [name, data] of Object.entries(bad)) {
+    let result;
+    assert.doesNotThrow(() => { result = fromData(data); }, name);
+    assert.deepEqual([result.ok, result.code], [false, 'unreadable'], name);
+  }
+  const kept = fromData(easy({ ...good, note: 'hello', act: () => 1 }));
+  assert.ok(kept.ok);
+  assert.deepEqual(kept.design.cuts, [good]);
 });
 
 test('unreadable designs are refused without throwing', () => {
