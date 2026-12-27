@@ -45,6 +45,14 @@ export function nearestOnOutline(p, outline) {
   return best;
 }
 
+/** How far a line can go on straight, from its first point away from its second, before an edge: that place, or null. */
+export function straightToEdge([from, next], outline) {
+  const away = sub(from, next);
+  const far = lerp(from, [from[0] + away[0], from[1] + away[1]], 300 / Math.hypot(...away));
+  const stops = outline.map(({ p }, i) => meet(from, far, p, outline[(i + 1) % outline.length].p)).filter((t) => t !== null);
+  return stops.length ? lerp(from, far, Math.min(...stops)) : null;
+}
+
 export const distToLine = (p, line) => {
   let best = Infinity;
   for (let i = 0; i + 1 < line.length; i++) best = Math.min(best, nearestOnSegment(p, line[i], line[i + 1]).dist);

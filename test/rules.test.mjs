@@ -189,6 +189,84 @@ test('an ordinary drag that ends just past the edge is not reported as tidied', 
   }
 });
 
+/** Points every 0.8 mm along straight lines, as a drag sends them. */
+const dragged = (...corners) => [corners[0], ...corners.slice(1).flatMap((b, i) => {
+  const a = corners[i];
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.8);
+  return Array.from({ length: n }, (_, k) => [0, 1].map((x) => a[x] + ((b[x] - a[x]) * (k + 1)) / n));
+})];
+const byHand = (level, points) => tryCut(newDesign(level), { type: 'free', points }, { wobble: 0.7 });
+const reversed = (points) => [...points].reverse();
+
+test('a stretch close beside an edge is dropped from a hand-drawn line, so it leaves no slit', () => {
+  const lines = {
+    'the reported one': [[28, 0.4], [48, 0.4], [55, 14], [66, 0]],
+    'from the edge itself': [[28, 0], [48, 0.8], [55, 14], [66, 0]],
+    'from outside the paper': [[28, -0.6], [31, 0.6], [48, 0.6], [55, 14], [66, 0]],
+    'wandering over the edge': [[28, -0.3], [34, 0.5], [40, -0.3], [48, 0.5], [55, 14], [66, 0]],
+  };
+  for (const [name, corners] of Object.entries(lines)) {
+    for (const way of [corners, reversed(corners)]) {
+      for (const result of [byHand('easy', dragged(...way)), tryCut(newDesign('easy'), free(...way))]) {
+        assert.ok(result.ok, `${name}: ${result.code}`);
+        assert.equal(result.adjusted, false, name);
+        const { points } = result.design.cuts[0];
+        assert.equal(points.length, 3, `${name}: ${JSON.stringify(points)}`);
+        const low = Math.min(points[0][0], points.at(-1)[0]);
+        assert.ok(low > 46 && low < 49, `${name}: starts at ${low}`);
+        assert.ok(Math.hypot(points[1][0] - 55, points[1][1] - 14) < 0.8, name);
+        assert.ok(fromData(toData(result.design)).ok, `${name}: loading`);
+      }
+    }
+  }
+  const { design } = accepts('easy', free([28, 0.4], [48, 0.4], [55, 14], [55.01, 14], [66, 0.4], [80, 0.4]));
+  assert.ok(design.cuts[0].points[0][0] > 46 && design.cuts[0].points.at(-1)[0] < 67, 'both ends');
+});
+
+test('a loaded cut that would leave a slit is refused with its reason', () => {
+  for (const line of [[[28, 0.4], [48, 0.4], [55, 14], [66, 0]], [[28, 0], [48, 0.8], [55, 14], [66, 0]]]) {
+    for (const way of [line, reversed(line)]) {
+      const result = fromData({ version: 1, difficulty: 'easy', cuts: [free(...way)] });
+      assert.deepEqual([result.ok, result.cut, result.code], [false, 1, 'slit']);
+      assert.match(result.message, /thin slit/);
+    }
+  }
+});
+
+test('a shallow cut is left as it was drawn', () => {
+  const lines = [[[30, 0], [52, 5], [60, 14], [66, 0]], [[25, 0], [60, 7], [66, 0]], [[45, 0], [45.6, 0.9], [52, 13], [60, 0]], [[60, 0], [52, 30.02]]];
+  for (const line of lines) {
+    for (const way of [line, reversed(line)]) {
+      const { design } = accepts('easy', free(...way));
+      design.cuts[0].points.forEach((p, i) => assert.ok(Math.hypot(p[0] - way[i][0], p[1] - way[i][1]) < 0.01, JSON.stringify(design.cuts[0].points)));
+      assert.ok(fromData({ version: 1, difficulty: 'easy', cuts: [free(...way)] }).ok);
+      const hand = byHand('easy', dragged(...way));
+      assert.ok(hand.ok && !hand.adjusted);
+      const { points } = hand.design.cuts[0];
+      for (const [k, at] of [[0, 0], [points.length - 1, way.length - 1]]) {
+        assert.ok(Math.hypot(points[k][0] - way[at][0], points[k][1] - way[at][1]) < 1.5, `${JSON.stringify(way)} became ${JSON.stringify(points)}`);
+      }
+    }
+  }
+});
+
+test('a V that stops short of the edge keeps its tip', () => {
+  const vees = [[[45, 0], [53, 14], [62, 0]], [[42, 0], [53, 14], [54, 0]], [[35, 0], [55, 12], [75, 0]], [[28, 0], [55, 8], [82, 0]]];
+  for (const [a, tip, b] of vees) {
+    for (const short of [1.5, 2, 2.5, 3, 3.8]) {
+      const stop = (end) => [0, 1].map((k) => end[k] + ((tip[k] - end[k]) * short) / tip[1]);
+      const drawn = [stop(a), tip, stop(b)];
+      for (const result of [byHand('easy', dragged(...drawn)), tryCut(newDesign('easy'), free(...drawn))]) {
+        const name = `${JSON.stringify(drawn)}: ${result.code ?? JSON.stringify(result.design.cuts[0].points)}`;
+        assert.ok(result.ok, name);
+        assert.equal(result.adjusted, false, name);
+        const nearest = Math.min(...result.design.cuts[0].points.map((p) => Math.hypot(p[0] - tip[0], p[1] - tip[1])));
+        assert.ok(nearest < 0.8, name);
+      }
+    }
+  }
+});
+
 test('a wobbly drag becomes straight lines within the limit', () => {
   const drag = Array.from({ length: 60 }, (_, i) => {
     const t = (i / 59) * Math.PI;
@@ -261,6 +339,11 @@ test('loading checks types strictly, keeps only known fields and never throws', 
   const line = [[45, 0], [45, 12], [60, 12], [60, 0]];
   const holed = [...line];
   delete holed[1];
+  const revoked = () => {
+    const { proxy, revoke } = Proxy.revocable([], {});
+    revoke();
+    return proxy;
+  };
   const trap = { type: 'free', get points() { throw new Error('trap'); } };
   const bad = {
     'difficulty in a list': { ...easy(good), difficulty: ['easy'] },
@@ -275,6 +358,9 @@ test('loading checks types strictly, keeps only known fields and never throws', 
     'a huge place': easy({ ...good, at: 1e300 }),
     'a function for a line': easy({ type: 'free', points: () => line }),
     'a field that throws': easy(trap),
+    'a list of cuts that is gone': { version: 1, difficulty: 'easy', cuts: revoked() },
+    'a cut that is gone': easy(revoked()),
+    'points that are gone': easy({ type: 'free', points: revoked() }),
     'cuts that throw': { version: 1, difficulty: 'easy', get cuts() { throw new Error('trap'); } },
   };
   for (const [name, data] of Object.entries(bad)) {

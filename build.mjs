@@ -32,7 +32,7 @@ ${await read('licenses/jsbn.txt')}
 const script = outputFiles[0].text.replaceAll('</script', '<\\/script');
 const css = await read('src/style.css');
 const html = (await read('src/index.html'))
-  .replace('<!doctype html>\n', (start) => start + notices)
+  .replace('<meta charset="utf-8">\n', (start) => start + notices)
   .replace('/* STYLE */', () => css)
   .replace('/* SCRIPT */', () => script);
 

@@ -142,6 +142,7 @@ function steps(outline, loops) {
   const lines = openEdges(outline).map(cone);
   const chop = lines.find((l) => l[0][0] < 0 && l.at(-1)[0] > 0); // the one line right across
   const chopped = [C, ...chop];
+  const toCut = lines.length > 1 ? ['Cut the other solid lines.', 'Shaded parts fall away.', 'Then unfold gently. The'] : ['No more lines to cut.', 'Unfold gently. The'];
   const kept = cone(outline.map((v) => v.p));
   // Step 5 is read on the back of the cone, where left and right change places.
   const back = (shapes) => shapes.map((points) => points.map(([x, y]) => [-x, y]));
@@ -159,20 +160,20 @@ function steps(outline, loops) {
       + caption(-91, -99, ['Fold the right half', 'behind, on line B.', 'Step 3 stays', 'in front.'])
       + art([-75, -72.5], 0.145, stage('half', 0, paper([[-W, 0], [-W, -H], [W, -H], [W, 0]]) + printed(linesBetween(outline, 180, 360), 'faint') + crease([C, [0, -H]], 'B')
         + dot + label([0, -120], 'B', 0.145) + arrow([88, -60], [-88, -60], -0.3, 0.145, true))))
-    + step(3, 'quarter front', title(-62, -113.4, 3, 'Fold in thirds')
-      + caption(-62, -118.4, ['Fold the top third down,', 'then the right third over it,', 'both on lines C. Step 4 ends up on top.'])
+    + step(3, 'quarter front', title(-62, -112.9, 3, 'Fold in thirds')
+      + caption(-62, -117.7, ['Fold the top third down,', 'then the right third over it,', 'both on lines C. Step 4 ends up on top.'])
       + art([-28, -86], 0.155, stage('quarter', 0, paper([C, [-W, 0], [-W, -H], [0, -H]]) + printed(linesBetween(outline, 180, 270), 'faint') + crease([C, shallow], 'C') + crease([C, steep], 'C')
         + dot + label([-W - 16, shallow[1] - 5], 'C', 0.155) + arrow([-88, -12], [-62, -98], 0.3, 0.155)))
       + art([-6.5, -97.6], 0.15, stage('top third over', 0, ghost([C, [-W, 0], shallow]) + paper([...middleThird, [0, -H]]) + paper(topThird) + printed(linesBetween(outline, 210, 270), 'faint') + crease([C, steep], 'C')
         + dot + label([steep[0] - 3, -H - 15], 'C', 0.15) + arrow([-12, -112], [-88, -88], -0.3, 0.15))))
     + step(4, 'cone front', title(5, -107, 4, 'Chop')
-      + caption(5, -113, ['Cut off the wide end', 'along the outer solid', 'line, through all layers.', 'Step 5 is on the back.'])
+      + caption(5, -113, ['First read step 5, on', 'the back. Then cut off', 'the wide end along the', 'outer solid line.'])
       + art([45, -86], 0.18, stage('cone', 0, [middleThird, topThird, rightThird].map((f) => paper(f.map((p) => rotate(p, UP)))).join('')
         + waste([coneOutline, chopped], 6) + `<path d="${path(coneOutline)}" fill="none" class="line"/>`
         + printed(lines, 'dark') + `<path d="${path(chop, false)}" class="line heavy"/>` + dot + scissors(-22, -95.5, -15, 0.18))))
     + step(5, 'cone back', title(58, -72, 5, 'Cut')
-      + caption(91, -78, ['Cut the other solid lines,', 'in any order. The shaded', 'parts fall away.'], 'text-anchor="end"')
-      + art([82, -94], 0.27, stage('chopped, from the back', 0, paper(...back([chopped])) + waste(back([chopped, kept]), 5) + printed(back(lines), 'dark') + dot)))
+      + caption(91, -78, [...toCut, 'blank side is the', 'good side.'], 'text-anchor="end"')
+      + art([82, -100], 0.245, stage('chopped, from the back', 0, paper(...back([chopped])) + (lines.length > 1 ? waste(back([chopped, kept]), 5) : '') + printed(back(lines), 'dark') + dot)))
     + step(6, 'flat', title(8, 112, 6, 'Unfold gently')
       + caption(8, 106, ['The blank side is', 'the good side.'])
       + art([74, 88], 0.16, stage('flat', 0, `<path data-art="printed" d="${pathData(loops)}" fill="#fff" fill-rule="evenodd" class="line"/>`)));

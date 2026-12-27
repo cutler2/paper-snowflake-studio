@@ -31,9 +31,9 @@ Every fold runs through the centre dot, on printed dashed lines lettered A to C,
 1. **Fold A:** printed side **out**, fold the sheet in half on line A, the short way across (top edge to bottom edge).
 2. **Fold B:** fold in half again on line B, printed side still out. This makes quarters, with the centre dot at a corner.
 3. **Fold C:** fold that corner in thirds on the two lines C: one outer third over, then the other on top, to make a narrow cone.
-4. Chop off the top along the solid line across the cone.
-5. Cut along the other solid lines through all layers. The shaded parts fall away, in any order.
-6. Unfold gently. The blank side is the good side.
+4. Read step 5, which is on the back of the cone, on the part about to go. Then chop off the wide end along the outer solid line.
+5. Cut along the other solid lines through all layers. The shaded parts fall away, in any order. Then unfold gently: the blank side is the good side. If the chop was the only cut, the step says there are no more lines to cut.
+6. Unfold gently. The blank side is the good side. This step is hidden inside while folded, so step 5 says it too.
 
 The cut lines are printed in all 12 sections, mirrored at each fold line. With the printed side out at fold A, both outer faces always show the cut lines, whichever way later folds go.
 
@@ -61,7 +61,7 @@ A design is plain data: a format version, a difficulty and an ordered list of cu
 - Because the kept wedge is always one part that includes the centre, the unfolded flake is always one piece.
 - No interior holes. Snipping off the centre is refused.
 
-**Free cut.** Either drag a line (one that starts outside the paper begins where it first enters), or tap an edge, tap each corner, then tap an edge to finish. The two ends snap to an edge within 4. A dragged line becomes straight lines, within the limit for the difficulty. If a line leaves the paper, the cut ends where it first leaves.
+**Free cut.** Either drag a line (one that starts outside the paper begins where it first enters), or tap an edge, tap each corner, then tap an edge to finish. The two ends snap to an edge within 4: the last stretch goes on straight to the edge, or hops to the nearest place if that is too far, and neither uses up one of the lines allowed. Where the line starts or ends by running within 1 of an edge for more than 2, that stretch counts as running along the edge and is dropped, because it would leave a slit too thin for scissors. A loaded design with such a slit is refused with that reason. A dragged line becomes straight lines, within the limit for the difficulty. If a line leaves the paper, the cut ends where it first leaves.
 
 **Shapes.** Each is half a silhouette with its centre line on a fold edge, upright towards the outside of the flake. It unfolds into six whole shapes.
 - Choosing one shows a preview on the wedge and on the flake, at the first place it fits. Drag or tap along either fold edge to move it. **Smaller** and **Bigger** step through the heights. **Cut it out** makes the cut, and **Cancel** drops it.
@@ -92,10 +92,11 @@ Messages appear next to the wedge, stay until the next action, and are announced
 - The whole sheet is the paper, so the steps are printed on the parts that get chopped off, around the flake. There are six steps, each a small drawing with a short caption in type of at least 9 pt. It also says "Print at 100%, on one side", "Fold on the lines, then cut" and "12 layers are thick: a grown-up may need to help cut".
 - The step for folding in thirds is printed where it still faces the person after the sheet is in quarters. Fold B's step faces them after fold A.
 - In the middle: the flake, with centre dot, dashed fold lines across the sheet, solid cut lines, and light hatching on the pieces to cut out of the flake. The area outside the flake is not hatched, so the steps stay readable. Fold letters sit outside the flake, so they are cut off.
+- The page asks for portrait on whichever paper is chosen. A browser that prints landscape all the same gets the whole pattern, smaller.
 - If a printer shrinks the page, folding and cutting still work, only smaller.
 
 ### Picture
-`snowflake.png`, 2000 by 2000 pixels: the flake on a plain pale blue background, with no fold lines, text or logo.
+`snowflake.png`, 2000 by 2000 pixels: the flake on a plain pale blue background, with no fold lines, text or logo. The button says "Saving…" until the picture is ready, and ignores further presses until then. If it fails, a message says so.
 
 Unfold, Print and Save picture are unavailable until there is one cut, with "Make a cut first" shown beside them.
 

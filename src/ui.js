@@ -18,6 +18,7 @@ let placing = null; // { shape, height, cut }: cut is null when the shape fits n
 let line = []; // corners tapped so far
 let drag = null; // { from, points, moved }
 let point = onScreen([60, 0]); // the scissors point moved by the arrow keys, y up as on screen
+let saving = false;
 let spot = null; // outline of what a refusal is about
 
 const limits = () => DIFFICULTIES[state.design.difficulty];
@@ -80,7 +81,7 @@ function drawPaper() {
 
   const count = `Cuts used: ${state.design.cuts.length} of ${limits().maxCuts}`;
   if ($('count').textContent !== count) $('count').textContent = count; // or a screen reader repeats it
-  for (const id of ['unfold', 'print', 'save']) $(id).setAttribute('aria-disabled', String(!hasCuts()));
+  for (const id of ['unfold', 'print', 'save']) $(id).setAttribute('aria-disabled', String(!hasCuts() || (id === 'save' && saving)));
   $('first').hidden = hasCuts();
   for (const id of ['undo', 'over']) {
     $(id).setAttribute('aria-disabled', String(!(id === 'undo' ? state.past.length : hasCuts())));
@@ -425,6 +426,25 @@ function showFlake(on) {
   openPaper(finish);
 }
 
+// ---- Saving ----
+
+async function save() {
+  const button = $('save');
+  const { outline } = state.design;
+  const show = (on) => {
+    saving = on;
+    button.style.minWidth = on ? `${button.offsetWidth}px` : ''; // or its neighbours would move
+    button.textContent = on ? 'Saving…' : 'Save picture';
+    button.setAttribute('aria-disabled', String(on || !hasCuts()));
+  };
+  show(true);
+  // Drawing the picture holds up the page, so first let it show that it is working.
+  await new Promise((done) => setTimeout(done, 50));
+  const saved = await savePicture(outline).catch(() => false);
+  show(false);
+  if (!saved) say('The picture could not be saved. Try again.');
+}
+
 // ---- Setting up ----
 
 /** Buttons that cannot be used now stay focusable, so the keyboard never loses its place. */
@@ -456,7 +476,7 @@ onPress('cancel', cancel);
 onPress('cancel-line', cancel);
 onPress('unfold', () => showFlake(!unfolded));
 onPress('print', () => print());
-onPress('save', () => savePicture(state.design.outline));
+onPress('save', save);
 
 addEventListener('beforeunload', (event) => {
   if (!hasCuts()) return;

@@ -3,12 +3,18 @@ import { test } from 'node:test';
 import { sheetSvg } from '../src/sheet.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { unfold } from '../src/geometry.js';
-import { open, pdfPages, readPdf, renderPdf } from './browser.mjs';
+import { open, pdfPages, readPdf, renderPdf, run } from './browser.mjs';
 import { A4, LETTER, compare, compareWedge, flatStage, fold, foldAndCut, inside, matchDrawing, readDrawings, readSvg } from './fold-checker.mjs';
 import { LEVELS, flakeOnSheet, randomDesign, wedgeCuts } from './support.mjs';
 
 const PAPERS = { Letter: [215.9, 279.4], A4: [210, 297] };
 const SHEETS = { Letter: LETTER, A4 };
+
+/** The captions differ when the chop is the only cut there is. */
+const TO_CUT = {
+  'with a shape to cut': async (app) => { await app.tool('house'); await app.page.click('#cut'); },
+  'with nothing left after the chop': (app) => app.drag([60, -2], [51, 36]),
+};
 
 /** What is printed around the flake: titles, captions, drawings and fold letters, as boxes in mm, y up. */
 const stepBoxes = (page) => page.evaluate(() => {
@@ -76,6 +82,66 @@ test('the page prints as one page on Letter and A4, flake 200 and centred, 13 cl
   assert.deepEqual(app.errors, []);
 });
 
+test('a dialog set to landscape never loses part of the pattern', async () => {
+  const app = await open();
+  await app.tool('heart');
+  await app.page.click('#cut');
+  const size = (file) => String(run('pdfinfo', file)).match(/Page size:\s+([\d.]+) x ([\d.]+)/).slice(1).map((v) => (v * 25.4) / 72);
+  const words = (file) => String(run('pdftotext', file, '-')).split(/\s+/).filter(Boolean).sort().join(' ');
+  for (const format of ['Letter', 'A4']) {
+    const upright = words(await app.pdf({ format }));
+    // The page asks for portrait, and keeps the paper that is in the printer.
+    const asked = await app.pdf({ format, landscape: true });
+    assert.equal(pdfPages(asked), 1);
+    size(asked).forEach((v, k) => assert.ok(Math.abs(v - PAPERS[format][k]) < 1, `${format} came out ${size(asked)}`));
+    const sheet = readPdf(asked, SHEETS[format]);
+    const ys = sheet.outer.map((p) => p[1]);
+    assert.ok(Math.abs(Math.max(...ys) - Math.min(...ys) - 200) < 1, 'full size');
+
+    // A browser that prints landscape all the same: everything is there, clear of the edges, only smaller.
+    const ignore = await app.page.addStyleTag({ content: '@page { size: auto; }' });
+    const file = await app.pdf({ format, landscape: true });
+    await ignore.evaluate((tag) => tag.remove());
+    assert.equal(pdfPages(file), 1);
+    const [width, height] = size(file);
+    assert.ok(width > height, 'this must be a landscape page to prove anything');
+    assert.equal(words(file), upright);
+    const image = renderPdf(file, 100);
+    const mm = 25.4 / 100;
+    const inked = [];
+    for (let y = 0; y < image.h; y++) for (let x = 0; x < image.w; x++) if (image.at(x, y)[0] < 200) inked.push([(x + 0.5) * mm, (y + 0.5) * mm]);
+    const reach = [0, 1].map((k) => inked.reduce(([a, b], p) => [Math.min(a, p[k]), Math.max(b, p[k])], [Infinity, 0]));
+    assert.ok(reach[0][0] > 12 && reach[1][0] > 12 && reach[0][1] < width - 12 && reach[1][1] < height - 12, `${reach}`);
+    assert.ok(reach[1][1] - reach[1][0] > height - 32, 'it should still be as large as fits');
+  }
+});
+
+test('if a browser does not know how tall the page is, the pattern runs on instead of being cut off', async () => {
+  const app = await open();
+  await app.tool('heart');
+  await app.page.click('#cut');
+  await app.page.addStyleTag({ content: '@page { size: auto; } @media print { #paper { height: auto !important; inset: auto !important; } }' });
+  const file = await app.pdf({ format: 'Letter', landscape: true });
+  const words = String(run('pdftotext', file, '-'));
+  for (const word of ['Print at 100%', 'Fold in half', 'Chop', 'Unfold']) assert.ok(words.includes(word), word);
+});
+
+test('step 4 sends people to step 5 before it is cut off, and step 5 says how to finish', async () => {
+  const captions = (design) => [...sheetSvg(design.outline).matchAll(/<g data-role="step"[^>]*>(.*?)<g transform/g)]
+    .map(([, g]) => g.replace(/<\/tspan><tspan[^>]*>/g, ' ').replace(/<[^>]*>/g, ''));
+  const house = tryCut(newDesign('easy'), { type: 'shape', shape: 'house', edge: 'point', at: 50, height: 24 }).design;
+  const across = tryCut(newDesign('easy'), { type: 'free', points: [[60, 0], [52, 30.02]] }).design;
+  for (const design of [house, across]) {
+    const [, , , four, five] = captions(design);
+    assert.match(four, /First read step 5, on the back\. Then cut off/);
+    assert.match(five, /[Uu]nfold gently.*blank side is the good side/);
+  }
+  assert.match(captions(house)[4], /Cut the other solid lines/);
+  // Here the chop is the only cut there is.
+  assert.doesNotMatch(captions(across)[4], /other solid lines|shaded/);
+  assert.match(captions(across)[4], /No more lines to cut/);
+});
+
 test('the printed file itself folds and cuts into the flake on screen', async () => {
   const app = await open();
   for (const level of LEVELS) {
@@ -125,10 +191,10 @@ test('all six steps have a drawing and a caption of at least 9 point, with the t
   for (const note of ['Print at 100%, on one side', 'Fold on the lines, then cut', '12 layers are thick: a grown-up may need to help cut']) assert.ok(all.includes(note), note);
 });
 
-test('nothing around the flake touches anything else, and none of it is on the flake', async () => {
+for (const [what, cut] of Object.entries(TO_CUT)) test(`nothing around the flake touches anything else, and none of it is on the flake, ${what}`, async () => {
   const app = await open();
-  await app.tool('house');
-  await app.page.click('#cut');
+  await cut(app);
+  assert.equal(await app.count(), 1);
   await app.page.emulateMedia({ media: 'print' });
   const boxes = await stepBoxes(app.page);
   const flake = await app.flakeOnSheet();
@@ -144,10 +210,10 @@ test('nothing around the flake touches anything else, and none of it is on the f
   }
 });
 
-test('every step still faces the person, upright and unfolded, when it is needed', async () => {
+for (const [what, cut] of Object.entries(TO_CUT)) test(`every step still faces the person, upright and unfolded, when it is needed, ${what}`, async () => {
   const app = await open();
-  await app.tool('house');
-  await app.page.click('#cut');
+  await cut(app);
+  assert.equal(await app.count(), 1);
   await app.page.emulateMedia({ media: 'print' });
   const boxes = await stepBoxes(app.page);
   const needed = { 2: ['half', 'front'], 3: ['quarter', 'front'], 4: ['cone', 'front'], 5: ['cone', 'back'] };

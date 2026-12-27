@@ -120,6 +120,15 @@ test('a simplified cut is made and says so; a tidy or snapped one says nothing',
   assert.equal(await app.count(), 1, await app.message());
   assert.equal(await app.message(), TIDIED);
   await app.page.click('#undo');
+  // Three straight lines is all Easy allows. Neither reaching the edge nor sliding along it costs one.
+  for (const [line, corners] of [[[[45, 2.5], [53, 14], [62, 2.5]], 3], [[[28, 0.4], [48, 0.4], [55, 14], [66, 0]], 3], [[[28, 0.4], [48, 0.4], [49, 13], [62, 13], [63, 0.4]], 4]]) {
+    await app.drag(...line);
+    assert.equal(await app.count(), 1, await app.message());
+    assert.equal(await app.message(), '');
+    // The fresh wedge has 3 corners, and a cut into one fold adds its own.
+    assert.equal((await app.page.getAttribute('#wedge-path', 'd')).split('L').length, 3 + corners);
+    await app.page.click('#undo');
+  }
   // Drags that go on 2 mm past the edge, one of them wandering back over the paper.
   for (const line of [box(45, 60, 12), [[45, -2], [52, 13], [60, -2]], [[45, -2], [52, 13], [60, -2], [66, 8]]]) {
     await app.drag(...line);
@@ -325,6 +334,47 @@ test('the saved picture is 2000 square and matches the flake, in two colours and
   assert.ok(found.back[2] > found.back[0], 'the background is blue');
 });
 
+test('saving shows that it is working, and a second press meanwhile saves nothing more', async () => {
+  const app = await open();
+  await app.tool('house');
+  await app.page.click('#cut');
+  let saved = 0;
+  app.page.on('download', () => saved++);
+  // Hold the picture back, as a slow device would.
+  await app.page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.toBlob;
+    window.drawn = 0;
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      window.drawn++;
+      window.release = () => real.apply(this, args);
+    };
+  });
+  const state = () => app.page.evaluate(() => {
+    const save = document.getElementById('save');
+    return [save.textContent, save.getAttribute('aria-disabled')];
+  });
+  await app.page.click('#save');
+  assert.deepEqual(await state(), ['Saving…', 'true']);
+  await app.page.locator('#save').click({ force: true });
+  await app.page.waitForFunction(() => window.release);
+  await app.page.click('#undo'); // drawing the page again must not free the button
+  await app.page.click('#undo', { force: true });
+  await app.tool('tree');
+  await app.page.click('#cut');
+  assert.deepEqual(await state(), ['Saving…', 'true']);
+  await app.page.locator('#save').click({ force: true });
+  await Promise.all([app.page.waitForEvent('download'), app.page.evaluate(() => window.release())]);
+  await app.page.waitForFunction(() => document.getElementById('save').textContent === 'Save picture');
+  assert.deepEqual(await state(), ['Save picture', 'false']);
+  assert.deepEqual([saved, await app.page.evaluate(() => window.drawn)], [1, 1]);
+  // It can be saved again, and a picture the browser cannot make is owned up to.
+  await app.page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = (done) => done(null); });
+  await app.page.click('#save');
+  await app.page.waitForFunction(() => document.getElementById('save').textContent === 'Save picture');
+  assert.match(await app.message(), /could not be saved/);
+  assert.deepEqual(app.errors, []);
+});
+
 test('nothing is requested after loading, and nothing is stored', async () => {
   const app = await open();
   for (const tool of ['tree', 'heart']) {
@@ -345,6 +395,8 @@ test('nothing is requested after loading, and nothing is stored', async () => {
 
 test('the built file carries the licences of the code inside it, in full', async () => {
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
+  // Browsers only look for the character set in the first 1024 bytes.
+  assert.ok(Buffer.from(html).subarray(0, 1024).includes('<meta charset="utf-8">'));
   for (const file of ['boost-1.0.txt', 'jsbn.txt']) {
     const licence = await readFile(new URL(`../licenses/${file}`, import.meta.url), 'utf8');
     assert.ok(licence.length > 1000 && html.includes(licence.trimEnd()), file);

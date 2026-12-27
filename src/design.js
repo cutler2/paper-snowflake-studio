@@ -45,12 +45,15 @@ const attempt = (read) => {
  */
 export function fromData(data) {
   const unreadable = (cut, message) => ({ ok: false, cut, code: 'unreadable', message });
-  const { version, difficulty, cuts } = attempt(() => ({ version: data.version, difficulty: data.difficulty, cuts: data.cuts })) ?? {};
+  const { version, difficulty, cuts, count } = attempt(() => {
+    const own = { version: data.version, difficulty: data.difficulty, cuts: data.cuts };
+    return { ...own, count: Array.isArray(own.cuts) ? own.cuts.length : null };
+  }) ?? {};
   if (version !== VERSION) return unreadable(null, 'This design was made for a different version.');
   if (!isKey(difficulty, DIFFICULTIES)) return unreadable(null, 'This design has no known difficulty.');
-  if (!Array.isArray(cuts)) return unreadable(null, 'This design has no list of cuts.');
+  if (count === null) return unreadable(null, 'This design has no list of cuts.');
   let design = newDesign(difficulty);
-  for (let i = 0; i < cuts.length; i++) {
+  for (let i = 0; i < count; i++) {
     const cut = attempt(() => readCut(cuts[i]));
     if (!cut) return unreadable(i + 1, `Cut ${i + 1} is not a free line or a known shape.`);
     const result = tryCut(design, cut, { strict: true });

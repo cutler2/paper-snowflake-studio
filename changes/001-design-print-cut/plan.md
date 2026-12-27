@@ -174,6 +174,13 @@ The checker works all this out from its own folding: each step's box must lie on
 - **The built page carries the full Boost and JSBN licences**, in a comment at the top.
 - **Known limit:** keyboard cutting does not speak the position of the scissors point, so someone who cannot see the screen can place shapes but not aim a free cut.
 
+## Fixes after the second QA and review
+- **Slits.** A line that starts or ends within 1 mm of an edge for more than 2 mm loses that stretch by hand, and is refused with its own reason when loaded. The numbers are `SLIT_WIDTH` and `SLIT_LENGTH`. A line's own corners decide this, so one that leaves the edge at a shallow angle without turning is kept. A shallow start that then turns within 1 mm of the edge counts as a slit.
+- **Reaching the edge.** An end that stops short goes on straight to the edge instead of hopping sideways, unless that is more than 5 times the gap. Then it hops, and if the hop would use up a line that a corner needs, the hop gives way. Loaded designs still go to the nearest place, within 0.5.
+- **Landscape.** `@page { size: portrait }` turns the page and keeps the paper. The print area is now placed against the page itself, not by `vh`, and nothing is hidden. If a browser ignores `size`, the pattern shrinks to fit, still inside the margins, with type below 9 pt.
+- **Steps 4 and 5.** Step 5 cannot move off the wide end, because all the clean paper is chopped off, so step 4 sends people to read it first and step 5 also says how to finish. Step 3's words moved up 0.7, because the page's bottom edge clipped the tails of the letters.
+- **Licences sit after the charset line,** because browsers only look for it in the first 1024 bytes.
+
 ## Risks
 - **Real paper may disagree with the numbers.** They sit in `src/config.js`, so changing one is a single edit and a re-run.
 - **Twelve layers have thickness,** so real cuts drift outwards between layers. The checker assumes flat paper and cannot show this.

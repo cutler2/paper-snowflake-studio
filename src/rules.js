@@ -1,11 +1,11 @@
 // The one gate every cut passes through, whether drawn, placed or loaded.
 import ClipperLib from 'clipper-lib';
 import {
-  AS_WRITTEN, DIFFICULTIES, LIMIT_SLACK, MAX_SLIVER, MERGE, ON_EDGE, RADIUS, SHAPES, SNAP,
+  AS_WRITTEN, DIFFICULTIES, LIMIT_SLACK, MAX_SLIVER, MERGE, ON_EDGE, RADIUS, SHAPES, SLIT_LENGTH, SLIT_WIDTH, SNAP,
 } from './config.js';
 import {
   VALLEY, area, dist, distToLine, freshOutline, mergeClose, nearestOnOutline, pinch, selfCrossing,
-  simplify, simplifyTo, split, stretchesOnPaper, unfold,
+  simplify, simplifyTo, split, straightToEdge, stretchesOnPaper, unfold,
 } from './geometry.js';
 
 /** A design is { difficulty, cuts, outline }. It is never changed in place. */
@@ -25,6 +25,7 @@ export function message(code, difficulty) {
     tidied: 'Tidied your cut so scissors can follow it. Undo if it is not what you wanted.',
     // Only a loaded design can meet these. By hand, lines are tidied and heights are offered.
     leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
+    slit: 'That cut runs so close to an edge that it leaves a thin slit scissors cannot follow. Start or finish it where it turns away from the edge.',
     'too-many-lines': `That cut has too many corners. ${name} allows ${maxLines} straight lines in one cut.`,
     'wrong-height': `That shape is not a size ${name} offers.`,
   }[code];
@@ -103,9 +104,9 @@ const lengthOf = (line) => line.slice(1).reduce((sum, p, i) => sum + dist(p, lin
 const circle = ([x, y], r = 4) =>
   Array.from({ length: 24 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 12), y + r * Math.sin((i * Math.PI) / 12)]);
 
-/** Whether a straight line lies along an edge, where it cuts nothing. */
-const alongEdge = (a, b, outline) =>
-  [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]].every((p) => nearestOnOutline(p, outline).dist < MERGE);
+/** Whether a straight line lies along an edge, where it cuts nothing, or stays within `by` of one. */
+const alongEdge = (a, b, outline, by = MERGE) =>
+  [0, 0.25, 0.5, 0.75, 1].every((t) => nearestOnOutline([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], outline).dist < by);
 
 /** Drop what only runs along an edge at either end of a line. */
 function dropAlongEdge(line, outline) {
@@ -114,6 +115,38 @@ function dropAlongEdge(line, outline) {
   while (to - 1 > from && alongEdge(line[to - 1], line[to], outline)) to--;
   return line.slice(from, to + 1);
 }
+
+/** How much of the start of a line would leave a slit: { corners, length }, or null if it is fine. */
+function slitAt(line, outline) {
+  let corners = 0;
+  let length = 0;
+  while (corners + 1 < line.length && alongEdge(line[corners], line[corners + 1], outline, SLIT_WIDTH)) {
+    length += dist(line[corners], line[corners + 1]);
+    corners++;
+  }
+  // A line that never leaves the edge is not a cut with a slit. It is too small, and refused as that.
+  return length > SLIT_LENGTH && corners + 1 < line.length ? { corners, length } : null;
+}
+
+/**
+ * Bring the start of a hand-drawn line to the edge. Its first stretch goes on straight to the edge,
+ * so that this adds no corner. Where that would go too far, it hops to the nearest place instead.
+ * A stretch that would leave a slit is dropped first.
+ */
+function startAtEdge(line, outline, maxLines, wobble) {
+  const slit = slitAt(line, outline);
+  const rest = slit ? line.slice(slit.corners) : line;
+  const near = nearestOnOutline(rest[0], outline);
+  if (near.dist < MERGE) return [near.point, ...rest.slice(1)];
+  const turn = simplify(rest, wobble)[1];
+  const straight = straightToEdge([rest[0], turn], outline);
+  if (straight && dist(straight, rest[0]) <= Math.max(5 * near.dist, slit ? slit.length + 1 : 0)) return [straight, ...rest.slice(1)];
+  const hop = [near.point, ...rest.slice(1)];
+  // The hop is not the person's own corner, so it may not cost them one.
+  return simplify(hop, wobble).length - 1 > maxLines ? [near.point, ...rest.slice(rest.indexOf(turn))] : hop;
+}
+
+const bothEnds = (line, change) => [...change([...change(line)].reverse())].reverse();
 
 const strays = (from, to, by) => from.some((p) => distToLine(p, to) > by) || to.some((p) => distToLine(p, from) > by);
 
@@ -131,8 +164,8 @@ function tidy(drawn, outline, maxLines, wobble, strict) {
   const cutting = all.filter((r) => r.line.slice(1).some((p, i) => !alongEdge(r.line[i], p, outline)));
   const runs = cutting.length ? cutting : all;
   // A hand that wobbles over the edge before setting off has not made a cut yet.
-  const deep = (run) => run.line.some((p) => nearestOnOutline(p, outline).dist > 1);
-  const run = (wobble && runs.find((r) => deep(r) || lengthOf(r.line) > 10)) || runs[0];
+  const deep = (r) => r.line.slice(1).some((p, i) => !alongEdge(r.line[i], p, outline, SLIT_WIDTH));
+  const run = (!strict && runs.find(deep)) || runs[0];
   if (!run) return { code: 'no-edge', spot: circle(nearestOnOutline(line[0], outline).point) };
 
   // What is drawn before the line enters the paper, or after it leaves, does not count.
@@ -143,15 +176,22 @@ function tidy(drawn, outline, maxLines, wobble, strict) {
     if (onEdge) continue;
     const near = nearestOnOutline(line[i], outline);
     if (near.dist > (strict ? AS_WRITTEN : SNAP)) return { code: 'no-edge', spot: circle(line[i]) };
-    line[i] = near.point;
+    if (strict) line[i] = near.point;
   }
   line = dropAlongEdge(mergeClose(line), outline);
+  const start = (way) => startAtEdge(way, outline, maxLines, wobble);
+  const dropSlits = (whole) => bothEnds(whole, (way) => (slitAt(way, outline) ? start(way) : way));
+  if (!strict) line = bothEnds(line, start);
+  // A corner on a line that goes straight on, however shallow, makes no more of a slit than the line itself.
+  else if (strays(line, dropSlits(line), AS_WRITTEN)) return { code: 'slit', spot: drawn };
   const snapped = line;
   line = simplifyTo(line, maxLines, wobble);
   // Straightening can carry the line over a notch, so it again ends where it first leaves.
   const [again] = stretchesOnPaper(line, outline);
   if (!again) return { code: 'small', spot: circle(line[0]) };
   if (lengthOf(again.line) < lengthOf(line) - ON_EDGE) line = mergeClose(again.line);
+  // Straightening can also bring a corner back beside the edge.
+  if (!strict) line = dropSlits(line);
 
   const crossing = crossesAt ?? selfCrossing(line);
   if (crossing) return { code: 'crosses', spot: circle(crossing) };
