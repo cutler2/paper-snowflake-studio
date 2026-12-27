@@ -8,5 +8,5 @@
 
 ## Severity
 - **Blocker:** wrong behaviour, security or privacy problem, or a failed acceptance criterion. Must be fixed.
-- **Should fix:** fix now unless the PM records why not.
+- **Should fix:** fix now unless the change lead records why not.
 - **Nit:** at most five.
