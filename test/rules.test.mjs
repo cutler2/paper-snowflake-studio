@@ -267,15 +267,16 @@ test('a V that stops short of the edge keeps its tip', () => {
   }
 });
 
-test('a wobbly drag becomes straight lines within the limit', () => {
+test('a wobbly arch stays a curve within the limit', () => {
   const drag = Array.from({ length: 60 }, (_, i) => {
     const t = (i / 59) * Math.PI;
     return [55 - 11 * Math.cos(t) + 0.2 * Math.sin(i * 2), 13 * Math.sin(t) + 0.2 * Math.cos(i * 3)];
   });
   const result = tryCut(newDesign('easy'), { type: 'free', points: drag }, { wobble: 0.7 });
   assert.ok(result.ok, result.code);
-  assert.equal(result.design.cuts[0].points.length, 4);
-  assert.ok(result.adjusted);
+  assert.ok(result.design.cuts[0].points.length <= 4);
+  assert.ok(result.design.cuts[0].via.some(Boolean));
+  assert.equal(result.adjusted, false);
 });
 
 test('a shape is offered at the first place it fits, or nowhere', () => {
@@ -385,5 +386,5 @@ test('unreadable designs are refused without throwing', () => {
 
 test('plain data keeps the difficulty, order and kind of every cut', () => {
   const { design } = accepts('medium', shape('heart', 'valley', 40, 18));
-  assert.deepEqual(toData(design), { version: 1, difficulty: 'medium', cuts: [shape('heart', 'valley', 40, 18)] });
+  assert.deepEqual(toData(design), { version: 2, difficulty: 'medium', cuts: [shape('heart', 'valley', 40, 18)] });
 });

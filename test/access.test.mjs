@@ -286,7 +286,7 @@ for (const [width, height, fits] of [[1280, 720, true], [1024, 768, true], [768,
     await check('drawing');
     // The longest message, with the key guide showing.
     await app.page.evaluate(() => {
-      document.getElementById('message').textContent = 'That would cut into the centre, which holds the flake together. Stay outside the marked area.';
+      document.getElementById('message').textContent = 'That would cut into the center, which holds the flake together. Stay outside the tinted area.';
     });
     await check('message');
     await app.page.click('#unfold');

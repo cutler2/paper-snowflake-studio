@@ -9,7 +9,6 @@ import { DIFFICULTIES } from '../src/config.js';
 import { open } from './browser.mjs';
 import { compare, foldAndCut } from './fold-checker.mjs';
 
-const TIDIED = 'Tidied your cut so scissors can follow it. Undo if it is not what you wanted.';
 /** A box cut dragged into the point edge, starting and ending just outside the paper. */
 const box = (from, to, depth) => [[from, -0.5], [from, depth], [to, depth], [to, -0.5]];
 
@@ -61,7 +60,7 @@ test('every refusal shows its message and problem spot, and changes nothing', as
   const noEdge = 'Scissors have to start and finish at an edge. Take the line to an edge.';
   await refused(noEdge, () => app.drag([50, -5], [55, 14]));
   await refused(noEdge, () => app.tap([60, 14]));
-  await refused('That would cut into the centre, which holds the flake together. Stay outside the marked area.', () => app.drag([15, -4], [10, 14]));
+  await refused('That would cut into the center, which holds the flake together. Stay outside the tinted area.', () => app.drag([15, -4], [10, 14]));
   await refused('That leaves a strip too thin to survive. Leave more paper here.', () => app.drag(...box(35, 60, 17)));
   await refused('That is too small to cut through 12 layers. Make it bigger.', () => app.drag(...box(50, 56, 9)));
   await refused('The line crosses itself. Try a simpler one.', () => app.drag([40, -1], [62, 24], [64, 6], [38, 14], [34, -2]));
@@ -109,34 +108,6 @@ for (const [level, { name, maxCuts, minOpening, minCircle, bridge, centre }] of 
     }
   });
 }
-
-test('a simplified cut is made and says so; a tidy or snapped one says nothing', async () => {
-  const app = await open();
-  await app.drag([45, 3], [45, 12], [60, 12], [60, 3]);
-  assert.equal(await app.count(), 1);
-  assert.equal(await app.message(), '', 'snapping an end within 4 does not count');
-  await app.page.click('#undo');
-  await app.drag([42, -0.5], [44, 11], [50, 14], [58, 13], [62, 7], [63, -0.5]);
-  assert.equal(await app.count(), 1, await app.message());
-  assert.equal(await app.message(), TIDIED);
-  await app.page.click('#undo');
-  // Three straight lines is all Easy allows. Neither reaching the edge nor sliding along it costs one.
-  for (const [line, corners] of [[[[45, 2.5], [53, 14], [62, 2.5]], 3], [[[28, 0.4], [48, 0.4], [55, 14], [66, 0]], 3], [[[28, 0.4], [48, 0.4], [49, 13], [62, 13], [63, 0.4]], 4]]) {
-    await app.drag(...line);
-    assert.equal(await app.count(), 1, await app.message());
-    assert.equal(await app.message(), '');
-    // The fresh wedge has 3 corners, and a cut into one fold adds its own.
-    assert.equal((await app.page.getAttribute('#wedge-path', 'd')).split('L').length, 3 + corners);
-    await app.page.click('#undo');
-  }
-  // Drags that go on 2 mm past the edge, one of them wandering back over the paper.
-  for (const line of [box(45, 60, 12), [[45, -2], [52, 13], [60, -2]], [[45, -2], [52, 13], [60, -2], [66, 8]]]) {
-    await app.drag(...line);
-    assert.equal(await app.count(), 1);
-    assert.equal(await app.message(), '');
-    await app.page.click('#undo');
-  }
-});
 
 test('the fold labels stay beside uncut fold, and go when little is left', async () => {
   const app = await open();

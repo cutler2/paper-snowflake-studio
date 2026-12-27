@@ -11,7 +11,7 @@ export const VALLEY = [Math.cos(30 * DEG), Math.sin(30 * DEG)];
 const isFold = (edge) => edge === 'point' || edge === 'valley';
 
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 
@@ -59,7 +59,7 @@ export const distToLine = (p, line) => {
   return best;
 };
 
-function inPolygon(p, pts) {
+export function inPolygon(p, pts) {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
     const [a, b] = [pts[i], pts[j]];
@@ -104,7 +104,8 @@ export const mergeClose = (line) => {
 
 /**
  * The stretches of a line that lie on the paper, split wherever the line meets an edge.
- * Each is { line, from, to }: `from` and `to` say whether that end lies on an edge.
+ * Each is { line, from, to, start, end }: `from` and `to` say whether that end lies on an edge, and
+ * `start` and `end` where it is on the line, counted in corners, such as 2.5.
  */
 export function stretchesOnPaper(line, outline) {
   const poly = outline.map((v) => v.p);
@@ -129,8 +130,9 @@ export function stretchesOnPaper(line, outline) {
       if ((end - at) * len > ON_EDGE) {
         const inside = inPolygon(lerp(a, b, (at + end) / 2), poly);
         if (inside) {
-          run ??= { line: [lerp(a, b, at)], from: at > 0 || stops[0] === 0 };
+          run ??= { line: [lerp(a, b, at)], from: at > 0 || stops[0] === 0, start: i + at };
           run.line.push(lerp(a, b, end));
+          run.end = i + end;
         } else close(true);
       }
       if (t !== null) {
@@ -155,44 +157,6 @@ export function simplify(line, tolerance) {
   }
   if (far <= tolerance) return ends;
   return [...simplify(line.slice(0, index + 1), tolerance).slice(0, -1), ...simplify(line.slice(index), tolerance)];
-}
-
-/**
- * Simplify to at most `max` straight lines, choosing the corners that keep the line closest to the
- * one drawn. `tolerance` is how much wobble to ignore first.
- */
-export function simplifyTo(line, max, tolerance) {
-  const loose = tolerance ? simplify(line, tolerance) : line;
-  if (loose.length - 1 <= max) return loose;
-
-  let pts = line;
-  for (let t = 0.1; pts.length > 60; t *= 1.3) pts = simplify(line, t);
-  const last = pts.length - 1;
-  const stray = pts.map((a, i) =>
-    pts.map((b, j) => (j > i ? Math.max(0, ...pts.slice(i + 1, j).map((p) => distToLine(p, [a, b]))) : Infinity)));
-  // best[j] is the least stray of any path to corner j with the lines used so far.
-  let best = stray[0];
-  const from = [];
-  for (let lines = 2; lines <= max; lines++) {
-    const step = pts.map((_, j) => {
-      let choice = { stray: best[j], i: null };
-      for (let i = 1; i < j; i++) {
-        const s = Math.max(best[i], stray[i][j]);
-        if (s < choice.stray) choice = { stray: s, i };
-      }
-      return choice;
-    });
-    from.push(step.map((c) => c.i));
-    best = step.map((c) => c.stray);
-  }
-  const corners = [pts[last]];
-  let j = last;
-  for (const step of from.reverse()) {
-    if (step[j] === null) continue;
-    j = step[j];
-    corners.unshift(pts[j]);
-  }
-  return [pts[0], ...corners];
 }
 
 /**
@@ -242,8 +206,8 @@ export function openEdges(outline) {
   return chains.map(({ line }) => line);
 }
 
-const offFold = (p, side) => Math.abs(side === 'point' ? p[1] : cross(p, VALLEY));
-const sideOf = (p) => (offFold(p, 'point') < offFold(p, 'valley') ? 'point' : 'valley');
+export const offFold = (p, side) => Math.abs(side === 'point' ? p[1] : cross(p, VALLEY));
+export const sideOf = (p) => (offFold(p, 'point') < offFold(p, 'valley') ? 'point' : 'valley');
 
 /** A place where the paper touches a fold at a single point, which would hold by nothing. */
 export function pinch(outline) {

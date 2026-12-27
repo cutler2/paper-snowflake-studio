@@ -3,7 +3,7 @@
 // a place rather than null, it is a parabola that passes through that place half way.
 import { sidesOf, worstGap } from './fold-checker.mjs';
 
-const STEPS = 1000;
+const STEPS = 10000;
 export const TIGHT_ERROR = 0.005; // mm that measuring from three points may be out
 const FOLLOW = 0.03; // the most the paper's short straight lines may be off the bend
 

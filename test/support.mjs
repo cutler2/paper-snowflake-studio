@@ -6,7 +6,7 @@ import { SHEET_TURN } from '../src/sheet.js';
 
 export const LEVELS = Object.keys(DIFFICULTIES);
 
-function seeded(seed) {
+export function seeded(seed) {
   let a = seed >>> 0; // mulberry32
   return () => {
     a = (a + 0x6d2b79f5) | 0;

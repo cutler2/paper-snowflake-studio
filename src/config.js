@@ -1,22 +1,22 @@
 // Every number a paper trial might change lives here. All sizes are mm on the printed paper.
 
 export const RADIUS = 100; // centre to point of the flake
-export const SNAP = 4; // a cut's end jumps to an edge this near
+export const SNAP = 4; // a cut's end jumps to an edge this near, unless the screen says otherwise
 export const SLIT_WIDTH = 1; // a line this near an edge leaves a slit too thin for scissors...
 export const SLIT_LENGTH = 2; // ...if it goes on for longer than this
 export const AS_WRITTEN = 0.5; // a loaded cut may differ this much from how it is written, and no more
 
 export const DIFFICULTIES = {
   easy: {
-    name: 'Easy', maxCuts: 3, maxLines: 3, minOpening: 10, minCircle: 6,
+    name: 'Easy', maxCuts: 3, maxLines: 3, minOpening: 10, minCircle: 6, minRadius: 5,
     bridge: 8, centre: 20, heights: [24, 30],
   },
   medium: {
-    name: 'Medium', maxCuts: 5, maxLines: 5, minOpening: 7, minCircle: 4,
+    name: 'Medium', maxCuts: 5, maxLines: 5, minOpening: 7, minCircle: 4, minRadius: 4,
     bridge: 6, centre: 15, heights: [18, 24, 30],
   },
   hard: {
-    name: 'Hard', maxCuts: 8, maxLines: 8, minOpening: 5, minCircle: 3,
+    name: 'Hard', maxCuts: 8, maxLines: 8, minOpening: 5, minCircle: 3, minRadius: 3,
     bridge: 4, centre: 10, heights: [18, 24, 30],
   },
 };
@@ -49,7 +49,17 @@ export const SHAPES = {
   },
 };
 
+// Sizes that matter to a finger: points on the screen, held between two sizes on paper.
+export const ON_SCREEN = {
+  reach: { points: 16, least: 4, most: 6 }, // how near an end must be to an edge to join it
+  wobble: { points: 3, least: 0.7, most: 1.5 }, // how far a line may stray before that counts
+  tidied: { points: 5, least: 1 }, // a cut this far from what was drawn says so
+  other: { points: 8, least: 3 }, // another part of the stroke this far from the cut says so
+};
+export const LOOP = { length: 12, gap: 0.25, shift: 0.2 }; // the last two as parts of its length and width
+
 // Tolerances
 export const ON_EDGE = 1e-6;
 export const MERGE = 0.05;
 export const LIMIT_SLACK = 0.01;
+export const FLAT = 0.02; // how far the short straight lines that stand for a bend may stray from it
