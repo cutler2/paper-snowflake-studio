@@ -1,6 +1,6 @@
 # Spec: Design, print and cut a snowflake
 
-Status: approved by PM (change lead) on 2026-12-26, with the answers under Concerns
+Status: approved by change lead on 2026-12-26, with the answers under Concerns
 
 All sizes are in millimetres on the printed paper at 100% scale, on screen as well as in print.
 
@@ -9,7 +9,7 @@ One page, one screen, no sign-in.
 
 1. The page opens on **Easy** with an uncut folded wedge and, beside it, the unfolded flake. A line says: "Cut the folded paper. Watch it unfold."
 2. Choose Easy, Medium or Hard.
-3. Make cuts with **Free cut** or a **House, Tree or Boat**. The flake updates after every cut. **Undo** steps back.
+3. Make cuts with **Free cut** or a **House, Tree or Heart**. The flake updates after every cut. **Undo** steps back.
 4. **Unfold** opens the finished flake large, so everyone can admire it. **Back to cutting** returns.
 5. **Print** gives one page with the pattern and the folding steps.
 6. **Save picture** saves the finished flake as a PNG.
@@ -42,25 +42,28 @@ The cut lines are printed in all 12 sections, mirrored at each fold line. With t
 | Cuts, besides the trim | up to 3 | up to 5 | up to 8 |
 | Straight lines in one free cut | up to 3 | up to 5 | up to 8 |
 | Opening where a cut meets the edge, at least | 10 | 7 | 5 |
-| Largest circle that fits in the removed piece, at least | 6 | 4 | 3 |
+| Largest circle that fits in the removed piece, diameter at least | 6 | 4 | 3 |
 | Narrowest bridge in the unfolded flake | 8 | 6 | 4 |
 | Uncut zone around the centre (radius) | 20 | 15 | 10 |
 | Shape heights offered | 24, 30 | 18, 24, 30 | 18, 24, 30 |
 
-- **Bridge test:** shrink the unfolded flake inward on all sides by half the bridge width. What is left must be one piece containing the centre. A thinner sliver may stick out from it by at most 10.
+- **Bridge test:** shrink the unfolded flake inward on all sides by half the bridge width. What is left must be one piece containing the centre, and no cut-out may break through to another cut-out or to the outside. A thinner sliver may stick out from it by at most 10.
 - The uncut zone is marked on the wedge. "Cuts used: 1 of 3" is always visible.
 - Changing difficulty with cuts made starts a fresh wedge. Undo brings the old design and difficulty back.
+
+### Design format
+A design is plain data: a format version, a difficulty and an ordered list of cuts, each a free line or a named shape with its edge, position and height. Loading one runs every cut through the same rules as a cut made by hand, so a design that breaks its difficulty is refused with the same reasons. Nothing on screen loads or saves this format yet. It is there so that the AI change can use it.
 
 ### What a cut does
 - A cut is a line from one edge of the remaining paper to an edge, including edges made by earlier cuts. It divides the wedge in two. **The part holding the centre stays. The other part falls away at once**, on the wedge and the flake.
 - Because the kept wedge is always one part that includes the centre, the unfolded flake is always one piece.
 - No interior holes. Snipping off the centre is refused.
 
-**Free cut.** Either drag a line, or tap an edge, tap each corner, then tap an edge to finish. The two ends snap to an edge within 4. A dragged line becomes straight lines, within the limit for the difficulty. If a line leaves the paper, the cut ends where it first leaves.
+**Free cut.** Either drag a line (one that starts outside the paper begins where it first enters), or tap an edge, tap each corner, then tap an edge to finish. The two ends snap to an edge within 4. A dragged line becomes straight lines, within the limit for the difficulty. If a line leaves the paper, the cut ends where it first leaves.
 
 **Shapes.** Each is half a silhouette with its centre line on a fold edge, upright towards the outside of the flake. It unfolds into six whole shapes.
 - Choosing one shows a preview on the wedge and on the flake, at the first place it fits. Drag or tap along either fold edge to move it. **Smaller** and **Bigger** step through the heights. **Cut it out** makes the cut, and **Cancel** drops it.
-- Half-widths are 40% of the height for the house and tree, and 50% for the boat.
+- Half-widths are 40% of the height for the house and tree, and 50% for the heart.
 - A shape must lie wholly on remaining paper with its centre line on an uncut stretch of fold.
 
 **Unfold** replaces the wedge and flake with the flake alone, as large as fits, opening from the folded wedge in at most 2 seconds. With reduced motion set on the device, it appears at once. Escape or **Back to cutting** returns with the design unchanged. Print and Save picture work from both views.
@@ -117,7 +120,7 @@ Ctrl+Z or Cmd+Z undoes anywhere on the page. A short key guide is visible when t
 **[Paper]** means only a person with a printer, paper and scissors can confirm it.
 
 **Designing**
-1. A cut can be made with each of the four tools (Free cut, House, Tree, Boat), and wedge and flake both update without another action.
+1. A cut can be made with each of the four tools (Free cut, House, Tree, Heart), and wedge and flake both update without another action.
 2. Each shape, on each fold edge, unfolds into six whole, symmetrical shapes.
 3. At each difficulty, the cut after the last allowed one is refused with the "No cuts left" message.
 4. Each case in the Messages table can be triggered and shows its message. For refusals, design and cut count are unchanged.
@@ -149,7 +152,7 @@ Ctrl+Z or Cmd+Z undoes anywhere on the page. A short key guide is visible when t
 21. Messages and the cut count are announced by a screen reader.
 22. At 1280 by 720 and 1024 by 768, wedge, flake and all controls are visible without scrolling. At 768 by 1024 nothing overlaps or scrolls sideways.
 23. At 360 by 640 the page opens with no sideways scrolling, overlap or clipped text.
-24. It works in current Chrome, Safari, Firefox and Edge.
+24. It works in current Chrome, Safari, Firefox and Edge. Any browser not tested is reported as unconfirmed.
 
 **Privacy**
 
@@ -159,12 +162,16 @@ Ctrl+Z or Cmd+Z undoes anywhere on the page. A short key guide is visible when t
 
 26. Unfold plays the opening in at most 2 seconds and ends on the same outline as the live flake. With reduced motion set, there is no animation. Going back leaves the design, cut count and undo history unchanged.
 
+**Design format**
+
+27. Any accepted design, written out as plain data and loaded again, gives the same flake. A design that breaks its difficulty's limits is refused, naming the cut and the reason.
+
 ## Concerns
 Decided by the change lead.
 
 1. **The [Paper] criteria and difficulty numbers need real paper.** Keep the numbers in one place. Report criteria 13 to 17 as unconfirmed, not passed, and ask the CEO to cut one easy and one hard flake as part of the release.
 2. **The live flake alone left out the approved "unfold it on screen" step.** The live flake stays, and an Unfold view is added (criterion 26).
-3. **Three shapes are few for "your year".** Accepted. Add more once these cut well on paper.
+3. **Three shapes are few for a personal flake.** Accepted. Add more once these cut well on paper.
 4. **The centre can never be snipped.** Accepted, because it keeps the one-piece rule simple.
 5. **Closing the page loses the design.** Accepted, with the leave-page prompt.
 6. **Easy still means 12 layers.** Accepted. Easy relies on few, large cuts and the note about grown-up help.

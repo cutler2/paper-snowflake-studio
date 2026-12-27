@@ -1,6 +1,6 @@
 # Plan: Design, print and cut a snowflake
 
-Status: draft
+Status: approved by change lead on 2026-12-26
 
 ## Approach
 Plain JavaScript modules, no framework. A small build inlines everything into `dist/paper-snowflake-studio.html`, which opens by double-click with no server or network.
@@ -21,6 +21,7 @@ One idea keeps the geometry small. The kept wedge is always **one simple outline
 | `src/config.js` | Every difficulty number, paper size and shape outline |
 | `src/geometry.js` | Split, snap, simplify, crossing tests, unfold to closed outlines |
 | `src/rules.js` | `tryCut(design, line)`: returns a new design or a refusal with its message and problem spot |
+| `src/design.js` | Design as plain data: write out, load through the rules |
 | `src/state.js` | Design and undo history as unchanging snapshots |
 | `src/sheet.js`, `src/picture.js` | Printed page as SVG in mm; PNG drawn on a canvas |
 | `src/ui.js`, `src/index.html`, `src/style.css` | Wedge input (pointer and keyboard), flake, Unfold view, messages, print styles |
@@ -78,20 +79,24 @@ One idea keeps the geometry small. The kept wedge is always **one simple outline
 From a throwaway prototype outside the repo, using draft shapes and the bridge test with rule 2 above.
 
 - **Each shape fits at every offered height, on both edges, at every difficulty.** Tightest case, Easy at height 30: the base can sit from 25 to 50.5 along the point edge and from 25 to 39.5 along the valley edge.
-- **Several fit.** A house, a tree and a boat fit together on one Easy flake at height 24, and at 18 on Medium and Hard.
+- **Several fit.** A house, a tree and a heart fit together on one Easy flake at height 24, and at 18 on Medium and Hard.
 - **All allowed cuts are reachable:** 3, 5 and 8 in random trials. On Hard, 4 of 60 random trials reached 8, and shapes alone never passed 6 in an earlier run, so 8 needs mostly small free cuts.
 - **The print layout fits.** Six columns of 24 drawings with 9 pt captions take 60. With the 180 square that is 240, against 253 available on Letter and 271 on A4. Width is 180 against 184 on A4.
 - **The square holds the hexagon** with a point on each end of the diagonal. The fold numbers fit in the hatched band, but beside the second fold's line rather than on it, where only 3 is left.
 - **Printed side out works.** Both faces of the first triangle are printed, so both outer faces stay printed after any later fold.
 
 ## Spec problems
-1. **The bridge test misses some thin strips. Needs a decision before the build.** It only asks whether the flake stays in one piece. A house whose tip is 0.4 from the trim passes on Easy, where the limit is 8, because the paper either side still holds. That strip would tear. **Recommended:** add to the bridge test, "and no cut-out may break through to another or to the outside". The fit results above already include this.
+All five recommendations are accepted, and `spec.md` is updated.
+
+1. **The bridge test misses some thin strips. Accepted.** It only asks whether the flake stays in one piece. A house whose tip is 0.4 from the trim passes on Easy, where the limit is 8, because the paper either side still holds. That strip would tear. **Recommended:** add to the bridge test, "and no cut-out may break through to another or to the outside". The fit results above already include this.
 2. **"Largest circle" does not say radius or diameter.** It must be diameter: a radius of 6 cannot fit in a house 9.6 wide. **Recommended:** say "diameter".
 3. **A drag that starts outside the paper is not covered.** It is the natural scissors gesture. **Recommended:** the cut starts where the line first enters the paper.
 4. **Browser headers can print inside the 13 margin.** Chrome adds the date and title by default. A page margin of zero with the spacing built into the layout removed them in Chromium. Safari and Firefox are untested. No spec change needed.
 5. **Criterion 24 cannot be met by tests here.** Only Chromium is installed. **Recommended:** report the others as unconfirmed, like the paper criteria.
 
 ## Decisions
+- **Heart replaces Boat**, because the product is about personal flakes. The boat was only a draft outline, so the heart's fit must be re-checked, with the same arithmetic, before the interface is built.
+- **The design format** (criterion 27) lives in `src/design.js`: write out, load and check through `tryCut`. It has no interface in this version. Tests load every random design again and compare flakes, and load designs that break each limit.
 - "Opening" is the straight distance between a cut's two ends, which also covers cuts that run from one edge to another.
 - A sliver's 10 is measured from the shrunken shape, as the spec's wording says.
 - The printed cut lines are the final outline only. Earlier cuts swallowed by later ones are not printed, so there is less to cut.
