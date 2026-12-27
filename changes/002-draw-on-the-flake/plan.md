@@ -104,6 +104,14 @@ All of it stays on the change branch. Nothing merges until Stage 2 is released.
 
 The old screen keeps working through step A, so `npm run check` stays whole.
 
+**Built differently from the plan above, and why:**
+- **The strength test already runs on one section, not the whole flake.** This was the fallback under "If the iPhone still lags". The whole-flake test took up to 250 ms on Hard, over the limit. In a mirrored flake nothing on another section is nearer than the same thing on its own, so one section gives the same answer. The two versions agreed on all of 18,000 random strokes.
+- **A hand-made cut is not only checked by the loading rules, it is made by them.** Tidying writes the cut in the format, and one function then reads it, as for a loaded design. So a stored design is always the design that loads.
+- **An end within 0.05 mm of a corner of the paper is stored at that corner** (`joinAt`). Before, only the paper was cut there, and the stored line was slightly off it.
+- **The designs drawn by hand have their own files**, `test/drawings-*.test.mjs`, so that they run beside the others. `test/drawing.mjs` makes the strokes.
+- **Only the messages the engine needs are in `rules.js` so far.** "Most lines used" and "Middle dot at its limit" come with the dots in step B.
+- **Two extra refusals for loaded designs:** a bend that is too tight says so with the radius allowed, and "too many corners" now says "lines or bends".
+
 ### B. The phone screen
 1. Extract the animation and print styles, add the test page, delete the old screen and its tests.
 2. Page frame and the two views: paper, small flake, Turn, tinted center, starting line.
@@ -128,10 +136,10 @@ Written with the code in A and B. Step C fills the gaps, runs everything togethe
 - **The live line is separate from the paper.** Two stacked drawings: the paper is redrawn only after a cut, Turn or a change of view. While a finger moves, only the top one changes.
 - **At most one redraw per screen frame**, however many touch events arrive. The page builds the line's path once and gives it to all 24 copies, 12 in each view. Points closer than 1.5 pt apart are skipped.
 - **No blur or shadow filters** on anything that changes, and the paper texture is a plain image.
-- **While a dot is dragged**, the quick checks run on every frame and the strength test, about 25 ms, only when the finger pauses or lifts. So a line that leaves a thin strip may turn dashed a moment later than the others. Cut always runs the full test first.
+- **While a dot is dragged**, the quick checks run on every frame and the strength test only when the finger pauses or lifts. So a line that leaves a thin strip may turn dashed a moment later than the others. Cut always runs the full test first.
 - **On lifting the finger**, the drawn line stays until the cut replaces it.
 - **Tested with the processor slowed 4 times** in Chromium: redraw within one frame (16 ms) and cut within 300 ms, on a Hard flake with seven cuts. This is a guard against getting slower, not evidence for criterion 23.
-- **If the iPhone still lags:** draw the live line on a canvas, which touches one function in `view.js`. If the cut is slow, run the strength test on a third of the flake, using its symmetry.
+- **If the iPhone still lags:** draw the live line on a canvas, which touches one function in `view.js`. The strength test already uses the flake's symmetry, since step A.
 
 **Safari touch.** `touch-action: none` on the drawing area, plus blocked `touchstart`, `touchmove` and `gesturestart` there, because Safari does not always honor the first. Text selection and the long-press menu are off there. The page itself does not scroll or bounce. Pinch zoom still works on the controls, for people who need it.
 
@@ -171,7 +179,7 @@ It starts after the CEO has tried Stage 1 on an iPhone. This section is then det
 ## Risks
 - **Drawing may not feel right under a real finger.** Nothing here can show that. Reach, wobble and dot sizes are single numbers in `config.js`, so tuning after the trial is quick.
 - **Safari differs from Chromium** in touch, visible height and speed. The CEO's trial is the first real check. It runs inside a frame, so record that with the results.
-- **The strength test is most of the wait.** Many bends on Hard make it slower. Gate A measures it before there is a screen, and the fallback is above.
+- **The strength test is most of the wait.** Many bends on Hard make it slower. Gate A measured it, and it now runs on one section.
 - **The bend radii are estimates** until criterion 35 is tried on paper.
 - **In the whole view the wobble allowance reaches its 1.5 mm limit**, so small curves are followed more loosely than in the close-up. The trial heart was reported as tidied there. It is within the spec; watch for it.
 - **The tests get slower.** The 600 extra designs may push `npm run check` past two minutes. Difficulties already run side by side. If it passes four minutes, split the design files further rather than prove fewer.

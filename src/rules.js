@@ -5,7 +5,7 @@ import {
 } from './config.js';
 import { between, fit, flatten, loosen, moveEnds, toCut, toPieces, tooTight } from './bends.js';
 import {
-  VALLEY, area, dist, distToLine, freshOutline, lerp, mergeClose, nearestOnOutline, offFold, openEdges, pinch, selfCrossing,
+  VALLEY, area, dist, distToLine, freshOutline, joinAt, lerp, mergeClose, nearestOnOutline, offFold, openEdges, pinch, selfCrossing,
   sideOf, simplify, split, straightToEdge, stretchesOnPaper,
 } from './geometry.js';
 
@@ -212,6 +212,12 @@ function piecesOf(pieces, { line, start, end }) {
   return part;
 }
 
+/** Put the start of a line exactly where the outline takes it, so that a cut is stored as it is made. */
+const joinStart = (outline) => ([first, ...rest]) => {
+  const { p } = joinAt(first.a, outline);
+  return [dist(p, first.a) < ON_EDGE ? first : moveEnds(first, p, first.b), ...rest];
+};
+
 /**
  * Take a cut as it is written: { line, cut }, or { code, spot } if it would have to change. `line`
  * is the cut in short straight lines. `exact` allows no slip at all.
@@ -239,8 +245,7 @@ function asWritten(cut, outline, { maxLines, minRadius }, exact) {
   let pieces = piecesOf(given, run);
   const loose = [[pieces[0].a, run.from], [pieces.at(-1).b, run.to]].find(([p, onEdge]) => !onEdge && offEdge(p));
   if (loose) return { code: 'no-edge', spot: circle(loose[0]) };
-  const snap = (onEdge) => ([first, ...rest]) => (onEdge ? [first, ...rest] : [moveEnds(first, nearestOnOutline(first.a, outline).point, first.b), ...rest]);
-  pieces = backwards(snap(run.to)(backwards(snap(run.from)(pieces))));
+  pieces = bothEnds(pieces, joinStart(outline));
   // Moving an end this little can still tighten a bend that was at its limit.
   const tightened = pieces.find((piece) => tooTight(piece, minRadius));
   if (tightened) return { code: 'too-tight', spot: flatten([tightened]) };
@@ -271,7 +276,9 @@ function tidy(points, outline, { maxLines, minRadius, minOpening }, { wobble, re
   for (const [p, onEdge] of [[run.line[0], run.from], [run.line.at(-1), run.to]]) {
     if (!onEdge && nearestOnOutline(p, outline).dist > reach) return { code: 'no-edge', spot: circle(p) };
   }
-  const joined = bothEnds(dropAlongEdge(toPieces(mergeClose(run.line)), outline), (way) => startAtEdge(way, outline, wobble));
+  const entered = toPieces(mergeClose(run.line));
+  if (!entered.length) return { code: 'small', spot: circle(run.line[0]) };
+  const joined = bothEnds(dropAlongEdge(entered, outline), (way) => startAtEdge(way, outline, wobble));
   const line = flatten(joined);
 
   let pieces = fit(line, maxLines, wobble, minRadius);
@@ -280,7 +287,7 @@ function tidy(points, outline, { maxLines, minRadius, minOpening }, { wobble, re
   if (!onPaper) return { code: 'small', spot: circle(line[0]) };
   pieces = piecesOf(pieces, onPaper);
   // Fitting can also bring a corner back beside the edge.
-  pieces = dropSlits(pieces, outline, wobble).map((piece) => loosen(piece, minRadius));
+  pieces = bothEnds(dropSlits(pieces, outline, wobble), joinStart(outline)).map((piece) => loosen(piece, minRadius));
   const fitted = flatten(pieces);
   const crossing = crossesAt ?? selfCrossing(fitted);
   // Where the ends all but meet, fitting can make them cross. The reason for that is the narrow opening.
@@ -314,9 +321,9 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
     if (!limits.heights.includes(cut.height)) return refuse('wrong-height');
     line = shapeLine(cut);
     const far = cut.at + cut.height * SHAPES[cut.shape].half.at(-1)[0];
-    const reach = ({ p }) => Math.hypot(...p);
+    const outAt = ({ p }) => Math.hypot(...p);
     const onFold = outline.some((v, i) => {
-      const [a, b] = [reach(v), reach(outline[(i + 1) % outline.length])];
+      const [a, b] = [outAt(v), outAt(outline[(i + 1) % outline.length])];
       return v.edge === cut.edge && Math.min(a, b) <= cut.at + ON_EDGE && far <= Math.max(a, b) + ON_EDGE;
     });
     const [run] = stretchesOnPaper(line, outline);

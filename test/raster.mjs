@@ -65,16 +65,19 @@ function distances({ w, h }, target) {
 /** Mark everything joined to `start` where `open` is true. */
 function flood({ w, h }, open, start, seen) {
   const stack = [start];
+  const visit = (n) => {
+    if (seen[n] || !open(n)) return;
+    seen[n] = 1;
+    stack.push(n);
+  };
   seen[start] = 1;
   while (stack.length) {
     const c = stack.pop();
     const x = c % w;
-    for (const [n, ok] of [[c - 1, x > 0], [c + 1, x < w - 1], [c - w, c >= w], [c + w, c < w * (h - 1)]]) {
-      if (ok && !seen[n] && open(n)) {
-        seen[n] = 1;
-        stack.push(n);
-      }
-    }
+    if (x > 0) visit(c - 1);
+    if (x < w - 1) visit(c + 1);
+    if (c >= w) visit(c - w);
+    if (c < w * (h - 1)) visit(c + w);
   }
 }
 

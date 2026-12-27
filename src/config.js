@@ -56,7 +56,9 @@ export const ON_SCREEN = {
   tidied: { points: 5, least: 1 }, // a cut this far from what was drawn says so
   other: { points: 8, least: 3 }, // another part of the stroke this far from the cut says so
 };
-export const LOOP = { length: 12, gap: 0.25, shift: 0.2 }; // the last two as parts of its length and width
+// A stroke this long is a closed loop if the gap between its ends is at most this part of its length.
+// `shift` is how far from its middle it may lie on the fold it moves to, as a part of its width.
+export const LOOP = { length: 12, gap: 0.25, shift: 0.2 };
 
 // Tolerances
 export const ON_EDGE = 1e-6;

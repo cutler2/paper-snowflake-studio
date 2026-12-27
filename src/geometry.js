@@ -45,6 +45,16 @@ export function nearestOnOutline(p, outline) {
   return best;
 }
 
+/** Where a cut that ends near `p` joins the outline: { p, index, t, dist }, with any corner within MERGE taking it. */
+export function joinAt(p, outline) {
+  const near = nearestOnOutline(p, outline);
+  const next = (near.index + 1) % outline.length;
+  for (const index of [near.index, next]) {
+    if (dist(near.point, outline[index].p) < MERGE) return { index, t: 0, p: outline[index].p, dist: near.dist };
+  }
+  return { index: near.index, t: near.t, p: near.point, dist: near.dist };
+}
+
 /** How far a line can go on straight, from its first point away from its second, before an edge: that place, or null. */
 export function straightToEdge([from, next], outline) {
   const away = sub(from, next);
@@ -164,15 +174,8 @@ export function simplify(line, tolerance) {
  * Returns { kept, removed }: `kept` is an outline that still starts at the centre.
  */
 export function split(outline, line) {
-  const place = (p) => {
-    const near = nearestOnOutline(p, outline);
-    const next = (near.index + 1) % outline.length;
-    if (dist(near.point, outline[near.index].p) < MERGE) return { index: near.index, t: 0, p: outline[near.index].p };
-    if (dist(near.point, outline[next].p) < MERGE) return { index: next, t: 0, p: outline[next].p };
-    return { index: near.index, t: near.t, p: near.point };
-  };
-  let a = place(line[0]);
-  let b = place(line[line.length - 1]);
+  let a = joinAt(line[0], outline);
+  let b = joinAt(line[line.length - 1], outline);
   let middle = line.slice(1, -1);
   if (a.index > b.index || (a.index === b.index && a.t > b.t)) {
     [a, b] = [b, a];

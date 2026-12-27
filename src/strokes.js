@@ -145,7 +145,7 @@ function slideToFold(design, ring, attempt) {
     return { out, width: to - from, middle: (from + to) / 2 };
   });
   if (folds[1].middle < folds[0].middle - 1e-6) folds.reverse();
-  const steps = [0, 0.05, -0.05, 0.1, -0.1, 0.15, -0.15, 0.2, -0.2].filter((s) => Math.abs(s) <= LOOP.shift);
+  const steps = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((n) => (n / 4) * LOOP.shift);
   for (const { out, width, middle } of folds) {
     for (const step of steps) {
       const by = middle + step * width;
