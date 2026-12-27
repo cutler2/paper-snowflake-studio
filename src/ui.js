@@ -1,488 +1,555 @@
-// The page: turns pointer, touch and key input into cuts, and draws the wedge and the flake.
-import { DIFFICULTIES, RADIUS, SHAPES, SNAP } from './config.js';
-import { VALLEY, dist, nearestOnOutline, pathData, turn, unfold } from './geometry.js';
-import { savePicture } from './picture.js';
-import { firstFit, message, newDesign, shapeLine, tryCut } from './rules.js';
-import { sheetSvg } from './sheet.js';
+// The page: turns touch, mouse and keys into cuts and waiting lines, and says what is going on.
+import { DIFFICULTIES } from './config.js';
+import { atDifficulty } from './design.js';
+import * as draft from './draft.js';
+import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
+import { ask, isOpen as somethingOpen, openMenu } from './menu.js';
+import { message, newDesign } from './rules.js';
 import * as history from './state.js';
+import { cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
+import { createView } from './view.js';
 
 const $ = (id) => document.getElementById(id);
-const WEDGE_TURN = 75; // the wedge stands on the flake's centre, leaning evenly both ways
-const FLAKE_TURN = 90; // a point of the flake at the top
-const TAP = 6; // pixels a finger may move and still be tapping
-const DEFAULT_HEIGHT = 24;
+const TAP = 6; // points a finger may move and still be tapping
+const CLOSE = 1.5; // points between two places on a stroke that are worth telling apart
+const TOUCH = 22; // how near a dot a finger has to be to take it
+const PAUSE = 120; // ms a dot rests before the slow test for thin strips
+
+const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const TOOLS = {
+  free: { label: 'Freehand', button: 'Draw', icon: icon('M3 15c3-9 6-9 9-3s6 6 9-3') },
+  line: { label: 'Line', button: 'Line', icon: icon('M4 19L20 5') },
+  curve: { label: 'Curve', button: 'Curve', icon: icon('M4 18C6 3 18 3 20 18') },
+};
+// One easy cut on the centered crease, and the same on the other one, to show how to start.
+const START = [[44, 0], [58, 13], [74, 0]];
+const START_TURNED = START.map(([x, y]) => [x * VALLEY[0] + y * VALLEY[1], x * VALLEY[1] - y * VALLEY[0]]);
 
 let state = history.start('easy');
 let tool = 'free';
-let placing = null; // { shape, height, cut }: cut is null when the shape fits nowhere
-let line = []; // corners tapped so far
-let drag = null; // { from, points, moved }
-let point = onScreen([60, 0]); // the scissors point moved by the arrow keys, y up as on screen
-let saving = false;
-let spot = null; // outline of what a refusal is about
+let waiting = draft.NONE; // the Line or Curve, with its own steps
+let panel = 0; // which panel the waiting line's dots are in
+let verdict = null; // what `draft.judge` said about it
+let atLimit = false; // a bend has just been stopped at its tightest
+let active = null; // the finger or mouse button that is down
+let note = null; // { text, fine, stroke, spot }: what was just said, until the next touch or key
+let point = [0, 60]; // the scissors point: mm right of the flake's center and up, as seen
+let nudged = null; // { dot, p }: where the arrow keys have taken a dot, before it joins an edge
+
+const view = createView($('area'));
 
 const limits = () => DIFFICULTIES[state.design.difficulty];
-const hasCuts = () => state.design.cuts.length > 0;
+const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach, limits: limits() });
+const line = () => active?.line ?? waiting.line;
+const full = () => state.design.cuts.length >= limits().maxCuts;
 
-function spin([x, y], degrees) {
-  const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
-  return [x * c - y * s, x * s + y * c];
-}
-function onScreen(p) {
-  return spin(p, WEDGE_TURN);
-}
-const onPaper = (p) => spin(p, -WEDGE_TURN);
-
-// ---- Messages ----
+// ---- Words ----
 
 let speaking;
-function say(text, { fine = false, outline = null } = {}) {
-  spot = outline;
+/** Put words in the message line. Saying the same again needs a gap, or a screen reader stays quiet. */
+function showMessage(text, again) {
   clearTimeout(speaking);
-  $('message').classList.toggle('fine', fine);
-  $('message').textContent = '';
-  // A gap makes screen readers read the same message again.
-  if (text) speaking = setTimeout(() => { $('message').textContent = text; }, 40);
+  if (text === $('message').textContent && !again) return;
+  $('message').textContent = again ? '' : text;
+  if (again) speaking = setTimeout(() => { $('message').textContent = text; }, 40);
 }
-const sayCode = (code, options) => say(message(code, state.design.difficulty), options);
+const say = (code, rest) => { note = { text: message(code, state.design.difficulty), ...rest }; };
+
+let announcing;
+/** For screen readers only. */
+function announce(text) {
+  clearTimeout(announcing);
+  $('said').textContent = '';
+  announcing = setTimeout(() => { $('said').textContent = text; }, 40);
+}
+
+function hint() {
+  const now = line();
+  if (tool === 'free') return active?.stroke ? 'Lift your finger to cut' : 'Draw from one fold line to the next';
+  if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
+  if (tool === 'curve') return 'Pull the middle dot to bend it';
+  return now.finished ? 'Move the dots, then tap Cut' : 'Drag on to add a corner, or to an edge to finish';
+}
+
+/** Why the waiting line cannot be cut, if it is not simply unfinished or still being made. */
+const reason = () => (verdict && !verdict.ok && !verdict.waiting && !active?.making ? verdict.message : null);
+
+function drawWords(again = false) {
+  const text = note?.text ?? reason() ?? (atLimit ? message('as-tight', state.design.difficulty) : '');
+  $('notes').classList.toggle('fine', note ? Boolean(note.fine) : !reason());
+  showMessage(text, again);
+  if ($('hint').textContent !== hint()) $('hint').textContent = hint();
+  $('hint').hidden = Boolean(text);
+}
 
 // ---- Drawing ----
 
-const wedgePath = (lines, attrs, closed = true) => `<path d="${pathData(lines, WEDGE_TURN, closed)}" ${attrs}/>`;
-
-/** "fold" beside the longest uncut stretch of a fold, or nothing where too little is left. */
-function foldLabel(edge) {
-  const { outline } = state.design;
-  const [from, to] = outline
-    .map((v, i) => (v.edge === edge ? [v, outline[(i + 1) % outline.length]].map(({ p }) => Math.hypot(...p)).sort((a, b) => a - b) : [0, 0]))
-    .map(([a, b]) => [Math.max(a, 8), b]) // clear of the centre's own label
-    .sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
-  if (to - from < 8) return ''; // the word is 7 long
-  const at = (from + to) / 2;
-  const [lean, along] = edge === 'point' ? [-WEDGE_TURN, at] : [WEDGE_TURN, -at];
-  return `<text class="fold-label" text-anchor="middle" transform="rotate(${lean}) translate(${along} 5)">fold</text>`;
+const dots = [];
+/** The dots are real elements, so that Tab reaches them and a screen reader can name them. */
+function drawDots() {
+  const now = line();
+  const places = now ? draft.dotsOf(now) : [];
+  while (dots.length > places.length) {
+    const gone = dots.pop();
+    if (gone === document.activeElement) $('stage').focus({ preventScroll: true });
+    gone.remove();
+  }
+  places.forEach((dot, i) => {
+    if (!dots[i]) {
+      dots[i] = document.createElement('div');
+      Object.assign(dots[i], { className: 'dot', tabIndex: 0 });
+      dots[i].setAttribute('role', 'button');
+      dots[i].addEventListener('blur', () => { nudged = null; });
+      $('stage').append(dots[i]);
+    }
+    const [x, y] = view.toArea(toPanel(dot.p, panel));
+    dots[i].style.transform = `translate(${x}px, ${y}px)`;
+    const name = draft.nameOf(dot, state.design.outline);
+    if (dots[i].getAttribute('aria-label') !== name) dots[i].setAttribute('aria-label', name);
+  });
 }
 
-function drawPaper() {
-  const { outline } = state.design;
-  const own = [outline.map((v) => v.p)];
-  const r = limits().centre;
-  const zone = [[0, 0], ...Array.from({ length: 11 }, (_, i) => spin([r, 0], i * 3))];
-  $('wedge-paper').innerHTML = `<g class="paper-shadow">${wedgePath(own, 'id="wedge-path" class="paper"')}</g>${wedgePath(own, 'class="grain"')}`
-    + wedgePath([zone], 'class="keep"')
-    + `<text class="keep-label" x="${r * 0.27 + 4}" y="-3">Centre: no cuts</text>`
-    + foldLabel('point') + foldLabel('valley');
-
-  const loops = unfold(outline);
-  const flake = pathData(loops, FLAKE_TURN);
-  $('flake-path').setAttribute('d', flake);
-  $('flake-clip-path').setAttribute('d', flake);
-  $('paper').innerHTML = sheetSvg(outline);
-
-  const count = `Cuts used: ${state.design.cuts.length} of ${limits().maxCuts}`;
-  if ($('count').textContent !== count) $('count').textContent = count; // or a screen reader repeats it
-  for (const id of ['unfold', 'print', 'save']) $(id).setAttribute('aria-disabled', String(!hasCuts() || (id === 'save' && saving)));
-  $('first').hidden = hasCuts();
-  for (const id of ['undo', 'over']) {
-    $(id).setAttribute('aria-disabled', String(!(id === 'undo' ? state.past.length : hasCuts())));
-  }
-  for (const input of document.querySelectorAll('#levels input')) input.checked = input.value === state.design.difficulty;
+function drawInk() {
+  const now = line();
+  const shown = note?.stroke;
+  if (active?.stroke && active.moved) view.drawInk({ line: active.stroke, kind: 'live' });
+  else if (shown) view.drawInk({ line: shown, spot: note.spot, repeat: false, kind: 'refused' });
+  else if (now) {
+    view.drawInk({
+      line: draft.shapeOf(now),
+      fall: verdict?.removed,
+      spot: verdict?.spot && !verdict.waiting && !active ? verdict.spot.map((p) => toPanel(p, panel)) : null,
+      kind: verdict?.ok ? 'live' : reason() ? 'waiting' : 'unfinished',
+    });
+  } else if (!state.design.cuts.length && !active) view.drawInk({ line: view.turned ? START_TURNED : START, kind: 'start' });
+  else view.drawInk({});
+  drawDots();
+  const p = scissors();
+  view.drawPoint($('stage').matches('.keyed:focus') ? view.toArea(p) : null, joinAt(foldPoint(p), state.design.outline).dist <= on().reach);
 }
 
-function drawMarks() {
-  let marks = '';
-  let copies = '';
-  if (placing?.cut) {
-    const half = shapeLine(placing.cut);
-    const bad = tryCut(state.design, placing.cut, { quick: true }).ok ? '' : ' bad';
-    marks += wedgePath([half], `id="preview" class="preview${bad}"`);
-    const side = placing.cut.edge === 'point' ? half : half.map((p) => spin([p[0], -p[1]], 60));
-    const mirrored = placing.cut.edge === 'point' ? half.map(([x, y]) => [x, -y]) : half;
-    const whole = [...side, ...[...mirrored].reverse()];
-    copies = pathData(Array.from({ length: 6 }, (_, k) => whole.map((p) => turn(p, k, false))), FLAKE_TURN);
-    $('flake-preview').setAttribute('class', `preview${bad}`);
-  }
-  $('flake-preview').setAttribute('d', copies);
-  if (spot) marks += wedgePath([spot], 'id="spot" class="spot"');
-  const drawn = drag?.moved ? drag.points : line;
-  if (drawn.length) {
-    marks += wedgePath([drawn], 'id="drawn" class="drawn"', false);
-    if (!drag?.moved) marks += drawn.map((p) => onScreen(p)).map(([x, y]) => `<circle class="drawn-dot" cx="${x}" cy="${-y}" r="1.3"/>`).join('');
-  }
-  if (tool === 'free') {
-    const [x, y] = point;
-    const snapped = nearestOnOutline(onPaper(point), state.design.outline).dist <= SNAP;
-    marks += `<g id="point" class="point"><circle cx="${x}" cy="${-y}" r="${snapped ? 2.6 : 1.4}"/><path d="M${x - 4} ${-y}h2.4m3.2 0h2.4M${x} ${-y - 4}v2.4m0 3.2v2.4"/></g>`;
-  }
-  $('wedge-marks').innerHTML = marks;
-}
+const enable = (id, yes) => $(id).setAttribute('aria-disabled', String(!yes));
 
 function drawControls() {
-  for (const button of document.querySelectorAll('#tools button')) button.setAttribute('aria-pressed', String(button.value === tool));
-  $('shape-controls').hidden = !placing;
-  $('cancel-line').hidden = !line.length;
-  $('wedge').classList.toggle('placing', Boolean(placing));
-  if (placing) {
-    const { heights } = limits();
-    $('smaller').setAttribute('aria-disabled', String(placing.height === heights[0]));
-    $('bigger').setAttribute('aria-disabled', String(placing.height === heights.at(-1)));
-    $('cut').setAttribute('aria-disabled', String(!placing.cut));
-  }
-  $('hint').textContent = placing
-    ? 'Drag the shape along either fold, then cut it out.'
-    : line.length
-      ? 'Tap each corner, then tap an edge to finish.'
-      : 'Drag a line across the paper, or tap an edge, each corner, then an edge.';
-  $('keys').textContent = placing
-    ? 'Keys: Up and Down slide, Left and Right change edge, + and - resize, Enter cuts, Escape cancels.'
-    : 'Keys: arrows move the scissors (Shift for 5), Enter adds a point, Escape cancels, Ctrl+Z undoes.';
+  const count = `Cuts: ${state.design.cuts.length} of ${limits().maxCuts}`;
+  if ($('count').textContent !== count) $('count').textContent = count; // or a screen reader repeats it
+  $('level').textContent = limits().name;
+  $('level').setAttribute('aria-label', `Difficulty: ${limits().name}`);
+  $('tool').textContent = TOOLS[tool].button;
+  $('tool').setAttribute('aria-label', `${TOOLS[tool].button}. Drawing tool: ${TOOLS[tool].label}`);
+  enable('undo', waiting.past.length || state.past.length);
+  enable('redo', waiting.future.length || state.future.length);
+  $('actions').classList.toggle('empty', !waiting.line);
+  enable('cut', verdict?.ok);
+  $('small').setAttribute('aria-label', view.whole ? 'Show close-up' : 'Show whole flake');
+  $('turn').hidden = view.whole;
+  $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
 }
+const centered = () => `The fold line ${view.turned ? 'between two points' : 'to a point'} is in the center`;
 
-function draw() {
-  drawPaper();
-  drawMarks();
+/** Everything but the paper, which only changes with a cut, Undo or difficulty. */
+function draw(again) {
+  drawInk();
+  drawWords(again);
   drawControls();
 }
 
-// ---- Actions ----
+let frame = 0;
+/** While a finger moves, draw once for each frame of the screen, however many touches arrive. */
+function drawSoon() {
+  frame ||= requestAnimationFrame(() => {
+    frame = 0;
+    if (active?.line) judge({ strength: false });
+    drawInk();
+    drawWords();
+  });
+}
 
-/** Move to another design. A shape being placed stays if it can, so undoing can make room for it. */
+// ---- Changing the design ----
+
+function judge(options) {
+  const now = line();
+  verdict = now ? draft.judge(state.design, now, options) : null;
+}
+
+/** Move to another design. A waiting line stays, and is checked again. */
 function change(next) {
-  if (next === state) return;
+  const { design } = state;
   state = next;
-  line = [];
-  drag = null;
-  say('');
-  if (placing) {
-    const height = limits().heights.includes(placing.height) ? placing.height : DEFAULT_HEIGHT;
-    placeShape(placing.shape, height, placing.cut);
+  if (state.design !== design) view.drawPaper(state.design);
+  judge();
+}
+
+function finish(result) {
+  change(history.go(state, result.design));
+  if (result.notice) say(result.notice, { fine: true });
+}
+
+/** Put a change to the waiting line in place, as a step of its own unless it follows on from the last. */
+function keep(next, followsOn = false) {
+  waiting = followsOn ? draft.amend(waiting, next) : draft.step(waiting, next);
+  judge();
+}
+
+function dropLine() {
+  waiting = draft.NONE;
+  verdict = null;
+  atLimit = false;
+  nudged = null;
+}
+
+function cutLine() {
+  if (!waiting.line) return;
+  judge();
+  if (verdict.ok) {
+    const result = verdict;
+    dropLine();
+    finish(result);
+    $('stage').focus({ preventScroll: true });
+    draw();
+    return;
   }
-  draw();
-}
-
-function make(cut, options) {
-  const result = tryCut(state.design, cut, options);
-  line = [];
-  if (!result.ok) {
-    say(result.message, { outline: result.spot });
-    return false;
-  }
-  state = history.go(state, result.design);
-  if (result.adjusted) sayCode('tidied', { fine: true });
-  else say('');
-  return true;
-}
-
-function chooseTool(name) {
-  line = [];
-  say('');
-  tool = name;
-  placing = null;
-  if (name !== 'free') {
-    if (state.design.cuts.length >= limits().maxCuts) {
-      sayCode('no-cuts-left');
-      tool = 'free';
-    } else placeShape(name, DEFAULT_HEIGHT);
-  }
-  draw();
-}
-
-/** Show a shape where it was, if it still fits there, or else at the first place it fits. */
-function placeShape(shape, height, near = null) {
-  let cut = near && { ...near, shape, height };
-  if (!cut || !tryCut(state.design, cut, { quick: true }).ok) cut = firstFit(state.design, shape, height);
-  placing = { shape, height, cut };
-  if (!cut) sayCode(state.design.cuts.length >= limits().maxCuts ? 'no-cuts-left' : 'shape-none');
-}
-
-function slide(edge, at) {
-  if (!placing?.cut) return;
-  const length = edge === 'point' ? RADIUS : RADIUS * VALLEY[0];
-  const top = SHAPES[placing.shape].half.at(-1)[0] * placing.height;
-  placing.cut = { ...placing.cut, edge, at: Math.min(length - top, Math.max(0, Math.round(at * 2) / 2)) };
-  say('');
-  drawMarks();
-}
-
-function resize(step) {
-  const { heights } = limits();
-  const height = heights[heights.indexOf(placing.height) + step];
-  if (!height) return;
-  say('');
-  placeShape(placing.shape, height, placing.cut);
-  draw();
-}
-
-function cutShape() {
-  if (!placing?.cut) return;
-  if (make(placing.cut)) {
-    placing = null;
-    tool = 'free';
-    $('wedge').focus({ preventScroll: true });
-  }
-  draw();
+  // An unfinished line has only a hint until someone tries to cut it.
+  note = { text: verdict.message };
+  draw(true);
 }
 
 function cancel() {
-  if (placing) $('tools').querySelector(`[value=${tool}]`).focus({ preventScroll: true });
-  else if (document.activeElement === $('cancel-line')) $('wedge').focus({ preventScroll: true });
-  line = [];
-  drag = null;
-  placing = null;
-  tool = 'free';
-  say('');
+  dropLine();
+  if ($('stage').contains(document.activeElement) || document.activeElement === $('cancel')) $('stage').focus({ preventScroll: true });
   draw();
 }
 
-/** One tap, or one press of Enter, with free cut. */
-function addPoint(p) {
-  const near = nearestOnOutline(p, state.design.outline);
-  const atEdge = near.dist <= SNAP;
-  if (line.length && dist(line.at(-1), p) < 1.5) return;
-  if (!line.length) {
-    if (state.design.cuts.length >= limits().maxCuts) sayCode('no-cuts-left');
-    else if (atEdge) {
-      say('');
-      line = [near.point];
-    } else {
-      sayCode('no-edge', { outline: Array.from({ length: 24 }, (_, i) => spin([4, 0], i * 15).map((v, k) => v + p[k])) });
-    }
-  } else if (atEdge || !insideWedge(p)) make({ type: 'free', points: [...line, p] });
-  else {
-    say('');
-    line = [...line, p];
+function stepTo(own, whole) {
+  stop();
+  nudged = null;
+  atLimit = false;
+  const next = own(waiting);
+  if (next.line !== waiting.line) {
+    waiting = next;
+    judge();
+  } else if (whole(state).design !== state.design) {
+    if (!waiting.line) waiting = draft.NONE;
+    change(whole(state));
   }
   draw();
 }
+const undo = () => stepTo(draft.back, history.undo);
+const redo = () => stepTo(draft.forward, history.redo);
 
-function insideWedge(p) {
-  const path = $('wedge-path');
-  const [x, y] = onScreen(p);
-  return path.isPointInFill(new DOMPoint(x, -y));
+function chooseTool(name) {
+  if (name === tool) return;
+  dropLine();
+  tool = name;
+  draw();
 }
 
-// ---- Pointer and touch ----
-
-function pointerPlace(event) {
-  const p = new DOMPoint(event.clientX, event.clientY).matrixTransform($('wedge').getScreenCTM().inverse());
-  return onPaper([p.x, -p.y]);
-}
-
-function slideTo([x, y]) {
-  const alongValley = x * VALLEY[0] + y * VALLEY[1];
-  const fromValley = Math.abs(x * VALLEY[1] - y * VALLEY[0]);
-  const edge = Math.abs(y) <= fromValley ? 'point' : 'valley';
-  slide(edge, (edge === 'point' ? x : alongValley) - placing.height / 2);
-}
-
-$('wedge').addEventListener('pointerdown', (event) => {
-  if (!event.isPrimary || event.button) return;
-  $('wedge').setPointerCapture(event.pointerId);
-  $('wedge').classList.remove('keyed');
-  const p = pointerPlace(event);
-  drag = { from: [event.clientX, event.clientY], points: [p], moved: false };
-  if (placing) slideTo(p);
-});
-$('wedge').addEventListener('pointermove', (event) => {
-  if (!drag || !event.isPrimary) return;
-  const p = pointerPlace(event);
-  if (placing) {
-    slideTo(p);
+function chooseLevel(level) {
+  const { design } = state;
+  if (level === design.difficulty) return;
+  const next = atDifficulty(design, level);
+  const go = (to) => {
+    change(history.relevel(state, to));
+    draw();
+  };
+  if (next) {
+    go(next);
     return;
   }
-  if (!drag.moved && dist(drag.from, [event.clientX, event.clientY]) > TAP) {
-    drag.moved = true;
-    line = [];
-    say('');
-    drawControls();
+  const [from, to] = [design.difficulty, level].map((key) => DIFFICULTIES[key].name);
+  ask({
+    title: `This flake is too detailed for ${to}.`,
+    no: `Keep ${from}`,
+    yes: `Start a new ${to} flake`,
+    note: `Undo brings your ${from} flake back.`,
+  }, $('level'), () => go(newDesign(level)));
+}
+
+// ---- Finger and mouse ----
+
+const placeOf = (event) => {
+  const box = $('area').getBoundingClientRect();
+  return [event.clientX - box.left, event.clientY - box.top];
+};
+
+function dotAt(at) {
+  if (!waiting.line) return null;
+  const near = draft.dotsOf(waiting.line)
+    .map((dot) => ({ ...dot, at: view.toArea(toPanel(dot.p, panel)) }))
+    .sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
+  return dist(near.at, at) <= TOUCH ? near : null;
+}
+
+/** Drop whatever the finger was doing, as if it had not begun. */
+function stop() {
+  if (!active) return;
+  active = null;
+  clearTimeout(resting);
+  judge();
+}
+
+let resting;
+function follow(at) {
+  const { from, dot } = active;
+  const p = view.toFlake(at);
+  const old = waiting.line;
+  let next = old;
+  atLimit = false;
+  if (!old) {
+    const start = view.toFlake(from);
+    panel = draft.panelFor(start, p, on().reach);
+    active.making = true;
+    const first = draft.begin(tool, fromPanel(start, panel), on());
+    next = draft.extend(first, fromPanel(p, panel), on()) ?? first;
+  } else {
+    // A dot keeps its distance from the finger, so that it can be held from beside and seen.
+    const target = dot ? view.toFlake([0, 1].map((k) => dot.at[k] + at[k] - from[k])) : p;
+    if (dot?.kind === 'middle') panel = draft.bendSide(old, panel, fromPanel(target, panel));
+    const held = fromPanel(target, panel);
+    if (draft.isOpen(old, on()) && (!dot || dot.kind === 'end' || old.points.length < 2)) {
+      active.making = true;
+      next = draft.extend(old, held, on()) ?? old;
+    } else if (dot) ({ line: next, atLimit } = draft.move(old, dot, held, on()));
   }
-  drag.points.push(p);
-  drawMarks();
-});
-$('wedge').addEventListener('pointerup', (event) => {
-  if (!drag || !event.isPrimary) return;
-  const { points, moved } = drag;
-  drag = null;
-  if (placing) return;
-  if (moved) make({ type: 'free', points: [...points, pointerPlace(event)] }, { wobble: 0.7 });
-  else addPoint(points[0]);
+  active.line = next;
+  clearTimeout(resting);
+  resting = setTimeout(() => {
+    if (!active) return;
+    judge({ quick: true });
+    drawInk();
+    drawWords();
+  }, PAUSE);
+}
+
+$('stage').addEventListener('pointerdown', (event) => {
+  if (!event.isPrimary || event.button || active) return;
+  $('stage').classList.remove('keyed');
+  nudged = null;
+  atLimit = false;
+  if (full() && !waiting.line) {
+    say('no-cuts-left');
+    draw(true);
+    return;
+  }
+  $('stage').setPointerCapture(event.pointerId);
+  const from = placeOf(event);
+  active = { id: event.pointerId, from, last: from, dot: dotAt(from), moved: false };
+  if (tool === 'free') active.stroke = [view.toFlake(from)];
   draw();
 });
-$('wedge').addEventListener('pointercancel', () => {
-  drag = null;
+
+$('stage').addEventListener('pointermove', (event) => {
+  if (event.pointerId !== active?.id) return;
+  const seen = event.getCoalescedEvents?.() ?? [];
+  for (const one of seen.length ? seen : [event]) {
+    const at = placeOf(one);
+    active.moved ||= dist(at, active.from) >= TAP;
+    if (dist(at, active.last) < CLOSE) continue;
+    active.last = at;
+    active.stroke?.push(view.toFlake(at));
+  }
+  if (tool !== 'free' && active.moved) follow(placeOf(event));
+  if (active.moved || active.stroke) drawSoon();
+});
+
+$('stage').addEventListener('pointerup', (event) => {
+  if (event.pointerId !== active?.id) return;
+  const at = placeOf(event);
+  const { moved, stroke, dot, from } = active;
+  if (stroke) {
+    active = null;
+    if (moved) {
+      stroke.push(view.toFlake(at));
+      const result = cutStroke(state.design, stroke, view.scale);
+      if (result.ok) finish(result);
+      else note = { text: result.message, stroke, spot: result.spot?.map((p) => toPanel(p, result.panel)) };
+    }
+  } else {
+    // Off the dots, a tap adds the next line too.
+    const open = waiting.line && !dot && draft.isOpen(waiting.line, on());
+    if (moved || open) follow(moved ? at : from);
+    clearTimeout(resting);
+    const next = active.line;
+    active = null;
+    if (next && next !== waiting.line && next.points.length > 1) keep(next);
+    else judge();
+  }
   draw();
 });
+
+const interrupted = () => {
+  if (!active) return;
+  stop();
+  note = null;
+  atLimit = false;
+  draw();
+};
+$('stage').addEventListener('pointercancel', interrupted);
+// Any touch or key ends the last message. A second finger ends the stroke as well.
+document.addEventListener('pointerdown', (event) => {
+  if (active && event.pointerId !== active.id) interrupted();
+  forget();
+}, true);
+
+function forget() {
+  if (!note && !atLimit) return;
+  note = null;
+  atLimit = false;
+  drawInk();
+  drawWords();
+}
+
+// Safari does not always honor touch-action, so scrolling and zooming are refused here as well.
+for (const type of ['touchstart', 'touchmove', 'gesturestart', 'contextmenu']) {
+  $('stage').addEventListener(type, (event) => event.preventDefault(), { passive: false });
+}
 
 // ---- Keys ----
 
 const ARROWS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
-$('wedge').addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
-  $('wedge').classList.add('keyed');
-  const step = event.shiftKey ? 5 : 1;
-  const arrow = ARROWS[event.key];
-  if (arrow && placing) {
-    if (placing.cut) {
-      const { edge, at } = placing.cut;
-      slide(arrow[0] ? (arrow[0] > 0 ? 'point' : 'valley') : edge, at + arrow[1] * step);
+/** Where the scissors point is on the flake. It stays put on the screen when the view turns. */
+function scissors() {
+  const [x, y] = view.toArea([0, 0]);
+  return view.toFlake([x + point[0] * view.scale, y - point[1] * view.scale]);
+}
+
+function moveScissors(by) {
+  const [x, y] = view.toArea([0, 0]);
+  const { clientWidth, clientHeight } = $('area');
+  const hold = (v, low, high) => Math.min(high, Math.max(low, v));
+  point = [
+    hold(point[0] + by[0], -x / view.scale, (clientWidth - x) / view.scale),
+    hold(point[1] + by[1], (y - clientHeight) / view.scale, y / view.scale),
+  ];
+}
+
+/** Move the dot that has focus. It is moved from where the keys last took it, so that small steps can leave an edge. */
+function moveDot(i, by) {
+  const dot = draft.dotsOf(waiting.line)[i];
+  const followsOn = nudged?.i === i;
+  const [x, y] = view.toArea(toPanel(followsOn ? nudged.p : dot.p, panel));
+  const target = view.toFlake([x + by[0] * view.scale, y - by[1] * view.scale]);
+  if (dot.kind === 'middle') panel = draft.bendSide(waiting.line, panel, fromPanel(target, panel));
+  const wanted = draft.hold(fromPanel(target, panel), on());
+  const result = draft.move(waiting.line, dot, wanted, on());
+  keep(result.line, followsOn);
+  ({ atLimit } = result);
+  nudged = { i, p: atLimit && dot.kind === 'middle' ? result.line.via : wanted };
+  draw();
+}
+
+/** Enter on the flake or a dot: place the next dot, or cut a line that is ready. */
+function enter() {
+  if (full() && !waiting.line) {
+    say('no-cuts-left');
+    draw(true);
+    return;
+  }
+  const switched = tool === 'free';
+  if (switched) chooseTool('line');
+  const old = waiting.line;
+  if (old && !draft.isOpen(old, on())) {
+    cutLine();
+    return;
+  }
+  const p = scissors();
+  if (!old) {
+    panel = panelOf(p);
+    keep(draft.begin(tool, fromPanel(p, panel), on()));
+  } else {
+    if (old.points.length < 2) {
+      // The first line decides which side of a crease the whole line is on.
+      const start = toPanel(old.points[0], panel);
+      const side = draft.panelFor(start, p, on().reach);
+      if (side !== panel) waiting = draft.amend(waiting, draft.begin(tool, fromPanel(start, side), on()));
+      panel = side;
     }
-  } else if (arrow) {
-    point = [Math.min(41, Math.max(-41, point[0] + arrow[0] * step)), Math.min(104, Math.max(-4, point[1] + arrow[1] * step))];
-    say('');
-    drawMarks();
-  } else if (event.key === 'Enter') {
-    if (placing) cutShape();
-    else addPoint(onPaper(point));
-  } else if (placing && (event.key === '+' || event.key === '=')) resize(1);
-  else if (placing && (event.key === '-' || event.key === '_')) resize(-1);
+    const next = draft.extend(waiting.line, fromPanel(p, panel), on());
+    if (next) keep(next);
+  }
+  if (switched) note = { text: 'Freehand needs a finger or a mouse, so this is now a Line.', fine: true };
+  draw();
+  if (tool === 'curve' && waiting.line.points.length > 1) dots[1].focus({ preventScroll: true });
+}
+
+$('stage').addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || active) return;
+  const by = ARROWS[event.key]?.map((v) => v * (event.shiftKey ? 5 : 1));
+  const i = dots.indexOf(event.target);
+  $('stage').classList.add('keyed');
+  if (by && i >= 0) moveDot(i, by);
+  else if (by) {
+    moveScissors(by);
+    drawInk();
+  } else if (event.key === 'Enter') enter();
   else return;
   event.preventDefault();
 });
-$('wedge').addEventListener('focus', () => {
-  // The scissors point is for keys, so it stays away while someone uses a mouse or a finger.
-  if ($('wedge').matches(':focus-visible')) $('wedge').classList.add('keyed');
+$('stage').addEventListener('focusin', (event) => {
+  // The scissors point and the key guide are for keys, so they stay away while someone uses a finger.
+  if (event.target.matches(':focus-visible')) $('stage').classList.add('keyed');
+  drawInk();
 });
+$('stage').addEventListener('focusout', () => drawInk());
 
+document.addEventListener('keydown', forget, true);
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    if (unfolded) showFlake(false);
-    else if (placing || line.length || drag) cancel();
-  } else if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+  if (somethingOpen()) return;
+  const key = event.key.toLowerCase();
+  if (key === 'escape') {
+    interrupted();
+    if (waiting.line) cancel();
+  } else if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || (key === 'y' && !event.shiftKey))) {
     event.preventDefault();
-    if (!unfolded) change(history.undo(state));
+    if (key === 'y' || event.shiftKey) redo();
+    else undo();
   }
 });
 
-// ---- Unfold view ----
-
-let unfolded = false;
-let frame = 0;
-const UNFOLD_MS = 1500;
-
-/** Squash across a fold line through the centre: 1 is flat, -1 is folded right over. */
-function across(degrees, open) {
-  const [c, s] = spin([1, 0], degrees);
-  return [c * c + open * s * s, (1 - open) * c * s, (1 - open) * c * s, s * s + open * c * c];
-}
-const times = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3]];
-
-/**
- * Open the wedge the way the real paper opens: fold C first, then fold B, then fold A. The flake
- * lies here as it lies on the printed sheet, so the cone starts at the bottom left.
- */
-function openPaper(done) {
-  const own = state.design.outline.map((v) => v.p);
-  const layers = [];
-  for (let k = 0; k < 6; k++) {
-    for (const flip of [false, true]) {
-      let at = (FLAKE_TURN + 60 * k + (flip ? -15 : 15) + 360) % 360; // the middle of this section
-      const folds = []; // [direction, which of the three folds], as the sheet was folded
-      if (at < 180) [at] = [360 - at, folds.push([0, 2])];
-      if (at > 270) [at] = [540 - at, folds.push([90, 1])];
-      if (at < 210) folds.push([30, 0]);
-      if (at > 240) folds.push([60, 0]);
-      layers.push({
-        d: pathData([own.map((p) => turn(p, k, flip))], FLAKE_TURN),
-        folds: (open) => folds.reduce((m, [degrees, i]) => times(across(degrees, open[i]), m), [1, 0, 0, 1]),
-      });
-    }
-  }
-  $('opening').innerHTML = layers.map(({ d }) => `<path d="${d}"/>`).join('');
-  const paths = [...$('opening').children];
-  const began = performance.now();
-  const ease = (t) => (t <= 0 ? -1 : t >= 1 ? 1 : -Math.cos(Math.PI * t));
-  const step = (now) => {
-    const t = Math.max(0, (now - began) / UNFOLD_MS) * 3;
-    if (t >= 3) {
-      done();
-      return;
-    }
-    const open = [ease(t), ease(t - 1), ease(t - 2)];
-    layers.forEach(({ folds }, i) => {
-      const [a, b, c, d] = folds(open);
-      paths[i].setAttribute('transform', `matrix(${a} ${-c} ${-b} ${d} 0 0)`);
-    });
-    frame = requestAnimationFrame(step);
-  };
-  step(began);
-}
-
-function showFlake(on) {
-  cancelAnimationFrame(frame);
-  unfolded = on;
-  document.body.classList.toggle('unfolded', on);
-  $('unfold').textContent = on ? 'Back to cutting' : 'Unfold';
-  const finish = () => {
-    $('opening').innerHTML = '';
-    $('open').removeAttribute('display');
-  };
-  finish();
-  $('flake-preview').toggleAttribute('hidden', on);
-  if (!on) return;
-  scrollTo(0, 0);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  $('open').setAttribute('display', 'none');
-  openPaper(finish);
-}
-
-// ---- Saving ----
-
-async function save() {
-  const button = $('save');
-  const { outline } = state.design;
-  const show = (on) => {
-    saving = on;
-    button.style.minWidth = on ? `${button.offsetWidth}px` : ''; // or its neighbours would move
-    button.textContent = on ? 'Saving…' : 'Save picture';
-    button.setAttribute('aria-disabled', String(on || !hasCuts()));
-  };
-  show(true);
-  // Drawing the picture holds up the page, so first let it show that it is working.
-  await new Promise((done) => setTimeout(done, 50));
-  const saved = await savePicture(outline).catch(() => false);
-  show(false);
-  if (!saved) say('The picture could not be saved. Try again.');
-}
-
-// ---- Setting up ----
+// ---- Controls ----
 
 /** Buttons that cannot be used now stay focusable, so the keyboard never loses its place. */
 const onPress = (id, action) => $(id).addEventListener('click', () => {
   if ($(id).getAttribute('aria-disabled') !== 'true') action();
 });
 
-$('levels').insertAdjacentHTML('beforeend', Object.entries(DIFFICULTIES)
-  .map(([key, { name }]) => `<label><input type="radio" name="level" value="${key}">${name}</label>`).join(''));
-$('levels').addEventListener('change', (event) => change(history.relevel(state, newDesign(event.target.value))));
+/** After the view changes, the dots go to the copy of the line nearest its middle. */
+function lookAgain(change, words) {
+  stop();
+  change();
+  if (waiting.line) panel = view.middlePanel(draft.shapeOf(waiting.line), panel);
+  moveScissors([0, 0]);
+  nudged = null;
+  judge();
+  draw();
+  announce(words());
+}
 
-const icon = (half) => {
-  const right = half.map(([u, v]) => [v * 18, u * 18 - 9]);
-  return `<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="${pathData([[...right, ...right.map(([x, y]) => [-x, y]).reverse()]])}"/></svg>`;
-};
-$('tools').innerHTML = '<button type="button" value="free"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8L20 19M8 16L20 5"/><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/></svg>Free cut</button>'
-  + Object.entries(SHAPES).map(([key, { name, half }]) => `<button type="button" value="${key}">${icon(half)}${name}</button>`).join('');
-$('tools').addEventListener('click', (event) => {
-  const button = event.target.closest('button');
-  if (button) chooseTool(button.value);
-});
-
-onPress('undo', () => change(history.undo(state)));
-onPress('over', () => change(history.relevel(state, newDesign(state.design.difficulty))));
-onPress('smaller', () => resize(-1));
-onPress('bigger', () => resize(1));
-onPress('cut', cutShape);
+onPress('undo', undo);
+onPress('redo', redo);
+onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
+onPress('small', () => lookAgain(view.toggleWhole, () => (view.whole ? 'Whole flake.' : 'Close-up.')));
 onPress('cancel', cancel);
-onPress('cancel-line', cancel);
-onPress('unfold', () => showFlake(!unfolded));
-onPress('print', () => print());
-onPress('save', save);
+$('cut').addEventListener('click', cutLine); // even when it cannot cut, to repeat why
+$('tool').addEventListener('click', () => openMenu(
+  $('tool'), 'Drawing tool', Object.entries(TOOLS).map(([value, { label, icon: picture }]) => ({ value, label, icon: picture })), tool, chooseTool,
+));
+$('level').addEventListener('click', () => openMenu(
+  $('level'), 'Difficulty', Object.entries(DIFFICULTIES).map(([value, { name }]) => ({ value, label: name })), state.design.difficulty, chooseLevel,
+));
 
 addEventListener('beforeunload', (event) => {
-  if (!hasCuts()) return;
+  if (!state.design.cuts.length) return;
   event.preventDefault();
   event.returnValue = true; // what older browsers look for
 });
+
+new ResizeObserver(() => {
+  stop();
+  view.place();
+  draw();
+}).observe($('area'));
 
 // Faint fibres, drawn once, so the paper needs no picture file.
 function paperGrain() {
@@ -492,9 +559,7 @@ function paperGrain() {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   const pixels = ctx.createImageData(size, size);
-  for (let i = 0; i < size * size; i++) {
-    pixels.data.set([70, 95, 115, Math.random() * 20], i * 4);
-  }
+  for (let i = 0; i < size * size; i++) pixels.data.set([70, 95, 115, Math.random() * 20], i * 4);
   ctx.putImageData(pixels, 0, 0);
   ctx.strokeStyle = 'rgb(70 95 115 / .07)';
   for (let i = 0; i < 90; i++) {
@@ -507,9 +572,5 @@ function paperGrain() {
   $('grain').setAttribute('href', canvas.toDataURL());
 }
 paperGrain();
-
-// Every other section slightly darker, like paper that has been folded.
-$('facets').innerHTML = '<rect class="grain" x="-106" y="-106" width="212" height="212"/>'
-  + Array.from({ length: 6 }, (_, k) => `<path fill="#1b5a87" fill-opacity=".045" d="${pathData([[[0, 0], ...[60 * k, 60 * k + 30].map((a) => spin([120, 0], a))]], FLAKE_TURN)}"/>`).join('');
-
+view.drawPaper(state.design);
 draw();

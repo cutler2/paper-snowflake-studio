@@ -100,6 +100,19 @@ export function move(line, { kind, index }, p, on) {
   return { ...same, line: { ...moved, finished: line.finished || (kind === 'end' && points.length > 1 && onEdge(end, on.outline)) } };
 }
 
+/**
+ * A Curve that stands on one crease can bend to either side of it, and the folds make both the same. If
+ * its middle dot is pulled to `p` past that crease, this is the panel on the other side, or else `panel`.
+ */
+export function bendSide(line, panel, p) {
+  const { points: [a, b] } = line;
+  const [point, side] = [([, y]) => y, ([x, y]) => x * VALLEY[1] - y * VALLEY[0]];
+  for (const [inside, next] of [[point, panel % 2 ? 1 : -1], [side, panel % 2 ? -1 : 1]]) {
+    if (Math.abs(inside(a)) < MERGE && Math.abs(inside(b)) < MERGE && inside(p) < 0) return (panel + next + 12) % 12;
+  }
+  return panel;
+}
+
 /** The line as a cut in the design format. */
 export const cutOf = ({ points, via }) => ({ type: 'free', points, ...(via && { via: [via] }) });
 

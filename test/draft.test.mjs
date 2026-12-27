@@ -116,6 +116,19 @@ test('a new curve along a crease asks to be bent, and says why it cannot be cut 
   assert.equal(draft.judge(easy, flat).code, 'small');
 });
 
+test('a curve that stands on a crease bends to whichever side it is pulled', () => {
+  for (const [ends, crease] of [[[[46, 0], [78, 0]], 0], [[polar(40, 30), polar(70, 30)], 30]]) {
+    const line = make('curve', ends);
+    for (let panel = 0; panel < 12; panel++) {
+      for (const degrees of [crease - 8, crease + 8]) {
+        const pulled = toPanel(polar(60, degrees), panel); // on one side of the crease or the other
+        assert.equal(draft.bendSide(line, panel, fromPanel(pulled, panel)), panelOf(pulled));
+      }
+    }
+  }
+  assert.equal(draft.bendSide(make('curve', [[46, 0], polar(60, 30)]), 0, [50, -5]), 0, 'from crease to crease it has one side');
+});
+
 test('a line started at a crease belongs to the side it is drawn into', () => {
   assert.equal(draft.panelFor([50, -1], [60, 9], 4.5), 0);
   assert.equal(draft.panelFor([50, 1], [60, -9], 4.5), 11);

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { after } from 'node:test';
 import { bundle } from '../build.mjs';
-import { LETTER, parsePath, readSvg } from './fold-checker.mjs';
+import { LETTER, parsePath } from './fold-checker.mjs';
 import { turned } from './support.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -47,52 +47,96 @@ export async function openBench(cuts, difficulty = 'easy', options = {}) {
 }
 
 async function start(url, options) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...options });
+  const context = await browser.newContext(options);
   const page = await context.newPage();
   const errors = [];
   const requests = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('request', (r) => requests.push(r.url()));
-  await page.addInitScript(() => { window.print = () => { window.printed = (window.printed ?? 0) + 1; }; });
   await page.goto(url);
   return { page, context, errors, requests };
 }
 
+/** The first cut to try, on the centered crease: criterion 3 of the spec. */
+export const DIAMOND = [[46, 0], [62, 13], [80, 0]];
+
+/** The real page, on a phone. Places are mm on the open flake, the point crease along x and y up. */
 export async function open(options = {}) {
-  const { page, context, errors, requests } = await start(PAGE, options);
+  const app = await start(PAGE, { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, ...options });
+  const { page, context } = app;
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
 
-  /** Page position of a point on the paper: mm, point edge along x, valley edge at 30 degrees. */
+  /** Where a place on the flake is on the page. */
   const place = ([x, y]) => page.evaluate(([px, py]) => {
-    const p = new DOMPoint(px, -py).matrixTransform(document.getElementById('wedge').getScreenCTM());
+    const p = new DOMPoint(px, -py).matrixTransform(document.querySelector('#main .paper').getScreenCTM());
     return [p.x, p.y];
-  }, turned([[[x, y]]], 75)[0][0]);
-
-  const app = {
-    page, context, errors, requests, place,
-    async drag(...points) {
-      const at = await Promise.all(points.map(place));
-      await page.mouse.move(...at[0]);
-      await page.mouse.down();
-      for (const p of at.slice(1)) await page.mouse.move(...p, { steps: 12 });
-      await page.mouse.up();
+  }, [x, y]);
+  /** Put a finger down and move it, in steps of a few points, without lifting it. */
+  const slide = async (places, { onPage = false, steps = 8 } = {}) => {
+    const at = onPage ? places : await Promise.all(places.map(place));
+    await touch('touchStart', at[0]);
+    for (let i = 1; i < at.length; i++) {
+      for (let t = 1; t <= steps; t++) await touch('touchMove', [0, 1].map((k) => at[i - 1][k] + ((at[i][k] - at[i - 1][k]) * t) / steps));
+    }
+    return at.at(-1);
+  };
+  const lift = () => touch('touchEnd');
+  const settle = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  return {
+    ...app, cdp, touch, place, slide, lift, settle,
+    async drag(places, how) {
+      await slide(places, how);
+      await lift();
+      await settle();
     },
-    async tap(...points) {
-      for (const p of points) await page.mouse.click(...(await place(p)));
+    async tap(p) {
+      await page.touchscreen.tap(...(await place(p)));
+      await settle();
     },
-    tool: (name) => page.click(`#tools button[value=${name}]`),
-    count: async () => Number((await page.textContent('#count')).match(/Cuts used: (\d+) of/)[1]),
+    async tool(name) {
+      await page.tap('#tool');
+      await page.tap(`#over button[value=${name}]`);
+    },
+    async level(name) {
+      await page.tap('#level');
+      await page.tap(`#over button[value=${name}]`);
+    },
+    async turn() {
+      await page.tap('#turn');
+      await page.waitForFunction(() => !document.querySelector('.turning'));
+    },
+    count: async () => Number((await page.textContent('#count')).match(/^Cuts: (\d+) of \d+$/)[1]),
     message: async () => {
-      await page.waitForTimeout(80); // messages are set after a short gap
+      await page.waitForTimeout(60); // the same message again comes after a short gap
       return page.textContent('#message');
     },
-    /** Everything that a refused cut must leave alone. */
-    design: () => page.evaluate(() => ['wedge-path', 'flake-path'].map((id) => document.getElementById(id).getAttribute('d')).join()),
-    /** The flake on screen as loops, y up, turned to lie as the sheet prints it. */
-    flakeOnSheet: async () => turned(parsePath(await page.getAttribute('#flake-path', 'd')), 0),
-    sheet: async () => readSvg(await page.innerHTML('#paper')),
+    hint: () => page.evaluate(() => { const e = document.getElementById('hint'); return e.hidden ? null : e.textContent; }),
+    ready: async (id = 'cut') => (await page.getAttribute(`#${id}`, 'aria-disabled')) !== 'true',
+    /** The flake on screen as loops, y up, and as text to compare. */
+    flake: async () => parsePath(await page.getAttribute('#main .paper', 'd')),
+    drawn: () => page.getAttribute('#main .paper', 'd'),
+    /** Everything a refusal or a waiting line must leave alone. */
+    design: () => page.evaluate(() => [document.querySelector('#main .paper').getAttribute('d'), document.getElementById('count').textContent,
+      document.getElementById('level').textContent, ...['undo', 'redo'].map((id) => document.getElementById(id).getAttribute('aria-disabled'))].join()),
+    /** The middle of each dot, on the page. */
+    dots: () => page.evaluate(() => [...document.querySelectorAll('.dot')].map((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect();
+      return { name: e.getAttribute('aria-label'), at: [x + width / 2, y + height / 2], width, height };
+    })),
+    /** A copy of the live line in each panel, in points on the page, from 'main' or 'small'. */
+    copies: (picture, name = 'line') => page.evaluate(([id, kind]) => [...document.querySelectorAll(`#${id} .${kind}`)].flatMap((path) => {
+      const d = path.getAttribute('d');
+      if (!d) return [];
+      const m = path.getScreenCTM();
+      return [d.replace(/[MZ]/g, '').split('L').map((pair) => {
+        const p = new DOMPoint(...pair.split(' ').map(Number)).matrixTransform(m);
+        return [p.x, p.y];
+      })];
+    }), [picture, name]),
+    ink: () => page.getAttribute('#area', 'data-ink'),
   };
-  return app;
 }
 
 export const run = (command, ...args) => execFileSync(command, args, { maxBuffer: 1e9 });
