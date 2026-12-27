@@ -11,7 +11,7 @@ const { outputFiles } = await build({
   minify: true,
   format: 'iife',
   target: ['chrome109', 'safari16', 'firefox110'],
-  legalComments: 'inline',
+  banner: { js: '/*! Includes clipper-lib 6.4.2, copyright Angus Johnson 2010-2017, Boost Software License 1.0 */' },
   write: false,
 });
 

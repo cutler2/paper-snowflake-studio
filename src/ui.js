@@ -263,6 +263,7 @@ function slideTo([x, y]) {
 $('wedge').addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || event.button) return;
   $('wedge').setPointerCapture(event.pointerId);
+  $('wedge').classList.remove('keyed');
   const p = pointerPlace(event);
   drag = { from: [event.clientX, event.clientY], points: [p], moved: false };
   if (placing) slideTo(p);
@@ -303,6 +304,7 @@ const ARROWS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowR
 
 $('wedge').addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  $('wedge').classList.add('keyed');
   const step = event.shiftKey ? 5 : 1;
   const arrow = ARROWS[event.key];
   if (arrow && placing) {
@@ -322,7 +324,10 @@ $('wedge').addEventListener('keydown', (event) => {
   else return;
   event.preventDefault();
 });
-$('wedge').addEventListener('focus', drawMarks);
+$('wedge').addEventListener('focus', () => {
+  // The scissors point is for keys, so it stays away while someone uses a mouse or a finger.
+  if ($('wedge').matches(':focus-visible')) $('wedge').classList.add('keyed');
+});
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {

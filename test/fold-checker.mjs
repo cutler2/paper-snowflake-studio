@@ -40,10 +40,10 @@ export function gap(p, segments) {
   }
   return best;
 }
-export const sidesOf = (loop, closed = true) =>
+const sidesOf = (loop, closed = true) =>
   loop.slice(0, closed ? undefined : -1).map((p, i) => [p, loop[(i + 1) % loop.length]]);
 
-export const walk = (segments) =>
+const walk = (segments) =>
   segments.flatMap(([a, b]) => {
     const n = Math.max(1, Math.ceil(size(minus(b, a)) / STEP));
     return Array.from({ length: n + 1 }, (_, i) => add(a, times(minus(b, a), i / n)));
@@ -61,7 +61,7 @@ export function inside(p, loops) {
 }
 
 /** Largest distance from any point of one set of lines to the other set. */
-export function worstGap(from, to) {
+function worstGap(from, to) {
   let worst = 0;
   for (const p of walk(from)) worst = Math.max(worst, gap(p, to));
   return worst;

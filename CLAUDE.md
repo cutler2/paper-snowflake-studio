@@ -44,7 +44,9 @@ Threads run at the same time, so each one keeps its notes and decisions in its o
 - Decisions that affect more than one change go in `docs/roadmap.md`.
 
 ## Commands
-None yet. The first change that adds code must add one command that runs all checks, and list it here.
+- `npm install`: once, to fetch the two pinned packages.
+- `npm run check`: builds, then runs every test. Takes one to two minutes. Needs Playwright with Chromium, and Poppler (`pdftoppm`, `pdftocairo`), installed on the machine.
+- `npm run build`: writes `dist/paper-snowflake-studio.html`, which opens by double-click.
 
 ## Known mistakes
 Add a line when the same mistake happens twice.

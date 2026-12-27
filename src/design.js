@@ -7,7 +7,7 @@
 import { DIFFICULTIES, SHAPES } from './config.js';
 import { newDesign, tryCut } from './rules.js';
 
-export const VERSION = 1;
+const VERSION = 1;
 
 export const toData = ({ difficulty, cuts }) => structuredClone({ version: VERSION, difficulty, cuts });
 

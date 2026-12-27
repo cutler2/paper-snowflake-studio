@@ -18,7 +18,7 @@ const rotate = ([x, y], degrees) => {
 };
 
 /** Evenly spaced slanting lines across everything between `loops` (even-odd), as path data. */
-export function hatch(loops, gap, slant = 45) {
+function hatch(loops, gap, slant = 45) {
   const sides = loops.flatMap((loop) => {
     const turned = loop.map((p) => rotate(p, -slant));
     return turned.map((p, i) => [p, turned[(i + 1) % turned.length]]);
@@ -145,14 +145,14 @@ function drawings(outline, loops) {
         + number([0, 46], 3, k) + arrow([-26, 66], [28, 66], 0.3, k),
     },
     { // Cut
-      width: 28, k: 0.2, y: 63, lines: ['Cut solid lines', 'through all layers.', 'Shaded parts fall', 'away, in any order.'],
+      width: 28, k: 0.2, y: 63, lines: ['Cut solid lines in', 'any order, through', 'all layers. Shaded', 'parts fall away.'],
       art: (k) => '<g transform="translate(-13 0)">' + packet.map((f) => paper(f, '#ddd')).join('') + `<path d="${path(lean(uncut))}" fill="#ddd"/><path d="${path(lean(wedge))}" fill="#fff"/>`
         + paper(packet[2], 'none')
         + openEdges(outline).map((l) => `<path d="${path(lean(l), false)}" class="line heavy"/>`).join('')
         + dot + scissors(...rotate([86, -4], 75), 195, k) + '</g>',
     },
     { // Unfold
-      width: 23, k: 0.125, y: 0, lines: ['Unfold gently.', 'The blank side', 'is the good', 'side.'],
+      width: 23, k: 0.125, y: 0, lines: ['Unfold gently.', 'The blank', 'side is the', 'good side.'],
       art: () => `<path d="${pathData(loops, SHEET_TURN)}" fill="#fff" fill-rule="evenodd" class="line"/>`,
     },
   ];

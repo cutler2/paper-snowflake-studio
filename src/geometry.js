@@ -11,7 +11,6 @@ export const VALLEY = [Math.cos(30 * DEG), Math.sin(30 * DEG)];
 const isFold = (edge) => edge === 'point' || edge === 'valley';
 
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-export const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -28,7 +27,7 @@ export function freshOutline() {
 export const area = (pts) =>
   pts.reduce((sum, p, i) => sum + cross(p, pts[(i + 1) % pts.length]), 0) / 2;
 
-export function nearestOnSegment(p, a, b) {
+function nearestOnSegment(p, a, b) {
   const d = sub(b, a);
   const len2 = d[0] * d[0] + d[1] * d[1];
   const t = len2 ? Math.min(1, Math.max(0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / len2)) : 0;
@@ -52,7 +51,7 @@ export const distToLine = (p, line) => {
   return best;
 };
 
-export function inPolygon(p, pts) {
+function inPolygon(p, pts) {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
     const [a, b] = [pts[i], pts[j]];

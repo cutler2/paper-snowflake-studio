@@ -59,7 +59,7 @@ const fitsCircle = (piece, diameter) =>
   offset(toInts([area(piece) > 0 ? piece : [...piece].reverse()]), -(diameter - LIMIT_SLACK) / 2).length > 0;
 
 /** The bridge test. Returns null if the flake is strong enough, or the weak area on the wedge. */
-export function weakSpot(outline, bridge, near) {
+function weakSpot(outline, bridge, near) {
   const loops = unfold(outline);
   const flake = toInts(loops);
   const shrunk = real(offset(flake, -(bridge - LIMIT_SLACK) / 2));

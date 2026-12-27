@@ -1,6 +1,6 @@
 // A second opinion on the difficulty limits, by counting squares on a 0.25 mm grid. It shares no
 // method with src/rules.js. The grid is good to about 0.35 mm, so exact limits are tested elsewhere.
-export const CELL = 0.25;
+const CELL = 0.25;
 export const GRID_ERROR = 0.35;
 
 /** Fill loops (even-odd) on a grid covering `box`: { cells, w, h, x0, y0 }. */
@@ -24,7 +24,7 @@ export function fill(loops, [x0, y0, x1, y1]) {
 }
 
 /** Distance in mm from every cell to the nearest cell where `target` is true. */
-export function distances({ w, h }, target) {
+function distances({ w, h }, target) {
   const FAR = 1e9;
   const out = new Float64Array(w * h);
   // Down the columns, then a lower envelope of parabolas along each row.

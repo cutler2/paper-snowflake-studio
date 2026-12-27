@@ -26,6 +26,8 @@ One idea keeps the geometry small. The kept wedge is always **one simple outline
 | `src/sheet.js`, `src/picture.js` | Printed page as SVG in mm; PNG drawn on a canvas |
 | `src/ui.js`, `src/index.html`, `src/style.css` | Wedge input (pointer and keyboard), flake, Unfold view, messages, print styles |
 | `test/fold-checker.mjs` | Independent fold-and-cut checker. Imports nothing from `src/` and does not use `clipper-lib`. |
+| `test/raster.mjs` | Second opinion on the difficulty limits, by counting grid squares |
+| `test/designs.mjs`, `test/support.mjs`, `test/browser.mjs` | The random-design proof, its seeded designs, and helpers that drive Chromium and read PDFs back |
 | `test/*.test.mjs` | Unit, random-design and browser tests, run by Node's built-in runner |
 | `CLAUDE.md` | Adds `npm run check` under Commands |
 
@@ -103,6 +105,14 @@ All five recommendations are accepted, and `spec.md` is updated.
 - The "Tidied your cut" message appears when the made cut differs from the drawn line by more than 1. Otherwise ordinary hand wobble would trigger it on nearly every drag.
 - The hatched area is a drawn light grey fill with lines on top, so it prints even when a browser's "background graphics" setting is off.
 - Refusals are checked in a fixed order: no cuts left, edge or shape position, crosses itself, centre, too small, bridge.
+
+## Changes made while building
+- **Shapes are offered from the outside of the flake inwards**, point edge first, not from the centre outwards. Both are "the first place it fits", but on Easy a house, a tree and a heart taken in that order only all fit this way. Other orders may need a shape to be moved. The heart passes the same fit check as the draft shapes.
+- **A loaded design is not quietly simplified.** By hand, a line with too many corners is straightened. In a loaded design it is refused, as is a shape height the difficulty does not offer. These two reasons have their own messages, which cannot appear on screen in this version.
+- **The straight lines nearest the drawn line are chosen**, instead of dropping corners until few enough are left, which turned a drawn arch into a triangle.
+- **A thin tip's leftover is counted down to 0.0001 mm²**, not 0.01, because the larger value let a tip stick out about 0.05 too far.
+- **Small additions:** a "Cancel line" button, so a tapped line can be dropped without a keyboard, and "fold" labels on the wedge.
+- **The PDF sample puts random designs straight into the print area of the page**, because the interface has no way to load a design.
 
 ## Risks
 - **Real paper may disagree with the numbers.** They sit in `src/config.js`, so changing one is a single edit and a re-run.
