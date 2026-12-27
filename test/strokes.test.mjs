@@ -28,8 +28,9 @@ const sameFlake = (a, b) => Math.max(worstGap(flake(a), flake(b)), worstGap(flak
 const DIAMOND = through([46, 0], [62, 13], [80, 0]);
 
 test('sizes on paper follow the scale of the screen, within their limits', () => {
-  assert.deepEqual(onPaper(16 / 5), { reach: 5, wobble: 0.9375, tidied: 1.5625, other: 3 });
+  assert.deepEqual(onPaper(16 / 5), { reach: 5, leave: 6.25, wobble: 0.9375, tidied: 1.5625, other: 3 });
   assert.deepEqual([onPaper(1).reach, onPaper(9).reach, onPaper(1).wobble, onPaper(9).wobble], [6, 4, 1.5, 0.7]);
+  assert.deepEqual([onPaper(1).leave, onPaper(9).leave], [8, 5]);
 });
 
 test('3: a peak on the centered crease gives six whole diamonds', () => {

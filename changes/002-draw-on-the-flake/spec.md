@@ -61,7 +61,7 @@ The CEO asked for this after the first trial. Freehand, Line and Curve all end i
 - It has the same dots as Line and Curve: one at each end and corner, and one in the middle of each bend. Dots closer than 28 pt to another are left out, keeping ends first, then corners, then middles, so a finger can always tell them apart. A left-out dot's part of the line stays where it is.
 - A line that runs from edge to edge but cannot be cut also waits, dashed and with its reason, so its dots can put it right. A stroke that reaches no edge, or crosses itself, has nothing to adjust and is refused as below.
 
-**Drawing it again.** With any finished waiting line, a drag that does not begin on a dot starts a new one, with the tool now chosen, in place of the old. No Cancel is needed. Freehand dots have a 32 pt touch area instead of 44, so that starting again near one is easy. Undo brings the replaced line back.
+**Drawing it again.** With any finished waiting line, a drag that does not begin on a dot starts a new one, with the tool now chosen, in place of the old. No Cancel is needed. Freehand dots have a 32 pt touch area instead of 44, so that starting again near one is easy. An end dot belongs on an edge, so with Freehand a drag that begins on one and takes it more than about 20 pt inland (at least 5 mm, at most 8 mm) is a new line too. It uses the whole path from where the finger went down, and shows live from that moment. Sliding an end dot along its edge moves it, also round a corner of the paper. Corner and middle dots, and the dots of a Line or Curve, always move. Undo brings the replaced line back.
 
 The trial in `feasibility/symmetry.js` follows the same idea. This spec differs on purpose in three places: short stretches are ignored, a loop goes to its middle first, and bends are kept.
 
@@ -272,7 +272,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 - **C8.** Criterion 20 holds with at least 60 random designs per difficulty that have a center hole: paper matches screen, limits are met, and they reload the same.
 - **C9.** A circle drawn around the center in the whole view gives a centered hole. One with a radius of 45 mm also waits with the middle tinted.
 - **C11.** After a Freehand stroke, Cut makes exactly the line and tint shown. Moving any dot changes it, and dots are never closer than 28 pt.
-- **C12.** With a line waiting, a new stroke replaces it without Cancel, in all three tools. One Undo brings the old line back, and no cut is made.
+- **C12.** With a line waiting, a new stroke replaces it without Cancel, in all three tools. One Undo brings the old line back, and no cut is made. A Freehand line drawn again from about its own start, 8 pt off on average each way, moves a dot less than 1 time in 10, and sliding an end dot along its edge moves it at least 9 times in 10.
 - **C13.** A Freehand line that leaves too thin a strip waits dashed. Moving a dot can make it cuttable.
 - **C10.** The printed page for a flake with a hole folds and cuts to the same flake, and its steps still make sense.
 

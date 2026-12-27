@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
-import { circle, polar, randomStroke, trace } from './drawing.mjs';
+import { circle, polar, randomStroke, trace, wobbly } from './drawing.mjs';
 import { inside, nearest, sidesOf } from './fold-checker.mjs';
 import { PHONES, apart, phone, refused } from './screen.mjs';
 import { seeded } from './support.mjs';
@@ -312,6 +312,84 @@ test('C12: a stroke begun just outside a Freehand dot starts again, and one begu
   assert.equal(await app.hint(), 'Lift your finger to see the cut');
   assert.equal((await app.dots()).length, 0, 'the old line is out of the way');
   await app.lift();
+});
+
+test('C12: drawn again from an end dot, a line is a new stroke, and slid along its edge the dot moves', async (t) => {
+  const random = seeded(12);
+  const spread = (by) => [0, 1].map(() => by * Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(6.2832 * random()));
+  const sketch = () => {
+    const [from, wide, deep] = [28 + random() * 25, 20 + random() * 18, (8 + random() * 9) * (random() < 0.5 ? 1 : -1)];
+    if (random() < 0.3) return trace((k) => polar(24 + (from - 28) * 1.5, 70 * (k - 0.5) * Math.sign(deep)), 24);
+    const bite = trace((k) => [from + wide * k, deep * Math.sin(Math.PI * k)], 24);
+    return random() < 0.6 ? bite : bite.map(([x, y]) => { const a = -Math.sign(deep) * Math.PI / 6; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; });
+  };
+  const LIFT = 'Lift your finger to see the cut';
+  /** Draw all at once on the page, which is much quicker than one touch after another, and say what the hint was before the end. */
+  const draw = (app, places, end) => app.page.evaluate(async ([line, last]) => {
+    const stage = document.getElementById('stage');
+    stage.setPointerCapture = () => {};
+    const send = (type, [clientX, clientY]) => stage.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 9, clientX, clientY }));
+    send('pointerdown', line[0]);
+    line.slice(1).forEach((p) => send('pointermove', p));
+    await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+    const hint = document.getElementById('hint').textContent;
+    send(last, line.at(-1));
+    return hint;
+  }, [places, end]);
+  const onPage = (app, line) => Promise.all(line.map(app.place));
+  const tries = 40;
+  for (const whole of [false, true]) {
+    const app = await open();
+    if (whole) await app.page.tap('#small');
+    const grabs = { redrawn: 0, slid: 0 };
+    for (let i = 0; i < tries; i++) {
+      const shape = sketch();
+      await draw(app, await onPage(app, wobbly(shape, random, 0.4)), 'pointerup');
+      const [by, places] = [spread(8), await onPage(app, wobbly(shape, random, 0.8))];
+      grabs.redrawn += await draw(app, places.map((p) => [p[0] + by[0], p[1] + by[1]]), 'pointercancel') !== LIFT;
+      // Along its edge, a little unsteadily.
+      const { at } = (await app.dots())[0];
+      const centre = await app.place([0, 0]);
+      const out = [0, 1].map((k) => (at[k] - centre[k]) / Math.hypot(at[0] - centre[0], at[1] - centre[1]));
+      const off = spread(4);
+      const aside = (random() - 0.5) * 16;
+      const slid = trace((k) => [at[0] + off[0] + out[0] * 40 * k - out[1] * aside * k, at[1] + off[1] + out[1] * 40 * k + out[0] * aside * k], 12);
+      grabs.slid += await draw(app, slid, 'pointercancel') !== LIFT;
+      await app.page.tap('#cancel');
+    }
+    t.diagnostic(`${whole ? 'whole view' : 'close-up'}: ${grabs.redrawn} of ${tries} redraws moved a dot, and ${grabs.slid} of ${tries} slides did`);
+    assert.ok(grabs.redrawn < tries / 10, `${grabs.redrawn} redraws moved a dot`);
+    assert.ok(grabs.slid > tries * 0.9, `only ${grabs.slid} slides moved a dot`);
+  }
+});
+
+test('C12: a stroke begun on an end dot keeps the whole path, shows live, and one Undo brings the old line back', async () => {
+  const app = await open();
+  await app.drag(DIAMOND);
+  const old = [await app.copies('main'), await app.dots()];
+  const { at } = old[1][0];
+  const from = [at[0] - 6, at[1] + 5];
+  const line = [[0, 0], [15, 8], [34, 30], [44, 70], [30, 110], [4, 140]].map(([x, y]) => [from[0] + x, from[1] - y]);
+  await app.slide(line.slice(0, 2), { onPage: true });
+  await app.settle();
+  assert.equal((await app.dots()).length, 3, 'still moving the dot');
+  await app.lift();
+  await app.settle();
+  await app.page.tap('#undo');
+  await app.slide(line, { onPage: true });
+  await app.settle();
+  assert.deepEqual([await app.hint(), (await app.dots()).length], ['Lift your finger to see the cut', 0]);
+  const live = await app.copies('main');
+  assert.ok(live.some((copy) => Math.hypot(copy[0][0] - from[0], copy[0][1] - from[1]) < 1), 'from where the finger went down');
+  // Dropped, the old line is back.
+  await app.touch('touchCancel');
+  await app.settle();
+  assert.deepEqual([await app.copies('main'), await app.dots()], old);
+  await app.drag(line, { onPage: true });
+  assert.notDeepEqual(await app.copies('main'), old[0]);
+  assert.ok(await app.ready(), await app.message());
+  await app.page.tap('#undo');
+  assert.deepEqual([await app.copies('main'), await app.dots()], old);
 });
 
 test('a redraw that is dropped leaves the old dots in their panel', async () => {

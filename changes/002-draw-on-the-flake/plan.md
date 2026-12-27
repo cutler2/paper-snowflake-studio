@@ -185,6 +185,17 @@ Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, 
 
 ### After QA and review of the center cuts
 - **A loop around the center always starts with the middle falling away.** `cutStroke` returns this as `asked`, and the proposed line keeps it as if chosen with Flip cut, so it also stays while dots are moved. Any stroke that counts as closed and has the center inside is such a loop, also with a gap at its ends.
+- **Freehand end dots taken inland become a new stroke.** The page keeps the path from an end dot, and `inland` in `draft.js` measures how far the dot, not the finger, is from an edge. A dot on a crease does not count the crease across from it. Near the center no place in a panel is far from both, so a line across the panels would otherwise never get away. The distance is `leave` in `config.js`: 20 pt, between 5 and 8 mm, a little more than reach.
+- **Measured** on 300 random redraws of bites, peaks, hearts, trimmed corners and splitting lines per row, wobbly and with a normally distributed start offset per axis. Before, at 390 by 664, 72% moved a dot at 8 pt and 43% at 14 pt. This mix is harsher than QA's, which had 54% and 25%.
+
+| Screen | Redraws that moved a dot, 8 pt | 14 pt | Slides along an edge taken for a new line |
+|---|---|---|---|
+| 390 by 664 | 0% | 0.3% | 0.3% |
+| 375 by 548 | 2.0% | 1.7% | 0% |
+| 360 by 560 | 1.0% | 1.3% | 0% |
+| Whole view, 390 by 664 | 2.7% | 3.0% | 2.3% |
+
+  Those left are very shallow lines, and starts that fall on a corner or middle dot. With every cut used, the drag goes on moving the dot, since nothing new could be cut.
 - **The ring taken by a larger hole passes the circle test.** It was exempt, so a strip of 0.06 mm was accepted. Only the first tip is exempt now.
 - **"Tiny middle" has its own message.** A loaded design keeps the old one, because it has nothing to flip.
 - **Showing a line in another panel is not a change to it.** Turn, a change of view and Undo now record the panel without a step. Lines are compared but for rounding. Arrow keys that bring a dot back to where they began take their step away again.

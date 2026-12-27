@@ -8,9 +8,9 @@
 // and new lines have their own undo steps.
 import { along, loosen, moveEnds } from './bends.js';
 import { DIFFICULTIES, MERGE, ON_EDGE } from './config.js';
-import { VALLEY, dist, fromPanel, inPolygon, joinAt, lerp, nearestOnOutline } from './geometry.js';
+import { VALLEY, dist, distToLine, fromPanel, inPolygon, joinAt, lerp, nearestOnOutline, openEdges, toPanel } from './geometry.js';
 import { message, tryCut } from './rules.js';
-import { panelOf } from './strokes.js';
+import { foldPoint, panelOf } from './strokes.js';
 
 const APART = 1; // mm between two dots placed one after the other
 
@@ -153,6 +153,20 @@ export function bendSide(line, panel, p) {
     if (Math.abs(inside(a)) < MERGE && Math.abs(inside(b)) < MERGE && inside(p) < 0) return (panel + next + 12) % 12;
   }
   return panel;
+}
+
+/**
+ * How far into the paper an end dot at `p` in a panel has been taken, in mm, at `place` on the open flake.
+ * Every edge counts, so that a dot can slide round a corner. Only a dot on a crease does not count the
+ * crease across from it, because near the center no place in a panel is far from both.
+ */
+export function inland(p, panel, place, outline) {
+  const folded = foldPoint(place);
+  if (!inPolygon(folded, outline.map((v) => v.p))) return 0;
+  const { edge } = outline[joinAt(p, outline).index];
+  if (edge !== 'point' && edge !== 'valley') return nearestOnOutline(folded, outline).dist;
+  const crease = [[0, 0], toPanel(edge === 'point' ? [200, 0] : VALLEY.map((v) => 200 * v), panel)];
+  return Math.min(distToLine(place, crease), ...openEdges(outline).map((line) => distToLine(folded, line)));
 }
 
 /** The line as a cut in the design format. */

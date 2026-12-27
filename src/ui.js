@@ -371,6 +371,21 @@ function follow(at) {
   }, PAUSE);
 }
 
+/**
+ * An end dot belongs on an edge, so a finger that takes one of Freehand's inland is drawing the line again,
+ * from where it went down.
+ */
+function redraw(at) {
+  const { dot, from, path } = active;
+  if (!path || full()) return;
+  const target = view.toFlake([0, 1].map((k) => dot.at[k] + at[k] - from[k]));
+  if (draft.inland(dot.p, active.panel, target, state.design.outline) <= onPaper(view.scale).leave) return;
+  clearTimeout(resting);
+  ({ panel } = active);
+  atLimit = false;
+  Object.assign(active, { stroke: path, path: null, dot: null, line: null });
+}
+
 $('stage').addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || event.button || active) return;
   $('stage').classList.remove('keyed');
@@ -388,6 +403,7 @@ $('stage').addEventListener('pointerdown', (event) => {
   $('stage').setPointerCapture(event.pointerId);
   active = { id: event.pointerId, from, last: from, dot, again, moved: false, panel };
   if (tool === 'free' && !dot) active.stroke = [view.toFlake(from)];
+  if (tool === 'free' && ['start', 'end'].includes(dot?.kind)) active.path = [view.toFlake(from)];
   draw();
 });
 
@@ -399,7 +415,8 @@ $('stage').addEventListener('pointermove', (event) => {
     active.moved ||= dist(at, active.from) >= TAP;
     if (dist(at, active.last) < CLOSE) continue;
     active.last = at;
-    active.stroke?.push(view.toFlake(at));
+    (active.stroke ?? active.path)?.push(view.toFlake(at));
+    redraw(at);
   }
   if (!active.stroke && active.moved) follow(placeOf(event));
   if (active.moved || active.stroke) drawSoon();
@@ -408,6 +425,7 @@ $('stage').addEventListener('pointermove', (event) => {
 $('stage').addEventListener('pointerup', (event) => {
   if (event.pointerId !== active?.id) return;
   const at = placeOf(event);
+  redraw(at);
   const { moved, stroke, dot, from } = active;
   if (stroke) {
     active = null;

@@ -156,6 +156,25 @@ test('moving a dot nowhere is no change, but for rounding', () => {
   }
 });
 
+test('C12: how far inland an end dot has been taken counts from its own edge and the others it can slide to', () => {
+  const inland = (p, panel, place) => draft.inland(p, panel, place, easy.outline);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a}, not ${b}`);
+  for (const panel of [0, 1, 4, 11]) {
+    const at = (p) => toPanel(p, panel);
+    near(inland([50, 0], panel, at([70, 0])), 0);
+    near(inland([50, 0], panel, at([60, 9])), 9);
+    near(inland([50, 0], panel, at([60, -9])), 9); // past its crease, into the next panel
+    near(inland(polar(50, 30), panel, at(polar(40, 0))), 20);
+    // The crease across counts for nothing, so a line across the narrow middle is soon far enough.
+    near(inland([24, 0], panel, at(polar(24, 30))), 12);
+    // Round the corner and along the outside, or off the paper, is not inland.
+    const trim = easy.outline.slice(1).map(({ p }) => p);
+    near(inland([90, 0], panel, at([0, 1].map((k) => (trim[0][k] + trim[1][k]) / 2))), 0);
+    near(inland([90, 0], panel, at([99, 20])), 0);
+    near(inland(trim[0], panel, at([80, 0])), 0);
+  }
+});
+
 test('C11: a Freehand line has a dot at each end, corner and bend, and those too close together are left out in order', () => {
   const line = draft.propose({ points: [[40, 0], [50, 12], [60, 10], [70, 0]], via: [[44, 7], null, [67, 6]] });
   const dots = draft.dotsOf(line);
