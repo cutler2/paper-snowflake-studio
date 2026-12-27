@@ -186,3 +186,10 @@ The checker works all this out from its own folding: each step's box must lie on
 - **Twelve layers have thickness,** so real cuts drift outwards between layers. The checker assumes flat paper and cannot show this.
 - **Safari and Firefox printing** may treat page margins differently and push to a second page. The layout now fills the 13 margin on Letter exactly, so there is nothing to spare and it needs a check on a real device.
 - **The checker could share a mistake with the app.** It is written first, from the spec, shares no code, and must fail the broken sheets.
+
+## Left for later
+Found by QA on fa0f81d and accepted by the change lead. None breaks an acceptance criterion.
+- A shaky line about 1 to 1.2 mm from an edge can still leave a thin strip. Undo recovers it. Tune `SLIT_WIDTH` after the paper trial.
+- When a cut across the cone replaces the trim, step 4's scissors still point at the old place. The line and words are right.
+- The message for a failed picture save is hidden in the Unfold view.
+- Step 5 is printed on the part that step 4 cuts off. Watch for this in the paper trial.
