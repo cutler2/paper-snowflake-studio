@@ -4,6 +4,8 @@ Status: approved by change lead on 2026-12-27, with the answers under Concerns
 
 **mm** means millimeters on the printed paper at 100% scale. **pt** means points on the screen (CSS pixels), where a fingertip covers about 44. A **panel** is one of the flake's twelve triangles. A **crease** is a fold line between two panels: a *point crease* runs to a point of the flake, a *side crease* runs between two points. An **edge** is anywhere scissors can start: a crease, the outside of the flake, or the side of an earlier cut.
 
+Phones means iPhones in Safari and Android phones in Chrome, as equal targets. Neither has its own version: one screen adapts to the size it is given.
+
 The approved `layout.html` decides where things go. This spec decides how they behave. Where spec 001 is not mentioned, it still holds.
 
 ## Two stages
@@ -173,7 +175,7 @@ All controls are reached by Tab in reading order. Menus, sheets and questions ta
 Keep the current paper, background and type. Every control has a touch area of at least 44 by 44 pt, even where the sketch draws it smaller. Text is at least 4.5:1 against its background. Paper outline, creases in the two main panels, live line, dots, controls and focus ring are at least 3:1. Dashes, outlines or words always back up color.
 
 ## Acceptance criteria
-**[iPhone]** needs a real iPhone in Safari, and **[Paper]** needs real paper. Report either as unconfirmed until a person has done it. "Phone sizes" means visible areas of 390 by 664, 375 by 548 and 360 by 560 pt.
+**[Phone]** needs a real iPhone in Safari and a real Android phone in Chrome, reported separately. **[Paper]** needs real paper. Report each as unconfirmed until a person has done it. The iPhone half alone is enough to start Stage 2; the release says which halves are still unconfirmed. "Phone sizes" means visible areas of 390 by 664, 375 by 548 and 360 by 560 pt, and for larger Android phones 360 by 640 and 412 by 750.
 
 ### Stage 1: phone close-up
 **Drawing**
@@ -211,9 +213,9 @@ Keep the current paper, background and type. Every control has a touch area of a
 **Comfort and access**
 
 21. At all phone sizes everything is visible with no page scrolling, overlap or clipped text, and the scale is at least that given under "Phone screen". Every control and dot has a 44 by 44 pt touch area.
-22. **[iPhone]** Twenty strokes in every direction, including fast ones, double taps and ones that start outside the paper, never scroll, bounce, zoom or select anything.
-23. **[iPhone]** The line keeps up with the finger on a Hard flake with seven cuts, and the cut shows within 0.3 seconds of lifting.
-24. **[iPhone]** Someone who has not used it makes a flake they meant to make, without help. The CEO says whether drawing on the close-up feels right. Stage 2 starts after that.
+22. **[Phone]** Twenty strokes in every direction, including fast ones, double taps and ones that start outside the paper, never scroll, bounce, refresh, zoom or select anything. On Android with gesture navigation, a stroke begun on the two main panels does not trigger Back.
+23. **[Phone]** The line keeps up with the finger on a Hard flake with seven cuts, and the cut shows within 0.3 seconds of lifting.
+24. **[Phone]** Someone who has not used it makes a flake they meant to make, without help. The CEO says whether drawing on the close-up feels right. Stage 2 starts after that.
 25. With the keyboard alone, a person can make a Line with a corner and a Curve, move a dot, cancel, turn, change view, undo, redo and change difficulty. Focus is always visible.
 26. Messages, the count, dot names and the Turn position are exposed to screen readers. The contrast figures under "Look" are met. With reduced motion set, Turn does not animate.
 27. No button on the page does nothing, and none names a later feature.
@@ -230,7 +232,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 31. Unfold plays in at most 2 seconds and ends on the flake designed. With reduced motion there is no animation. Keep designing returns to the same mode, view, tool, cuts and Undo. After New flake, one Undo restores the design.
 32. With steps, the printed page is the same as before this change for the same design. Pattern only has no steps, and its fold lines, letters, cut lines and hatching are identical in place and size. Both are one page on Letter and on A4.
 33. The fold-and-cut check in criterion 20 passes for both printed versions, for designs that mix shapes, Freehand, Line and Curve.
-34. **[iPhone]** Print opens the iPhone's print window with one page, and Save picture gives a picture the person can find and open.
+34. **[Phone]** Print opens the phone's print window with one page, and Save picture gives a picture the person can find and open.
 35. **[Paper]** A flake with a bend at the tightest radius for its difficulty can be cut with ordinary scissors, one for Easy and one for Hard.
 
 **Computer, access, clean-up**
@@ -240,12 +242,13 @@ Keep the current paper, background and type. Every control has a touch area of a
 38. The full journey, from first cut through shape, Surprise, Unfold, Print and Save, works by keyboard alone, by mouse alone and by touch alone.
 39. Criteria 21, 26 and 27 hold for every Stage 2 screen, sheet and question.
 40. The old screen is gone: no side-by-side triangle and flake, no row of four tools, no Start over, and none of its code, styles or tests remain. `npm run check` passes.
+41. On a phone, the Back button or gesture closes an open sheet, question, Print or Unfold screen first, and keeps the design. Tested in Chromium, and **[Phone]** by hand.
 
 ### Spec 001's criteria
 | | Criteria of spec 001 |
 |---|---|
 | **Still apply, unchanged** | 2, 3, 8, 9, 10, 13, 14, 15, 16, 17, 20, 21, 25. Numbers 13 to 17 still need real paper, and use the page with steps. |
-| **Still apply, changed** | **4:** the messages are those above. **5:** "both views" is now the flake, or the triangle in Surprise. **6:** New flake replaces Start over, Redo is added, and difficulty follows criterion 18. **7:** designs also come from strokes on the open flake and include bends. **11:** holds for both printed versions. **12:** holds with steps on. **18, 19:** the tasks are those in 25 and 38. **24:** Safari on iPhone must be confirmed, not only reported as untested. **26:** the button is Keep designing. **27:** the format also holds bends. |
+| **Still apply, changed** | **4:** the messages are those above. **5:** "both views" is now the flake, or the triangle in Surprise. **6:** New flake replaces Start over, Redo is added, and difficulty follows criterion 18. **7:** designs also come from strokes on the open flake and include bends. **11:** holds for both printed versions. **12:** holds with steps on. **18, 19:** the tasks are those in 25 and 38. **24:** Safari on iPhone and Chrome on Android must be confirmed, not only reported as untested. **26:** the button is Keep designing. **27:** the format also holds bends. |
 | **No longer apply** | **1**, replaced by 2, 10, 11 and 28. **22**, replaced by 36 and 37. **23**, replaced by 21. |
 
 ## Concerns
@@ -254,7 +257,7 @@ The change lead accepts every recommendation below. Two notes:
 - **On 4:** the engineer proves bends (criteria 8, 14 and 20) before building the screen, and stops to report if they cannot be met.
 
 1. **How does Stage 1 reach the CEO's iPhone?** An HTML file sent to an iPhone may open as a preview where drawing does not work. A link needs a host, and the intent rules out a public website. **Recommend** a private link only the CEO can open, tried on an iPhone first. If the host shows the page inside a frame, touch, printing and saving may behave differently, so note that with the results.
-2. **iPhone Safari does not show the "leave page?" prompt**, so closing or reloading loses the design without warning. Spec 001 accepted losing it because of that prompt. Keeping the design on the device would change "It stores nothing". **Recommend** accepting it here and asking the PM to put it to the CEO.
+2. **iPhone Safari does not show the "leave page?" prompt**, so closing or reloading loses the design without warning. Spec 001 accepted losing it because of that prompt. On Android the Back gesture from the drawing screen also leaves the page, and whether Chrome asks first is unconfirmed. Keeping the design on the device would change "It stores nothing". **Recommend** accepting it here and asking the PM to put it to the CEO.
 3. **Bend limits are my estimates.** No paper has tested 5, 4 and 3 mm. **Recommend** building with them and adding criterion 35 to the paper trial.
 4. **The trial did not cover bends.** It only shows that straight-line strokes fold correctly. Keeping bends in Freehand is the largest unknown, and without it every arch on Easy is flattened. **Recommend** that the engineer proves criteria 8, 14 and 20 before building the screen.
 5. **Sliding a loop to a crease changes what was drawn.** It avoids refusing the most natural first try, a circle in the middle of a panel, but may surprise. **Recommend** keeping it and watching for it in the iPhone trial. The fallback is to refuse it with the "start and finish at an edge" message.

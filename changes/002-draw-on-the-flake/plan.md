@@ -190,6 +190,9 @@ It starts after the CEO has tried Stage 1 on an iPhone. This section is then det
 7. Delete the test page, run the print, opening and picture tests on the real page, and search for anything left of the old screen (40).
 8. Criteria 28 to 33 and 36 to 40, plus spec 001's that still apply. 34 and 35 need an iPhone and paper.
 
+## Android
+Added after the CEO asked about it, during Stage 1. The code has no iPhone-only parts, so Stage 1 needs only two more sizes in `test/screen.mjs`. In Stage 2, Back closing an open screen (41) is new work. Only Chromium runs here, which is close to Chrome on Android but does not show its Back gesture, print window or downloads.
+
 ## Risks
 - **Drawing may not feel right under a real finger.** Nothing here can show that. Reach, wobble and dot sizes are single numbers in `config.js`, so tuning after the trial is quick.
 - **Safari differs from Chromium** in touch, visible height and speed. The CEO's trial is the first real check. It runs inside a frame, so record that with the results.

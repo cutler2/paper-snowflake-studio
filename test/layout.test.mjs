@@ -44,7 +44,7 @@ for (const size of PHONES) {
     const area = () => page.locator('#area').boundingBox();
     const start = await area();
     await fine('start');
-    const least = { 390: 3.4, 375: 2.5, 360: 0 }[size[0]];
+    const least = { 390: 3.4, 375: 2.5, 360: 0, 412: 3.4 }[size[0]];
     const scale = await scaleOf(app);
     assert.ok(scale >= least, `${scale} points for each mm`);
     // Both Turn positions, with 16 clear at the sides and nothing cut off above or below.

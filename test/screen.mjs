@@ -1,7 +1,7 @@
 // What the browser tests share about flakes on the screen.
 import { sidesOf, worstGap } from './fold-checker.mjs';
 
-export const PHONES = [[390, 664], [375, 548], [360, 560]];
+export const PHONES = [[390, 664], [375, 548], [360, 560], [360, 640], [412, 750]];
 export const phone = ([width, height], more) => ({ viewport: { width, height }, ...more });
 
 /** The furthest two flakes are apart, in mm. */
