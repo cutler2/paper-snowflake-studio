@@ -72,3 +72,14 @@ export function fromData(data) {
   }
   return { ok: true, design };
 }
+
+/**
+ * The same cuts at another difficulty, or null if they break its rules. Going up always keeps them.
+ * Going down, the design has to load there.
+ */
+export function atDifficulty(design, difficulty) {
+  const levels = Object.keys(DIFFICULTIES);
+  if (levels.indexOf(difficulty) >= levels.indexOf(design.difficulty)) return { ...design, difficulty };
+  const result = fromData({ ...toData(design), difficulty });
+  return result.ok ? result.design : null;
+}

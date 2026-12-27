@@ -2,7 +2,7 @@
 import { DIFFICULTIES, RADIUS, SHAPES, SNAP } from './config.js';
 import { VALLEY, dist, nearestOnOutline, pathData, turn, unfold } from './geometry.js';
 import { savePicture } from './picture.js';
-import { firstFit, message, shapeLine, tryCut } from './rules.js';
+import { firstFit, message, newDesign, shapeLine, tryCut } from './rules.js';
 import { sheetSvg } from './sheet.js';
 import * as history from './state.js';
 
@@ -454,7 +454,7 @@ const onPress = (id, action) => $(id).addEventListener('click', () => {
 
 $('levels').insertAdjacentHTML('beforeend', Object.entries(DIFFICULTIES)
   .map(([key, { name }]) => `<label><input type="radio" name="level" value="${key}">${name}</label>`).join(''));
-$('levels').addEventListener('change', (event) => change(history.fresh(state, event.target.value)));
+$('levels').addEventListener('change', (event) => change(history.relevel(state, newDesign(event.target.value))));
 
 const icon = (half) => {
   const right = half.map(([u, v]) => [v * 18, u * 18 - 9]);
@@ -468,7 +468,7 @@ $('tools').addEventListener('click', (event) => {
 });
 
 onPress('undo', () => change(history.undo(state)));
-onPress('over', () => change(history.fresh(state)));
+onPress('over', () => change(history.relevel(state, newDesign(state.design.difficulty))));
 onPress('smaller', () => resize(-1));
 onPress('bigger', () => resize(1));
 onPress('cut', cutShape);

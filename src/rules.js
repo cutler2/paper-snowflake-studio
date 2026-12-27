@@ -24,6 +24,8 @@ export function message(code, difficulty) {
     'shape-none': 'There is no room left for this shape. Try a smaller one, or undo a cut.',
     'no-cuts-left': `All ${maxCuts} cuts are used. Undo one to change it.`,
     meets: 'The line meets an edge part way. Move a dot.',
+    'most-lines': `${name} allows ${maxLines} lines in one cut. Drag the last dot to an edge.`,
+    'as-tight': 'That is as tight as scissors can turn through 12 layers.',
     tidied: 'Tidied your cut so scissors can follow it. Undo if it is not what you wanted.',
     folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Undo if it is not what you wanted.',
     moved: 'Scissors cannot reach the middle of a panel, so your shape moved to the fold.',
@@ -298,19 +300,21 @@ function tidy(points, outline, { maxLines, minRadius, minOpening }, { wobble, re
 }
 
 /**
- * Try one cut. Returns { ok: true, design, adjusted } or { ok: false, code, message, spot }.
+ * Try one cut. Returns { ok: true, design, adjusted, removed } or { ok: false, code, message, spot,
+ * removed }, where `removed` is the piece of the wedge that falls away, if the cut gets that far.
  *
  * A cut is { type: 'free', points, via } or { type: 'shape', shape, edge, at, height }. A line drawn
  * by hand has only `points`, and is tidied: `wobble` is how far it may stray before that counts,
  * `reach` how far its ends may be from an edge, and `tidied` how much change is worth a message.
  * `strict` takes a cut as it is written, as when loading, and refuses what a hand could never send.
  * `exact` does the same for a waiting line, whose ends are already on an edge.
- * `quick` is for asking whether a cut fits, not where it fails.
+ * `quick` is for asking whether a cut fits, not where it fails. `strength: false` leaves out the slow
+ * test for thin strips, for a line that is still moving.
  */
-export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, quick = false } = {}) {
+export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, quick = false, strength = true } = {}) {
   const { difficulty, outline, cuts } = design;
   const limits = DIFFICULTIES[difficulty];
-  const refuse = (code, spot = null) => ({ ok: false, code, message: message(code, difficulty), spot });
+  const refuse = (code, spot = null, removed = null) => ({ ok: false, code, message: message(code, difficulty), spot, removed });
 
   if (cuts.length >= limits.maxCuts) return refuse('no-cuts-left');
 
@@ -350,14 +354,14 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
   if (
     dist(line[0], line.at(-1)) < limits.minOpening - LIMIT_SLACK ||
     removed.length < 3 || Math.abs(area(removed)) < 0.01 || !fitsCircle(removed, limits.minCircle)
-  ) return refuse('small', removed.length > 2 ? removed : circle(line[0]));
+  ) return refuse('small', removed.length > 2 ? removed : circle(line[0]), removed);
 
   const pinched = pinch(kept);
-  if (pinched) return refuse('bridge', circle(pinched));
-  const weak = weakSpot(kept, limits.bridge, line, quick);
-  if (weak) return refuse('bridge', weak);
+  if (pinched) return refuse('bridge', circle(pinched), removed);
+  const weak = strength && weakSpot(kept, limits.bridge, line, quick);
+  if (weak) return refuse('bridge', weak, removed);
 
-  return { ok: true, adjusted, design: { difficulty, cuts: [...cuts, made], outline: kept } };
+  return { ok: true, adjusted, removed, design: { difficulty, cuts: [...cuts, made], outline: kept } };
 }
 
 function closestToCentre(a, b) {

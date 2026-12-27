@@ -229,6 +229,18 @@ export const turn = ([x, y], sixths, flip) => {
   return [x * c - yy * s, x * s + yy * c];
 };
 
+/** The open flake's 12 panels are counted anticlockwise from the point crease. Odd ones are mirrored. */
+const sixthOf = (panel) => Math.ceil(panel / 2);
+
+/** Where a place on the folded wedge lies in one panel of the open flake. */
+export const toPanel = (p, panel) => turn(p, sixthOf(panel), panel % 2 === 1);
+
+/** The way back, for a place on that panel. A place beside the panel lands beside the wedge. */
+export function fromPanel(p, panel) {
+  const [x, y] = turn(p, -sixthOf(panel), false);
+  return [x, panel % 2 ? -y : y];
+}
+
 /**
  * Unfold: copy every open edge into the 12 sections and join them where they meet on a fold.
  * Returns closed outlines, the outside of the flake first (anticlockwise), then the holes (clockwise).
