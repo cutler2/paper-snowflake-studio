@@ -350,9 +350,54 @@ A throwaway version gave: line 3, petal 4, diamond 5, House 7, Tree 13, Heart 6 
 - **The last 2 mm or so of a tight bend may be missed.** If a later cut leaves only two or three short lines of a bend, its true radius cannot be told from them, so its tightness may count as less. `randomDrawing(169)` keeps 2.2 mm of a 3 mm bend and is read as 4.9 mm. Accepted.
 - With no limit on cuts, a very long outline could slow every step. The gate covers ten cuts, and the tests report the time at 25.
 
+## Shapes on the phone screen
+Status: waiting for the change lead. Covers spec "Shapes (Stage 2)", criterion 28, the Design half of 29 (its Surprise half waits for Surprise), and what Shapes touches in 27, 36 to 39 and 41. The engine, design format and printed sheet do not change.
+
+**The sheet** takes the place of the tool row and action row, so the drawing area shrinks by itself and the scale and message line stay. It is about 170 pt tall in three rows: "Shapes" and Close; House, Tree and Heart with pictures; Smaller, Bigger and Cut it out. By arithmetic the close-up is then about 1.8 pt per mm at 375 by 548 and 3 at 390 by 664, against 2.5 and 3.4 without the sheet. Undo, Redo, Turn and the small flake keep working.
+
+| File | Change |
+|---|---|
+| `src/placing.js` | **New**, no page code. A waiting shape is a cut in the design format: `place`, `dragTo`, `slide`, `otherCrease`, `resize` |
+| `src/rules.js` | `firstFit(design, shape, height, first = 'point')` tries that crease first. `shapeLine` is exported |
+| `src/screens.js` | A sheet may leave the page behind it usable. A menu may use it too |
+| `src/menu.js` | Opens and closes through `screens.js`, so Back closes the tool menu |
+| `src/ui.js`, `src/index.html`, `src/style.css` | The Shapes button beside Draw, the sheet, drag and keys |
+
+**Behavior**
+- **Opening** chooses nothing. A waiting line stays until a shape is chosen, which drops it. Until then its dots are hidden, and a drag on the flake does nothing.
+- **Choosing** uses 24 mm, or the last height used, at the first fit on the centered crease, then the other. If there is none, "There is no room left…" shows. Smaller, Bigger, Undo and Redo then look again.
+- **Dragging.** The shape goes to the crease nearest the finger. It keeps its distance along the crease if taken by the shape, and otherwise comes to the finger, also on a tap. It changes crease only when the other is nearer by 2 mm, so it does not flicker. An interrupted drag goes back. All twelve copies are drawn from the one line, as for any waiting line.
+- **Judging.** `tryCut` runs on every frame, as for dots. So the tint, dashes, reason and scale preview come from the same `verdict`, and Cut it out makes exactly that cut.
+- **Smaller and Bigger** keep the shape's middle in place, and are unavailable at 18 and 30.
+- **Undo and Redo** step through cuts while a shape waits, and the shape is judged again. Moving a shape is not a step. The "no room" message tells people to undo a cut, so Undo has to work here.
+- **Cut it out** cuts, closes the sheet and puts focus on the flake. When unavailable, it repeats the reason. **Close**, Escape and Back cut nothing. The drawing tool is as it was.
+- **Double taps** are ignored on the sheet's buttons and on Shapes, by the rule Unfold already uses.
+
+**Keys and screen reader.** With the flake focused: Up and Down slide 1 mm, or 5 with Shift; Left and Right change crease; + and - resize; Enter cuts. The shapes are one choice, moved between with the arrow keys, as on the Print screen. Choosing, resizing and changing crease are announced, such as "House, 24 mm, on a fold line to a point". The key guide loses its place to the Shapes button. It moves to the hint's place, in words for a line or a shape, and a message covers it.
+
+**For the six sets later.** Buttons are made from `SHAPES`, and the row of shapes is the only part that would grow. Nothing else is prepared. At 375 by 548 there is no height left for a second row, so that change will need a row that scrolls sideways or a set picker in the title row.
+
+**Tests**
+- `placing.test.mjs`: first fit on each crease, also when only the other has room; dragging, limits, resizing, and nothing fitting.
+- `shape-sheet.test.mjs`, by touch: criterion 28 at all five phone sizes, in both Turn positions and the whole view; each shape on both creases at each height gives the same flake as `tryCut`; tint equals what goes; interrupted drag; Undo with a shape waiting; Close, Escape and Back; all messages for shapes; double taps.
+- `scale.test.mjs`: S8 to S10 with a shape. The speed gate also drags a shape on the Expert flake: 95% of steps under 50 ms on a processor slowed 4 times.
+- `finish.test.mjs` (41): Back closes the sheet and the tool menu, also after each was closed by button. `page.test.mjs`: the same inside a frame.
+- `layout` and `access`: 21, 26 and 27 on the sheet, the key guide with its longest words, and a shape by keyboard alone. The list of later features loses Shapes, not Surprise or the sets.
+
+**Order.** `placing.js` and `firstFit`; `screens.js` and the menu; sheet, drag and keys; full check and screenshots at all phone sizes and on a phone on its side.
+
+**Risks**
+- **The close-up is small above the sheet on short phones.** An 18 mm shape is about 33 pt tall there. It can be dragged from anywhere, so no one has to hit it. Only a real phone shows whether that feels right.
+- **The menu's Back step** could disturb the tested steps of Unfold and Print, so it goes in on its own, with their tests run first.
+- **`firstFit` when nothing fits** was the feared delay. On five flakes filled with shapes it took 17 ms at worst here. It is not measured on a frilly Expert flake; the speed test will include one.
+
+**For the change lead**
+1. **The spec has no hints for shapes.** I propose "Choose a shape", then "Drag it along a fold line, then tap Cut it out". Pressing Cut it out with nothing chosen repeats the first.
+2. **The key guide is covered while a message shows**, although the spec says it shows whenever the flake has focus. I recommend accepting this, since there is no other free place at 360 wide.
+
 ## Order of work: Stage 2, in outline
 Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page is gone. The rest is detailed when its turn comes.
-1. Shapes sheet, reusing `firstFit` and the shape rules. It adds "try the centered crease first".
+1. Shapes sheet: see "Shapes on the phone screen".
 2. Mode switch and Surprise: the wedge as a third view in `view.js`, with no flake on the page until Unfold.
 3. Unfold screen on `unfold.js`, then New flake.
 4. Print screen. `sheet.js` gains "pattern only", which leaves out the steps and nothing else. The page with steps must be identical to today's, compared as text for saved designs.
