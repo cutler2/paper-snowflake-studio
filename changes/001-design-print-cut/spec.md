@@ -17,23 +17,25 @@ One page, one screen, no sign-in.
 ## Behaviour and visual direction
 
 ### The paper
-- The sheet has a printed 180 square. The person cuts it out along its outline. The same layout fits Letter and A4, so there is no paper-size choice.
-- The flake is a hexagon inside that square, 90 from centre to point. The folded wedge is 30 degrees and 12 layers:
-  - **Point edge**: a fold, 90 long, which becomes the flake's six points.
-  - **Valley edge**: a fold, 78 long, between the points.
-  - **Trim**: a straight 45 cut across the wide end. It is always present, already made on screen, and not counted as one of the person's cuts.
+The CEO chose the folding method on 2026-12-26: start from a whole Letter sheet, fold to quarters, fold the centre corner in thirds, chop off the top. There is no square to cut out first.
+
+- The flake is a hexagon centred on the sheet, 100 from centre to point, with two of its points on the sheet's long centre line. US Letter is the main size. The same layout also works centred on A4.
+- The folded cone is a 30 degree wedge and 12 layers:
+  - **Point edge**: a fold, 100 long, which becomes the flake's six points.
+  - **Valley edge**: a fold, 87 long, between the points.
+  - **Trim**: a straight 50 cut that chops off the top. It is always present, already made on screen, and not counted as one of the person's cuts.
 
 ### Fold sequence
-Every fold runs through the centre dot, on printed dashed lines lettered A to C, so they are not confused with the step numbers.
+Every fold runs through the centre dot, on printed dashed lines lettered A to C, so they are not confused with the step numbers. People fold on the printed lines, because a printer rarely centres a page perfectly and the paper edges may not meet.
 
-1. Cut out the square.
-2. **Fold 1:** printed side **out**, fold corner to corner on line A into a triangle.
-3. **Fold 2:** with the long edge at the bottom, fold the right third over along a line B, then the left third on top along the other line B.
-4. **Fold 3:** fold in half along line C to make the narrow wedge.
-5. Cut along the solid lines through all layers. The shaded parts fall away, in any order.
+1. **Fold A:** printed side **out**, fold the sheet in half on line A, the short way across (top edge to bottom edge).
+2. **Fold B:** fold in half again on line B, printed side still out. This makes quarters, with the centre dot at a corner.
+3. **Fold C:** fold that corner in thirds on the two lines C: one outer third over, then the other on top, to make a narrow cone.
+4. Chop off the top along the solid line across the cone.
+5. Cut along the other solid lines through all layers. The shaded parts fall away, in any order.
 6. Unfold gently. The blank side is the good side.
 
-The cut lines are printed in all 12 sections, mirrored at each fold line. With the printed side out at fold 1, both outer faces of the wedge always show the cut lines, whichever way later folds go.
+The cut lines are printed in all 12 sections, mirrored at each fold line. With the printed side out at fold A, both outer faces always show the cut lines, whichever way later folds go.
 
 ### Difficulty
 
@@ -83,12 +85,13 @@ Messages appear next to the wedge, stay until the next action, and are announced
 | Shape is off the paper or fold | "A shape needs uncut fold behind it. Slide it along." |
 | Shape fits nowhere | "There is no room left for this shape. Try a smaller one, or undo a cut." |
 | No cuts left | "All 3 cuts are used. Undo one to change it." |
-| Adjusted: the cut made differs by more than 1 from the part of the line drawn on the paper. Anything drawn after the line leaves the paper is ignored without a message | Cut is made: "Tidied your cut so scissors can follow it. Undo if it is not what you wanted." |
+| Adjusted: the cut made differs by more than 1 from the part of the line drawn on the paper. Snapping an end to an edge within 4 does not count. Anything drawn after the line leaves the paper is ignored without a message | Cut is made: "Tidied your cut so scissors can follow it. Undo if it is not what you wanted." |
 
 ### Printed page
 - One page, black and grey only, with nothing closer than 13 to the paper edge on Letter or A4.
-- Top strip: the six steps above, each a small drawing with a short caption, in type of at least 9 pt. It also says "Print at 100%", "Fold first, cut last" and "12 layers are thick: a grown-up may need to help cut".
-- Below: the square, with a heavy outline, centre dot, dashed fold lines, solid cut lines and light hatching on everything that falls away. Fold letters sit only in the hatched area, so they are cut off.
+- The whole sheet is the paper, so the steps are printed on the parts that get chopped off, around the flake. There are six steps, each a small drawing with a short caption in type of at least 9 pt. It also says "Print at 100%, on one side", "Fold on the lines, then cut" and "12 layers are thick: a grown-up may need to help cut".
+- The step for folding in thirds is printed where it still faces the person after the sheet is in quarters. Fold B's step faces them after fold A.
+- In the middle: the flake, with centre dot, dashed fold lines across the sheet, solid cut lines, and light hatching on the pieces to cut out of the flake. The area outside the flake is not hatched, so the steps stay readable. Fold letters sit outside the flake, so they are cut off.
 - If a printer shrinks the page, folding and cutting still work, only smaller.
 
 ### Picture
@@ -129,17 +132,17 @@ Ctrl+Z or Cmd+Z undoes anywhere on the page. A short key guide is visible when t
 
 **Matches paper**
 
-7. For every shape at every offered height on both edges, and at least 200 random accepted designs per difficulty: take the cut and fold lines from the print output, fold them mathematically in the printed order, remove the hatched parts through all 12 layers, and unfold. The result matches the on-screen flake with no outline more than 0.5 apart. The checker does not reuse the app's own unfolding code.
+7. For every shape at every offered height on both edges, and at least 200 random accepted designs per difficulty: take the cut and fold lines from the print output, fold them mathematically in the printed order, remove everything outside the trim and every hatched part through all 12 layers, and unfold. The result matches the on-screen flake with no outline more than 0.5 apart. The checker does not reuse the app's own unfolding code.
 8. In the same designs, the 12 printed sections coincide when folded, within 0.5, and both outer faces of the folded wedge carry the cut lines.
 9. Every design in 7 is one piece containing the centre and meets every limit for its difficulty.
 10. The saved picture shows the same outline as the on-screen flake, is 2000 by 2000 pixels, and has no fold lines or text.
 
 **Printing**
 
-11. Printing to PDF on Letter and on A4 gives exactly one page each. The square measures 180, within 1, and nothing is within 13 of the page edge.
+11. Printing to PDF on Letter and on A4 gives exactly one page each. The flake measures 200 from point to point, within 1, its centre is within 1 of the centre of the page, and nothing is within 13 of the page edge.
 12. The page shows all six steps, each with drawing and caption, and is understandable in black and white.
 13. **[Paper]** On a real printer at default settings, nothing is cut off and all lines and captions are readable.
-14. **[Paper]** After folding by the sheet, the cut lines are visible on the outside of the wedge.
+14. **[Paper]** After folding a whole Letter sheet by its own steps, without needing a hidden step again, the cut lines are visible on the outside of the wedge.
 15. **[Paper]** Someone who has never made one, given only the page and a printer, ends up holding an easy flake in one piece without help.
 16. **[Paper]** An adult and child complete an easy flake together with ordinary scissors.
 17. **[Paper]** One medium and one hard flake, each using every allowed cut, can be cut with ordinary scissors, unfold without tearing, and look like the screen.
