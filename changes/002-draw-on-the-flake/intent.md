@@ -10,12 +10,14 @@ People come to make a snowflake, but the first version asks them to cut a folded
 ## Proposed outcome
 1. The page opens on the snowflake, ready to draw on. Every cut appears in all twelve panels while it is being drawn.
 2. On a phone you draw on a close-up of the top point, which is two triangles, with the whole flake in the corner. Tapping the small flake switches to the whole one. On a computer you draw on the whole flake.
-3. **Surprise** is a second mode. You snip the folded triangle, and the flake stays hidden until you unfold it. Switching modes keeps your cuts.
-4. Shapes open from one button instead of taking a button each. House, tree and heart move there.
-5. You can print with the folding steps or with the pattern only.
-6. Moving up a difficulty keeps your design instead of clearing it. **(assumption)**
+3. On a phone, **Turn** moves the close-up one crease over, so either kind of crease can sit in the center: the one that runs to a point, or the one between two points. The creases are 30 degrees apart. Turning never changes the cuts.
+4. There are three ways to draw. **Freehand** cuts when you lift your finger. **Line** makes straight lines with corners, and **Curve** is a line you bend by pulling its middle. Line and Curve can be adjusted before you tap Cut.
+5. **Surprise** is a second mode. You snip the folded triangle, and the flake stays hidden until you unfold it. Switching modes keeps your cuts.
+6. Shapes open from one button instead of taking a button each. House, tree and heart move there.
+7. You can print with the folding steps or with the pattern only.
+8. Moving up a difficulty keeps your design instead of clearing it. **(assumption)**
 
-One stroke is still one cut. Each design still has to fold from a whole Letter sheet, stay in one piece and fit its difficulty.
+A finished line, curve or freehand stroke is one cut. Each design still has to fold from a whole Letter sheet, stay in one piece and fit its difficulty.
 
 ## What stays, what is replaced, what goes
 The old screen is deleted in the same change that adds the new one, so nobody builds on it by mistake.
@@ -25,6 +27,8 @@ The old screen is deleted in the same change that adds the new one, so nobody bu
 | **Stays** | The folding method and printed page. The difficulty rules and cut counts. The checks that a printed flake matches the screen. The design format. The unfold animation. Saving a picture. |
 | **Replaced** | The main screen and its layout, on phone and computer. How drawing and placing shapes work on screen. The tests of that screen. |
 | **Removed** | The view with the triangle and flake side by side. The row of four tool buttons. The rule that phones are not a goal. Changing difficulty upward no longer clears the design. |
+
+The difficulty rules need one addition. Today a cut is a limited number of straight lines, so an even curve would be flattened. One smooth bend will count as one line, and every other limit still applies. **(assumption)**
 
 The triangle survives only as Surprise mode. The first version's spec stays in its folder as history, and the new spec says which of its criteria no longer apply.
 
