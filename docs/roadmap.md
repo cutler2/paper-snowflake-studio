@@ -3,7 +3,7 @@
 Owned by the PM.
 
 ## Now
-- Build the project context (`docs/context.md`). Waiting on the CEO.
+- Project context (`docs/context.md`): approved by the CEO.
 
 ## Next
 - `changes/001-...`: intent for the first version.
