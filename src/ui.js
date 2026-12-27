@@ -78,7 +78,8 @@ function drawPaper() {
   $('flake-clip-path').setAttribute('d', flake);
   $('paper').innerHTML = sheetSvg(outline);
 
-  $('count').textContent = `Cuts used: ${state.design.cuts.length} of ${limits().maxCuts}`;
+  const count = `Cuts used: ${state.design.cuts.length} of ${limits().maxCuts}`;
+  if ($('count').textContent !== count) $('count').textContent = count; // or a screen reader repeats it
   for (const id of ['unfold', 'print', 'save']) $(id).setAttribute('aria-disabled', String(!hasCuts()));
   $('first').hidden = hasCuts();
   for (const id of ['undo', 'over']) {
@@ -458,7 +459,9 @@ onPress('print', () => print());
 onPress('save', () => savePicture(state.design.outline));
 
 addEventListener('beforeunload', (event) => {
-  if (hasCuts()) event.preventDefault();
+  if (!hasCuts()) return;
+  event.preventDefault();
+  event.returnValue = true; // what older browsers look for
 });
 
 // Faint fibres, drawn once, so the paper needs no picture file.

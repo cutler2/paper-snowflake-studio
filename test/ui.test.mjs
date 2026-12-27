@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { cp, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { DIFFICULTIES } from '../src/config.js';
 import { open } from './browser.mjs';
@@ -337,6 +341,41 @@ test('nothing is requested after loading, and nothing is stored', async () => {
   assert.deepEqual(stored, [0, 0, 0]);
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
   assert.deepEqual(html.match(/(src|href)="https?:[^"]*"|url\(["']?https?:|fetch\(|XMLHttpRequest|sendBeacon|WebSocket/g), null);
+});
+
+test('the built file carries the licences of the code inside it, in full', async () => {
+  const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
+  for (const file of ['boost-1.0.txt', 'jsbn.txt']) {
+    const licence = await readFile(new URL(`../licenses/${file}`, import.meta.url), 'utf8');
+    assert.ok(licence.length > 1000 && html.includes(licence.trimEnd()), file);
+  }
+  for (const holder of ['Angus Johnson 2010-2017', 'Copyright (c) 2003-2005  Tom Wu', 'Copyright (c) 2005-2009  Tom Wu']) assert.ok(html.includes(holder), holder);
+});
+
+test('it builds from a folder with spaces in its name', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'paper snowflake '));
+  const home = fileURLToPath(new URL('..', import.meta.url));
+  for (const item of ['src', 'licenses', 'build.mjs', 'package.json']) await cp(join(home, item), join(folder, item), { recursive: true });
+  await symlink(join(home, 'node_modules'), join(folder, 'node_modules'));
+  execFileSync(process.execPath, [join(folder, 'build.mjs')], { stdio: 'pipe' });
+  const [made, own] = await Promise.all([folder, home].map((f) => readFile(join(f, 'dist/paper-snowflake-studio.html'), 'utf8')));
+  assert.equal(made, own);
+  await rm(folder, { recursive: true });
+});
+
+test('older browsers are asked to confirm leaving too', async () => {
+  const app = await open();
+  const answer = () => app.page.evaluate(() => {
+    const event = document.createEvent('BeforeUnloadEvent');
+    event.initEvent('beforeunload', false, true);
+    dispatchEvent(event);
+    return [event.defaultPrevented, event.returnValue];
+  });
+  assert.deepEqual(await answer(), [false, '']);
+  await app.tool('house');
+  await app.page.click('#cut');
+  const [stopped, value] = await answer();
+  assert.ok(stopped && value);
 });
 
 test('leaving with cuts made asks first', async () => {

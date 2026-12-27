@@ -222,6 +222,19 @@ test('messages and the cut count are announced', async () => {
   const controls = nodes.filter((n) => !n.ignored && ['button', 'radio', 'application', 'image'].includes(n.role?.value));
   assert.ok(controls.length >= 13);
   for (const node of controls) assert.ok(node.name?.value, `a ${node.role.value} has no name`);
+  // The count speaks when it changes, and only then.
+  await app.page.evaluate(() => {
+    window.counted = 0;
+    new MutationObserver(() => window.counted++).observe(document.getElementById('count'), { childList: true, characterData: true, subtree: true });
+  });
+  await app.tool('house');
+  await app.page.click('#bigger');
+  await app.page.click('#cancel');
+  assert.equal(await app.page.evaluate(() => window.counted), 0, 'nothing was cut, so the count stays quiet');
+  await app.tool('house');
+  await app.page.click('#cut');
+  assert.equal(await app.page.evaluate(() => window.counted), 1);
+  await app.page.click('#undo');
   // The same refusal twice changes the live region twice, so it is read twice.
   await app.page.evaluate(() => {
     window.said = [];

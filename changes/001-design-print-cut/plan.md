@@ -28,6 +28,8 @@ One idea keeps the geometry small. The kept wedge is always **one simple outline
 | `test/fold-checker.mjs` | Independent fold-and-cut checker. Imports nothing from `src/` and does not use `clipper-lib`. |
 | `test/raster.mjs` | Second opinion on the difficulty limits, by counting grid squares |
 | `test/designs.mjs`, `test/support.mjs`, `test/browser.mjs` | The random-design proof, its seeded designs, and helpers that drive Chromium and read PDFs back |
+| `licenses/` | Full licence texts of the code built into the page, and where they came from |
+| `test/shapes.test.mjs` | Criterion 2, against silhouettes written out in the test |
 | `test/*.test.mjs` | Unit, random-design and browser tests, run by Node's built-in runner |
 | `CLAUDE.md` | Adds `npm run check` under Commands |
 
@@ -121,7 +123,7 @@ All five recommendations are accepted, and `spec.md` is updated.
 ### After QA
 - **Step 2's drawing now turns the pattern with the square.** It was 15 degrees out. The fold checker had only looked at the square, so it now also follows the paper stage by stage, and every step drawing must match its stage by turning alone: layers, top layer, fold letters and pattern.
 - **The checker reads letters A, B and C** instead of fold numbers, as the spec now says.
-- **"Tidied" compares the cut with the drawn line only where that was on the paper.** Snapping counts as a change when it moves an end by more than 1. A crossing drawn after the line has left the paper is ignored too. Simulated drags that wander up to 0.5 mm never trigger the message; a round arch on Easy does, because three straight lines cannot follow it.
+- **"Tidied" compares the cut with the drawn line only where that was on the paper.** Snapping an end within 4 does not count, as the spec now says. A crossing drawn after the line has left the paper is ignored too. Simulated drags that wander up to 0.5 mm never trigger the message; a round arch on Easy does, because three straight lines cannot follow it.
 - **Grey hatching in the drawings only means "falls away".** A part that moves has no fill, only its fold line and arrow.
 - **The "fold" labels sit beside the longest uncut stretch of each fold**, and go when less than 8 mm is left outside the centre.
 
@@ -153,7 +155,11 @@ So the captions name a direction, and the steps sit where that direction leaves 
 
 This puts step 1 at the top left of the page and steps 2 to 5 in order from left to right along the bottom. The mirror of it, with the *bottom* half going behind, would put step 1 at the foot of the page.
 
+**What is known to be weak.** Someone who folds B over the front instead of behind sees steps 1 and 6 outside, not step 3. The captions say which step should stay in front, so the mistake shows at once and is undone by turning that fold over. Step 4 says "Cut off the wide end", not "the top", because the cone is held with its point up at that moment.
+
 The checker works all this out from its own folding: each step's box must lie on the face the person is looking at, and upright.
+
+**Checked again at 100**, with the millimetre limits unchanged: every shape still fits at every offered height, on both edges, at every difficulty, and random designs reach 3, 5 and 8 cuts on Easy, Medium and Hard. The tests fail if either stops being true.
 
 **It fits at 100.** Each corner outside the flake has about 4,700 mm² inside the margins that suit both papers (184 by 253), split about evenly by the steep line C. No step is printed across a fold that it has to survive.
 
@@ -164,10 +170,12 @@ The checker works all this out from its own folding: each step's box must lie on
 ## Fixes after review
 - **A line may run along an edge before or after it cuts.** That part cuts nothing and is skipped at either end.
 - **Loading is strict.** By hand, a line is tidied and may snap by 4. In a loaded design, a cut that would be made more than 0.5 from how it is written is refused, naming the cut and the reason. Each cut is rebuilt from the fields the format names, types are checked, and nothing makes it throw.
+- **The proof was tested by breaking `unfold()`** in a copy of the code: once with every cut 5% smaller, once without the cuts on the valley edge. Both made the design tests of all three difficulties fail. The tests also spoil every design's own sheet in those two ways and require it to be noticed.
+- **The built page carries the full Boost and JSBN licences**, in a comment at the top.
 - **Known limit:** keyboard cutting does not speak the position of the scissors point, so someone who cannot see the screen can place shapes but not aim a free cut.
 
 ## Risks
 - **Real paper may disagree with the numbers.** They sit in `src/config.js`, so changing one is a single edit and a re-run.
 - **Twelve layers have thickness,** so real cuts drift outwards between layers. The checker assumes flat paper and cannot show this.
-- **Safari and Firefox printing** may treat page margins differently and push to a second page. The layout leaves 13 spare on Letter, but it needs a check on a real device.
+- **Safari and Firefox printing** may treat page margins differently and push to a second page. The layout now fills the 13 margin on Letter exactly, so there is nothing to spare and it needs a check on a real device.
 - **The checker could share a mistake with the app.** It is written first, from the spec, shares no code, and must fail the broken sheets.
