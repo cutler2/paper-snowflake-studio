@@ -19,6 +19,8 @@ People come to make a snowflake, but the first version asks them to cut a folded
 
 9. The middle can be cut. A line right across the panels near the center makes one hole there and leaves the outside alone. When a line goes right across, **Flip cut** switches between removing the inside and the outside. Near the center, the inside goes first. Another cut at the center reshapes the same hole. **(added after the CEO tried the first trial, 2026-12-27)**
 
+10. **Proposed on 2026-12-27, waiting for the CEO's approval.** Difficulty is judged from the finished flake, not from how many times someone drew. Cuts that merge count once. A bar adds up what the scissors have to do: 2 points for each separate cut, 1 for a straight line, 2 for a curve, 1 for a sharp corner. It is full at 15 for Easy, 25 for Medium and 40 for Hard. This replaces the fixed number of cuts. An edit that leaves the bar no fuller is always allowed. Limits on thin strips, small openings and tight bends stay. A proposal past the end of the bar offers the next level up.
+
 A finished line, curve or freehand stroke is one cut. Each design still has to fold from a whole Letter sheet, stay in one piece and fit its difficulty.
 
 ## What stays, what is replaced, what goes
