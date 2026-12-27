@@ -24,12 +24,12 @@ One page, one screen, no sign-in.
   - **Trim**: a straight 45 cut across the wide end. It is always present, already made on screen, and not counted as one of the person's cuts.
 
 ### Fold sequence
-Every fold runs through the centre dot, on printed dashed lines numbered 1 to 3.
+Every fold runs through the centre dot, on printed dashed lines lettered A to C, so they are not confused with the step numbers.
 
 1. Cut out the square.
-2. **Fold 1:** printed side **out**, fold corner to corner into a triangle.
-3. **Fold 2:** with the long edge at the bottom, fold the right third over along a line 2, then the left third on top along the other line 2.
-4. **Fold 3:** fold in half along line 3 to make the narrow wedge.
+2. **Fold 1:** printed side **out**, fold corner to corner on line A into a triangle.
+3. **Fold 2:** with the long edge at the bottom, fold the right third over along a line B, then the left third on top along the other line B.
+4. **Fold 3:** fold in half along line C to make the narrow wedge.
 5. Cut along the solid lines through all layers. The shaded parts fall away, in any order.
 6. Unfold gently. The blank side is the good side.
 
@@ -83,12 +83,12 @@ Messages appear next to the wedge, stay until the next action, and are announced
 | Shape is off the paper or fold | "A shape needs uncut fold behind it. Slide it along." |
 | Shape fits nowhere | "There is no room left for this shape. Try a smaller one, or undo a cut." |
 | No cuts left | "All 3 cuts are used. Undo one to change it." |
-| Adjusted: end snapped, line simplified or ended early | Cut is made: "Tidied your cut so scissors can follow it. Undo if it is not what you wanted." |
+| Adjusted: the cut made differs by more than 1 from the part of the line drawn on the paper. Anything drawn after the line leaves the paper is ignored without a message | Cut is made: "Tidied your cut so scissors can follow it. Undo if it is not what you wanted." |
 
 ### Printed page
 - One page, black and grey only, with nothing closer than 13 to the paper edge on Letter or A4.
 - Top strip: the six steps above, each a small drawing with a short caption, in type of at least 9 pt. It also says "Print at 100%", "Fold first, cut last" and "12 layers are thick: a grown-up may need to help cut".
-- Below: the square, with a heavy outline, centre dot, dashed fold lines, solid cut lines and light hatching on everything that falls away. Fold numbers sit only in the hatched area, so they are cut off.
+- Below: the square, with a heavy outline, centre dot, dashed fold lines, solid cut lines and light hatching on everything that falls away. Fold letters sit only in the hatched area, so they are cut off.
 - If a printer shrinks the page, folding and cutting still work, only smaller.
 
 ### Picture
