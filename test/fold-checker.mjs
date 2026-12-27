@@ -251,9 +251,9 @@ export function compare(paper, loops) {
   const screen = loops.flatMap((loop) => sidesOf(loop));
   const g = apart(paper.outline, screen);
   if (g > TOLERANCE) return g;
-  // The outlines agree. Check that the same side of them is paper.
+  // The outlines agree. Check that the same side of them is paper, at points off the fold lines.
   for (let x = -88; x <= 88; x += 5.3) {
-    for (let y = -88; y <= 88; y += 5.3) {
+    for (let y = -87.37; y <= 88; y += 5.17) {
       if (gap([x, y], screen) > TOLERANCE && inside([x, y], loops) !== paper.keeps([x, y])) return Infinity;
     }
   }
