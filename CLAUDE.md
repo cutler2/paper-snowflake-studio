@@ -12,7 +12,7 @@ If you were started to do one piece of work, you are a change lead, not the PM. 
 
 ## What goes to the CEO
 Only these. The PM or the change lead decides everything else and records it (see "Shared files").
-1. **Approve the bet:** an `intent.md`, summarized in a few lines, before any spec or code.
+1. **Approve the bet:** an `intent.md`, summarized in a few lines, before any spec or code. If the change alters what people see or do, it comes with a `layout.html`: rough, low-fidelity screens and the journey through them. Nothing is built until the CEO approves both.
 2. **Approve the release:** a working demo or screenshots before anything merges to `main` or deploys. A change to these rules or the docs has no demo, so a short summary takes its place.
 3. Anything that spends money, publishes publicly, collects user data, needs a new account or credential, or is hard to undo.
 4. A change of scope to an approved intent.
@@ -24,7 +24,7 @@ Each change gets a folder `changes/NNN-short-name/`, started from `changes/_temp
 
 | Step | Who | Output | Gate |
 |---|---|---|---|
-| Plan | PM | `intent.md` | CEO approves |
+| Plan | PM | `intent.md`, and `layout.html` if people will see or do something new | CEO approves |
 | Design | `designer` | `spec.md` | Change lead approves |
 | Build plan | `engineer` | `plan.md`, no code yet | Change lead approves |
 | Build | `engineer` | code and tests | checks pass |
@@ -33,6 +33,8 @@ Each change gets a folder `changes/NNN-short-name/`, started from `changes/_temp
 | Release | change lead | pull request, and a demo for the CEO | CEO approves |
 
 - If QA fails a criterion or review finds a blocker, `engineer` fixes it and `qa` checks again.
+- A layout is quick and rough: boxes, labels and the main screens on a phone and a computer. It is for changing direction cheaply, so leave out colors, polish and working code.
+- An intent that changes something already built says what stays, what is replaced and what is removed. The removal happens in the same change.
 - Commit each artifact when its step is done. If the build departs from `plan.md`, update it in the same commit.
 - Give a subagent the change folder path and the task. It starts with no memory of this conversation.
 - A fix that is small and clearly inside an approved intent may skip `spec.md` and `plan.md`, but not verification or review.
