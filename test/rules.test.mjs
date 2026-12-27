@@ -130,10 +130,42 @@ test('ends within 4 snap to the edge, and only a visible change is reported as t
 
 test('a line begins where it enters the paper and ends where it first leaves', () => {
   const { design, adjusted } = accepts('easy', free([45, -10], [50, 14], [62, -8], [75, 14]));
-  assert.ok(adjusted);
+  assert.equal(adjusted, false, 'what is drawn off the paper is ignored without a message');
   const [first, last] = [design.cuts[0].points[0], design.cuts[0].points.at(-1)];
   assert.ok(Math.abs(first[1]) < 1e-9 && first[0] > 45 && first[0] < 50);
   assert.ok(Math.abs(last[1]) < 1e-9 && last[0] > 50 && last[0] < 62);
+});
+
+test('a loop drawn after the line has left the paper is ignored', () => {
+  const { adjusted } = accepts('easy', free([45, -2], [50, 14], [62, -8], [70, -8], [64, -2], [64, -12]));
+  assert.equal(adjusted, false);
+});
+
+test('an ordinary drag that ends just past the edge is not reported as tidied', () => {
+  // Hand-drawn strokes: a point every 0.8 mm, drifting smoothly up to 0.5 off the line meant.
+  const along = (corners) => corners.slice(1).flatMap((b, i) => {
+    const a = corners[i];
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.8);
+    return Array.from({ length: n }, (_, k) => [0, 1].map((x) => a[x] + ((b[x] - a[x]) * (k + 1)) / n));
+  });
+  const strokes = {
+    easy: [[[45, -2], [52, 13], [60, -2]], [[45, -3], [45, 12], [60, 12], [60, -2]], [[62, -2], [54, 33.5]]],
+    medium: [[[45, -2], [52, 13], [60, -2]], [[40, -2], [42, 10], [50, 14], [57, 9], [59, -2]]],
+    hard: [[[45, -2], [52, 13], [60, -2]], [[40, -2], [42, 10], [48, 7], [52, 14], [57, 9], [59, -2]]],
+  };
+  for (const [level, list] of Object.entries(strokes)) {
+    for (const [i, corners] of list.entries()) {
+      for (let seed = 0; seed < 25; seed++) {
+        const drag = along(corners).map(([x, y], k) => [
+          x + 0.3 * Math.sin(k / 3 + seed) + 0.2 * Math.sin(k / 1.3 + 2 * seed),
+          y + 0.3 * Math.cos(k / 3.7 + 3 * seed) + 0.2 * Math.sin(k / 1.1 + seed),
+        ]);
+        const result = tryCut(newDesign(level), { type: 'free', points: drag }, { wobble: 0.7 });
+        assert.ok(result.ok, `${level} stroke ${i} seed ${seed}: ${result.code}`);
+        assert.equal(result.adjusted, false, `${level} stroke ${i} seed ${seed}`);
+      }
+    }
+  }
 });
 
 test('a wobbly drag becomes straight lines within the limit', () => {

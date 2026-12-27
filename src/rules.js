@@ -116,7 +116,6 @@ function dropAlongEdge(line, outline) {
 function tidy(drawn, outline, maxLines, wobble) {
   let line = mergeClose(drawn);
   if (line.length < 2) return { code: 'small', spot: line.length ? circle(line[0]) : null };
-  const crossesAt = selfCrossing(wobble ? simplify(line, 1) : line);
 
   const runs = stretchesOnPaper(line, outline);
   // A hand that wobbles over the edge before setting off has not made a cut yet.
@@ -124,13 +123,14 @@ function tidy(drawn, outline, maxLines, wobble) {
   const run = (wobble && runs.find((r) => deep(r) || lengthOf(r.line) > 10)) || runs[0];
   if (!run) return { code: 'no-edge', spot: circle(nearestOnOutline(line[0], outline).point) };
 
-  line = run.line;
-  let moved = 0;
+  // What is drawn before the line enters the paper, or after it leaves, does not count.
+  const drawnOnPaper = run.line;
+  const crossesAt = selfCrossing(wobble ? simplify(drawnOnPaper, 1) : drawnOnPaper);
+  line = [...drawnOnPaper];
   for (const [i, onEdge] of [[0, run.from], [line.length - 1, run.to]]) {
     if (onEdge) continue;
     const near = nearestOnOutline(line[i], outline);
     if (near.dist > SNAP) return { code: 'no-edge', spot: circle(line[i]) };
-    moved = Math.max(moved, near.dist);
     line[i] = near.point;
   }
   line = dropAlongEdge(mergeClose(line), outline);
@@ -141,9 +141,8 @@ function tidy(drawn, outline, maxLines, wobble) {
   if (!again) return { code: 'small', spot: circle(line[0]) };
   if (lengthOf(again.line) < lengthOf(line) - ON_EDGE) line = mergeClose(again.line);
 
-  // Compare with everything drawn from where the cut starts.
-  const start = drawn.reduce((best, p, i) => (dist(p, line[0]) < dist(drawn[best], line[0]) ? i : best), 0);
-  const adjusted = moved > 1 || drawn.slice(start).some((p) => distToLine(p, line) > 1);
+  const strays = (from, to) => from.some((p) => distToLine(p, to) > 1);
+  const adjusted = strays(drawnOnPaper, line) || strays(line, drawnOnPaper);
   const crossing = crossesAt ?? selfCrossing(line);
   if (crossing) return { code: 'crosses', spot: circle(crossing) };
   return { line, adjusted };

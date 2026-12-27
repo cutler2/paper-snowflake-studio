@@ -49,6 +49,19 @@ const sayCode = (code, options) => say(message(code, state.design.difficulty), o
 
 const wedgePath = (lines, attrs, closed = true) => `<path d="${pathData(lines, WEDGE_TURN, closed)}" ${attrs}/>`;
 
+/** "fold" beside the longest uncut stretch of a fold, or nothing where too little is left. */
+function foldLabel(edge) {
+  const { outline } = state.design;
+  const [from, to] = outline
+    .map((v, i) => (v.edge === edge ? [v, outline[(i + 1) % outline.length]].map(({ p }) => Math.hypot(...p)).sort((a, b) => a - b) : [0, 0]))
+    .map(([a, b]) => [Math.max(a, 8), b]) // clear of the centre's own label
+    .sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
+  if (to - from < 8) return ''; // the word is 7 long
+  const at = (from + to) / 2;
+  const [lean, along] = edge === 'point' ? [-WEDGE_TURN, at] : [WEDGE_TURN, -at];
+  return `<text class="fold-label" text-anchor="middle" transform="rotate(${lean}) translate(${along} 5)">fold</text>`;
+}
+
 function drawPaper() {
   const { outline } = state.design;
   const own = [outline.map((v) => v.p)];
@@ -57,7 +70,7 @@ function drawPaper() {
   $('wedge-paper').innerHTML = `<g class="paper-shadow">${wedgePath(own, 'id="wedge-path" class="paper"')}</g>${wedgePath(own, 'class="grain"')}`
     + wedgePath([zone], 'class="keep"')
     + `<text class="keep-label" x="${r * 0.27 + 4}" y="-3">Centre: no cuts</text>`
-    + [[-75, 40], [75, -40]].map(([lean, along]) => `<text class="fold-label" text-anchor="middle" transform="rotate(${lean}) translate(${along} 5)">fold</text>`).join('');
+    + foldLabel('point') + foldLabel('valley');
 
   const loops = unfold(outline);
   const flake = pathData(loops, FLAKE_TURN);
@@ -353,15 +366,15 @@ function across(degrees, open) {
 const times = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3]];
 
 /**
- * Open the wedge the way real paper opens: fold 3 first, then the two thirds, then fold 1.
- * On screen, fold 1 runs through the flake's points at -30 and 150 degrees.
+ * Open the wedge the way real paper opens: fold C first, then the two folds B, then fold A.
+ * On screen, fold A runs through the flake's points at -30 and 150 degrees.
  */
 function openPaper(done) {
   const own = state.design.outline.map((v) => v.p);
   const layers = [];
   for (let k = 0; k < 6; k++) {
     for (const flip of [false, true]) {
-      const from = (((FLAKE_TURN + 60 * k + (flip ? -15 : 15) + 30) % 360) + 360) % 360; // middle, measured from fold 1
+      const from = (((FLAKE_TURN + 60 * k + (flip ? -15 : 15) + 30) % 360) + 360) % 360; // middle, measured from fold A
       const behind = from > 180;
       const at = behind ? 360 - from : from;
       const folds = (open) => {

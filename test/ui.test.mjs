@@ -106,7 +106,7 @@ for (const [level, { name, maxCuts, minOpening, minCircle, bridge, centre }] of 
   });
 }
 
-test('a snapped, simplified or shortened cut is made and says so; a tidy one says nothing', async () => {
+test('a snapped or simplified cut is made and says so; a tidy one says nothing', async () => {
   const app = await open();
   await app.drag([45, 3], [45, 12], [60, 12], [60, 3]);
   assert.equal(await app.count(), 1);
@@ -116,9 +116,43 @@ test('a snapped, simplified or shortened cut is made and says so; a tidy one say
   assert.equal(await app.count(), 1, await app.message());
   assert.equal(await app.message(), TIDIED);
   await app.page.click('#undo');
-  await app.drag(...box(45, 60, 12));
+  // Drags that go on 2 mm past the edge, one of them wandering back over the paper.
+  for (const line of [box(45, 60, 12), [[45, -2], [52, 13], [60, -2]], [[45, -2], [52, 13], [60, -2], [66, 8]]]) {
+    await app.drag(...line);
+    assert.equal(await app.count(), 1);
+    assert.equal(await app.message(), '');
+    await app.page.click('#undo');
+  }
+});
+
+test('the fold labels stay beside uncut fold, and go when little is left', async () => {
+  const app = await open();
+  // Whether there is paper beside the whole of each label. The fold is 5 from its baseline.
+  const labels = () => app.page.evaluate(() => {
+    const paper = document.getElementById('wedge-path');
+    return [...document.querySelectorAll('.fold-label')].map((label) => {
+      const { x, width } = label.getBBox();
+      const m = label.getCTM();
+      const own = paper.getCTM().inverse();
+      return [0, 0.25, 0.5, 0.75, 1].every((t) => paper.isPointInFill(new DOMPoint(x + t * width, -5.6).matrixTransform(m).matrixTransform(own)));
+    });
+  });
+  assert.deepEqual(await labels(), [true, true]);
+  for (const [tool, edge] of [['house', [40, 0]], ['tree', [50, 0]], ['heart', [40, 23]]]) {
+    await app.tool(tool);
+    await app.page.mouse.click(...(await app.place(edge)));
+    await app.page.click('#cut');
+    const found = await labels();
+    assert.ok(found.length && found.every(Boolean), tool);
+    if (tool !== 'house') await app.page.click('#undo');
+  }
+  await app.page.click('text=Hard');
+  await app.drag([24, -2], [20, 14]);
   assert.equal(await app.count(), 1);
-  assert.equal(await app.message(), '');
+  assert.deepEqual(await labels(), [true, true]);
+  await app.drag([12.2, -2], [11, 8.5]);
+  assert.equal(await app.count(), 2, await app.message());
+  assert.deepEqual(await labels(), []);
 });
 
 test('a cut from the point edge to the valley edge keeps the centre side', async () => {

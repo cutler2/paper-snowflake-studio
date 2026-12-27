@@ -101,8 +101,8 @@ export function readPdf(file) {
   const inSquare = (loops) => centred(loops).every((l) => l.every((p) => Math.abs(p[0]) < 91 && Math.abs(p[1]) < 91));
 
   const words = String(run('pdftotext', '-bbox', file, '-'));
-  const numbers = [...words.matchAll(/xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([123])</g)]
-    .map(([, x0, y0, x1, y1, n]) => ({ n: Number(n), p: [((+x0 + +x1) / 2) * MM - middle[0], -((+y0 + +y1) / 2) * MM - middle[1]] }))
+  const letters = [...words.matchAll(/xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([ABC])</g)]
+    .map(([, x0, y0, x1, y1, n]) => ({ n, p: [((+x0 + +x1) / 2) * MM - middle[0], -((+y0 + +y1) / 2) * MM - middle[1]] }))
     .filter(({ p }) => Math.abs(p[0]) < 90 && Math.abs(p[1]) < 90);
   const waste = found.find((f) => f.fill && f.fill !== 'none' && isSquare(f.loops[0]) && f.loops.length > 1);
   return {
@@ -115,7 +115,7 @@ export function readPdf(file) {
     }),
     cuts: found.filter((f) => Math.abs(f.width - 0.5) < 0.05 && inSquare(f.loops)).flatMap((f) => centred(f.loops)).map((l) => [...open(l), l[0]]),
     waste: centred(waste.loops).map(open),
-    numbers,
+    letters,
   };
 }
 

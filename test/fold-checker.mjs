@@ -3,7 +3,7 @@
 // This is deliberately independent: it imports nothing from src/ and no geometry library, and was
 // written from the fold sequence in spec.md. It works in mm, y up, with the centre dot at (0, 0).
 //
-// A sheet is { square: [pt x 4], folds: [[a, b], ...], numbers: [{ n, p }], cuts: [polyline], waste: [loop] }.
+// A sheet is { square: [pt x 4], folds: [[a, b], ...], letters: [{ n, p }], cuts: [polyline], waste: [loop] }.
 
 const TOLERANCE = 0.5;
 const STEP = 0.25;
@@ -101,27 +101,31 @@ const fail = (why) => {
   throw new Error(`Sheet cannot be folded as printed: ${why}`);
 };
 
-/** Read which number is printed beside each fold line. Every end of every line must carry one. */
-function readFoldNumbers({ folds, numbers }) {
+/** Read which letter is printed beside each fold line. Every end of every line must carry one. */
+function readFoldLetters({ folds, letters }) {
   const rays = folds.flatMap(([a, b]) => {
     if (gap([0, 0], [[a, b]]) > TOLERANCE) fail('a fold line misses the centre dot');
     if (Math.min(size(a), size(b)) < 1) fail('a fold line stops at the centre');
     return [{ d: unit(a), found: [] }, { d: unit(b), found: [] }];
   });
-  for (const { n, p } of numbers) {
+  for (const { n, p } of letters) {
     const offBy = (r) => Math.acos(Math.min(1, dot(r.d, unit(p))));
     rays.reduce((best, r) => (offBy(r) < offBy(best) ? r : best)).found.push(n);
   }
   for (const r of rays) {
-    if (r.found.length !== 1) fail(`a fold line carries ${r.found.length} numbers at one end`);
+    if (r.found.length !== 1) fail(`a fold line carries ${r.found.length} letters at one end`);
     [r.n] = r.found;
   }
   return rays;
 }
 
-/** Follow the printed steps. Returns 12 faces, bottom first: { poly, map, printedUp }. */
-export function fold(sheet) {
-  const rays = readFoldNumbers(sheet);
+/**
+ * Follow the printed steps. Returns 12 faces, bottom first: { poly, map, printedUp }.
+ * `stages`, if given, is filled with what the paper looks like on the way: its layers, the fold
+ * lines it shows by letter, and the cut lines on its top face.
+ */
+export function fold(sheet, stages = {}) {
+  const rays = readFoldLetters(sheet);
   // Start with the printed side face down, so that folding it over leaves the print outside.
   const over = [-1, 0, 0, 1];
   let faces = [{ poly: sheet.square.map((p) => apply(over, p)), map: over, printedUp: false }];
@@ -140,37 +144,48 @@ export function fold(sheet) {
       const moved = clipSide(face.poly, d, left);
       const creased = areaOf(still) > 1 && areaOf(moved) > 1;
       if (creased && !shown(n, face).some((r) => Math.min(size(minus(r, d)), size(add(r, d))) * 90 < TOLERANCE)) {
-        fail(`a layer has no line ${n} where fold ${n} creases it`);
+        fail(`a layer has no line ${n} where that fold creases it`);
       }
       if (areaOf(still) > 1) stay.push({ ...face, poly: still });
       if (areaOf(moved) > 1) move.push({ poly: moved.map((p) => apply(mirror, p)), map: compose(mirror, face.map), printedUp: !face.printedUp });
     }
     faces = [...stay, ...move.reverse()];
   };
+  const record = (name) => {
+    stages[name] = {
+      layers: faces.map((f) => f.poly),
+      rays: Object.fromEntries(['A', 'B', 'C'].map((n) => [n, faces.flatMap((f) => shown(n, f))])),
+      printed: printedOn(faces.at(-1), sheet),
+    };
+  };
   const turn = (m) => {
     faces = faces.map((f) => ({ ...f, poly: f.poly.map((p) => apply(m, p)), map: compose(m, f.map) }));
   };
 
   // Fold 1: corner to corner into a triangle, then put the long edge at the bottom.
-  const ones = shown(1, faces[0]);
-  if (ones.length !== 2 || size(add(ones[0], ones[1])) * 90 > TOLERANCE) fail('line 1 is not one straight line');
-  foldAlong(ones[0], true, 1);
+  const ones = shown('A', faces[0]);
+  if (ones.length !== 2 || size(add(ones[0], ones[1])) * 90 > TOLERANCE) fail('line A is not one straight line');
+  foldAlong(ones[0], true, 'A');
   turn(turnTo(ones[0]));
   if (faces.at(-1).poly.some((p) => p[1] < -1e-6)) turn([-1, 0, 0, -1]);
   // Two corners closer than the tolerance are one corner of real paper.
   const corners = faces.at(-1).poly.filter((p, i, all) => size(minus(p, all[(i + 1) % all.length])) > TOLERANCE);
   if (corners.length !== 3 || faces.length !== 2) fail('fold 1 does not make a triangle');
+  record('triangle');
 
   // Fold 2: the right third over, then the left third on top.
-  const twos = shown(2, faces.at(-1)).sort((a, b) => angle(a) - angle(b));
-  if (twos.length !== 2) fail(`the triangle shows ${twos.length} lines numbered 2, not 2`);
-  foldAlong(twos[0], false, 2);
-  foldAlong(twos[1], true, 2);
+  const twos = shown('B', faces.at(-1)).sort((a, b) => angle(a) - angle(b));
+  if (twos.length !== 2) fail(`the triangle shows ${twos.length} lines lettered B, not 2`);
+  foldAlong(twos[0], false, 'B');
+  record('right third over');
+  foldAlong(twos[1], true, 'B');
+  record('both thirds over');
 
   // Fold 3: in half.
-  const middle = shown(3, faces.at(-1));
-  if (middle.length !== 1) fail(`the folded thirds show ${middle.length} lines numbered 3, not 1`);
-  foldAlong(middle[0], true, 3);
+  const middle = shown('C', faces.at(-1));
+  if (middle.length !== 1) fail(`the folded thirds show ${middle.length} lines lettered C, not 1`);
+  foldAlong(middle[0], true, 'C');
+  record('wedge');
 
   if (faces.length !== 12) fail(`it has ${faces.length} layers, not 12`);
   const spans = faces.map((f) => {
@@ -262,6 +277,52 @@ export function compare(paper, loops) {
   return g;
 }
 
+/**
+ * Check a step drawing against the paper at that stage. Returns the turn, in degrees, that lays the
+ * paper on the drawing, or null if no turn does. Never tries a mirror image, which paper cannot do.
+ * `drawn` is { paper: [loop], creases: [{ n, line }], printed: [polyline] }.
+ */
+export function matchDrawing(drawn, stage) {
+  const near = (points, segments) => points.every((p) => gap(p, segments) <= TOLERANCE);
+  const paper = drawn.paper.flatMap((loop) => sidesOf(loop));
+  const printed = drawn.printed.flatMap((line) => sidesOf(line, false));
+  for (let degrees = 0; degrees < 360; degrees += 15) {
+    const d = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+    const lay = (p) => apply([d[0], -d[1], d[1], d[0]], p);
+    const layers = stage.layers.map((poly) => poly.map(lay));
+    const paperFits = !paper.length || (near(walk(paper), layers.flatMap((l) => sidesOf(l)))
+      && layers.flat().every((p) => gap(p, paper) <= TOLERANCE || drawn.paper.some((loop) => inside(p, [loop]))));
+    // What is drawn last lies on top, as it does in the hand.
+    const topFits = !paper.length || near(walk(sidesOf(drawn.paper.at(-1))), sidesOf(layers.at(-1)));
+    const creasesFit = drawn.creases.every(({ n, line }) =>
+      near(line, stage.rays[n].map((ray) => [[0, 0], times(lay(ray), 130)])));
+    if (paperFits && topFits && creasesFit && (!printed.length || apart(printed, stage.printed.map((s) => s.map(lay))) <= TOLERANCE)) return degrees;
+  }
+  return null;
+}
+
+/** The sheet before any fold, as a stage. */
+export const flatStage = (sheet) => ({
+  layers: [sheet.square],
+  rays: Object.fromEntries(['A', 'B', 'C'].map((n) => [n, readFoldLetters(sheet).filter((r) => r.n === n).map((r) => r.d)])),
+  printed: sheet.cuts.flatMap((line) => sidesOf(line, false)),
+});
+
+/** The step drawings in the page's SVG, by the stage each one shows. */
+export function readDrawings(svg) {
+  const get = (tag, name) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+  return svg.split(/(?=<g data-stage=)/).slice(1).map((part) => {
+    const tags = [...part.matchAll(/<path[^>]*>/g)].map(([tag]) => tag);
+    const lines = (role) => tags.filter((t) => get(t, 'data-art') === role).map((t) => ({ n: get(t, 'data-letter'), loops: parsePath(get(t, 'd')), closed: /Z/.test(get(t, 'd')) }));
+    return {
+      stage: get(part, 'data-stage'),
+      paper: lines('paper').flatMap((l) => l.loops),
+      creases: lines('crease').flatMap(({ n, loops }) => loops.map((line) => ({ n, line }))),
+      printed: lines('printed').flatMap(({ loops, closed }) => loops.map((l) => (closed ? [...l, l[0]] : l))),
+    };
+  });
+}
+
 // ---- Reading sheets ----
 
 export const parsePath = (d) =>
@@ -282,8 +343,8 @@ export function readSvg(svg) {
     folds: paths('fold'),
     cuts: paths('cut').map((loop) => [...loop, loop[0]]),
     waste: paths('waste'),
-    numbers: tags('fold-number').map(({ tag, at }) => ({
-      n: Number(svg.slice(at + tag.length).match(/^[^<]*/)[0]),
+    letters: tags('fold-letter').map(({ tag, at }) => ({
+      n: svg.slice(at + tag.length).match(/^[^<]*/)[0],
       p: [Number(attr(tag, 'x')), -Number(attr(tag, 'y'))],
     })),
   };

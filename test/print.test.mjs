@@ -4,7 +4,7 @@ import { sheetSvg } from '../src/sheet.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { unfold } from '../src/geometry.js';
 import { open, pdfPages, readPdf, renderPdf } from './browser.mjs';
-import { compare, foldAndCut, inside, readSvg } from './fold-checker.mjs';
+import { compare, flatStage, fold, foldAndCut, inside, matchDrawing, readDrawings, readSvg } from './fold-checker.mjs';
 import { LEVELS, flakeOnSheet, randomDesign } from './support.mjs';
 
 const PAPERS = { Letter: [215.9, 279.4], A4: [210, 297] };
@@ -90,15 +90,15 @@ test('all six steps have a drawing and a caption of at least 9 point, with the t
   for (const note of ['Print at 100%', 'Fold first, cut last', '12 layers are thick: a grown-up may need to help cut']) assert.ok(all.includes(note));
 });
 
-test('fold numbers sit only where the paper falls away, whatever is cut', () => {
+test('fold letters sit only where the paper falls away, whatever is cut', () => {
   for (const level of LEVELS) {
     for (let seed = 1; seed < 15; seed++) {
       const { outline } = randomDesign(level, seed);
-      const { numbers, waste } = readSvg(sheetSvg(outline));
-      assert.equal(numbers.length, 12);
-      for (const { p } of numbers) {
+      const { letters, waste } = readSvg(sheetSvg(outline));
+      assert.equal(letters.length, 12);
+      for (const { p } of letters) {
         for (let a = 0; a < 6.28; a += 0.4) {
-          assert.ok(inside([p[0] + 3 * Math.cos(a), p[1] + 1.35 + 3 * Math.sin(a)], waste), `number at ${p}`);
+          assert.ok(inside([p[0] + 3 * Math.cos(a), p[1] + 1.35 + 3 * Math.sin(a)], waste), `letter at ${p}`);
         }
       }
     }
@@ -110,4 +110,23 @@ test('the uncut wedge prints as a plain hexagon', () => {
   assert.ok(compare(foldAndCut(readSvg(sheetSvg(design.outline))), flakeOnSheet(design)) < 0.01);
   assert.equal(unfold(design.outline).length, 1);
   assert.ok(!tryCut(design, { type: 'free', points: [[90, 0], [67.5, 38.97]] }).ok, 'the trim cannot be cut again');
+});
+
+test('every step drawing shows the real sheet at that stage, turned but never distorted', () => {
+  for (const level of LEVELS) {
+    for (const seed of [3, 11, 20]) {
+      const svg = sheetSvg(randomDesign(level, seed).outline);
+      const sheet = readSvg(svg);
+      const stages = { flat: flatStage(sheet) };
+      fold(sheet, stages);
+      const drawings = readDrawings(svg);
+      assert.deepEqual(drawings.map((d) => d.stage), ['flat', 'flat', 'triangle', 'right third over', 'both thirds over', 'wedge', 'flat']);
+      // Each fold is shown where the line with its letter is.
+      assert.deepEqual(drawings.map((d) => [...new Set(d.creases.map((c) => c.n))].join('')), ['', 'A', 'B', 'B', 'C', '', '']);
+      for (const i of [0, 1, 5, 6]) assert.ok(drawings[i].printed.length, `drawing ${i + 1} shows no pattern`);
+      drawings.forEach((drawn, i) => {
+        assert.notEqual(matchDrawing(drawn, stages[drawn.stage]), null, `${level} seed ${seed}: drawing ${i + 1} is not the sheet`);
+      });
+    }
+  }
 });

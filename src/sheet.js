@@ -1,8 +1,8 @@
 // The printed page as one SVG in mm, with the centre of the flake at (0, 0). Greys only.
 import { SQUARE } from './config.js';
-import { freshOutline, openEdges, pathData, unfold } from './geometry.js';
+import { openEdges, pathData, unfold } from './geometry.js';
 
-// The flake's points lie towards two corners of the square, so fold 1 runs corner to corner.
+// The flake's points lie towards two corners of the square, so line A runs corner to corner.
 export const SHEET_TURN = 45;
 const HALF = SQUARE / 2;
 const FULL = { width: 184, height: 247, top: -156 };
@@ -44,7 +44,7 @@ function foldLines() {
   let out = '';
   let labels = '';
   for (let i = 0; i < 6; i++) {
-    const fold = i === 0 ? 1 : i % 2 ? 3 : 2;
+    const letter = 'ACBCBC'[i];
     const degrees = SHEET_TURN + 30 * i;
     const [c, s] = polar(1, degrees);
     const reach = HALF / Math.max(Math.abs(c), Math.abs(s));
@@ -52,10 +52,10 @@ function foldLines() {
     out += `<path data-role="fold" d="${path([end, end.map((v) => -v)], false)}"/>`;
     for (const flip of [1, -1]) {
       let at;
-      if (fold !== 2) {
+      if (letter !== 'B') {
         at = polar(flip * (i === 0 ? 108 : i === 3 ? 100 : 85.6), degrees);
       } else {
-        // The flake's point nearly touches the edge here, so the number sits beside its line.
+        // The flake's point nearly touches the edge here, so the letter sits beside its line.
         const e = polar(flip * reach, degrees);
         const onTop = Math.abs(e[1]) > Math.abs(e[0]);
         const inward = onTop ? [0, -Math.sign(e[1])] : [-Math.sign(e[0]), 0];
@@ -65,7 +65,7 @@ function foldLines() {
         labels += `<path d="${path([at, tip], false)}" stroke="#333" stroke-width=".3"/>`;
       }
       labels += `<circle cx="${n(at[0])}" cy="${n(-at[1])}" r="2.9" fill="#fff" stroke="#333" stroke-width=".3"/>`
-        + `<text data-role="fold-number" x="${n(at[0])}" y="${n(-at[1] + 1.35)}" text-anchor="middle" font-size="3.9" font-weight="700">${fold}</text>`;
+        + `<text data-role="fold-letter" x="${n(at[0])}" y="${n(-at[1] + 1.35)}" text-anchor="middle" font-size="3.9" font-weight="700">${letter}</text>`;
     }
   }
   return `<g fill="none" stroke="#444" stroke-width=".3" stroke-dasharray="2.4 1.6">${out}</g><g>${labels}</g>`;
@@ -82,20 +82,24 @@ function pattern(loops) {
 }
 
 // ---- The six drawings. Each uses the paper's true folded shape, in mm, then scaled down. ----
+// Grey hatching means "falls away", as on the square. An arrow shows what a fold moves.
 
 const corner = SQUARE / Math.SQRT2; // centre to corner
-const third = HALF / Math.cos((15 * Math.PI) / 180); // centre to the edge along a line 2
+const third = HALF / Math.cos((15 * Math.PI) / 180); // centre to the edge along a line B
 const [C, R, A, L] = [[0, 0], [corner, 0], [0, corner], [-corner, 0]];
 const [r60, l120] = [polar(third, 60), polar(third, 120)];
 const [far120, far60] = [polar(corner, 120), polar(corner, 60)];
+// Where the two uneven ends of the folded packet cross, on its middle line once it leans.
+const notch = [0, corner / Math.SQRT2 / Math.cos(Math.PI / 6)];
 
-const paper = (points, fill = '#fff') => `<path d="${path(points)}" fill="${fill}" class="line"/>`;
-const shade = (points) => `<path d="${path(points)}" fill="#ddd"/>`;
+// `data-stage` and `data-art` say what each drawing claims to show, so that tests can hold it to real paper.
+const stage = (name, x, art) => `<g data-stage="${name}" transform="translate(${x} 0)">${art}</g>`;
+const paper = (points) => `<path data-art="paper" d="${path(points)}" fill="#fff" class="line"/>`;
+const crease = (points, letter) => `<path data-art="crease" data-letter="${letter}" d="${path(points, false)}" class="line crease"/>`;
 const ghost = (points) => `<path d="${path(points, false)}" class="line ghost"/>`;
-const crease = (points) => `<path d="${path(points, false)}" class="line crease"/>`;
 const dot = '<circle r="3.4"/>';
-const number = ([x, y], value, k) =>
-  `<circle cx="${n(x)}" cy="${n(-y)}" r="${n(2.1 / k)}" fill="#fff" class="line"/><text x="${n(x)}" y="${n(-y + 1.12 / k)}" text-anchor="middle" font-size="${n(3.2 / k)}" font-weight="700">${value}</text>`;
+const label = ([x, y], letter, k) =>
+  `<circle cx="${n(x)}" cy="${n(-y)}" r="${n(2.1 / k)}" fill="#fff" class="line"/><text x="${n(x)}" y="${n(-y + 1.12 / k)}" text-anchor="middle" font-size="${n(3.2 / k)}" font-weight="700">${letter}</text>`;
 
 /** A curved arrow from a to b. `bend` pushes the middle sideways; `behind` draws it dashed. */
 function arrow(a, b, bend, k, behind = false) {
@@ -116,44 +120,45 @@ const scissors = (x, y, turn, k) =>
 
 function drawings(outline, loops) {
   const wedge = outline.map((v) => v.p);
-  // The folded packet, turned so that it leans the same way as the wedge on screen.
+  // The folded packet, top layer last, turned so that it leans the same way as the wedge on screen.
   const lean = (points, by = 75) => points.map((p) => rotate(p, by));
   const packet = [[C, r60, [0, third]], [C, [0, third], far60], [C, r60, A]].map((f) => lean(f, 15));
-  const uncut = freshOutline().map((v) => v.p);
-  const print = `<path d="${pathData(loops)}" class="line faint"/>`;
+  // Its outline: the two uneven ends' far corners, and the notch between them.
+  const packetOutline = [C, packet[1][2], notch, packet[2][2]];
+  const printed = (degrees) => `<path data-art="printed" d="${pathData(loops, degrees)}" class="line faint"/>`;
   return [
     { // Cut out the square
       width: 25, k: 0.13, y: 0, lines: ['Cut out the', 'square.'],
-      art: (k) => paper(square) + print + dot + scissors(20, HALF, 0, k),
+      art: (k) => stage('flat', 0, paper(square) + printed(0) + dot + scissors(20, HALF, 0, k)),
     },
-    { // Fold 1
-      width: 29, k: 0.106, y: 0, lines: ['Printed side out,', 'fold corner to', 'corner on line 1.'],
-      art: (k) => paper([L, A, R, [0, -corner]]) + shade([L, R, [0, -corner]]) + print + paper([L, A, R, [0, -corner]], 'none') + crease([L, R]) + dot
-        + number([-88, 0], 1, k) + arrow([20, -88], [20, 88], -0.45, k, true),
+    { // Fold 1. The square is turned to put line A level, and its pattern turns with it.
+      width: 29, k: 0.106, y: 0, lines: ['Printed side out,', 'fold corner to', 'corner on line A.'],
+      art: (k) => stage('flat', 0, paper([L, A, R, [0, -corner]]) + printed(-SHEET_TURN) + crease([L, R], 'A') + dot
+        + label([-108, 0], 'A', k) + arrow([20, -88], [20, 88], -0.45, k, true)),
     },
     { // Fold 2, in two moves
-      width: 54, k: 0.1, y: 62, lines: ['Long edge at the bottom.', 'Fold the right third over on line 2,', 'then the left third on top.'],
-      art: (k) => `<g transform="translate(-136 0)">${paper([L, R, A])}${shade([C, R, r60])}${crease([C, r60])}${crease([C, l120])}${paper([L, R, A], 'none')}`
-        + `${dot}${number(polar(third + 24, 60), 2, k)}${arrow([84, 16], [-16, 72], 0.3, k)}</g>`
-        + `<g transform="translate(136 0)">${ghost([C, R, r60])}${paper([L, C, r60, A])}${shade([C, L, l120])}${paper([L, C, r60, A], 'none')}${paper([C, r60, far120])}${crease([C, l120])}`
-        + `${dot}${number(polar(third - 8, 137), 2, k)}${arrow([-84, 16], [16, 72], -0.3, k)}</g>`,
+      width: 54, k: 0.1, y: 62, lines: ['Long edge at the bottom.', 'Fold the right third over on line B,', 'then the left third on top.'],
+      art: (k) => stage('triangle', -136, paper([L, R, A]) + crease([C, r60], 'B') + crease([C, l120], 'B')
+        + dot + label(polar(third + 24, 60), 'B', k) + arrow([84, 16], [-16, 72], 0.3, k))
+        + stage('right third over', 136, ghost([C, R, r60]) + paper([L, C, r60, A]) + paper([C, r60, far120]) + crease([C, l120], 'B')
+        + dot + label(polar(third - 8, 137), 'B', k) + arrow([-84, 16], [16, 72], -0.3, k)),
     },
     { // Fold 3
-      width: 25, k: 0.19, y: 63, lines: ['Fold in half', 'along line 3.'],
-      art: (k) => paper([C, r60, A, l120]) + paper([C, r60, far120]) + paper([C, l120, far60], '#fff')
-        + shade([C, l120, [0, third]]) + paper([C, l120, far60], 'none') + crease([C, [0, third]]) + dot
-        + number([0, 46], 3, k) + arrow([-26, 66], [28, 66], 0.3, k),
+      width: 25, k: 0.19, y: 63, lines: ['Fold in half', 'along line C.'],
+      art: (k) => stage('both thirds over', 0, paper([C, r60, A, l120]) + paper([C, r60, far120]) + paper([C, l120, far60])
+        + crease([C, [0, third]], 'C') + dot + label([0, 46], 'C', k) + arrow([-26, 66], [28, 66], 0.3, k)),
     },
     { // Cut
       width: 28, k: 0.2, y: 63, lines: ['Cut solid lines in', 'any order, through', 'all layers. Shaded', 'parts fall away.'],
-      art: (k) => '<g transform="translate(-13 0)">' + packet.map((f) => paper(f, '#ddd')).join('') + `<path d="${path(lean(uncut))}" fill="#ddd"/><path d="${path(lean(wedge))}" fill="#fff"/>`
-        + paper(packet[2], 'none')
-        + openEdges(outline).map((l) => `<path d="${path(lean(l), false)}" class="line heavy"/>`).join('')
-        + dot + scissors(...rotate([86, -4], 75), 195, k) + '</g>',
+      art: (k) => stage('wedge', -13, packet.map(paper).join('')
+        + `<path d="${path(packetOutline)}${path(lean(wedge))}" fill="#e4e4e4" fill-rule="evenodd"/><path d="${hatch([packetOutline, lean(wedge)], 6)}" class="line hatch"/>`
+        + `<path d="${path(packetOutline)}${path(packet[2])}" fill="none" class="line"/>`
+        + openEdges(outline).map((l) => `<path data-art="printed" d="${path(lean(l), false)}" class="line heavy"/>`).join('')
+        + dot + scissors(...rotate([86, -4], 75), 195, k)),
     },
     { // Unfold
       width: 23, k: 0.125, y: 0, lines: ['Unfold gently.', 'The blank', 'side is the', 'good side.'],
-      art: () => `<path d="${pathData(loops, SHEET_TURN)}" fill="#fff" fill-rule="evenodd" class="line"/>`,
+      art: () => stage('flat', 0, `<path data-art="printed" d="${pathData(loops, SHEET_TURN)}" fill="#fff" fill-rule="evenodd" class="line"/>`),
     },
   ];
 }
@@ -173,6 +178,7 @@ const STYLE = '#sheet .art .line{stroke:#000;stroke-width:var(--w);stroke-linejo
   + '#sheet .art .ghost{fill:none;stroke:#777;stroke-dasharray:calc(var(--w)*4) calc(var(--w)*3)}'
   + '#sheet .art .crease{fill:none;stroke-dasharray:calc(var(--w)*5) calc(var(--w)*3)}'
   + '#sheet .art .faint{fill:none;stroke:#999;stroke-width:calc(var(--w)*.6)}'
+  + '#sheet .art .hatch{fill:none;stroke:#888;stroke-width:calc(var(--w)*.6)}'
   + '#sheet .art .heavy{fill:none;stroke-width:calc(var(--w)*1.7)}'
   + '#sheet .art .arrow{fill:none;stroke:#000;stroke-width:calc(var(--w)*1.8)}'
   + '#sheet .art .behind{stroke-dasharray:calc(var(--w)*6) calc(var(--w)*3)}';

@@ -47,7 +47,7 @@ One idea keeps the geometry small. The kept wedge is always **one simple outline
 
 ## Order of work
 1. Scaffold, build, `npm run check`, config.
-2. `fold-checker.mjs`, proved on hand-made sheets. It must also **fail** broken ones: a section not mirrored, a line moved by 1 mm, two fold numbers swapped, one face unprinted.
+2. `fold-checker.mjs`, proved on hand-made sheets. It must also **fail** broken ones: a section not mirrored, a line moved by 1 mm, two fold letters swapped, one face unprinted.
 3. Geometry and rules, each with its tests, including bridges just under and just over each limit.
 4. Printed sheet, then the full checker run. **Stop here if the sheet and flake disagree**; the interface depends on this.
 5. Interface: wedge and flake, shapes, free cut, messages, undo, difficulty.
@@ -58,7 +58,7 @@ One idea keeps the geometry small. The kept wedge is always **one simple outline
 ## How it is proven (tests and checks)
 `npm run check` builds, then runs everything below. Browser tests open the built file from disk (`file://`).
 
-**The checker** reads the sheet's SVG. It takes the square, the numbered fold lines, the cut lines and the hatched area. It folds the square as flat faces in printed order, tracking position, layer order and which side is out, and expects 12 faces. It removes the hatched area seen on the top face from all 12 layers and unfolds. It then compares outlines in both directions, at points every 0.25 mm. In a smaller sample it reads the same lines from the actual PDF through `pdftocairo -svg`.
+**The checker** reads the sheet's SVG. It takes the square, the lettered fold lines, the cut lines and the hatched area. It folds the square as flat faces in printed order, tracking position, layer order and which side is out, and expects 12 faces. It removes the hatched area seen on the top face from all 12 layers and unfolds. It then compares outlines in both directions, at points every 0.25 mm. In a smaller sample it reads the same lines from the actual PDF through `pdftocairo -svg`.
 
 | Criterion | Proof |
 |---|---|
@@ -84,7 +84,7 @@ From a throwaway prototype outside the repo, using draft shapes and the bridge t
 - **Several fit.** A house, a tree and a heart fit together on one Easy flake at height 24, and at 18 on Medium and Hard.
 - **All allowed cuts are reachable:** 3, 5 and 8 in random trials. On Hard, 4 of 60 random trials reached 8, and shapes alone never passed 6 in an earlier run, so 8 needs mostly small free cuts.
 - **The print layout fits.** Six columns of 24 drawings with 9 pt captions take 60. With the 180 square that is 240, against 253 available on Letter and 271 on A4. Width is 180 against 184 on A4.
-- **The square holds the hexagon** with a point on each end of the diagonal. The fold numbers fit in the hatched band, but beside the second fold's line rather than on it, where only 3 is left.
+- **The square holds the hexagon** with a point on each end of the diagonal. The fold letters fit in the hatched band, but beside the second fold's line rather than on it, where only 3 is left.
 - **Printed side out works.** Both faces of the first triangle are printed, so both outer faces stay printed after any later fold.
 
 ## Spec problems
@@ -113,6 +113,13 @@ All five recommendations are accepted, and `spec.md` is updated.
 - **A thin tip's leftover is counted down to 0.0001 mm²**, not 0.01, because the larger value let a tip stick out about 0.05 too far.
 - **Small additions:** a "Cancel line" button, so a tapped line can be dropped without a keyboard, and "fold" labels on the wedge.
 - **The PDF sample puts random designs straight into the print area of the page**, because the interface has no way to load a design.
+
+### After QA
+- **Step 2's drawing now turns the pattern with the square.** It was 15 degrees out. The fold checker had only looked at the square, so it now also follows the paper stage by stage, and every step drawing must match its stage by turning alone: layers, top layer, fold letters and pattern.
+- **The checker reads letters A, B and C** instead of fold numbers, as the spec now says.
+- **"Tidied" compares the cut with the drawn line only where that was on the paper.** Snapping counts as a change when it moves an end by more than 1. A crossing drawn after the line has left the paper is ignored too. Simulated drags that wander up to 0.5 mm never trigger the message; a round arch on Easy does, because three straight lines cannot follow it.
+- **Grey hatching in the drawings only means "falls away".** A part that moves has no fill, only its fold line and arrow.
+- **The "fold" labels sit beside the longest uncut stretch of each fold**, and go when less than 8 mm is left outside the centre.
 
 ## Risks
 - **Real paper may disagree with the numbers.** They sit in `src/config.js`, so changing one is a single edit and a re-run.

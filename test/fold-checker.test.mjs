@@ -1,7 +1,7 @@
 // The checker has to be trusted before anything it checks, so it is proved on hand-made sheets.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compare, foldAndCut } from './fold-checker.mjs';
+import { compare, flatStage, foldAndCut, matchDrawing } from './fold-checker.mjs';
 
 const RAD = Math.PI / 180;
 const polar = (r, deg) => [r * Math.cos(deg * RAD), r * Math.sin(deg * RAD)];
@@ -10,7 +10,7 @@ const polar = (r, deg) => [r * Math.cos(deg * RAD), r * Math.sin(deg * RAD)];
 const ZIGZAG = [[80, 0], [60, 8], [70, 17], [50, 30]];
 
 /** A sheet with a flake point towards each end of the diagonal. `change(section, line)` can spoil it. */
-function handMade({ change = (_, line) => line, numbers = (n) => n, bend = 0 } = {}) {
+function handMade({ change = (_, line) => line, letters = (n) => n, bend = 0 } = {}) {
   const loop = [];
   const cuts = [];
   for (let k = 0; k < 6; k++) {
@@ -23,12 +23,12 @@ function handMade({ change = (_, line) => line, numbers = (n) => n, bend = 0 } =
     }
   }
   const square = [[-90, -90], [90, -90], [90, 90], [-90, 90]];
-  const order = [1, 3, 2, 3, 2, 3];
+  const order = ['A', 'C', 'B', 'C', 'B', 'C'];
   const folds = order.map((_, i) => [polar(80, 45 + 30 * i + (i === 2 ? bend : 0)), polar(80, 225 + 30 * i + (i === 2 ? bend : 0))]);
   return {
     sheet: {
       square, folds, cuts, waste: [square, loop],
-      numbers: [...order, ...order].map((n, i) => ({ n: numbers(n, i), p: polar(86, 45 + 30 * i + 3) })),
+      letters: [...order, ...order].map((n, i) => ({ n: letters(n, i), p: polar(86, 45 + 30 * i + 3) })),
     },
     loop,
   };
@@ -59,9 +59,9 @@ const broken = {
   'a cut line moved by 1 mm in one section': [
     { change: (s, line) => (s === 5 ? line.map(([r, a]) => [r + 1, a]) : line) }, /cut lines on layer/,
   ],
-  'fold numbers 2 and 3 swapped': [{ numbers: (n) => ({ 1: 1, 2: 3, 3: 2 })[n] }, /numbered 2/],
-  'two single fold numbers swapped': [{ numbers: (n, i) => (i === 1 ? 2 : i === 2 ? 3 : n) }, /Sheet cannot be folded/],
-  'fold numbers 1 and 2 swapped': [{ numbers: (n) => ({ 1: 2, 2: 1, 3: 3 })[n] }, /line 1/],
+  'fold letters B and C swapped': [{ letters: (n) => ({ A: 'A', B: 'C', C: 'B' })[n] }, /lettered B/],
+  'two single fold letters swapped': [{ letters: (n, i) => (i === 1 ? 'B' : i === 2 ? 'C' : n) }, /Sheet cannot be folded/],
+  'fold letters A and B swapped': [{ letters: (n) => ({ A: 'B', B: 'A', C: 'C' })[n] }, /line A/],
   'a fold line 2 degrees off': [{ bend: 2 }, /Sheet cannot be folded/],
 };
 for (const [name, [options, why]] of Object.entries(broken)) {
@@ -82,4 +82,14 @@ test('fails: hatching that does not follow the cut lines', () => {
   const { sheet } = handMade();
   const waste = [sheet.square, sheet.waste[1].map(([x, y]) => [x * 0.97, y * 0.97])];
   assert.throws(() => foldAndCut({ ...sheet, waste }), /hatching/);
+});
+
+test('a drawing whose pattern is turned on its paper is caught', () => {
+  const { sheet, loop } = handMade();
+  const turnBy = (deg) => ([x, y]) => [x * Math.cos(deg * RAD) - y * Math.sin(deg * RAD), x * Math.sin(deg * RAD) + y * Math.cos(deg * RAD)];
+  const drawn = (pattern) => ({
+    paper: [sheet.square.map(turnBy(-45))], creases: [{ n: 'A', line: [[-120, 0], [120, 0]] }], printed: [[...loop, loop[0]].map(turnBy(pattern))],
+  });
+  assert.notEqual(matchDrawing(drawn(-45), flatStage(sheet)), null);
+  assert.equal(matchDrawing(drawn(0), flatStage(sheet)), null);
 });
