@@ -189,7 +189,8 @@ const STYLE = '#sheet .art .line{stroke:#000;stroke-width:var(--w);stroke-linejo
   + '#sheet .art .arrow{fill:none;stroke:#000;stroke-width:calc(var(--w)*1.8)}'
   + '#sheet .art .behind{stroke-dasharray:calc(var(--w)*6) calc(var(--w)*3)}';
 
-export function sheetSvg(outline) {
+/** The page as SVG text. Without `steps` it is the pattern alone, with everything else where it was. */
+export function sheetSvg(outline, { steps: withSteps = true } = {}) {
   const loops = unfold(outline).map((loop) => loop.map((p) => rotate(p, SHEET_TURN)));
   const { width, height } = PAGE;
   return `<svg id="sheet" xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="${-width / 2} ${-height / 2} ${width} ${height}"`
@@ -197,5 +198,5 @@ export function sheetSvg(outline) {
     + `<style>${STYLE}</style>`
     + text(-width / 2, 123, ['Print at 100%, on one side. Fold on the lines, then cut.'], 'font-weight="700"')
     + text(width / 2, 123, ['12 layers are thick: a grown-up may need to help cut.'], 'text-anchor="end"')
-    + pattern(loops) + steps(outline, loops) + '</svg>';
+    + pattern(loops) + (withSteps ? steps(outline, loops) : '') + '</svg>';
 }

@@ -86,6 +86,11 @@ const drawHole = (random, design, limits) => (random() < 0.5
   : drawByHand(random, design, limits));
 export const randomHole = (difficulty, seed) => randomDesign(difficulty, seed, 80, drawHole);
 
+/** Shapes, and lines drawn by hand of every kind, in one design. */
+export const randomMix = (difficulty, seed) => randomDesign(difficulty, seed, 200, (random, design, limits) => (random() < 0.4
+  ? placeCut(random, design, limits)
+  : drawByHand(random, design, limits)));
+
 const placeCut = (random, design, limits) => tryCut(design, randomCut(random, design, limits));
 
 /** A design with up to the target number of cuts, or as many as fit in `tries` attempts. */

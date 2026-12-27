@@ -14,8 +14,11 @@ import { flakeOnSheet, randomDesign, randomDrawing, randomHole, wedgeCuts } from
 
 const RANDOM_DESIGNS = 200;
 
-function provePaperMatches(design, name) {
-  const paper = foldAndCut(readSvg(sheetSvg(design.outline)));
+export function provePaperMatches(design, name) {
+  const sheet = readSvg(sheetSvg(design.outline));
+  // Without the steps every mark to fold or cut is the same, so what follows is true of that version too.
+  assert.deepEqual(readSvg(sheetSvg(design.outline, { steps: false })), sheet, `${name}: pattern only`);
+  const paper = foldAndCut(sheet);
   const gap = compare(paper, flakeOnSheet(design));
   assert.ok(gap <= 0.5, `${name}: paper and screen are ${gap} mm apart`);
   // The sheet and the flake on screen are both unfolded by the app, so hold the paper to the wedge too.
