@@ -138,6 +138,59 @@ test('25: arrow keys that cannot move a dot add no Undo step, and Undo still tak
   assert.equal(await app.count(), 1);
 });
 
+test('25: Unfold, Print and back by keyboard alone, with focus kept in the open screen and given back', async () => {
+  const app = await open({ ...desktop, reducedMotion: 'reduce' });
+  const { page } = app;
+  await page.focus('#stage');
+  await press(page, 'Enter', ...times(2, 'Shift+ArrowRight'), ...times(2, 'Shift+ArrowUp'), 'Enter', ...times(2, 'Shift+ArrowLeft'), 'Shift+ArrowUp', 'Enter', 'Enter');
+  assert.equal(await app.count(), 1, await app.message());
+  await tabTo(page, 'unfold');
+  await press(page, 'Enter');
+  assert.equal(await active(page), 'finish-title');
+  const inside = (id) => page.evaluate((name) => { const e = document.activeElement; return e === document.body || document.getElementById(name).contains(e); }, id);
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab');
+    assert.ok(await inside('finish'));
+  }
+  await tabTo(page, 'to-print');
+  await press(page, 'Enter');
+  assert.equal(await active(page), 'print-title');
+  const order = [];
+  for (let i = 0; i < 4; i++) {
+    await press(page, 'Tab');
+    order.push(await active(page));
+  }
+  assert.deepEqual(order, ['close', 'with-steps', 'steps', 'print']);
+  await tabTo(page, 'steps', 'Shift+Tab');
+  await press(page, 'Space');
+  assert.equal(await page.getAttribute('#steps', 'aria-checked'), 'false');
+  await press(page, 'Escape');
+  assert.equal(await active(page), 'to-print');
+  await press(page, 'Escape');
+  assert.equal(await active(page), 'unfold');
+  await press(page, 'Enter');
+  await tabTo(page, 'new-flake');
+  await press(page, 'Enter');
+  assert.deepEqual([await active(page), await app.count()], ['stage', 0]);
+  await press(page, 'Control+z');
+  assert.equal(await app.count(), 1);
+});
+
+test('26: both screens, their pictures, the switch and the choice have names for screen readers', async () => {
+  const app = await open({ reducedMotion: 'reduce' });
+  await app.cut(DIAMOND);
+  const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
+  await app.unfold();
+  let seen = await tree();
+  for (const name of ['dialog: Your snowflake', 'heading: Your snowflake', 'button: Print', 'button: Save picture', 'button: Keep designing', 'button: New flake']) assert.ok(seen.includes(name), name);
+  assert.ok(seen.some((name) => /: The finished flake, unfolded$/.test(name)));
+  assert.ok(!seen.some((name) => /Undo|Unfold$/.test(name)), 'the drawing is out of reach');
+  await app.printScreen();
+  seen = await tree();
+  for (const name of ['dialog: Print', 'radiogroup: What to print', 'radio: With steps', 'radio: Pattern only', 'switch: Include folding steps', 'button: Print', 'button: Close']) assert.ok(seen.includes(name), `${name} in ${seen}`);
+  assert.ok(!seen.some((name) => /Save picture|Fold in half/.test(name)));
+});
+
 test('25: a question takes focus, keeps it, and gives it back', async () => {
   const app = await open();
   const { page } = app;
@@ -215,8 +268,8 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
     };
     const own = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     return {
-      text: [...document.querySelectorAll('#app *, #over *')].filter((e) => shown(e) && own(e)).map((e) => [e.textContent, css(e).color, behind(e)]),
-      borders: [...document.querySelectorAll('#app button:not(#small, .main), #level')].filter(shown).map((e) => [e.id, css(e).borderTopColor, behind(e.parentElement)]),
+      text: [...document.querySelectorAll('#app *, #over *, .screen *')].filter((e) => shown(e) && own(e)).map((e) => [e.textContent, css(e).color, behind(e)]),
+      borders: [...document.querySelectorAll(':is(#app, .screen) button:not(#small, .main, [role=radio]), #level')].filter(shown).map((e) => [e.id, css(e).borderTopColor, behind(e.parentElement)]),
       strokes: ['.outline', '.creases', '.line', '.spot', '.wrong'].map((name) => [name, css(document.querySelector(`#main ${name}`)).stroke]),
       dots: [...document.querySelectorAll('.dot')].map((e) => css(e, '::before').borderTopColor),
       focus: css(document.documentElement).getPropertyValue('--focus'),
@@ -242,11 +295,25 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
   await check('keys');
   await app.page.tap('#tool');
   await check('menu');
+  await app.page.keyboard.press('Escape');
+  await app.page.tap('#cancel');
+  await app.tool('free');
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await app.page.evaluate(() => { document.getElementById('saved').textContent = 'The picture could not be saved.'; });
+  await check('your snowflake');
+  await app.printScreen();
+  await check('print');
+  await app.page.evaluate(() => { document.getElementById('printed').textContent = 'The print window did not open.'; });
+  await check('print, with a message');
+  const [on, off] = await app.page.evaluate(() => ['with-steps', 'pattern-only'].map((id) => getComputedStyle(document.getElementById(id)).borderTopColor));
+  assert.ok(contrast(rgb(on), [223, 234, 243]) >= 3 && on !== off, 'the chosen page is outlined');
+  await app.page.tap('#close');
+  await app.page.waitForTimeout(350);
+  await app.page.tap('#new-flake');
   for (const b of [...surfaces, [223, 234, 243]]) assert.ok(contrast([10, 75, 181], b) >= 3, 'focus ring');
   assert.equal((await measure()).focus.trim(), '#0a4bb5');
   // As painted, with the paper's grain and shading over it, creases are still clear.
-  await app.page.keyboard.press('Escape');
-  await app.page.tap('#cancel');
   const shot = (await app.page.screenshot()).toString('base64');
   const at = await app.place([70, 0]);
   const [darkest, usual] = await app.page.evaluate(async ([data, [x, y]]) => {
@@ -283,23 +350,31 @@ test('27: every button that can be pressed does something, and nothing names a l
     question: async (app) => { await app.level('hard'); await app.cut([[13, 0], [17, 5], [23, 0]]); await app.level('easy'); },
     'tool menu': async (app) => { await app.page.tap('#tool'); },
     'level menu': async (app) => { await app.page.tap('#level'); },
+    'your snowflake': async (app) => { await app.cut(DIAMOND); await app.unfold(); },
+    print: async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.printScreen(); },
   };
-  const usable = () => [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility === 'visible' && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]'));
+  const usable = () => [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility === 'visible' && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')
+    && !b.matches('[role=radio][aria-checked=true]')); // the choice already made
   for (const [state, prepare] of Object.entries(states)) {
-    const app = await open();
+    const app = await open({ reducedMotion: 'reduce' });
     await prepare(app);
     const count = await app.page.evaluate(`(${usable})().length`);
     assert.ok(count >= 2, state);
     for (let i = 0; i < count; i++) {
-      const own = i ? await open() : app;
+      const own = i ? await open({ reducedMotion: 'reduce' }) : app;
       if (i) await prepare(own);
+      await own.page.waitForTimeout(350); // a press right after another counts as a double tap
+      // The print window, and a saved picture, show outside the page.
+      await own.page.evaluate(() => { addEventListener('beforeprint', () => { document.body.dataset.done = 'print'; }); });
+      const saved = own.page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
       const name = await own.page.evaluate(`(() => { const b = (${usable})()[${i}]; b.dataset.press = ''; return b.id || b.textContent; })()`);
-      const look = () => own.page.evaluate(() => ['app', 'over'].map((id) => document.getElementById(id).outerHTML.replace(/data-press=""/g, '')).join());
+      const look = () => own.page.evaluate(() => document.body.outerHTML.replace(/data-press=""/g, ''));
       const before = await look();
       await own.page.tap('[data-press]');
-      assert.notEqual(await look(), before, `${state}: ${name} does nothing`);
+      if (name === 'save') assert.ok(await saved, 'a picture is offered');
+      else assert.notEqual(await look(), before, `${state}: ${name} does nothing`);
       const words = await own.page.evaluate(() => [...document.querySelectorAll('body, body *')].flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('title')]).join(' ') + document.body.innerText);
-      assert.doesNotMatch(words, /Shapes|Surprise|Unfold|Print|Save|Ideas|Keep the shape|Start over|Center\b|later/, `${state}: ${name}`);
+      assert.doesNotMatch(words, /Shapes|Surprise|Ideas|Keep the shape|Start over|Center\b|later/, `${state}: ${name}`);
       await own.context.close();
     }
   }

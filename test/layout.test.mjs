@@ -6,7 +6,7 @@ import { message } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { PHONES, phone, scaleOf } from './screen.mjs';
 
-const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'as-tight', 'no-cuts-left', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
+const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'as-tight', 'no-cuts-left', 'no-cuts', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
 
 /** Problems with the page as it stands. */
 const faults = (page) => page.evaluate(() => {
@@ -16,7 +16,8 @@ const faults = (page) => page.evaluate(() => {
   if (document.getElementById('app').getBoundingClientRect().height !== innerHeight) found.push('the page is not as tall as the screen');
   const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
   const covered = !document.getElementById('over').hidden;
-  const all = [...document.querySelectorAll(covered ? '#over button, #over h2, #over p' : 'h1, #count, #app button, #area, #message, #hint, #keys')].filter(shown);
+  const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : 'h1, #count, #app button, #area, #message, #hint, #keys')].filter(shown);
   const boxes = all.map((e) => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();
@@ -99,6 +100,25 @@ for (const size of PHONES) {
     await fine('the question');
     await page.tap('#keep');
     assert.deepEqual(await area(), start, 'the drawing area never moved');
+
+    // 39: the screens after it, with their messages.
+    await page.waitForTimeout(350);
+    await page.tap('#unfold');
+    await fine('the opening');
+    await page.waitForSelector('#finish:not(.opening)');
+    await page.waitForTimeout(350);
+    const flake = await page.locator('#flake').boundingBox();
+    assert.ok(Math.min(flake.width, flake.height) >= 0.85 * size[0], 'the flake is as large as fits');
+    const say = (id, code) => page.evaluate(([one, text]) => { document.getElementById(one).textContent = text; }, [id, message(code, 'easy')]);
+    await fine('your snowflake');
+    await say('saved', 'not-saved');
+    await fine('the picture could not be saved');
+    await app.printScreen();
+    await fine('print');
+    const [first, second] = await Promise.all(['#with-steps svg', '#pattern-only svg'].map((id) => page.locator(id).boundingBox()));
+    assert.ok(first.width > 120 && Math.abs(first.width / first.height - 218 / 281.4) < 0.01 && first.width === second.width, 'both pages show whole');
+    await say('printed', 'not-printed');
+    await fine('the print window did not open');
   });
 }
 
@@ -117,5 +137,18 @@ test('it uses the whole screen when that changes, and a phone on its side keeps 
     await app.page.setViewportSize({ width, height });
     await app.settle();
     assert.deepEqual(await faults(app.page), [], `${width} by ${height}`);
+  }
+  await app.drag([[60, 12], [80, 0]]);
+  await app.page.tap('#cut');
+  await app.unfold();
+  await app.printScreen();
+  for (const screen of ['print', 'your snowflake']) {
+    for (const [width, height] of [[844, 340], [768, 1024], [1280, 720]]) {
+      await app.page.setViewportSize({ width, height });
+      await app.settle();
+      assert.deepEqual(await faults(app.page), [], `${screen}, ${width} by ${height}`);
+    }
+    await app.page.tap(screen === 'print' ? '#close' : '#keep-designing');
+    await app.page.waitForTimeout(350);
   }
 });

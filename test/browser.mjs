@@ -5,11 +5,10 @@ import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { after } from 'node:test';
-import { bundle } from '../build.mjs';
+import { fromData } from '../src/design.js';
+import { sheetSvg } from '../src/sheet.js';
 import { LETTER, parsePath } from './fold-checker.mjs';
-import { turned } from './support.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const PAGE = new URL('../dist/paper-snowflake-studio.html', import.meta.url).href;
@@ -21,32 +20,23 @@ after(async () => {
   rmSync(scratch, { recursive: true });
 });
 
-/** The test page, for the parts no screen shows until Stage 2. It is never built into dist/. */
-let bench = null;
-const benchFile = async () => {
-  const file = join(scratch, 'bench.html');
-  writeFileSync(file, await bundle({ script: 'test/bench.js', styles: ['src/print.css'], page: 'test/bench.html' }));
-  return pathToFileURL(file).href;
-};
-
-/** The test page with a design loaded. `cuts` are as in the design format. */
-export async function openBench(cuts, difficulty = 'easy', options = {}) {
-  const app = await start(await (bench ??= benchFile()), options);
-  const { page } = app;
-  await page.evaluate((data) => window.bench.load(data), { version: 2, difficulty, cuts });
-  return {
-    ...app,
-    /** The flake on screen as loops, y up, turned to lie as the sheet prints it. */
-    flakeOnSheet: async () => turned(parsePath(await page.getAttribute('#flake-path', 'd')), 0),
-    pdf: async (paper) => {
-      const file = join(scratch, `${Math.random()}.pdf`);
-      writeFileSync(file, await page.pdf(paper));
-      return file;
-    },
-  };
+/**
+ * The real page at its Print screen, holding the sheet of these cuts, which are as in the design format. The page has
+ * no way to load a design, so its own sheet is swapped for this one. `finish.test.mjs` prints what the page itself makes.
+ */
+export async function openSheet(cuts, { steps = true, ...options } = {}) {
+  const app = await open({ reducedMotion: 'reduce', ...options });
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await app.printScreen();
+  const { ok, design, message } = fromData({ version: 2, difficulty: 'easy', cuts });
+  if (!ok) throw new Error(message);
+  const put = (svg) => app.page.evaluate((text) => { document.getElementById('paper').innerHTML = text; }, svg);
+  await put(sheetSvg(design.outline, { steps }));
+  return { ...app, design, put };
 }
 
-async function start(url, options) {
+async function start(options) {
   const context = await browser.newContext(options);
   const page = await context.newPage();
   const errors = [];
@@ -54,16 +44,16 @@ async function start(url, options) {
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('request', (r) => requests.push(r.url()));
-  await page.goto(url);
+  await page.goto(PAGE);
   return { page, context, errors, requests };
 }
 
 /** The first cut to try, on the centered crease: criterion 3 of the spec. */
 export const DIAMOND = [[46, 0], [62, 13], [80, 0]];
 
-/** The real page, on a phone. Places are mm on the open flake, the point crease along x and y up. */
+/** The page, on a phone. Places are mm on the open flake, the point crease along x and y up. */
 export async function open(options = {}) {
-  const app = await start(PAGE, { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, ...options });
+  const app = await start({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, ...options });
   const { page, context } = app;
   const cdp = await context.newCDPSession(page);
   const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
@@ -108,6 +98,22 @@ export async function open(options = {}) {
     async level(name) {
       await page.tap('#level');
       await page.tap(`#over button[value=${name}]`);
+    },
+    /** Press Unfold and wait until the paper lies flat. A press this soon after another counts as a double tap. */
+    async unfold() {
+      await page.waitForTimeout(350);
+      await page.tap('#unfold');
+      await page.waitForSelector('#finish:not(.opening)');
+      await page.waitForTimeout(350);
+    },
+    async printScreen() {
+      await page.tap('#to-print');
+      await page.waitForTimeout(350);
+    },
+    async pdf(paper) {
+      const file = join(scratch, `${Math.random()}.pdf`);
+      writeFileSync(file, await page.pdf(paper));
+      return file;
     },
     async turn() {
       await page.tap('#turn');

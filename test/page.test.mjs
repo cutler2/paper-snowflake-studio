@@ -18,6 +18,11 @@ test('nothing is requested after loading, and nothing is stored', async () => {
   await app.page.tap('#small');
   await app.page.tap('#undo');
   await app.level('hard');
+  await app.unfold();
+  await Promise.all([app.page.waitForEvent('download'), app.page.tap('#save')]);
+  await app.printScreen();
+  await app.page.tap('#pattern-only');
+  await app.page.tap('#print');
   // data: and blob: addresses are the page's own memory and never reach a network.
   assert.deepEqual(app.requests.filter((url) => !/^(data|blob):/.test(url)), [app.page.url()]);
   assert.deepEqual(await app.context.cookies(), []);
@@ -106,6 +111,24 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   assert.deepEqual(low.slice(0, 2), [620, 390]);
   assert.ok(low.slice(2).every((y) => y <= 620), String(low));
   await frame.click('#cut');
+  assert.equal(await frame.textContent('#count'), 'Cuts: 1 of 3');
+  // Unfold and Print open and close, a blocked print is owned up to, and Back works or does no harm.
+  await frame.waitForTimeout(350);
+  await frame.click('#unfold');
+  await frame.waitForSelector('#to-print');
+  await frame.waitForTimeout(350);
+  await frame.click('#save');
+  await frame.waitForFunction(() => document.getElementById('save').textContent === 'Save picture');
+  await frame.click('#to-print');
+  await frame.waitForTimeout(350);
+  const fits = await frame.evaluate(() => [document.getElementById('print').getBoundingClientRect().bottom <= innerHeight, document.documentElement.scrollHeight]);
+  assert.deepEqual(fits, [true, 620]);
+  await frame.click('#print');
+  await frame.waitForFunction(() => /^The print window did not open/.test(document.getElementById('printed').textContent));
+  await page.goBack().catch(() => {});
+  await frame.waitForSelector('#printing', { state: 'hidden' });
+  await frame.waitForTimeout(350);
+  await frame.click('#keep-designing');
   assert.equal(await frame.textContent('#count'), 'Cuts: 1 of 3');
   await frame.evaluate(() => { document.getElementById('turn').click(); });
   assert.match(await frame.getAttribute('#turn', 'aria-label'), /between two points/);

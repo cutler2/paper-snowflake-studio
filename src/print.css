@@ -3,8 +3,8 @@
 /* Portrait keeps whatever paper is chosen in the dialog, and turns a dialog left on landscape. */
 @page { size: portrait; margin: 0; }
 @media print {
-  #app, .defs { display: none; }
-  html, body { height: auto; min-height: 0; background: none; }
+  body > :not(#paper) { display: none; }
+  html, body { height: auto; overflow: visible; background: none; }
   /* Centred on the first page, whatever its size. A page too short for the pattern, which is a browser
      that prints landscape all the same, gets a smaller one. Nothing is ever hidden: if a browser does not
      know the size of its page, the pattern keeps its own size and runs on. */

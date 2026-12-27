@@ -46,17 +46,18 @@ const facets = Array.from({ length: PANELS / 2 }, (_, k) => {
 }).join('');
 const copies = (name) => Array.from({ length: PANELS }, (_, n) => `<path class="${name}" transform="${panelTransform(n)}"/>`).join('');
 
-const PICTURE = `
-  <svg class="paper-layer" aria-hidden="true">
-    <g class="low"><g class="spin"><path class="shade" fill-rule="evenodd"/></g></g>
-    <g class="spin">
-      <path class="paper" fill-rule="evenodd"/>
+/** The open flake: `paper` and `outline` get its path. */
+export const FLAKE = `<path class="paper" fill-rule="evenodd"/>
       <g clip-path="url(#flake-clip)">
         <rect class="grain" x="-101" y="-101" width="202" height="202"/>
         <path class="facets" d="${facets}"/><circle class="keep"/><path class="creases" d="${creases}"/>
       </g>
-      <path class="outline"/>
-    </g>
+      <path class="outline"/>`;
+
+const PICTURE = `
+  <svg class="paper-layer" aria-hidden="true">
+    <g class="low"><g class="spin"><path class="shade" fill-rule="evenodd"/></g></g>
+    <g class="spin">${FLAKE}</g>
     <path class="veil" fill-rule="evenodd"/>
   </svg>
   <svg class="ink-layer" aria-hidden="true">

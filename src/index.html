@@ -33,7 +33,7 @@
     <button type="button" id="turn" class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4v5h-5M17.5 9a7 7 0 1 0 1 6"/></svg><span>Turn</span></button>
   </div>
   <div id="notes">
-    <p id="message" role="status"></p>
+    <p id="message" class="message" role="status"></p>
     <p id="hint"></p>
   </div>
   <div class="row" id="tools">
@@ -41,13 +41,41 @@
     <p id="keys">Arrows move, Shift for 5 mm. Enter places a dot, or cuts. Tab goes to a dot. Escape drops the line.</p>
   </div>
   <div class="row" id="actions">
-    <button type="button" id="cancel">Cancel</button>
+    <button type="button" id="unfold" class="main">Unfold</button>
+    <button type="button" id="cancel" hidden>Cancel</button>
     <button type="button" id="flip" hidden>Flip cut</button>
-    <button type="button" id="cut" class="main">Cut</button>
+    <button type="button" id="cut" class="main" hidden>Cut</button>
   </div>
 </main>
 <p id="said" class="unseen" role="status"></p>
 <div id="over" hidden></div>
+<section id="finish" class="screen" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>
+  <h2 id="finish-title" tabindex="-1">Your snowflake</h2>
+  <svg id="flake" class="picture" viewBox="-108 -108 216 216" role="img" aria-label="The finished flake, unfolded"></svg>
+  <p id="saved" class="message" role="status"></p>
+  <div class="choices">
+    <button type="button" id="to-print" class="main">Print</button>
+    <button type="button" id="save">Save picture</button>
+    <button type="button" id="keep-designing">Keep designing</button>
+    <button type="button" id="new-flake">New flake</button>
+  </div>
+</section>
+<section id="printing" class="screen" role="dialog" aria-modal="true" aria-labelledby="print-title" hidden>
+  <div class="top"><h2 id="print-title" tabindex="-1">Print</h2><button type="button" id="close">Close</button></div>
+  <div id="pages" class="picture" role="radiogroup" aria-label="What to print">
+    <button type="button" id="with-steps" role="radio" aria-checked="true" tabindex="0"><svg viewBox="-1 -1 218 281.4" aria-hidden="true"><rect width="216" height="279.4"/><image x="16" y="13.2" width="184" height="253"/></svg>With steps</button>
+    <button type="button" id="pattern-only" role="radio" aria-checked="false" tabindex="-1"><svg viewBox="-1 -1 218 281.4" aria-hidden="true"><rect width="216" height="279.4"/><image x="16" y="13.2" width="184" height="253"/></svg>Pattern only</button>
+  </div>
+  <div class="choices">
+    <button type="button" id="steps" role="switch" aria-checked="true">Include folding steps</button>
+    <div class="said">
+      <p id="printed" class="message" role="status"></p>
+      <p>One page, on Letter or A4 paper</p>
+    </div>
+    <button type="button" id="print" class="main">Print</button>
+  </div>
+</section>
+<div id="paper" aria-hidden="true"></div>
 <script>
 /* SCRIPT */
 </script>

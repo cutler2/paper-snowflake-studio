@@ -2,9 +2,11 @@
 import { DIFFICULTIES, DOTS_APART } from './config.js';
 import { atDifficulty } from './design.js';
 import * as draft from './draft.js';
+import { createFinish } from './finish.js';
 import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
 import { ask, isOpen as somethingOpen, openMenu } from './menu.js';
 import { message, newDesign } from './rules.js';
+import { appeared, closeScreen, isOpen as screenOpen, onPress as onNewPress } from './screens.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
 import { createView } from './view.js';
@@ -160,12 +162,16 @@ function drawControls() {
   $('tool').setAttribute('aria-label', `${TOOLS[tool].button}. Drawing tool: ${TOOLS[tool].label}`);
   enable('undo', waiting.past.length || state.past.length);
   enable('redo', waiting.future.length || state.future.length);
-  $('actions').classList.toggle('empty', !waiting.line);
   enable('cut', verdict?.ok);
   // A button that goes away gives its focus back to the flake.
   const splits = Boolean(waiting.line && verdict?.splits);
-  if (document.activeElement === $('flip') && !splits) $('stage').focus({ preventScroll: true });
-  $('flip').hidden = !splits;
+  const showing = { unfold: !waiting.line, cancel: waiting.line, flip: splits, cut: waiting.line };
+  if (showing.unfold && $('unfold').hidden) appeared();
+  for (const [id, yes] of Object.entries(showing)) {
+    if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
+    $(id).hidden = !yes;
+  }
+  enable('unfold', state.design.cuts.length);
   const falls = splits ? verdict.falls : null;
   if (falls && falls !== fell) announce(falls === 'center' ? 'The middle falls away.' : 'The outside falls away.');
   fell = falls;
@@ -583,6 +589,10 @@ document.addEventListener('keydown', forget, true);
 document.addEventListener('keydown', (event) => {
   if (somethingOpen()) return;
   const key = event.key.toLowerCase();
+  if (screenOpen()) {
+    if (key === 'escape') closeScreen();
+    return;
+  }
   if (key === 'escape') {
     interrupted();
     if (waiting.line) cancel();
@@ -625,6 +635,24 @@ $('tool').addEventListener('click', () => openMenu(
 $('level').addEventListener('click', () => openMenu(
   $('level'), 'Difficulty', Object.entries(DIFFICULTIES).map(([value, { name }]) => ({ value, label: name })), state.design.difficulty, chooseLevel,
 ));
+
+const unfold = createFinish({
+  design: () => state.design,
+  restart() {
+    change(history.go(state, newDesign(state.design.difficulty)));
+    draw();
+    $('stage').focus({ preventScroll: true });
+    announce('New flake.');
+  },
+});
+onNewPress('unfold', () => {
+  if (state.design.cuts.length) {
+    unfold();
+    return;
+  }
+  say('no-cuts');
+  draw(true);
+});
 
 addEventListener('beforeunload', (event) => {
   if (!state.design.cuts.length) return;

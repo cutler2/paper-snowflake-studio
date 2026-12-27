@@ -22,7 +22,7 @@ ${await read('licenses/jsbn.txt')}
 `;
 
 /** One HTML file from a script, a list of style sheets and a page with a place for each. Paths are from this folder. */
-export async function bundle({ script, styles, page }) {
+async function bundle({ script, styles, page }) {
   const { outputFiles } = await build({
     entryPoints: [fileURLToPath(new URL(script, dir))],
     bundle: true,
@@ -40,7 +40,7 @@ export async function bundle({ script, styles, page }) {
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  const html = await bundle({ script: 'src/ui.js', styles: ['src/style.css'], page: 'src/index.html' });
+  const html = await bundle({ script: 'src/ui.js', styles: ['src/style.css', 'src/print.css'], page: 'src/index.html' });
   await mkdir(new URL('dist/', dir), { recursive: true });
   await writeFile(new URL('dist/paper-snowflake-studio.html', dir), html);
   console.log(`Built dist/paper-snowflake-studio.html (${Math.round(html.length / 1024)} kB)`);

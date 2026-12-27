@@ -269,15 +269,24 @@ The CEO tried Stage 1 and asked to go on. This slice covers criteria 27, 31 to 3
 - `finish.test.mjs`: 31, 34, 41 and the messages, on the real page. `print.test.mjs`, `layout.test.mjs` and `access.test.mjs` cover the new screens.
 - The test page goes. Printing tests put their sheet into the real page. One test draws its cuts by touch and folds what the page itself prints, in both versions.
 
+**Built differently, and why**
+- **`#paper` always holds the sheet by the time anything prints**, because `beforeprint` fills it. So the browser's own Print works from the drawing screen too, as it did in the first version.
+- **The two pictures are a choice, moved between with the arrow keys**, and the switch does the same. Pressing the one already chosen does nothing, as with any such choice.
+- **The message for a blocked print is not in the spec's table.** The spec did not foresee one.
+- **Undo and Redo keys do nothing while a screen is open**, although the spec says "anywhere on the page". They would change a design that is out of sight, or no longer the one shown.
+- **"Letter paper, one page" in the layout** became "One page, on Letter or A4 paper", since both work.
+- **`picture.js` changed in one place**: its last lines moved to `download.js`. The picture is the same.
+- **The opening** needed no change for a center hole. Its test stops the clock and compares the paper with one twelfth, a quarter, half and the whole of the flake, and checks that the hole is open from the first moment.
+
 ## Order of work: Stage 2, in outline
-Items 3, 4, 5 and most of 7 are detailed above. The rest is detailed when its turn comes.
+Items 3, 4 and 5 are detailed above, and the test page is gone. The rest is detailed when its turn comes.
 1. Shapes sheet, reusing `firstFit` and the shape rules. It adds "try the centered crease first".
 2. Mode switch and Surprise: the wedge as a third view in `view.js`, with no flake on the page until Unfold.
 3. Unfold screen on `unfold.js`, then New flake.
 4. Print screen. `sheet.js` gains "pattern only", which leaves out the steps and nothing else. The page with steps must be identical to today's, compared as text for saved designs.
 5. Save picture, unchanged.
 6. Computer layout and the wording for a mouse.
-7. Delete the test page, run the print, opening and picture tests on the real page, and search for anything left of the old screen (40).
+7. Search for anything left of the old screen (40).
 8. Criteria 28 to 33 and 36 to 40, plus spec 001's that still apply. 34 and 35 need an iPhone and paper.
 
 ## Android

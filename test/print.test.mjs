@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { sheetSvg } from '../src/sheet.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { unfold } from '../src/geometry.js';
-import { openBench, pdfPages, readPdf, renderPdf, run } from './browser.mjs';
+import { openSheet, pdfPages, readPdf, renderPdf, run } from './browser.mjs';
 import { A4, LETTER, compare, compareWedge, flatStage, fold, foldAndCut, inside, matchDrawing, readDrawings, readSvg } from './fold-checker.mjs';
 import { LEVELS, flakeOnSheet, randomDesign, randomHole, wedgeCuts } from './support.mjs';
 
@@ -55,8 +55,8 @@ const stepBoxes = (page) => page.evaluate(() => {
   return found.map((f) => ({ points: corners(f.box), ...f }));
 });
 
-test('the page prints as one page on Letter and A4, flake 200 and centred, 13 clear of the edge, in greys', async () => {
-  const app = await openBench([SHAPE('heart')]);
+for (const steps of [true, false]) test(`32: the page prints as one page on Letter and A4, flake 200 and centred, 13 clear of the edge, in greys, ${steps ? 'with steps' : 'pattern only'}`, async () => {
+  const app = await openSheet([SHAPE('heart')], { steps });
 
   for (const [format, [width, height]] of Object.entries(PAPERS)) {
     // Browsers add a header unless the page leaves no margin for it, so ask for one.
@@ -90,7 +90,7 @@ test('the page prints as one page on Letter and A4, flake 200 and centred, 13 cl
 });
 
 test('a dialog set to landscape never loses part of the pattern', async () => {
-  const app = await openBench([SHAPE('heart')]);
+  const app = await openSheet([SHAPE('heart')]);
   const size = (file) => String(run('pdfinfo', file)).match(/Page size:\s+([\d.]+) x ([\d.]+)/).slice(1).map((v) => (v * 25.4) / 72);
   const words = (file) => String(run('pdftotext', file, '-')).split(/\s+/).filter(Boolean).sort().join(' ');
   for (const format of ['Letter', 'A4']) {
@@ -122,7 +122,7 @@ test('a dialog set to landscape never loses part of the pattern', async () => {
 });
 
 test('if a browser does not know how tall the page is, the pattern runs on instead of being cut off', async () => {
-  const app = await openBench([SHAPE('heart')]);
+  const app = await openSheet([SHAPE('heart')]);
   await app.page.addStyleTag({ content: '@page { size: auto; } @media print { #paper { height: auto !important; inset: auto !important; } }' });
   const file = await app.pdf({ format: 'Letter', landscape: true });
   const words = String(run('pdftotext', file, '-'));
@@ -147,11 +147,12 @@ test('step 4 sends people to step 5 before it is cut off, and step 5 says how to
 });
 
 test('the printed file itself folds and cuts into the flake on screen', async () => {
-  const app = await openBench([]);
+  const app = await openSheet([]);
   for (const level of LEVELS) {
     for (const seed of [3, 11, 20, 'hole']) {
       const design = seed === 'hole' ? holed(level) : randomDesign(level, seed);
-      await app.page.evaluate((svg) => { document.getElementById('paper').innerHTML = svg; }, sheetSvg(design.outline));
+      // One of the four without its steps.
+      await app.put(sheetSvg(design.outline, { steps: seed !== 20 }));
       const format = seed === 11 ? 'A4' : 'Letter';
       const sheet = readPdf(await app.pdf({ format }), SHEETS[format]);
       assert.equal(sheet.folds.length, 6);
@@ -163,7 +164,7 @@ test('the printed file itself folds and cuts into the flake on screen', async ()
 });
 
 test('all six steps have a drawing and a caption of at least 9 point, with the three notes', async () => {
-  const app = await openBench([SHAPE('house')]);
+  const app = await openSheet([SHAPE('house')]);
   await app.page.emulateMedia({ media: 'print' });
   const { steps, sizes, all } = await app.page.evaluate(() => ({
     steps: [...document.querySelectorAll('#sheet [data-role=step]')].map((g) => ({
@@ -183,10 +184,10 @@ test('all six steps have a drawing and a caption of at least 9 point, with the t
 });
 
 for (const [what, cut] of Object.entries(TO_CUT)) test(`nothing around the flake touches anything else, and none of it is on the flake, ${what}`, async () => {
-  const app = await openBench([cut]);
+  const app = await openSheet([cut]);
   await app.page.emulateMedia({ media: 'print' });
   const boxes = await stepBoxes(app.page);
-  const flake = await app.flakeOnSheet();
+  const flake = flakeOnSheet(app.design);
   for (const [i, { name, box, points }] of boxes.entries()) {
     const [x0, y0, x1, y1] = box;
     for (const p of points) assert.ok(!inside(p, [flake[0]]), `${name} is on the flake`);
@@ -200,7 +201,7 @@ for (const [what, cut] of Object.entries(TO_CUT)) test(`nothing around the flake
 });
 
 for (const [what, cut] of Object.entries(TO_CUT)) test(`every step still faces the person, upright and unfolded, when it is needed, ${what}`, async () => {
-  const app = await openBench([cut]);
+  const app = await openSheet([cut]);
   await app.page.emulateMedia({ media: 'print' });
   const boxes = await stepBoxes(app.page);
   const needed = { 2: ['half', 'front'], 3: ['quarter', 'front'], 4: ['cone', 'front'], 5: ['cone', 'back'] };
