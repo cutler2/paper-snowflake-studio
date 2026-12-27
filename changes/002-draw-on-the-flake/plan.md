@@ -181,6 +181,8 @@ Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, 
 8. **A dot that would be off the drawing area or under a button** takes its line to the copy in the middle.
 9. **With all cuts used**, a loaded or relevelled waiting line cannot be drawn again. The stroke gives the "all cuts are used" message.
 
+**Found on the way.** A line that turned straight back along itself was accepted, and left a slit with no width that the page showed and paper could not. It is older than this change; new random designs reached it. It now counts as crossing itself.
+
 ### C. Tests for criteria 1 to 21 and 25 to 27
 Written with the code in A and B. Step C fills the gaps, runs everything together and gives QA the results.
 

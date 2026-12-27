@@ -93,9 +93,17 @@ function meet(a, b, c, d) {
   return t >= -slack && t <= 1 + slack && u >= -slack && u <= 1 + slack ? Math.min(1, Math.max(0, t)) : null;
 }
 
-/** Where a line first crosses itself, or null. */
+/** Whether a line from a to b goes back along itself to c, which would cut nothing but a slit with no width. */
+function turnsBack(a, b, c) {
+  const back = (a[0] - b[0]) * (c[0] - b[0]) + (a[1] - b[1]) * (c[1] - b[1]) > 0;
+  if (!back || Math.min(dist(a, b), dist(b, c)) < MERGE) return false;
+  return Math.min(nearestOnSegment(c, a, b).dist, nearestOnSegment(a, b, c).dist) < MERGE;
+}
+
+/** Where a line first crosses itself or turns back along itself, or null. */
 export function selfCrossing(line) {
   for (let i = 0; i + 1 < line.length; i++) {
+    if (i + 2 < line.length && turnsBack(line[i], line[i + 1], line[i + 2])) return line[i + 1];
     for (let j = i + 2; j + 1 < line.length; j++) {
       const t = meet(line[i], line[i + 1], line[j], line[j + 1]);
       if (t !== null) return lerp(line[i], line[i + 1], t);

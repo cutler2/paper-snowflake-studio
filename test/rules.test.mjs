@@ -135,6 +135,14 @@ test('lines that miss an edge, cross themselves, or nibble at the centre are ref
   refuses('easy', free([50, 0], [60, 0]), 'small');
 });
 
+test('a line that turns straight back along itself crosses itself, and one with a sharp corner does not', () => {
+  const back = [[46, 0], [52, 8], [49, 4], [55, 12], [60, 0]];
+  refuses('hard', free(...back), 'crosses');
+  assert.equal(tryCut(newDesign('hard'), free(...back), { exact: true }).code, 'crosses');
+  assert.equal(fromData({ version: 1, difficulty: 'hard', cuts: [free(...back)] }).code, 'crosses');
+  accepts('hard', free([46, 0], [52, 8], [51, 4], [58, 12], [62, 0]));
+});
+
 test('shapes off the paper, off the fold, or on a used stretch are refused', () => {
   refuses('easy', shape('house', 'point', 80, 24), 'shape-off');
   refuses('easy', shape('house', 'valley', -5, 24), 'shape-off');
