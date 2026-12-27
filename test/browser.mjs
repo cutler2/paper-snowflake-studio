@@ -5,7 +5,9 @@ import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { after } from 'node:test';
+import { bundle } from '../build.mjs';
 import { LETTER, parsePath, readSvg } from './fold-checker.mjs';
 import { turned } from './support.mjs';
 
@@ -19,7 +21,32 @@ after(async () => {
   rmSync(scratch, { recursive: true });
 });
 
-export async function open(options = {}) {
+/** The test page, for the parts no screen shows until Stage 2. It is never built into dist/. */
+let bench = null;
+const benchFile = async () => {
+  const file = join(scratch, 'bench.html');
+  writeFileSync(file, await bundle({ script: 'test/bench.js', styles: ['src/print.css'], page: 'test/bench.html' }));
+  return pathToFileURL(file).href;
+};
+
+/** The test page with a design loaded. `cuts` are as in the design format. */
+export async function openBench(cuts, difficulty = 'easy', options = {}) {
+  const app = await start(await (bench ??= benchFile()), options);
+  const { page } = app;
+  await page.evaluate((data) => window.bench.load(data), { version: 2, difficulty, cuts });
+  return {
+    ...app,
+    /** The flake on screen as loops, y up, turned to lie as the sheet prints it. */
+    flakeOnSheet: async () => turned(parsePath(await page.getAttribute('#flake-path', 'd')), 0),
+    pdf: async (paper) => {
+      const file = join(scratch, `${Math.random()}.pdf`);
+      writeFileSync(file, await page.pdf(paper));
+      return file;
+    },
+  };
+}
+
+async function start(url, options) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...options });
   const page = await context.newPage();
   const errors = [];
@@ -28,7 +55,12 @@ export async function open(options = {}) {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('request', (r) => requests.push(r.url()));
   await page.addInitScript(() => { window.print = () => { window.printed = (window.printed ?? 0) + 1; }; });
-  await page.goto(PAGE);
+  await page.goto(url);
+  return { page, context, errors, requests };
+}
+
+export async function open(options = {}) {
+  const { page, context, errors, requests } = await start(PAGE, options);
 
   /** Page position of a point on the paper: mm, point edge along x, valley edge at 30 degrees. */
   const place = ([x, y]) => page.evaluate(([px, py]) => {
@@ -59,11 +91,6 @@ export async function open(options = {}) {
     /** The flake on screen as loops, y up, turned to lie as the sheet prints it. */
     flakeOnSheet: async () => turned(parsePath(await page.getAttribute('#flake-path', 'd')), 0),
     sheet: async () => readSvg(await page.innerHTML('#paper')),
-    pdf: async (options) => {
-      const file = join(scratch, `${Math.random()}.pdf`);
-      writeFileSync(file, await page.pdf(options));
-      return file;
-    },
   };
   return app;
 }

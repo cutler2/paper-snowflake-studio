@@ -1,0 +1,14 @@
+/* The printed sheet. The page's own styles hide #paper on screen. */
+/* The page margin is part of the sheet, because a page margin makes browsers print a header. */
+/* Portrait keeps whatever paper is chosen in the dialog, and turns a dialog left on landscape. */
+@page { size: portrait; margin: 0; }
+@media print {
+  #app, .defs { display: none; }
+  html, body { height: auto; min-height: 0; background: none; }
+  /* Centred on the first page, whatever its size. A page too short for the pattern, which is a browser
+     that prints landscape all the same, gets a smaller one. Nothing is ever hidden: if a browser does not
+     know the size of its page, the pattern keeps its own size and runs on. */
+  #paper { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: safe center; position: absolute; inset: 0; }
+  /* 25, not the full margin of 26, because browsers round the size of an A4 page. */
+  #sheet { display: block; max-width: calc(100% - 25mm); max-height: calc(100% - 25mm); }
+}
