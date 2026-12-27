@@ -1,6 +1,6 @@
 # Paper Snowflake Studio
 
-A new product for building paper snowflakes. What it is, and who it is for, is not decided yet: see `docs/roadmap.md`.
+A new product for building paper snowflakes. What it is, and who it is for, is not decided yet: see `docs/context.md` for what is known and `docs/roadmap.md` for what is happening.
 
 ## Roles
 - **The user is the CEO.** They set direction and judge results. They do not write tickets, review specs or read code unless they ask to.
