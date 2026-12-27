@@ -1,6 +1,6 @@
 # Plan: Draw directly on the snowflake
 
-Status: approved by change lead on 2026-12-27, including the three spec points at the end
+Status: approved by change lead on 2026-12-27. The slice "The difficulty scale" was added the same day and waits for approval. Where older sections report results per difficulty, that is history: the levels are gone.
 
 ## Approach
 Plain JavaScript and one built HTML file, as in change 001. No new dependency.
@@ -15,10 +15,10 @@ The engine stays as it is: one kept outline, and every cut a line from edge to e
 A cut is a list of corners, as now. Each piece between two corners is straight or has one **middle point** that it passes through half way along:
 
 ```
-{ version: 2, difficulty, cuts: [{ type: 'free', points: [[x, y], ...], via: [null, [x, y], ...] }] }
+{ version: 3, cuts: [{ type: 'free', points: [[x, y], ...], via: [null, [x, y], ...] }] }
 ```
 
-`via` has one entry per piece, `null` for a straight one, and may be left out if all are straight. A version 1 cut is therefore already a valid version 2 cut.
+`via` has one entry per piece, `null` for a straight one, and may be left out if all are straight. A version 1 cut is therefore already a valid cut today.
 
 The curve is a quadratic Bezier. It suits this job for four reasons:
 - It can only curve one way and always turns less than half a circle, so two of the spec's rules hold by construction.
@@ -62,12 +62,12 @@ It also found four problems, all handled in step A:
 | `src/strokes.js` | **New.** Fold a stroke, split it, choose the stretch, slide a loop to a crease. Starts from the trial's `symmetry.js`. |
 | `src/draft.js` | **New.** The waiting Line or Curve as plain data: dots, moves, limits, its own steps. No page code, so it is tested without a browser. |
 | `src/unfold.js`, `src/print.css` | **Moved** out of `ui.js` and `style.css` without changing what they do |
-| `src/menu.js` | **New.** The menus and the difficulty question |
+| `src/menu.js` | **New.** The menu of drawing tools |
 | `src/view.js` | **New.** The two views, Turn, and drawing the paper, live line and dots |
 | `src/ui.js`, `src/index.html`, `src/style.css` | **Replaced.** Same names, new contents, so no old copy exists beside the new |
 | `src/rules.js` | Bends, reach as an option, the new messages, and an exact mode for waiting lines |
 | `src/geometry.js` | Only what bends need. `simplifyTo` goes, because the fit replaces it |
-| `src/design.js`, `src/state.js`, `src/config.js` | Version 2; Redo and difficulty steps; bend radius, reach and wobble numbers |
+| `src/design.js`, `src/state.js`, `src/config.js` | Version 3; Redo; bend radius, reach and wobble numbers |
 | `build.mjs` | Exports its bundling step, so the test page below is built the same way. Both are gone since Stage 2 |
 | `src/sheet.js`, `src/picture.js` | **Unchanged** |
 | `test/` | See "Tests" |
@@ -118,7 +118,7 @@ The old screen keeps working through step A, so `npm run check` stays whole.
 2. Page frame and the two views: paper, small flake, Turn, tinted center, starting line.
 3. Freehand: live copies, cut, refusals, messages, hints.
 4. Line and Curve: dots, tint, Cancel and Cut.
-5. Undo, Redo, difficulty and its question.
+5. Undo and Redo.
 6. Keyboard, dot names, announcements.
 7. Screenshots at all three phone sizes, compared with `layout.html`.
 
@@ -128,11 +128,11 @@ The old screen keeps working through step A, so `npm run check` stays whole.
 
 **One path for every tool.** Freehand calls `strokes.js`. What it proposes, and Line and Curve, send their exact pieces through the same rules in exact mode, where nothing is tidied or moved. The dots' own limits live in `draft.js`.
 
-**Undo.** Cuts and difficulty changes are one history with Redo. A waiting line has its own steps, used first, so dropping it leaves Redo for cuts alone.
+**Undo.** Cuts and New flake are one history with Redo. A waiting line has its own steps, used first, so dropping it leaves Redo for cuts alone.
 
 **Built differently from the plan above, and why:**
 - **The old screen went in the third commit of step B, not the first**, so that every commit has a page that works.
-- **`src/menu.js` is new.** It holds the two menus and the difficulty question, which take focus and give it back the same way.
+- **`src/menu.js` is new.** It holds the menu of tools, which takes focus and gives it back.
 - **The title stands where the mode switch will be** in Stage 2, so the drawing area is already its final size. The drawing area runs to the sides of the screen, which makes the flake slightly larger than an inset one.
 - **The message line has room for three lines**, because the longest message needs them at 360 wide.
 - **The key guide sits beside the tool button**, which is empty in Stage 1. Stage 2 has to find it a place when Shapes arrives.
@@ -157,7 +157,7 @@ Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, 
 **Which piece stays.**
 - `split` returns both pieces, and says of each whether it has some of both folds. `divide` in `rules.js` picks: if only one does, it stays. If both do, `falls` is `'center'` or `'outside'`. If neither does, the cut is refused.
 - An outline still starts in the middle. With a hole, it starts where the hole meets the point fold, and the hole's sides come last. So unfolding, the sheet, the picture and the opening needed no change.
-- In the format, a cut that takes the middle has `falls: 'center'`. Without it the center stays, as in version 1. It is the only value allowed. A loaded cut that says so but does not run from fold to fold is refused. The version stays 2, because version 2 was never released.
+- In the format, a cut that takes the middle has `falls: 'center'`. Without it the center stays, as in version 1. It is the only value allowed. A loaded cut that says so but does not run from fold to fold is refused. It came with version 2.
 - The strength test asks that what is left reaches both folds, instead of holding the center point.
 
 **How it is proven.** The fold checker used to fail any sheet with a hatched center. Now it asks for some paper along both sides of the cone. Hatching without a line, or a line without hatching, still fails. `holes-*.test.mjs` makes 60 designs with a hole for each difficulty. Each is also spoiled five ways: hole 1 mm too large, off the middle, missing, not hatched, or hatched with no line. The grid check starts where the paper is widest if the middle is gone.
@@ -172,14 +172,14 @@ Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, 
 
 **Readings of the spec, for the change lead**
 1. **C2, "the same line 80 mm out":** a straight line there meets the outside of the paper, not the side creases, so by C3 it trims points and has no Flip cut. I read C2 as a line that meets the creases 80 mm out, which has to curve.
-2. **C2, flipped at 80 mm on Easy:** the ring left is under 8 mm wide, so the tint moves but the line waits dashed with the strip message. At 70 mm both pieces can be cut.
-3. **Too near the tip** (under 8, 6 or 5 mm) says "That is too small to cut through 12 layers." A middle that stays has to keep outside the old center zone, also when it has a hole, and otherwise gives the center message.
+2. **C2, flipped at 80 mm:** the ring left is wider than 4 mm, so both pieces can be cut.
+3. **Too near the tip** (under 5 mm) says "That is too small to cut through 12 layers." A middle that stays has to keep outside the old center zone, also when it has a hole, and otherwise gives the center message.
 4. **Making a hole larger** needs no opening test either, since scissors cross the whole cone again. (The circle test holds: see below.)
-5. **C11 against two ends:** on Hard, two ends can be under 28 pt apart. The end dot is then left out, as C11 says "never". It comes back when the start dot is moved away.
+5. **C11 against two ends:** two ends can be under 28 pt apart. The end dot is then left out, as C11 says "never". It comes back when the start dot is moved away.
 6. **Criterion 21's 44 pt dots** hold for Line and Curve. Freehand's are 32, as "Drawing it again" says.
 7. **A refused stroke while a line waits** shows beside that line, which stays as it was and can still be cut.
 8. **A dot that would be off the drawing area or under a button** takes its line to the copy in the middle.
-9. **With all cuts used**, a loaded or relevelled waiting line cannot be drawn again. The stroke gives the "all cuts are used" message.
+9. Gone with the limit on cuts.
 
 **Found on the way.** A line that turned straight back along itself was accepted, and left a slit with no width that the page showed and paper could not. It is older than this change; new random designs reached it. It now counts as crossing itself.
 
@@ -195,7 +195,7 @@ Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, 
 | 360 by 560 | 1.0% | 1.3% | 0% |
 | Whole view, 390 by 664 | 2.7% | 3.0% | 2.3% |
 
-  Those left are very shallow lines, and starts that fall on a corner or middle dot. With every cut used, the drag goes on moving the dot, since nothing new could be cut.
+  Those left are very shallow lines, and starts that fall on a corner or middle dot.
 - **The ring taken by a larger hole passes the circle test.** It was exempt, so a strip of 0.06 mm was accepted. Only the first tip is exempt now.
 - **"Tiny middle" has its own message.** A loaded design keeps the old one, because it has nothing to flip.
 - **Showing a line in another panel is not a change to it.** Turn, a change of view and Undo now record the panel without a step. Lines are compared but for rounding. Arrow keys that bring a dot back to where they began take their step away again.
@@ -209,9 +209,9 @@ Written with the code in A and B. Step C fills the gaps, runs everything togethe
 - **The live line is separate from the paper.** Two stacked drawings: the paper is redrawn only after a cut, Turn or a change of view. While a finger moves, only the top one changes.
 - **At most one redraw per screen frame**, however many touch events arrive. The page builds the line's path once and gives it to all 24 copies, 12 in each view. Points closer than 1.5 pt apart are skipped.
 - **No blur or shadow filters** on anything that changes, and the paper texture is a plain image.
-- **While a dot is dragged**, the quick checks run on every frame and the strength test only when the finger pauses or lifts. So a line that leaves a thin strip may turn dashed a moment later than the others. Cut always runs the full test first.
+- **While a dot is dragged**, see "Live preview" under "The difficulty scale".
 - **On lifting the finger**, the drawn line stays until the proposal replaces it.
-- **Tested with the processor slowed 4 times** in Chromium: redraw within one frame (16 ms) and cut within 300 ms, on a Hard flake with seven cuts. This is a guard against getting slower, not evidence for criterion 23.
+- **Tested with the processor slowed 4 times** in Chromium: redraw within one frame (16 ms) and cut within 300 ms, on an Expert flake with ten cuts. This is a guard against getting slower, not evidence for criterion 23.
 - **If the iPhone still lags:** draw the live line on a canvas, which touches one function in `view.js`. The strength test already uses the flake's symmetry, since step A.
 
 **Safari touch.** `touch-action: none` on the drawing area, plus blocked `touchstart`, `touchmove` and `gesturestart` there, because Safari does not always honor the first. Text selection and the long-press menu are off there. The page itself does not scroll or bounce. Pinch zoom still works on the controls, for people who need it.
@@ -223,7 +223,7 @@ Written with the code in A and B. Step C fills the gaps, runs everything togethe
 |---|---|
 | 1, 2 | `draw.test.mjs`: the opening screen; the live copies compared by turning and mirroring, before lifting |
 | 3, 4 | `strokes.test.mjs` for the shape; `draw.test.mjs` draws it in both panels and the whole view and compares flakes |
-| 5, 6 | `strokes.test.mjs`, at all difficulties, including loops started at any point on them; one of each by touch |
+| 5, 6 | `strokes.test.mjs`, including loops started at any point on them; one of each by touch |
 | 7 | By touch in the close-up, at each phone size |
 | 8 | `strokes.test.mjs`: arches of three kinds with seeded hand wobble, then one by touch |
 | 9 | A second touch, a cancelled touch, and a tap |
@@ -233,7 +233,7 @@ Written with the code in A and B. Step C fills the gaps, runs everything togethe
 | 17, 18 | `state.test.mjs` for the steps, `history.test.mjs` on the page |
 | 19 | One case for each Stage 1 message, comparing design, count and Undo before and after |
 | 20 | `designs-*.test.mjs` with both checkers and the grid check |
-| 21 | `layout.test.mjs` at three sizes, with the longest message, a waiting line and the difficulty question open |
+| 21 | `layout.test.mjs` at three sizes, with the longest message, a waiting line and the scale at "12 cuts" |
 | C1 to C7, C9, C11 to C13 | `propose.test.mjs` and `draw.test.mjs` by touch, C7 also by keyboard; `center.test.mjs`, `draft.test.mjs` and `strokes.test.mjs` for the engine |
 | C8 | `holes-*.test.mjs` with both checkers and the grid check |
 | C10 | `fold-checker.test.mjs`, and `print.test.mjs` on the printed file, its step words and drawings |
@@ -261,7 +261,7 @@ The CEO tried Stage 1 and asked to go on. This slice covers criteria 27, 31 to 3
 
 **When nothing happens.** A browser announces a print with `beforeprint`, and a blocked one never does. If none comes within 1.5 seconds, the page says "The print window did not open. Try Print in your browser's own menu." If it comes late, the message goes. A browser gives no sign of a blocked download, so the page never says that a picture was saved. It only says when the picture could not be made or offered.
 
-**Back.** Each open screen has one step in the browser's history, added by the tap that opens it, because Chrome skips steps added without one. Closing a screen by button takes its step away. If history does not work, as it may not in a frame, the buttons still do. Menus and the difficulty question get the same with the Shapes sheet.
+**Back.** Each open screen has one step in the browser's history, added by the tap that opens it, because Chrome skips steps added without one. Closing a screen by button takes its step away. If history does not work, as it may not in a frame, the buttons still do. The tool menu gets the same with the Shapes sheet.
 
 **Tests**
 - `test/sheets.json` holds 19 designs with the fingerprint of the sheet each had before this change. The sheet with steps must still match. Pattern only must be that sheet with the steps taken out.
@@ -286,8 +286,53 @@ The CEO tried Stage 1 and asked to go on. This slice covers criteria 27, 31 to 3
 - **If the browser has not gone back within a second, the page stops waiting**, so Back still closes the screens opened after that.
 - **Accepted, no change:** the browser's own Print works on an uncut flake. After a reload with a screen open, Back needs one extra press. The wording of the blocked print message stays.
 
+## The difficulty scale
+Removes the selector and adds the scale: spec sections "One set of paper limits" and "The difficulty scale", criteria 18, 20 and S1 to S13. It comes before Shapes.
+
+**Removed, with their tests**
+- `DIFFICULTIES`, `maxCuts`, level names, and the "all cuts are used" message with every check for it (`tryCut`, `cutStroke`, `firstFit`, `full()` in the page).
+- `atDifficulty`, `relevel`, `chooseLevel`, the level button and its menu, and the Keep/Start question with `ask` in `menu.js`.
+- `difficulty` in a design, and the level argument of `newDesign`, `start` and `message`.
+
+**Config.** `LIMITS` is one flat object with the old Hard numbers. `SCORE` holds the points, bands, tightness steps and "too small to see" sizes.
+
+**Format 3** is `{ version: 3, cuts }`. Versions 1 and 2 load by the same path, and `difficulty` is not read, even if it is missing or unknown. The new limits are never stricter than an old one, so every old design still loads. In a trial, 380 random Easy and Medium designs all loaded as the same flake.
+
+**`src/score.js`** is new and pure. `score(outline)` gives `{ points, label, fill, cuts }`. It never sees the list of cuts.
+1. **Cut lines** are the unbroken runs of `cut` edges.
+2. **Lines and curves.** The outline holds bends as short chords, with no mark of where they came from. A joint is part of a curve if it turns at most 25 degrees and its chords lie within 0.2 mm of a smooth curve. Otherwise it is a break. A curve also ends where it starts to turn the other way by more than 8 degrees, or meets a long straight chord. The 0.2 is needed for the Heart, which is drawn in coarse steps.
+3. **Tiny pieces** under 1 mm go, shortest first. Then pieces that carry on from each other are joined: lines by the 5 degree and 0.5 mm rule, curves if they turn the same way with no corner. Corners are counted last, between what is left.
+4. **Tightness**
+   - *Opening:* the distance between a cut line's ends, or none from crease to crease.
+   - *Bend:* chords of one bend are equal steps along a quadratic, so three neighbors give its exact radius, also where a later cut shortened the last chord. Elsewhere, as in the Heart, it is chord length divided by turn.
+   - *Strip:* the bridge test in `rules.js`, exported as `holds(outline, mm)` and asked at 8 mm, and at 6 only if that fails. So the scale and the limit cannot disagree about what a strip is.
+
+A throwaway version gave: line 3, petal 4, diamond 5, House 7, Tree 13, Heart 6 at all three heights with no lines. The radius was exact on 1,057 whole bends and 819 shortened ones.
+
+**Live preview.** On the ten longest outlines of 80 random flakes (51 to 76 points), judging a moved dot in full, with all three strip tests and the score, took 2.2 ms (median), 3.9 (95%) and 4.4 (worst) here. So the strength test now runs on every frame while a dot moves, and `strength: false` goes. A line then turns dashed at once, and the scale never shows a cut that would be refused. Nothing is scored while a Freehand stroke is being drawn. **Gate:** with the processor slowed 4 times, 95% of steps on an Expert flake with ten cuts and a frilly edge take under 50 ms. If not, the strength test and the scale wait for a pause of 100 ms, and the scale keeps its last state until then.
+
+**Page.** `src/scale.js` draws the bar from the current score and, if the cut can be made, the score after it.
+- It replaces the level button and "Cuts: 1 of 3". The bar is hidden from screen readers, and a sentence that is not a live region stands beside it. The existing `announce` speaks it after Cut, Undo, Redo and New flake.
+- Solid is a plain fill, added is striped with an outline, removed is hollow with a dashed outline. The current label is bold and underlined.
+- `finish.js` shows the same label and count.
+
+**Tests**
+- `score.test.mjs`: S1 to S7. S3 makes 50 outlines again in another order and in split cuts. `scale.test.mjs`: S8 to S13 by touch, with S11 making twelve cuts. Sixteen separate cuts fit in a trial.
+- `support.mjs`, `designs.mjs` and `browser.mjs` lose their level argument and `LEVELS`. `rules`, `shapes`, `print`, `sheet` and `strokes` lose their loops over levels. The old Easy and Medium limit tests go; the Hard ones stay as the only ones.
+- `sheets.json` stays version 2, so it also proves that old designs of all three levels load and print the same page. New cases cover version 1, version 3 and cutting on after loading.
+- **Random proofs:** 420 drawn designs (criterion 20), 120 with a hole (C8), 120 with shapes and 40 mixed. The `-easy`, `-medium` and `-hard` files become numbered parts with their own seeds, so they still run side by side.
+- **Expert needs its own generator.** Of 100 designs from today's stroke generator, none was Expert. Many small strokes, which overlap into frilly edges, made 56 of 60 Expert. The 420 mix both kinds, and the test fails if any label has fewer than 40, or if none has more than eight cuts.
+
+**Run time.** Designs fall from about 1,500 to 700, but all are now of the slow kind: the 200 Hard ones with shapes took 100 seconds alone, against 59 for Easy. Frilly ones also take 0.4 seconds each to generate. I expect `npm run check` to stay near three minutes, but have not measured it. Above four, split the files further; never prove fewer.
+
+**Order.** Config, rules and format, with the test support; `score.js` and its tests; random proofs; page and removal of the selector; full check and screenshots at all phone sizes.
+
+**Risks**
+- Curve or line is a judgment on short pieces. Lines under about 5 mm that meet at a shallow angle may count as one curve. That changes a point or two, and could move a flake near a band's edge.
+- With no limit on cuts, a very long outline could slow every step. The gate covers ten cuts, and the tests report the time at 25.
+
 ## Order of work: Stage 2, in outline
-Items 3, 4 and 5 are detailed above, and the test page is gone. The rest is detailed when its turn comes.
+Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page is gone. The rest is detailed when its turn comes.
 1. Shapes sheet, reusing `firstFit` and the shape rules. It adds "try the centered crease first".
 2. Mode switch and Surprise: the wedge as a third view in `view.js`, with no flake on the page until Unfold.
 3. Unfold screen on `unfold.js`, then New flake.
@@ -303,10 +348,10 @@ Added after the CEO asked about it, during Stage 1. The code has no iPhone-only 
 ## Risks
 - **Drawing may not feel right under a real finger.** Nothing here can show that. Reach, wobble and dot sizes are single numbers in `config.js`, so tuning after the trial is quick.
 - **Safari differs from Chromium** in touch, visible height and speed. The CEO's trial is the first real check. It runs inside a frame, so record that with the results.
-- **The strength test is most of the wait.** Many bends on Hard make it slower. Gate A measured it, and it now runs on one section.
+- **The strength test is most of the wait.** Many bends make it slower. Gate A measured it, and it now runs on one section.
 - **The bend radii are estimates** until criterion 35 is tried on paper.
 - **In the whole view the wobble allowance reaches its 1.5 mm limit**, so small curves are followed more loosely than in the close-up. The trial heart was reported as tidied there. It is within the spec; watch for it.
-- **The tests get slower.** The 600 extra designs may push `npm run check` past two minutes. Difficulties already run side by side. If it passes four minutes, split the design files further rather than prove fewer.
+- **The tests get slower.** See "Run time" under "The difficulty scale".
 - **Deleting the old screen early** leaves no fallback on the branch. `main` still has version one.
 
 ## Decisions
@@ -315,7 +360,6 @@ Added after the CEO asked about it, during Stage 1. The code has no iPhone-only 
 - **A new Curve lying along a crease** shows its hint, "Pull the middle dot to bend it", instead of a refusal, until the middle dot is first moved. Cut stays unavailable, and pressing it says the shape is too small.
 - **"Allowed stretch that removes the most paper"** is ranked by the drawn stretches, before tidying. It lets the slow test stop at the first that passes.
 - **Criterion 7 is tested in the close-up.** See below.
-- **Going down a difficulty** is checked by loading the design at the lower one, so there is one set of rules.
 
 ## Spec points for the change lead
 1. **Criterion 7 cannot be met in the whole view.** There, 14 pt is about 7 to 11 mm depending on the phone, more than the spec's own 6 mm limit on reach. In the close-up it is at most 5.6 mm, which joins. I read the criterion as the close-up. No change is needed if you agree.
