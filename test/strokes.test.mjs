@@ -290,7 +290,7 @@ test('C11: the line a stroke proposes is judged just as the stroke was, and cuts
         assert.ok(!result.ok);
         continue;
       }
-      const shown = judge(design, propose(result.cut), {});
+      const shown = judge(design, propose(result.cut, result.asked), {});
       assert.deepEqual([shown.ok, shown.code, shown.falls, shown.removed], [result.ok, result.code, result.falls, result.removed]);
       if (!result.ok) refused++;
       else {

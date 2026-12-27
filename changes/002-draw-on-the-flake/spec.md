@@ -75,7 +75,7 @@ In the first trial, a line across the panels near the center removed everything 
 
 **Choosing the piece.**
 - While a splitting line waits, the action row shows **Cancel**, **Flip cut** and **Cut**. For any other line there is no Flip cut.
-- First choice: the middle falls away if the line, on average, lies nearer the center (or the hole's edge) than the outside. Otherwise the outside does.
+- First choice: for a closed loop drawn around the center, always the middle, whatever its size. For any other line, the middle falls away if the line, on average, lies nearer the center (or the hole's edge) than the outside. Otherwise the outside does.
 - **Flip cut** changes which piece falls away, and the tint moves at once. The choice stays while dots are moved, once the person has made it.
 - If the piece now chosen cannot go, the line is dashed with the reason, as for any waiting line, and Flip cut still works.
 - Flip cut is one of the waiting line's own Undo steps. The count goes up only on Cut. One Undo brings the paper back.
@@ -84,7 +84,7 @@ In the first trial, a line across the panels near the center removed everything 
 - The middle that falls away leaves one hole around the center. It counts as one cut.
 - A later splitting line can enlarge the hole or trim the outside. A bite that starts and ends on the hole's edge, or runs from it to a crease, changes the hole's shape. There is never a second center hole, and cut paper never comes back except by Undo.
 - The narrowest-bridge limit applies to the ring that is left.
-- Snipping the tip needs no opening or circle test, because scissors cross the whole cone. The line must be at least 8, 6 and 5 mm from the center (Easy, Medium, Hard). These are estimates for the paper trial.
+- Snipping the first tip needs no opening or circle test, because scissors cross the whole cone. Enlarging a hole needs no opening test either, but the ring that falls away must pass the circle test. The line must be at least 8, 6 and 5 mm from the center (Easy, Medium, Hard). These are estimates for the paper trial.
 - A closed loop drawn around the center is a splitting line. It is never slid to a crease.
 
 **Elsewhere.** The design format records which piece fell away for a splitting line; a cut without it keeps the center, so version 1 designs still load as they were. The printed page hatches the tip like any other waste. The center dot and fold lines stay printed, since they are needed for folding.
@@ -141,7 +141,8 @@ Hints and messages share the line under the flake. A message replaces the hint, 
 | Case | Message |
 |---|---|
 | Neither end, or only one, reaches an edge | "Scissors have to start and finish at an edge. Take the line to an edge." |
-| Enters the tinted area without going right across, or would leave only a tiny middle | "The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area." |
+| Enters the tinted area without going right across | "The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area." |
+| A splitting line that would keep only a tiny middle | "That would leave only a tiny middle. Flip the cut to make a hole." |
 | Joins the center hole to the outside | "That would cut the flake into pieces. Stop before the center hole." |
 | Strip too thin | "That leaves a strip too thin to survive. Leave more paper here." |
 | Opening or piece too small | "That is too small to cut through 12 layers. Make it bigger." |
@@ -268,7 +269,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 - **C6.** One Undo after a center cut restores the whole flake, and Redo cuts it again. Undo while the line waits takes back a Flip first.
 - **C7.** Line and Curve can make a splitting line, move its dots, flip and cut. By keyboard, Flip cut is reached by Tab, and which piece falls away is announced.
 - **C8.** Criterion 20 holds with at least 60 random designs per difficulty that have a center hole: paper matches screen, limits are met, and they reload the same.
-- **C9.** A circle drawn around the center in the whole view gives a centered hole.
+- **C9.** A circle drawn around the center in the whole view gives a centered hole. One with a radius of 45 mm also waits with the middle tinted.
 - **C11.** After a Freehand stroke, Cut makes exactly the line and tint shown. Moving any dot changes it, and dots are never closer than 28 pt.
 - **C12.** With a line waiting, a new stroke replaces it without Cancel, in all three tools. One Undo brings the old line back, and no cut is made.
 - **C13.** A Freehand line that leaves too thin a strip waits dashed. Moving a dot can make it cuttable.

@@ -17,6 +17,7 @@ export function message(code, difficulty) {
   return {
     'no-edge': 'Scissors have to start and finish at an edge. Take the line to an edge.',
     centre: 'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.',
+    'tiny-middle': 'That would leave only a tiny middle. Flip the cut to make a hole.',
     joins: 'That would cut the flake into pieces. Stop before the center hole.',
     bridge: 'That leaves a strip too thin to survive. Leave more paper here.',
     small: 'That is too small to cut through 12 layers. Make it bigger.',
@@ -366,12 +367,14 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
   // Once the centre is gone there is nothing left to nibble at, but a middle that stays has to be worth keeping.
   if (!snips && near < limits.centre && (parts.splits || !hasHole(outline))) {
     const nearest = line.slice(1).map((p, i) => closestToCentre(line[i], p)).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
-    return refuse('centre', circle(nearest));
+    // A loaded design has nothing to flip.
+    return refuse(parts.splits && !strict ? 'tiny-middle' : 'centre', circle(nearest));
   }
   const { removed } = parts;
-  // Scissors that cut the middle off cross the whole cone, so there is no narrow opening to get into.
-  const small = snips ? near < limits.tip
-    : dist(line[0], line.at(-1)) < limits.minOpening - LIMIT_SLACK || !fitsCircle(removed, limits.minCircle);
+  // Scissors that cut the middle off cross the whole cone, so there is no narrow opening to get into. The
+  // first tip can be any shape. After that a ring falls away, and has to be wide enough to cut off.
+  const narrow = snips ? near < limits.tip : dist(line[0], line.at(-1)) < limits.minOpening - LIMIT_SLACK;
+  const small = narrow || ((!snips || hasHole(outline)) && !fitsCircle(removed, limits.minCircle));
   if (small || removed.length < 3 || Math.abs(area(removed)) < 0.01) return refuse('small', removed.length > 2 ? removed : circle(line[0]));
 
   const pinched = pinch(kept);
@@ -416,7 +419,7 @@ function nearerMiddle(line, outline) {
 }
 
 /** How much paper a line would take, or 0 if it cannot be a cut. */
-export const removedBy = (outline, line) => Math.abs(area(divide(outline, line).removed ?? []));
+export const removedBy = (outline, line, falls) => Math.abs(area(divide(outline, line, falls).removed ?? []));
 
 function closestToCentre(a, b) {
   const d = [b[0] - a[0], b[1] - a[1]];

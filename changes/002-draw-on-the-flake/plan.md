@@ -174,7 +174,7 @@ Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, 
 1. **C2, "the same line 80 mm out":** a straight line there meets the outside of the paper, not the side creases, so by C3 it trims points and has no Flip cut. I read C2 as a line that meets the creases 80 mm out, which has to curve.
 2. **C2, flipped at 80 mm on Easy:** the ring left is under 8 mm wide, so the tint moves but the line waits dashed with the strip message. At 70 mm both pieces can be cut.
 3. **Too near the tip** (under 8, 6 or 5 mm) says "That is too small to cut through 12 layers." A middle that stays has to keep outside the old center zone, also when it has a hole, and otherwise gives the center message.
-4. **Making a hole larger** needs no opening or circle test either, since scissors cross the whole cone again.
+4. **Making a hole larger** needs no opening test either, since scissors cross the whole cone again. (The circle test holds: see below.)
 5. **C11 against two ends:** on Hard, two ends can be under 28 pt apart. The end dot is then left out, as C11 says "never". It comes back when the start dot is moved away.
 6. **Criterion 21's 44 pt dots** hold for Line and Curve. Freehand's are 32, as "Drawing it again" says.
 7. **A refused stroke while a line waits** shows beside that line, which stays as it was and can still be cut.
@@ -182,6 +182,11 @@ Added after the CEO tried Stage 1. Order: engine and proof, Freehand proposals, 
 9. **With all cuts used**, a loaded or relevelled waiting line cannot be drawn again. The stroke gives the "all cuts are used" message.
 
 **Found on the way.** A line that turned straight back along itself was accepted, and left a slit with no width that the page showed and paper could not. It is older than this change; new random designs reached it. It now counts as crossing itself.
+
+### After QA and review of the center cuts
+- **A loop around the center always starts with the middle falling away.** `cutStroke` returns this as `asked`, and the proposed line keeps it as if chosen with Flip cut, so it also stays while dots are moved. Any stroke that counts as closed and has the center inside is such a loop, also with a gap at its ends.
+- **The ring taken by a larger hole passes the circle test.** It was exempt, so a strip of 0.06 mm was accepted. Only the first tip is exempt now.
+- **"Tiny middle" has its own message.** A loaded design keeps the old one, because it has nothing to flip.
 
 ### C. Tests for criteria 1 to 21 and 25 to 27
 Written with the code in A and B. Step C fills the gaps, runs everything together and gives QA the results.

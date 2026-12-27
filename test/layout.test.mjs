@@ -6,7 +6,7 @@ import { message } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { PHONES, phone, scaleOf } from './screen.mjs';
 
-const CODES = ['no-edge', 'centre', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'as-tight', 'no-cuts-left', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
+const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'as-tight', 'no-cuts-left', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
 
 /** Problems with the page as it stands. */
 const faults = (page) => page.evaluate(() => {

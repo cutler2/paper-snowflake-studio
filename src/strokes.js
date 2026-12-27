@@ -43,6 +43,8 @@ function foldStroke(stroke) {
   return out;
 }
 
+const isClosed = (stroke) => lengthOf(stroke) >= LOOP.length && dist(stroke[0], stroke.at(-1)) <= lengthOf(stroke) * LOOP.gap;
+
 const places = (folded) => folded.map(({ p }) => p);
 
 /**
@@ -52,7 +54,7 @@ const places = (folded) => folded.map(({ p }) => p);
 function closeLoop(stroke, outline, { minOpening }, reach) {
   const length = lengthOf(stroke);
   const gap = dist(stroke[0], stroke.at(-1));
-  if (length < LOOP.length || gap > length * LOOP.gap) return null;
+  if (!isClosed(stroke)) return null;
   // A narrow U whose two ends both reach an edge is an ordinary cut, not a loop.
   const open = [stroke[0], stroke.at(-1)].every((p) => {
     const folded = foldPoint(p);
@@ -93,7 +95,8 @@ export const canWait = ({ cut, code }) => Boolean(cut) && code !== 'no-edge' && 
 /**
  * One stroke on the open flake is one cut, which the folds repeat. `scale` is how many screen points
  * the flake has for each mm. Returns what tryCut returns, with `panel`, where that part of the stroke
- * was drawn, and `notice`, the code of a message about how the cut differs from the stroke, or null.
+ * was drawn, `notice`, the code of a message about how the cut differs from the stroke, or null, and
+ * `asked`, if there is one, the piece that falls away first whatever the line lies nearer to.
  */
 export function cutStroke(design, stroke, scale) {
   const { outline, difficulty, cuts } = design;
@@ -102,9 +105,10 @@ export function cutStroke(design, stroke, scale) {
   if (cuts.length >= limits.maxCuts) return { ...tryCut(design, { type: 'free', points: stroke }), panel: panelOf(stroke[0]) };
 
   const loop = closeLoop(stroke, outline, limits, sizes.reach);
-  const asDrawn = () => cutFolded(design, loop ?? stroke, Boolean(loop), sizes);
-  // A loop round the centre is a line right across every panel.
-  const crease = loop && !inPolygon([0, 0], loop) && nearestCrossed(loop);
+  // A loop round the centre is a line right across every panel. Whoever draws one means what is inside it.
+  const asked = isClosed(stroke) && inPolygon([0, 0], loop ?? stroke) ? 'center' : null;
+  const asDrawn = () => ({ ...cutFolded(design, loop ?? stroke, Boolean(loop), sizes, asked ?? undefined), asked });
+  const crease = loop && !asked && nearestCrossed(loop);
   if (!crease) return asDrawn();
 
   // A whole shape a little off a crease would lose its shape to the fold, so its middle goes there first.
@@ -141,9 +145,9 @@ function nearestCrossed(ring) {
 }
 
 /** Fold a stroke, or a closed loop, where it lies, and cut the best part of it. */
-function cutFolded(design, line, closed, { other, ...sizes }) {
+function cutFolded(design, line, closed, { other, ...sizes }, falls) {
   const { outline } = design;
-  const attempt = (points, quick) => tryCut(design, { type: 'free', points }, { ...sizes, quick });
+  const attempt = (points, quick) => tryCut(design, { type: 'free', points }, { ...sizes, quick, falls });
   const folded = foldStroke(line);
   const all = stretches(places(folded), outline, closed);
   if (!all.length) return { ...attempt(places(folded)), panel: folded[0].panel };
@@ -162,7 +166,7 @@ function cutFolded(design, line, closed, { other, ...sizes }) {
   const tried = runs
     .filter((run) => lengthOf(run.line) >= lengthOf(longest.line) / 2)
     .filter((run) => joins(run.line[0], run.from) && joins(run.line.at(-1), run.to))
-    .map((run) => ({ run, removed: removedBy(outline, run.line) }))
+    .map((run) => ({ run, removed: removedBy(outline, run.line, falls) }))
     .sort((a, b) => b.removed - a.removed);
   let refused = null;
   for (const { run } of tried) {

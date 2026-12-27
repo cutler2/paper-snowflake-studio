@@ -407,7 +407,7 @@ $('stage').addEventListener('pointerup', (event) => {
       stroke.push(view.toFlake(at));
       const result = cutStroke(state.design, stroke, view.scale);
       if (canWait(result)) {
-        const next = draft.propose(result.cut);
+        const next = draft.propose(result.cut, result.asked);
         ({ panel } = result);
         // A finger can wander off the drawing area, or under its buttons, where no dot could be taken.
         if (!draft.dotsOf(next).every(isClear)) panel = view.middlePanel(draft.shapeOf(next), panel);

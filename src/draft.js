@@ -61,9 +61,8 @@ export function panelFor(start, now, reach) {
 
 export const begin = (tool, p, on) => ({ tool, points: [join(p, on)], via: [], bent: false, finished: false, falls: null });
 
-/** The line that a Freehand stroke was tidied into. `cut` is in the design format. */
-export const propose = ({ points, via }) => ({ tool: 'free', points, via: via ?? points.slice(1).map(() => null), bent: true, finished: true, falls: null });
-
+/** The line that a Freehand stroke was tidied into. `cut` is in the design format, and `falls` the piece to begin with, if the stroke says. */
+export const propose = ({ points, via }, falls = null) => ({ tool: 'free', points, via: via ?? points.slice(1).map(() => null), bent: true, finished: true, falls });
 
 export const isFull = (line, { limits }) => line.tool === 'curve' || line.points.length > limits.maxLines;
 /** Whether another dot can follow. */

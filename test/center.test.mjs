@@ -70,10 +70,12 @@ for (const level of LEVELS) {
     assert.ok(try1(tip + 0.05, 'center').ok);
     assert.deepEqual([try1(tip - 0.05, 'center').code, try1(tip - 0.05, 'center').splits], ['small', true]);
     assert.ok(try1(centre + 0.05, 'outside').ok, try1(centre + 0.05, 'outside').code);
-    assert.equal(try1(centre - 0.05, 'outside').code, 'centre');
+    assert.equal(try1(centre - 0.05, 'outside').code, 'tiny-middle');
+    // A loaded design has no Flip cut to be told about.
+    assert.equal(tryCut(newDesign(level), free(at(centre - 0.05)), { strict: true }).code, 'centre');
     // With a hole, what is left between it and the line still has to be a flake worth keeping.
     const holed = cut(newDesign(level), at(tip + 0.05));
-    assert.equal(exact(holed, at(centre - 0.05), { falls: 'outside' }).code, 'centre');
+    assert.equal(exact(holed, at(centre - 0.05), { falls: 'outside' }).code, 'tiny-middle');
   });
 }
 
@@ -150,6 +152,39 @@ test('C9: a circle round the center is one centered hole, wherever it was begun,
     }
     const off = cutStroke(newDesign(level), circle([4, 3], 22), 1.79);
     assert.ok(off.ok && hole(off.design) && off.notice !== 'moved');
+  }
+});
+
+test('C9: a loop round the center starts with the middle falling away, whatever its size, and a line does not', () => {
+  for (const level of LEVELS) {
+    for (const r of [22, 45, 60, 72]) {
+      for (const start of [0, 0.13, 0.4]) {
+        const drawn = cutStroke(newDesign(level), circle([0, 0], r, start), 1.79);
+        assert.ok(drawn.ok, `${level}, ${r}: ${drawn.code}`);
+        assert.deepEqual([drawn.falls, drawn.asked, hole(drawn.design)], ['center', 'center', true], `${level}, ${r}`);
+      }
+      // Its ends may be some way apart.
+      const open = cutStroke(newDesign(level), trace((t) => polar(r, 3 + 320 * t)), 1.79);
+      assert.deepEqual([open.falls, open.asked], ['center', 'center'], `${level}, ${r}, open`);
+    }
+    // Also when that is refused, so that it waits with the middle tinted.
+    const thin = cutStroke(newDesign(level), circle([0, 0], 84), 1.79);
+    assert.deepEqual([thin.code, thin.falls, thin.asked], ['bridge', 'center', 'center']);
+  }
+  const line = cutStroke(easy, trace((t) => polar(60, 200 * t)), 1.79);
+  assert.deepEqual([line.falls, line.asked], ['outside', null]);
+  assert.equal(cutStroke(easy, circle([62, 0], 12), 1.79).asked ?? null, null);
+});
+
+test('C4: the ring that a larger hole takes has to be wide enough to cut off, and the first tip does not', () => {
+  for (const level of LEVELS) {
+    const { minCircle, tip } = DIFFICULTIES[level];
+    const holed = cut(newDesign(level), across(30), { falls: 'center' });
+    const wider = (by) => exact(holed, across(30 + by / Math.cos(Math.PI / 12)), { falls: 'center' });
+    for (const by of [0.06, minCircle - 0.05]) assert.deepEqual([wider(by).code, wider(by).splits], ['small', true], `${level}, ${by}`);
+    assert.ok(wider(minCircle + 0.05).ok, level);
+    // No circle of this size fits in the tip itself.
+    assert.ok(exact(newDesign(level), across((tip + 0.05) / Math.cos(Math.PI / 12))).ok, level);
   }
 });
 
