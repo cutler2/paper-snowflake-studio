@@ -58,8 +58,11 @@ const real = (paths) => paths.filter((p) => Math.abs(areaMm(p)) > 0.01);
 const fitsCircle = (piece, diameter) =>
   offset(toInts([area(piece) > 0 ? piece : [...piece].reverse()]), -(diameter - LIMIT_SLACK) / 2).length > 0;
 
-/** The bridge test. Returns null if the flake is strong enough, or the weak area on the wedge. */
-function weakSpot(outline, bridge, near) {
+/**
+ * The bridge test. Returns null if the flake is strong enough, or the weak area on the wedge.
+ * Finding that area is the slow part, so `quick` returns the new cut's own line instead.
+ */
+function weakSpot(outline, bridge, near, quick) {
   const loops = unfold(outline);
   const flake = toInts(loops);
   const shrunk = real(offset(flake, -(bridge - LIMIT_SLACK) / 2));
@@ -71,6 +74,7 @@ function weakSpot(outline, bridge, near) {
     // Twice the slack, because Clipper draws the round growth as short straight lines.
     combine(ctDifference, flake, offset(shrunk, MAX_SLIVER + 2 * LIMIT_SLACK)).every((p) => Math.abs(areaMm(p)) < 1e-4);
   if (strong) return null;
+  if (quick) return near;
 
   // What does not come back when the shrunken flake is grown again was too thin.
   const wedge = toInts([[[0, 0], [200, 0], [200 * VALLEY[0], 200 * VALLEY[1]]]]);
@@ -150,8 +154,9 @@ function tidy(drawn, outline, maxLines, wobble) {
  *
  * A cut is { type: 'free', points } or { type: 'shape', shape, edge, at, height }.
  * `wobble` is only given for lines dragged by hand; `strict` refuses what a hand could never send.
+ * `quick` is for asking whether a cut fits, not where it fails.
  */
-export function tryCut(design, cut, { wobble = 0, strict = false } = {}) {
+export function tryCut(design, cut, { wobble = 0, strict = false, quick = false } = {}) {
   const { difficulty, outline, cuts } = design;
   const limits = DIFFICULTIES[difficulty];
   const refuse = (code, spot = null) => ({ ok: false, code, message: message(code, difficulty), spot });
@@ -193,7 +198,7 @@ export function tryCut(design, cut, { wobble = 0, strict = false } = {}) {
 
   const pinched = pinch(kept);
   if (pinched) return refuse('bridge', circle(pinched));
-  const weak = weakSpot(kept, limits.bridge, line);
+  const weak = weakSpot(kept, limits.bridge, line, quick);
   if (weak) return refuse('bridge', weak);
 
   return { ok: true, adjusted, design: { difficulty, cuts: [...cuts, made], outline: kept } };
@@ -214,7 +219,7 @@ export function firstFit(design, shape, height) {
   for (const edge of ['point', 'valley']) {
     for (let at = RADIUS - Math.ceil(height * 0.7); at >= DIFFICULTIES[design.difficulty].centre; at--) {
       const cut = { type: 'shape', shape, edge, at, height };
-      if (tryCut(design, cut).ok) return cut;
+      if (tryCut(design, cut, { quick: true }).ok) return cut;
     }
   }
   return null;

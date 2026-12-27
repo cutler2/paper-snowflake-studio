@@ -79,7 +79,7 @@ function drawMarks() {
   let copies = '';
   if (placing?.cut) {
     const half = shapeLine(placing.cut);
-    const bad = tryCut(state.design, placing.cut).ok ? '' : ' bad';
+    const bad = tryCut(state.design, placing.cut, { quick: true }).ok ? '' : ' bad';
     marks += wedgePath([half], `id="preview" class="preview${bad}"`);
     const side = placing.cut.edge === 'point' ? half : half.map((p) => spin([p[0], -p[1]], 60));
     const mirrored = placing.cut.edge === 'point' ? half.map(([x, y]) => [x, -y]) : half;
@@ -175,7 +175,7 @@ function chooseTool(name) {
 /** Show a shape where it was, if it still fits there, or else at the first place it fits. */
 function placeShape(shape, height, near = null) {
   let cut = near && { ...near, shape, height };
-  if (!cut || !tryCut(state.design, cut).ok) cut = firstFit(state.design, shape, height);
+  if (!cut || !tryCut(state.design, cut, { quick: true }).ok) cut = firstFit(state.design, shape, height);
   placing = { shape, height, cut };
   if (!cut) sayCode(state.design.cuts.length >= limits().maxCuts ? 'no-cuts-left' : 'shape-none');
 }
