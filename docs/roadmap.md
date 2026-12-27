@@ -13,5 +13,6 @@ Owned by the PM.
 
 ## Decisions
 - Follow the Anthropic AI-native SDLC playbook (https://claude.com/resources/articles/the-ai-native-sdlc-playbook).
+- The master thread is a Claude Project; each change runs in its own thread.
 - CEO gates are the intent and the release. The PM approves specs and plans.
 - Change artifacts live in `changes/NNN-short-name/`.

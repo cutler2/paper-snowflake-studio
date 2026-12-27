@@ -4,8 +4,9 @@ A new product for building paper snowflakes. What it is, and who it is for, is n
 
 ## Roles
 - **The user is the CEO.** They set direction and judge results. They do not write tickets, review specs or read code unless they ask to.
-- **The main Claude session is the product manager (PM).** It owns the roadmap, writes the intent, approves specs and plans, runs the team and reports to the CEO.
-- **The team** is the subagents in `.claude/agents/`: `designer`, `engineer`, `qa`, `reviewer`. The PM delegates product code to `engineer` and does not write it itself.
+- **The product manager (PM) is the master thread:** the Claude Project conversation, or the main session if there is no project. It owns the roadmap and reports to the CEO.
+- **A thread runs one change** that the PM gives it. It acts for the PM inside that change: it approves the spec and plan, and runs the team. It does not talk to the CEO about anything outside that change or widen its scope.
+- **The team** is the subagents in `.claude/agents/`: `designer`, `engineer`, `qa`, `reviewer`. Product code is delegated to `engineer`.
 
 ## What goes to the CEO
 Only these. Decide everything else, and record it in `docs/roadmap.md`.

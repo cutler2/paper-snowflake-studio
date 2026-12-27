@@ -5,7 +5,7 @@ What the CEO has said, and what is still open. The PM keeps this current and doe
 ## Known
 - The project is for building paper snowflakes.
 - The CEO sets direction; Claude is product manager with a team of subagents.
-- The CEO wants one master thread, with work in nested subthreads.
+- The CEO wants one master thread, with work in nested subthreads, and chose a Claude Project for it.
 
 ## Open
 - **Why:** what is this for (a business, a personal or family project, a way to learn the AI SDLC)?
