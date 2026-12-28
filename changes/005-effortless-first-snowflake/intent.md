@@ -1,0 +1,55 @@
+# Intent: Make the first snowflake effortless
+
+Status: approved by CEO on 2026-12-28, with the layout
+
+The layout and journey are sketched in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected.
+
+## Problem
+The CEO wants an interface so intuitive that no demo is needed. A walk through the released version on an emulated iPhone 13 found where a newcomer would get stuck:
+
+- **The first line can be refused.** Of 12 natural drawings, 8 became a cut and 4 were refused (a short line, a "V", a curve and a zigzag), all because the line did not start and finish at an edge. The change lead chose the 12 drawings, and no newcomer has been watched yet.
+- **The first screen asks a lot.** It has eleven buttons, a scale at zero, and a hint about "fold lines", which mean nothing yet. The title screen adds a twelfth button.
+- **The example looks like a cut but is not one.** The dotted diamond cannot be tapped or cut.
+- **Unfold is confusing at the start.** It does nothing until there is a cut, and Folded, right above it, only changes the view.
+- **Print asks the same thing twice.** The two pictures and the switch both choose whether to include the folding steps.
+
+## Proposed outcome
+1. **A first cut is ready, and it is the demo.** The first flake on a device opens with the diamond already drawn as a real cut, traced once by a moving dot, and again every few seconds until someone touches it. One tap on **Cut** makes it, and drawing or choosing a shape replaces it. **(assumption)**
+2. **Any line becomes a cut.** A line that stops short is joined to the nearest fold or edge, and shown before it is cut, as now. A cut that would tear the paper is still refused with a reason.
+3. **The screen starts calm.** Until the first cut there are only the title button, Skip, the small flake, Draw, Shapes and Cut. The scale, Undo, Redo, the Design and Surprise switch and the view buttons arrive with it, or with Skip, and stay. **(assumption)**
+4. **The first cut shows how it repeats.** On a phone in Design, the view steps back to the whole flake for a moment, then returns.
+5. **One dark button for the next step:** Cut, then Unfold, then Print.
+6. **Plain hints.** One short line under the paper: "Tap Cut, or draw your own", then "Cut again, or unfold it".
+7. **Skip and replay.** **Skip**, on the first screen, clears the diamond and brings in the other buttons. How it works gets a **Play the demo** button. If a flake is under way, the replay uses separate paper, and Skip or **Back to my flake** returns to it unchanged. **(asked for by the CEO, 2026-12-28)**
+8. **No other guide.** The three planned prompts (make a cut, unfold it, print it) would repeat what the screen already shows. A prompt is added only at a step where newcomers are seen to get stuck.
+
+## What stays, what is replaced, what goes
+| | |
+|---|---|
+| **Stays** | Every drawing tool, the shapes, the dots, Flip cut, the close-up, Center, Turn, Folded, Surprise, the scale and the unfold animation. A cut is always shown before it is made. |
+| **Replaced** | The dotted example, by a real cut. The hints about fold lines, by plain ones. On phones, Folded moves from the bottom row to beside the paper, with Center and Turn. |
+| **Removed** | The "Include folding steps" switch. The two pictures make the same choice. The refusal of a line for not reaching an edge, wherever it can be joined. |
+
+## Who it affects
+Newcomers most. People who know the designer see the demo at most once on a device, and can skip it.
+
+## Constraints
+- No spending, accounts, personal data or public website. Only that the demo has been seen is remembered, on the device itself, and never sent anywhere. **(assumption)** If a browser forgets it, the demo plays again.
+- iPhones in Safari and Android phones in Chrome are equal targets. A computer gets the same start, with the whole flake in view.
+- Works by keyboard and with a screen reader. For people who ask their device for less motion, nothing traces itself and the view does not move.
+- Few words, and no description that people would not miss.
+- Built after the title screen (change 004) and before random flakes. **(proposed by the PM)**
+
+## Not doing
+- A video, a tour or a longer guided mode.
+- Changes to the printed page or its folding steps.
+- Changes to the title screen or About, or to How it works beyond the demo button.
+- New shapes or drawing tools.
+
+## How we will know it worked
+- Someone who has never seen it makes a cut, unfolds the flake and reaches Print without help or a question. The CEO is asked to try this with one or two people.
+- The four refused drawings each become a cut.
+- Skip and Play the demo are each found without help, and neither loses a flake.
+
+## Open questions
+None. The CEO approved one real cut as the demo.

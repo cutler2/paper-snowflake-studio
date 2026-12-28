@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First snowflake sketch</title>
+<meta name="claude:search" content="Rough clickable wireframe of a paper snowflake maker for first-time users, on a phone and a computer. A first cut is already drawn, one tap makes it, and any line you draw becomes a cut. Shows the opening screen before and after, the journey to the printed page, and which drawings are refused today. Black line drawings on white with blue marking the action.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1d2730;--blue:#1767c0;--sky:#dfe6ea;--hand:"Patrick Hand","Comic Sans MS",cursive}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body>section,body>header{padding:36px max(16px,calc(50vw - 540px))}
+body>section:nth-of-type(even){background:#eef3f6}
+h1,h2,h3{font-family:var(--hand);font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:42px}h2{font-size:32px}h3{font-size:23px}
+p{margin:8px 0 0;max-width:64ch}ol,ul{max-width:64ch;padding-left:1.3em}li{margin-top:8px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:36px 28px;margin-top:24px}
+.two{max-width:740px}
+figure{margin:0;width:100%;max-width:330px;justify-self:center}figcaption{padding-top:12px}
+.try{display:flex;flex-wrap:wrap;gap:24px 48px;align-items:center;margin-top:24px}.try>div:last-child{flex:1 1 280px}.try figure{margin:auto}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.replay{min-height:44px;padding:0 18px;margin-top:16px;border:1.5px solid;border-radius:8px;background:#fff;font:19px var(--hand)}
+.wide{overflow-x:auto;margin-top:24px;padding:2px}
+.lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:24px;margin-top:24px}
+.lines>div>div{display:flex;gap:8px}.lines svg{flex:1;aspect-ratio:1;background:var(--sky);border-radius:8px}
+
+/* The sketched product */
+.app{position:relative;overflow:hidden;border:2px solid;border-radius:26px;background:#fff;font:16px/1.25 var(--hand);height:600px;width:100%}
+.app p{margin:0;max-width:none}
+svg{display:block;stroke-linejoin:round;stroke-linecap:round}
+.app button{background:#fff;border:1.5px solid;border-radius:8px;font:17px/1.15 var(--hand);padding:0 10px;min-height:44px}
+.app .on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.app .off{border-style:dashed;color:#5b6770}
+.screen{position:absolute;inset:0;padding:12px;display:flex;flex-direction:column;gap:8px}
+.bar{display:flex;gap:7px;min-height:44px}.modes{display:flex;flex:1}.modes button{flex:1;border-radius:0;padding:0}.modes button:first-child{border-radius:8px 0 0 8px}.modes button+button{border-left:0}.modes button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.app .round{width:44px;padding:0;flex:none;border-radius:50%;display:grid;place-items:center}.round svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.5}
+.scale{display:grid;grid-template-columns:repeat(4,1fr) auto;font-size:14px;text-align:center;gap:2px 0}.scale i{height:11px;border:1.5px solid;border-left-width:0}.scale i:first-child{border-left-width:1.5px;border-radius:6px 0 0 6px}.scale i:nth-child(4){border-radius:0 6px 6px 0}.scale b{font-weight:400;grid-row:2}.scale span{grid-row:1/3;grid-column:5;padding-left:10px;align-self:center;min-width:52px}
+.wait{visibility:hidden}.bar{position:relative}.app .skip{position:absolute;right:0;top:0;padding:0 18px}
+.menu{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center;width:100%;max-width:400px;margin:auto}.menu svg{height:190px}.steps{flex:1;margin:0;padding:0 0 0 1.2em;font-size:22px;align-content:center}
+.arrive{animation:arrive .7s ease-out}@keyframes arrive{from{opacity:0}}
+.stage{flex:1;min-height:0;background:var(--sky);border-radius:7px;position:relative;overflow:hidden}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:none;cursor:crosshair}
+.stage .round{position:absolute;right:8px;width:52px;height:52px;font-size:15px}
+.stage .mini{position:absolute;left:8px;bottom:8px;width:84px;height:84px;border:1.5px solid;border-radius:50%;background:var(--sky);padding:5px;display:grid;place-items:center;font-size:28px;pointer-events:none}.mini svg{width:100%}
+.say{text-align:center;min-height:24px;font-size:18px}
+.line{display:flex;gap:8px}.line .big{flex:1}.app .big{min-height:50px;font-size:21px}
+.gap{flex:1}
+.shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.shapes button{padding:0;display:grid;place-items:center}.shapes svg{width:30px;height:30px;fill:var(--sky);stroke:var(--ink);stroke-width:1.5}
+.shown{flex:1;min-height:0;background:var(--sky);border-radius:7px}.shown svg{width:100%;height:100%}
+.top{display:flex;justify-content:space-between;align-items:center}.app h4{font:28px var(--hand);margin:0}
+.pages{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:center;max-width:460px;width:100%;margin:auto}.app .pages button{padding:10px;border-radius:10px;font-size:18px}.app .pages .pick{outline:3px solid var(--blue)}.pages svg{width:100%;margin-bottom:8px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choices .all{grid-column:1/-1}
+
+.paper{fill:#fff;stroke:var(--ink);stroke-width:1.4;vector-effect:non-scaling-stroke}
+.crease{fill:none;stroke:#8a98a2;stroke-width:1;stroke-dasharray:3 4;vector-effect:non-scaling-stroke}
+.edge{fill:none;stroke:var(--ink);stroke-width:3;vector-effect:non-scaling-stroke}.gone{fill:var(--sky)}
+.pf{fill:var(--blue);fill-opacity:.28}.ps{fill:none;stroke:var(--blue);stroke-width:5;vector-effect:non-scaling-stroke}
+.raw{fill:none;stroke:#b3261e;stroke-width:3;stroke-dasharray:6 6;vector-effect:non-scaling-stroke}
+.finger{fill:var(--blue);fill-opacity:.3;stroke:var(--blue);stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
+.mini .ps{stroke-width:2}
+.first .ps{vector-effect:none;stroke-width:1.7;stroke-dasharray:1;animation:trace 7s infinite}.first .pf{animation:fill 7s infinite}
+@keyframes trace{0%,6%{stroke-dashoffset:1}26%,100%{stroke-dashoffset:0}}@keyframes fill{0%,24%{fill-opacity:0}32%,100%{fill-opacity:.28}}
+.still *{animation:none!important}.still .first .ps{stroke-dasharray:none}
+@media(prefers-reduced-motion:reduce){.app *{animation:none!important}.first .ps{stroke-dasharray:none}}
+
+.wide .app{height:580px;min-width:760px;border-radius:10px}
+.wide .designer{display:grid;grid-template-columns:1fr 300px;grid-template-rows:repeat(5,auto) 1fr auto;gap:12px 16px}
+.wide .stage{grid-area:1/1/7/2}.wide .say{grid-area:7/1;align-self:center}.wide .designer>*:not(.stage):not(.say){grid-column:2}.wide .designer>.acts{grid-row:7}
+.wide .choices{grid-template-columns:repeat(4,1fr)}.wide .print .choices{display:block;text-align:center}.wide .print .all{min-width:260px}
+</style></head><body>
+<header><h1>Make the first snowflake effortless</h1><p>A rough sketch, so you can redirect it before anything is built. Ignore colors, fonts and polish. You can draw on the phone and the computer below.</p></header>
+
+<section><h2>Try it on a phone</h2>
+<div class="try"><figure><div class="app" id="phone"></div></figure>
+<div><p>This is what opens after someone taps Design on the title screen.</p>
+<ul><li>Tap <b>Cut</b> without doing anything else, or <b>Skip</b> for blank paper.</li><li>Or draw any line, anywhere on the paper.</li><li>Unfold it and go to Print.</li></ul>
+<p>To see it again, tap the flake button at the top left, then <b>How it works</b>.</p>
+<p>The dots for adjusting a line stay in the product but are left out of this sketch.</p>
+<button class="replay" id="replay">Start again</button></div></div></section>
+
+<section><h2>The first screen</h2><div class="row two" id="compare"></div></section>
+
+<section><h2>Any line becomes a cut</h2><p>I tried 12 natural drawings in the current version on an emulated iPhone. Eight became a cut. These four were refused with “Scissors have to start and finish at an edge.” The new version joins the ends to the nearest fold or edge.</p><div class="lines" id="lines"></div></section>
+
+<section><h2>The journey</h2><div class="row" id="journey"></div></section>
+
+<section><h2>On a computer</h2><p>The same start, with the whole flake in view. This one works too. On a phone, slide it sideways.</p><div class="wide"><div class="app" id="computer"></div></div></section>
+
+<section><h2>The demo</h2>
+<p>The first cut is the demo. It plays the first time on each phone or computer, can be skipped, and can be played again from How it works.</p>
+<p>I had planned three prompts: make a cut, unfold it, print it. With these changes, each step is the one dark button on the screen, so the prompts would repeat what is already there. If people who have never seen it still get stuck at a step, that step gets a prompt.</p></section>
+
+<section><h2>What I would like you to judge</h2><ol><li>Is one real cut enough of a demo?</li><li>Is it good that the other buttons wait until the first cut?</li><li>Did you get stuck anywhere before Print?</li></ol></section>
+
+<script>
+{
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const RAD = Math.PI / 180, OUT = 100 * Math.cos(30 * RAD), FAR = 300;
+// The paper is 12 equal wedges. In a wedge, 0 degrees is the fold to a point and 30 the fold between points.
+const at = (r, a) => [r * Math.sin(a * RAD), -r * Math.cos(a * RAD)];
+const polar = ([x, y]) => [Math.hypot(x, y), Math.atan2(x, -y) / RAD];
+const spin = (p, a) => { const [r, b] = polar(p); return at(r, a + b); };
+const path = (pts, end = '') => pts.length ? 'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + end : '';
+const length = (pts) => pts.slice(1).reduce((n, p, i) => n + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+
+/** Turn any drawn line into a cut: { fill, line }. Lines that stop short are joined to the nearest fold or edge. */
+function cutFrom(drawn) {
+  const all = length(drawn);
+  if (all < 6) return null;
+  const polars = drawn.map(polar), tally = {};
+  for (const [, a] of polars) { const k = Math.floor(a / 30); tally[k] = (tally[k] || 0) + 1; }
+  const k = Number(Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0]), odd = Math.abs(k % 2) === 1;
+  const near = (a) => { const d = ((a - 30 * k - 15 + 540) % 360) - 180 + 15; return odd ? 30 - d : d; };
+  const pts = polars.map(([r, a]) => [Math.max(r, 12), near(a)]);
+  const [first, last] = [drawn[0], drawn.at(-1)];
+  if (Math.hypot(first[0] - last[0], first[1] - last[1]) < .25 * all) { // a loop slides onto the nearest fold
+    const flat = pts.map(([r, a]) => at(r, a));
+    const mid = [0, 1].map((i) => flat.reduce((n, p) => n + p[i], 0) / flat.length);
+    const fold = polar(mid)[1] < 15 ? 0 : 30, side = spin(mid, -fold)[0];
+    const moved = flat.map((p) => { const [x, y] = spin(p, -fold); return spin([x - side, y], fold); });
+    return {fill: path(moved, 'Z'), line: path(moved, 'Z')};
+  }
+  const held = pts.map(([r, a]) => [r, Math.min(30, Math.max(0, a))]);
+  const ends = ([r, a]) => ({
+    0: [r * Math.sin(a * RAD), at(r * Math.cos(a * RAD), 0)],
+    30: [r * Math.sin((30 - a) * RAD), at(r * Math.cos((30 - a) * RAD), 30)],
+    out: (() => { const d = Math.max(0, OUT - r * Math.cos((30 - a) * RAD)), p = at(r, a), n = at(d, 30); return [d, [p[0] + n[0], p[1] + n[1]]]; })(),
+  });
+  const [A, B] = [ends(held[0]), ends(held.at(-1))];
+  let best = null;
+  for (const a in A) for (const b in B) {
+    const across = a !== b && a !== 'out' && b !== 'out' && Math.max(A[a][0], B[b][0]) > 4;
+    const cost = A[a][0] + B[b][0] + (across ? 60 : 0) + (a !== b ? 4 : 0);
+    if (!best || cost < best.cost) best = {a, b, cost};
+  }
+  const {a, b} = best, line = [A[a][1], ...held.map(([r, t]) => at(r, t)), B[b][1]];
+  const far = (end, p) => at(FAR, end === 'out' ? polar(p)[1] : Number(end));
+  const ring = a === b && a !== 'out' ? line : [...line, far(b, line.at(-1)), far(a, line[0])];
+  return {fill: path(ring, 'Z'), line: path(line)};
+}
+
+const DIAMOND = [[74, 0], [58, 13], [44, 0]].map(([up, out]) => [out, -up]);
+const FIRST = {fill: path(DIAMOND, 'Z'), line: path(DIAMOND), first: true};
+const ring = (n, r, r2 = r, from = 0) => Array.from({length: n}, (_, i) => { const q = i % 2 ? r2 : r; return at(q, from + 360 * i / n); });
+const heart = Array.from({length: 40}, (_, i) => { const t = i / 40 * 2 * Math.PI; return [16 * Math.sin(t) ** 3 * .85, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * .85]; });
+const SHAPES = {Circle: ring(36, 12), Diamond: [[0, -14], [10, 0], [0, 14], [-10, 0]], Triangle: ring(3, 14), Star: ring(10, 15, 6.5), Heart: heart};
+const shapeCut = (name, n) => { const pts = SHAPES[name].map(([x, y]) => [x, y - [58, 32, 80][n % 3]]); const turned = n % 2 ? pts.map((p) => spin(p, 30)) : pts; return {fill: path(turned, 'Z'), line: path(turned, 'Z')}; };
+
+let ids = 0;
+const WEDGE = path([[0, 0], at(100, 0), at(OUT, 30)], 'Z');
+const SPOTS = Array.from({length: 12}, (_, i) => i % 2 ? `rotate(${30 * (i + 1)}) scale(-1 1)` : `rotate(${30 * i})`);
+/** The flake as one wedge used 12 times. `p` is 1 open and 0 folded. */
+function flake(cuts, wait, {p = 1, one = false, first = false} = {}) {
+  const id = `w${ids++}`;
+  const spots = one ? ['rotate(-15)'] : p === 1 ? SPOTS : Array.from({length: 12}, (_, n) => { const i = n - 6; return `rotate(${(15 + 30 * i) * p}) scale(${i % 2 ? 1 - 2 * p || .01 : 1} 1) rotate(-15)`; });
+  return `<defs><clipPath id="${id}c"><path d="${WEDGE}" stroke="none"/></clipPath><g id="${id}" clip-path="url(#${id}c)" class="${first && wait?.first ? 'first' : ''}">
+    <path class="paper" d="${path([at(100, 0), at(OUT, 30), [0, 0]], 'Z')}" style="stroke:none"/><path class="crease" d="${path([at(100, 0), [0, 0], at(OUT, 30)])}"/><path class="edge" d="${path([at(100, 0), at(OUT, 30)])}"/>
+    ${one || p < 1 ? `<path class="edge" d="${WEDGE}"/>` : ''}${cuts.map((c) => `<path class="edge" d="${c.line}"/>`).join('')}${cuts.map((c) => `<path class="gone" d="${c.fill}"/>`).join('')}
+    <path class="pf" d="${wait?.fill || ''}"/><path class="ps" pathLength="1" d="${wait?.line || ''}"/></g></defs>${spots.map((t) => `<use href="#${id}" transform="${t}"/>`).join('')}`;
+}
+const svg = (box, inner, more = '') => `<svg viewBox="${box}" aria-hidden="true" ${more}>${inner}</svg>`;
+const CLOSE = [-47, -110, 94, 116], WHOLE = [-106, -106, 212, 212], CONE = [-46, -106, 92, 112];
+
+const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const HOME = icon('M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 4L12 6.500 14.500 4M9.500 20l2.500-2.500 2.500 2.500');
+const UNDO = icon('M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-4'), REDO = icon('M15 5l5 5-5 5M20 10H10a5 5 0 0 0 0 10h4');
+const b = (label, act, cls = '', more = '') => `<button class="${cls}" data-do="${act}" ${more}>${label}</button>`;
+
+function hint(s) {
+  if (s.today) return 'Draw from one fold line to the next';
+  if (s.said) return s.said;
+  if (s.wait?.first) return 'Tap Cut, or draw your own';
+  if (s.wait) return s.shape ? 'Tap Cut, or choose another' : 'Draw it again, or tap Cut';
+  if (!s.cuts.length) return 'Draw a line anywhere';
+  if (s.kept) return 'Every cut repeats all the way around';
+  return s.secret ? 'No peeking until you unfold' : 'Cut again, or unfold it';
+}
+function designer(s, wide) {
+  const early = !s.met && !s.today, hide = early ? 'wait' : s.arrive ? 'arrive' : '';
+  const n = s.cuts.length, view = s.secret ? CONE : wide || s.back ? WHOLE : CLOSE;
+  const finger = s.wait?.first && !calm && !s.still ? `<circle class="finger" r="${wide ? 5 : 3.5}"><animateMotion dur="7s" repeatCount="indefinite" path="${FIRST.line}" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;.06;.26;1"/><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.05;.26;.3;1"/></circle>` : '';
+  const act = s.wait
+    ? `${s.wait.first ? '' : b('Cancel', 'cancel', 'big')}${b('Cut', 'cut', 'big on', s.wait.first ? '' : 'style="flex:2"')}`
+    : s.kept && n ? b('Back to my flake', 'mine', 'big on')
+    : b('Unfold', 'unfold', `big ${n ? 'on' : 'off'}`);
+  return `<div class="screen designer">
+    <div class="bar">${b(HOME, 'home', 'round', 'aria-label="Title screen"')}<div class="modes ${hide}">${b('Design', 'design', s.secret ? '' : 'on')}${b('Surprise', 'surprise', s.secret ? 'on' : '')}</div>
+      ${b(UNDO, 'undo', `round ${hide} ${s.past.length ? '' : 'off'}`, 'aria-label="Undo"')}${b(REDO, 'redo', `round ${hide} ${s.next.length ? '' : 'off'}`, 'aria-label="Redo"')}${early ? b('Skip', 'skip', 'skip') : ''}</div>
+    <div class="scale ${hide}">${[0, 1, 2, 3].map((i) => `<i style="background:linear-gradient(90deg,var(--ink) ${Math.max(0, Math.min(1, n / 3 - i)) * 100}%,#0000 0)"></i>`).join('')}<b>Easy</b><b>Medium</b><b>Hard</b><b>Expert</b><span>${n} ${n === 1 ? 'cut' : 'cuts'}</span></div>
+    <div class="stage">${svg(view.join(' '), `<g class="pad"${s.secret ? ' transform="rotate(-15)"' : ''}>${s.secret ? `<g transform="rotate(15)">${flake(s.cuts, s.wait, {one: true, first: true})}</g>` : flake(s.cuts, s.today ? null : s.wait, {first: !s.still})}${s.today ? SPOTS.map((t) => `<path class="ps" style="stroke-width:2.5;stroke-dasharray:6 6" d="${FIRST.line}" transform="${t}"/>`).join('') : ''}${finger}</g>`, `class="draw" ${s.still ? '' : 'role="application"'}`)}
+      ${wide ? '' : `<div class="mini">${s.secret ? '?' : svg(WHOLE.join(' '), flake(s.cuts, s.wait))}</div>
+      ${s.secret ? '' : `${s.today ? '' : b('Folded', 'later', `round ${hide}`, 'style="bottom:128px"')}${b('Center', 'later', `round ${hide}`, 'style="bottom:68px"')}${b('Turn', 'later', `round ${hide}`, 'style="bottom:8px"')}`}`}</div>
+    <p class="say" role="status">${hint(s)}</p>
+    ${wide ? `<div class="modes">${b('Freehand', 'later', 'on')}${b('Line', 'later')}${b('Curve', 'later')}</div>` : ''}
+    ${s.sheet || wide ? `<div class="shapes">${Object.entries(SHAPES).map(([k, pts]) => b(svg('-17 -17 34 34', `<path d="${path(pts, 'Z')}"/>`), 'shape', s.shape === k ? 'on' : '', `value="${k}" aria-label="${k}"`)).join('')}</div>` : ''}
+    ${wide ? '' : `<div class="line">${b('Draw ▾', 'draw', s.sheet ? '' : 'on')}${b('Shapes', 'shapes', s.sheet ? 'on' : '')}<span class="gap"></span>${s.today ? b('Folded', 'later') : ''}</div>`}
+    <div class="line acts">${act}</div></div>`;
+}
+const finish = (s) => `<div class="screen"><div class="top"><h4>Your snowflake</h4></div><div class="shown">${svg(WHOLE.join(' '), `<g class="open">${flake(s.cuts, null, {p: s.p ?? 1})}</g>`)}</div>
+  <div class="choices">${b('Print', 'print', 'big on')}${b('Save picture', 'later', 'big')}${b('Keep designing', 'back', 'big')}${b('New flake', 'fresh', 'big')}</div></div>`;
+const page = (s, steps) => svg('-108 -140 216 280', `<rect x="-107" y="-139" width="214" height="278" class="paper"/><g transform="scale(.92)">${flake(s.cuts, null)}</g>${steps ? [[-98, -130], [40, -130], [-98, 100], [45, 100]].map(([x, y]) => `<rect x="${x}" y="${y}" width="24" height="24" class="paper"/><path class="crease" style="stroke-dasharray:none" d="M${x + 29} ${y + 6}h26M${x + 29} ${y + 14}h20"/>`).join('') : ''}`);
+const print = (s) => `<div class="screen print"><div class="top"><h4>Print</h4>${b('Close', 'close')}</div><div class="pages">${b(`${page(s, true)}With folding steps`, 'steps', s.bare ? '' : 'pick')}${b(`${page(s, false)}Pattern only`, 'bare', s.bare ? 'pick' : '')}</div>
+  <p class="say" role="status">${s.said || 'One page, on Letter or A4 paper'}</p><div class="choices">${b('Print', 'send', 'big on all')}</div></div>`;
+const title = (s) => `<div class="screen"><div class="menu">${svg(WHOLE.join(' '), flake(s.cuts, null))}<h4>Paper Snowflake Studio</h4>${b('Keep going', 'back', 'big on')}${b('New flake', 'fresh', 'big')}${b('How it works', 'how')}</div></div>`;
+const how = () => `<div class="screen"><div class="top"><h4>How it works</h4>${b('Close', 'home')}</div><ol class="steps">${['Design', 'Print', 'Fold', 'Cut', 'Unfold'].map((t) => `<li>${t}</li>`).join('')}</ol><p class="say">The pictures you approved go here</p>${b('Play the demo', 'demo', 'big on')}</div>`;
+const VIEWS = {designer, finish, print, title, how};
+const fresh = () => ({view: 'designer', cuts: [], past: [], next: [], wait: FIRST, met: false, secret: false, made: 0});
+
+function start(root, wide) {
+  let s = fresh(), run = 0, drawing = null;
+  const draw = () => { root.innerHTML = VIEWS[s.view](s, wide); };
+  const ease = (t) => t * t * (3 - 2 * t);
+  const over = (ms, step) => new Promise((done) => {
+    const mine = run, from = performance.now();
+    const tick = (now) => { if (mine !== run) return; const t = Math.min(1, Math.max(0, (now - from) / ms)); step(ease(t)); if (t < 1) requestAnimationFrame(tick); else done(); };
+    requestAnimationFrame(tick);
+  });
+  /** After the first cut, step back to show it all the way round, then come close again. */
+  async function lookBack() {
+    const box = root.querySelector('.draw');
+    const go = (from, to) => over(650, (t) => box.setAttribute('viewBox', from.map((v, i) => v + (to[i] - v) * t).join(' ')));
+    await over(250, () => {}); await go(CLOSE, WHOLE); await over(1000, () => {}); await go(WHOLE, CLOSE);
+  }
+  async function unfold() {
+    s.view = 'finish'; s.said = ''; s.p = calm ? 1 : 0; draw();
+    if (calm) return;
+    const g = root.querySelector('.open');
+    await over(400, () => {});
+    await over(1700, (t) => { g.innerHTML = flake(s.cuts, null, {p: t}); });
+    s.p = 1; g.innerHTML = flake(s.cuts, null);
+  }
+  const step = (cuts) => { s.past.push(s.cuts); s.next = []; s.cuts = cuts; };
+  const ACTS = {
+    cut() {
+      const first = !s.met;
+      step([...s.cuts, s.wait]); Object.assign(s, {wait: null, shape: null, sheet: false, met: true, arrive: first}); draw(); s.arrive = false;
+      if (first && !wide && !s.secret && !calm) lookBack();
+    },
+    cancel() { s.wait = s.shape = null; draw(); },
+    undo() { if (s.wait) s.wait = s.shape = null; else if (s.past.length) { s.next.push(s.cuts); s.cuts = s.past.pop(); } draw(); },
+    redo() { if (s.next.length) { s.past.push(s.cuts); s.cuts = s.next.pop(); } draw(); },
+    shapes() { s.sheet = !s.sheet; draw(); }, draw() { s.sheet = false; draw(); },
+    shape(e) { s.shape = e.value; s.wait = shapeCut(e.value, s.cuts.length); draw(); },
+    design() { s.secret = false; draw(); }, surprise() { s.secret = true; draw(); },
+    unfold() { if (s.cuts.length) unfold(); else { s.said = 'Make a cut first'; draw(); s.said = ''; } },
+    print() { s.view = 'print'; draw(); }, close() { s.view = 'finish'; s.p = 1; draw(); }, back() { s.view = 'designer'; draw(); },
+    steps() { s.bare = false; draw(); }, bare() { s.bare = true; draw(); },
+    send() { s.said = 'The print window opens here'; draw(); s.said = ''; },
+    fresh() { s = {...fresh(), wait: null, met: true}; draw(); }, home() { if (s.kept) s = s.kept; s.wait = s.shape = null; s.met = true; s.view = 'title'; draw(); },
+    how() { s.view = 'how'; draw(); },
+    demo() { const kept = s.cuts.length ? s : null; s = {...fresh(), kept}; draw(); },
+    mine() { s = s.kept; s.view = 'designer'; draw(); },
+    skip() { if (s.kept) return ACTS.mine(); s.met = true; s.wait = s.shape = null; s.arrive = true; draw(); s.arrive = false; },
+    later() { s.said = 'Works as it does today'; draw(); s.said = ''; },
+  };
+  root.addEventListener('click', (e) => { const el = e.target.closest('button'); if (!el) return; run++; const act = el.dataset.do; ACTS[act](el); const again = root.querySelector(`[data-do="${act}"]`) || root.querySelector('.big.on'); again?.focus({preventScroll: true}); });
+  const place = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(drawing.pad.getScreenCTM().inverse()); return [p.x, p.y]; };
+  const show = (cut) => { for (const [cls, d] of [['pf', cut.fill], ['ps', cut.line]]) for (const el of root.querySelectorAll(`.stage defs .${cls}`)) el.setAttribute('d', d); };
+  root.addEventListener('pointerdown', (e) => {
+    const box = e.target.closest('.draw'); if (!box || drawing || e.button) return;
+    e.preventDefault(); run++;
+    box.setAttribute('viewBox', (s.secret ? CONE : wide ? WHOLE : CLOSE).join(' '));
+    box.setPointerCapture(e.pointerId);
+    drawing = {id: e.pointerId, pad: root.querySelector('.pad'), pts: []};
+    drawing.pts.push(place(e));
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== drawing?.id) return;
+    drawing.pts.push(place(e));
+    if (length(drawing.pts) < 6) return;
+    for (const el of root.querySelectorAll('.first')) el.classList.remove('first');
+    root.querySelector('.finger')?.remove();
+    show(cutFrom(drawing.pts));
+  });
+  const end = (e) => {
+    if (e.pointerId !== drawing?.id) return;
+    const cut = e.type === 'pointerup' && cutFrom(drawing.pts); drawing = null;
+    if (cut) Object.assign(s, {wait: cut, shape: null, sheet: false});
+    draw();
+  };
+  root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
+  draw();
+  return () => { run++; s = fresh(); draw(); };
+}
+
+const again = start(document.getElementById('phone'), false);
+start(document.getElementById('computer'), true);
+document.getElementById('replay').addEventListener('click', again);
+
+const still = (s, h, p) => `<figure><div class="app still" inert>${VIEWS[s.view || 'designer']({...fresh(), wait: null, still: true, ...s})}</div><figcaption><h3>${h}</h3><p>${p}</p></figcaption></figure>`;
+document.getElementById('compare').innerHTML =
+  still({today: true}, 'Today', 'Twelve buttons, a scale at zero, and a dotted diamond that looks like a cut but is not one. Unfold is there but does nothing yet. Folded sits right above it and means something else.')
+  + still({wait: FIRST}, 'New', 'Six buttons. The diamond is a real cut, ready to make. The rest arrives with the first cut, and Folded moves beside the paper with the other views.');
+
+const TWO = [FIRST, cutFrom([[48, -88], [32, -72], [42, -64]])], THREE = [...TWO, shapeCut('Heart', 1)];
+document.getElementById('journey').innerHTML = [
+  [{wait: FIRST}, '1. Start', 'A finger traces the first cut. Tap Cut, draw your own, or Skip for blank paper.'],
+  [{cuts: [FIRST], past: [[]], met: true, back: true}, '2. The first cut', 'The view steps back to show it all the way round, then returns. The other buttons arrive.'],
+  [{cuts: [FIRST], past: [[]], met: true, wait: TWO[1]}, '3. Draw your own', 'Any line works. Nothing is cut until you tap Cut.'],
+  [{cuts: THREE, past: [[]], met: true}, '4. Ready to unfold', 'Unfold is now the dark button.'],
+  [{view: 'finish', cuts: THREE}, '5. It unfolds', 'The same opening animation as today, then Print comes first.'],
+  [{view: 'print', cuts: THREE}, '6. Print', 'Two pictures to choose from. The switch that made the same choice is gone.'],
+  [{view: 'how'}, 'Any time: play it again', 'How it works has a Play the demo button. If you have a flake under way, the demo uses separate paper and takes you back to it.'],
+].map((a) => still(...a)).join('');
+
+document.getElementById('lines').innerHTML = [
+  ['A short line', [[14, -70], [36, -66]]],
+  ['A “V”', [[14, -82], [24, -62], [34, -82]]],
+  ['A curve', Array.from({length: 20}, (_, i) => { const t = (20 + i * 9.5) * RAD; return [24 + 11 * Math.cos(t), -68 + 11 * Math.sin(t)]; })],
+  ['A zigzag', [[-24, -62], [-12, -74], [0, -62], [12, -74], [24, -62]]],
+].map(([name, pts]) => { const dense = pts.flatMap((p, i) => i ? [.25, .5, .75, 1].map((t) => [0, 1].map((k) => pts[i - 1][k] + (p[k] - pts[i - 1][k]) * t)) : [p]);
+  return `<div><div>${svg(CLOSE.join(' '), `${flake([], null)}<path class="raw" d="${path(pts)}"/>`)}${svg(CLOSE.join(' '), flake([cutFrom(dense)], null))}</div><p>${name}: drawn, then cut</p></div>`; }).join('');
+}
+</script></body></html>
