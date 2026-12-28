@@ -228,12 +228,14 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   text-align: center; touch-action: manipulation;
   background: radial-gradient(circle at var(--glow, 50% 27%), #a9c9e0, transparent 80vmin), linear-gradient(#edf4f9, #dfeaf3); /* so that white paper stands out */
 }
-:is(#hero, #yours) { flex: 1 1 0; width: 100%; min-height: 200px; }
+#stand { position: relative; flex: 1 1 0; min-height: 200px; }
+#stand:has(.sways) { overflow: clip; overflow-clip-margin: 8px; } /* the corners of what sways are no reason to scroll. The margin is for its shadow */
+:is(#hero, #yours) { position: absolute; inset: 0; width: 100%; height: 100%; }
 #hero { padding: 0; background: none; border: 0; }
+#hero:focus-visible { outline-offset: -3px; }
 #picture { width: 100%; height: 100%; }
 .white { overflow: visible; fill: none; stroke-width: 0; filter: drop-shadow(0 3px 4px rgb(27 49 67 / .32)); }
-#name { margin-top: 6px; font-size: min(43px, 11vw); font-weight: 700; line-height: 1.04; letter-spacing: -.025em; text-wrap: balance; overflow-wrap: anywhere; }
-#name:focus { outline: none; }
+#name { margin-top: 6px; font-size: min(43px, 11vw); font-weight: 700; line-height: 1.04; letter-spacing: -.025em; text-wrap: balance; } /* `title.js` makes it fit */
 #what { margin: 10px 0 0; font-size: 17px; }
 #play { display: grid; gap: 10px; margin-top: 18px; }
 #play button { min-height: 58px; border-radius: 14px; font-size: 21px; font-weight: 600; box-shadow: 0 3px 8px rgb(27 49 67 / .18); }
@@ -246,19 +248,21 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #about { background: radial-gradient(circle at var(--glow, 50% 27%), #b3cfe3, transparent 80vmin), linear-gradient(#edf4f9, #f6f1e8); }
 #how ol { flex: 1 0 auto; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 #how li { flex: 1 0 70px; position: relative; display: grid; align-items: center; padding-left: 48%; }
-#how li svg { position: absolute; inset: 5px auto 5px 0; width: 43%; height: calc(100% - 10px); }
+#how li > svg { position: absolute; inset: 5px auto 5px 0; width: 43%; height: calc(100% - 10px); }
 #how h3 { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.2; }
 #how li p { text-align: left; }
 #start { flex: none; min-height: 52px; border-radius: 14px; font-size: 19px; font-weight: 600; }
 .piece { fill: #fff; }
 .tint { fill: #f0f5f9; }
+#how .drawn { vector-effect: non-scaling-stroke; }
 #how :is(.piece, .pattern, .fold, .outline) { vector-effect: non-scaling-stroke; stroke: var(--edge); stroke-width: 1; stroke-linejoin: round; }
 #how .pattern { stroke-width: .8; }
 #how .fold { stroke: var(--live); stroke-width: 1.4; stroke-dasharray: 4 3; }
 .next { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .dark { fill: var(--ink); }
 .printer { fill: var(--line); }
-.drawn { stroke: var(--live); stroke-width: 3; stroke-linecap: round; }
+.drawn { stroke: var(--live); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.gone { fill: var(--live); fill-opacity: .2; }
 .pencil { fill: var(--blue); }
 .wood { fill: #f0ddc0; }
 .glass { fill: var(--ice); }
@@ -279,7 +283,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 }
 
 /* The paper, folded, opening and open, all in one look. */
-#cone, #falling, #unfolding path { fill: #fff; stroke: #7391a7; stroke-width: .4; stroke-linejoin: round; }
+#cone, #falling, #unfolding path { stroke: #7391a7; stroke-width: .4; stroke-linejoin: round; }
+#unfolding path { fill: #fff; }
 #cone, #falling, #unfolding path:nth-child(even) { fill: #f3f7fa; }
 .white .outline { stroke: #7391a7; stroke-width: .4; }
 .white .creases { stroke: #7391a7; stroke-width: .4; stroke-dasharray: none; stroke-opacity: .5; }
@@ -316,7 +321,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   25% { transform: rotate(4deg); animation-timing-function: ease-in-out; }
   75% { transform: rotate(-4deg); animation-timing-function: ease-in; }
 }
-#snow svg { position: absolute; z-index: -1; top: -60px; fill: #fff; opacity: 0; animation: fall 22s linear infinite; }
+#snow { position: fixed; inset: 0; z-index: -1; overflow: hidden; } /* so that what falls is no reason to scroll */
+#snow svg { position: absolute; top: -60px; fill: #fff; opacity: 0; animation: fall 22s linear infinite; }
 #snow svg:nth-child(1) { left: 6%; width: 34px; }
 #snow svg:nth-child(2) { left: 80%; width: 46px; animation-delay: 5s; animation-duration: 26s; }
 #snow svg:nth-child(3) { left: 30%; width: 26px; animation-delay: 9s; }
@@ -380,7 +386,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
     display: grid; grid-template: 1fr repeat(4, auto) 1fr / minmax(0, 1.2fr) minmax(0, 1fr); column-gap: clamp(24px, 5vw, 72px);
     padding: 8px max(24px, calc(50vw - 560px)); text-align: left; --glow: 29% 50%;
   }
-  :is(#hero, #yours) { grid-area: 1 / 1 / -1 / 2; height: 100%; }
+  #stand { grid-area: 1 / 1 / -1 / 2; }
   #name { grid-area: 2 / 2; }
   #title #what { grid-area: 3 / 2; text-align: left; }
   #play { grid-area: 4 / 2; max-width: 380px; margin-top: 12px; }
@@ -390,14 +396,13 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #how, #about { padding-inline: max(20px, calc(50vw - 560px)); --glow: 27% 50%; }
   #how ol { flex: none; flex-direction: row; gap: 24px; align-items: start; margin-top: auto; }
   #how li { flex: 1 1 0; gap: 6px; padding: 0; text-align: center; }
-  #how li svg { position: static; width: 100%; height: auto; }
+  #how li > svg { position: static; width: 100%; height: auto; }
   #how li p { text-align: center; }
   #start { align-self: center; margin-bottom: auto; padding: 0 40px; }
   #about { display: grid; grid-template: auto minmax(min-content, 1fr) / 1fr 1.25fr; column-gap: clamp(24px, 5vw, 72px); }
   #about .top { grid-column: 1 / -1; }
   #hearts { grid-area: 2 / 1; height: 100%; }
-  #story { grid-area: 2 / 2; align-self: center; }
-  #story { gap: 8px; }
+  #story { grid-area: 2 / 2; align-self: center; gap: 8px; }
   #story p { font-size: 16px; line-height: 1.36; }
 }
 @media (min-width: 1000px) and (min-height: 600px) {

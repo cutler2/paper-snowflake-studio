@@ -1,5 +1,5 @@
 // The pictures on the title and on How it works. The paper in them has the true shape of a Letter sheet as it is folded.
-import { freshOutline, pathData, unfold } from './geometry.js';
+import { freshOutline, pathData, turn, unfold } from './geometry.js';
 import { CONE, H, IN_CONE, W, shallow, steep } from './sheet.js';
 import { flakeLayers } from './view.js';
 
@@ -33,11 +33,17 @@ export function drawSteps(svgs, outline) {
   const pattern = `<path class="pattern" transform="rotate(-90)" d="${pathData(unfold(outline))}"/>`;
   const sheet = piece([[-W, -H], [W, -H], [W, H], [-W, H]]);
   const cone = CONE.map((points, i) => piece(points, i % 2 ? 'tint' : '')).join('');
+  const half = [[84.5, 26.8], [61, 9], [34.6, 20]]; // of a notch, from the edge to the fold line in its middle
+  const notch = [...half, ...half.slice(0, 2).reverse().map((p) => turn(p, 1, true))];
+  const notches = [0, 1, 2, 3, 4, 5].map((k) => notch.map((p) => turn(p, k)));
+  const last = notches.pop();
+  const notched = [0, 1, 2, 3, 4, 5].flatMap((k) => [turn([100, 0], k), ...(notches[k] ?? [])]);
   const drawings = [
-    // A line being drawn on the screen.
+    // Paper with five of its six notches cut, and the last being drawn. What will fall away is tinted, as in the designer.
     `<rect class="dark" x="40" y="1" width="70" height="98" rx="9"/><rect class="glass" x="45" y="7" width="60" height="86" rx="4"/>
-      ${at(75, 50, 0.28, openFlake('step-clip'))}<path class="drawn" d="M58 72C64 84 82 86 92 74"/>
-      <g transform="translate(92 74) rotate(-42)"><path class="wood" d="M0 0L11 -5.500V5.500Z"/><path class="pencil" d="M11 -5.500H50V5.500H11Z"/><path class="dark" d="M0 0L4 -2V2Z"/></g>`,
+      ${at(75, 50, 0.31, `<path class="piece" d="${pathData([notched], 90)}"/><path class="gone" d="${pathData([last], 90)}"/>`)}
+      <path class="drawn" transform="translate(75 50) scale(.31)" d="${pathData([last], 90, false)}"/>
+      <g transform="translate(93.500 29.700) rotate(-24)"><path class="wood" d="M0 0L11 -5.500V5.500Z"/><path class="pencil" d="M11 -5.500H50V5.500H11Z"/><path class="dark" d="M0 0L4 -2V2Z"/></g>`,
     // The sheet comes out of the printer.
     `${at(75, 32, 0.22, sheet)}<rect class="printer" x="24" y="14" width="102" height="34" rx="7"/><rect class="dark" x="44" y="35" width="62" height="5" rx="2.5"/>
       <svg x="0" y="37.5" width="150" height="64" viewBox="0 37.5 150 64">${at(75, 67, 0.22, sheet + pattern)}</svg>`,

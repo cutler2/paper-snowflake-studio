@@ -33,7 +33,7 @@ export function openScreen(id, back, closed = () => {}, { beside = false } = {})
   open.push({ id, back, closed, beside });
   show(id, true);
   $(id).querySelector('h2[tabindex], [aria-checked="true"]').focus({ preventScroll: true });
-  appeared({ byPress: beside || open.length === 1 });
+  appeared({ byPress: true });
   settle();
 }
 
@@ -44,7 +44,7 @@ function hide() {
   closed();
   // The window may have changed size since, and the button gone with it.
   (back.getClientRects().length ? back : $('stage')).focus({ preventScroll: true });
-  appeared({ byPress: !open.length });
+  appeared({ byPress: true });
 }
 
 /** Close the screen on top. */
@@ -99,15 +99,20 @@ const NEAR = 30; // points. Both halves of a double tap are within this of each 
 let since = -Infinity;
 let pressed = null; // where the page was last pressed
 let from = null; // the press that brought the new buttons, where only the very next one, near it, is its second half
+let dropped = false; // whether the press that is down is a second half. Then so is all that follows from it, however long it is held
 for (const type of ['pointerdown', 'mousedown', 'click']) {
   document.addEventListener(type, (event) => {
-    const { clientX, clientY, detail, timeStamp } = event;
-    if (from && Math.hypot(clientX - from[0], clientY - from[1]) > NEAR) {
-      if (type === 'click') since = -Infinity;
-    } else if (from && timeStamp - since <= SECOND_TAP && (detail || type !== 'click')) {
-      // The second half, which must not reach what has no guard of its own, such as the drawing.
+    const { clientX, clientY, detail, isPrimary, timeStamp } = event;
+    const byHand = detail || type !== 'click'; // and not by a key or a screen reader
+    const near = from && Math.hypot(clientX - from[0], clientY - from[1]) <= NEAR;
+    const second = near && timeStamp - since <= SECOND_TAP;
+    if (type === 'pointerdown' && isPrimary) dropped = second;
+    if (from && !near && type === 'click' && !dropped) since = -Infinity;
+    if (byHand && (second || (dropped && type !== 'pointerdown'))) {
+      // It must not reach what has no guard of its own, such as the drawing.
       event.stopImmediatePropagation();
       event.preventDefault();
+      if (type === 'click') dropped = false;
       return;
     }
     if (type === 'click') pressed = [clientX, clientY];

@@ -263,6 +263,14 @@ test('8: with reduced motion the open flake is there at once and stands still, o
   assert.notEqual(seen[0], seen[1]);
 });
 
+test('8: reduced motion switched on during the opening ends it at once', async () => {
+  const { page, settle } = await at();
+  assert.equal((await picture(page)).stage, 'cone');
+  await page.emulateMedia(calm);
+  await settle();
+  assert.deepEqual([(await picture(page)).stage, await page.evaluate(() => document.getAnimations().length)], ['open', 0]);
+});
+
 test('10: by keyboard alone the flake changes and either mode starts, with focus always visible, and only what is in view can be reached', async () => {
   for (const [presses, there] of [[1, DESIGN], [2, SURPRISE]]) {
     const { page } = await at(calm);

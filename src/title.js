@@ -128,7 +128,7 @@ export function createTitle(announce, { start, goOn }) {
     onPress(link, () => {
       draw();
       if (!$('hero').hidden) settle(); // the opening is over
-      openScreen(id, $(link));
+      openScreen(id, $(link), snow);
     });
     onPress(close, closeScreen);
   }
@@ -137,6 +137,19 @@ export function createTitle(announce, { start, goOn }) {
     closeScreen();
     (more ? goOn : start)();
   });
+
+  calm.addEventListener('change', () => {
+    if ($('unfolding')) settle(); // in mid-opening
+    snow();
+  });
+
+  // Text that is set larger may leave no room for the longest word of the name, which then gets smaller instead of breaking.
+  const name = $('name');
+  new ResizeObserver(() => requestAnimationFrame(() => {
+    const room = name.clientWidth / name.scrollWidth;
+    if (room < 1) name.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(name).fontSize) * room)}px`;
+  })).observe(name);
+  addEventListener('resize', () => { name.style.fontSize = ''; });
 
   onPress('hero', () => {
     next();

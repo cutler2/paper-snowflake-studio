@@ -71,6 +71,35 @@ test('15: the home button is whole, 44 points and first in the top row at every 
   assert.deepEqual(app.errors, []);
 })));
 
+test('1, 15: nothing that sways or falls makes the title scroll, at any size, with our flake or yours', () => Promise.all(SIZES.map(async ([size]) => {
+  const app = await open({ title: true, ...(size[0] >= 1000 ? computer(size) : phone(size)) });
+  const { page } = app;
+  /** The most that the title can scroll, at any moment of what moves on it, and what that is. */
+  const moments = () => page.evaluate(() => {
+    const title = document.getElementById('title');
+    const all = document.getAnimations();
+    let most = 0;
+    for (const a of all) a.pause();
+    for (let i = 0; i <= 100; i++) {
+      for (const a of all) {
+        const { delay, duration } = a.effect.getTiming();
+        a.currentTime = delay + (duration * i) / 100.1;
+      }
+      most = Math.max(most, title.scrollHeight - title.clientHeight, title.scrollWidth - title.clientWidth);
+    }
+    for (const a of all) a.play();
+    return { most, moving: all.map((a) => a.animationName).sort().join(' ') };
+  });
+  const still = { most: 0, moving: 'fall fall fall fall sway' };
+  await page.waitForSelector('#snow svg', { state: 'attached' });
+  assert.deepEqual(await moments(), still, `${size}, ours`);
+  await go(app, 'play-design');
+  await app.cut(DIAMOND);
+  await pause(page);
+  await go(app, 'home');
+  assert.deepEqual([await words(page), await moments(), app.errors], [YOURS, still, []], `${size}, yours`);
+})));
+
 test('16: the title is the ordinary one without a cut, also with a line waiting or a cut undone, and shows a flake with one', async () => {
   const app = await start();
   const { page } = app;
@@ -256,12 +285,31 @@ test('22: a double tap on home, Keep going or New flake does the same as one tap
   }
 });
 
+test('22: a quick press of home counts just after Cut or Keep designing', async () => {
+  const app = await start();
+  const { page } = app;
+  const both = (...ids) => page.evaluate((names) => {
+    for (const name of names) {
+      const { x, y, width, height } = document.getElementById(name).getBoundingClientRect();
+      document.getElementById(name).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: x + width / 2, clientY: y + height / 2 }));
+    }
+  }, ids);
+  await app.drag(DIAMOND);
+  await both('cut', 'home');
+  assert.deepEqual([await isTitle(page), await words(page)], [true, YOURS]);
+  await pause(page);
+  await go(app, 'keep-going');
+  await app.unfold();
+  await both('keep-designing', 'home');
+  assert.deepEqual([await isTitle(page), app.errors], [true, []]);
+});
+
 test('23: by keyboard alone, home, Keep going and New flake, with focus where it is wanted', async () => {
   const app = await start();
   const { page } = app;
   await app.cut(DIAMOND);
   await tabTo(page, 'home', 'Shift+Tab');
-  await page.keyboard.press('Enter');
+  await press(page, 'Enter');
   assert.equal(await active(page), 'name');
   await page.keyboard.press('Tab');
   assert.equal(await active(page), 'keep-going');
@@ -274,6 +322,10 @@ test('23: by keyboard alone, home, Keep going and New flake, with focus where it
   assert.deepEqual([await active(page), await words(page)], ['name', ORDINARY]);
   await page.keyboard.press('Tab');
   assert.equal(await active(page), 'play-design');
+  // After a press the ring would only be in the way.
+  const other = await start();
+  await go(other, 'home');
+  assert.deepEqual([await active(other.page), await other.page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle)], ['name', 'none']);
 });
 
 // ---- How it works and About ----
@@ -298,6 +350,7 @@ test('14: How it works and About have these words and no others, fit at every si
     const all = [...document.querySelectorAll('.screen :is(h1, h2, h3, p, button)')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]);
     for (const [e, px] of all) e.style.fontSize = `${2 * px}px`;
   });
+  await page.waitForFunction(() => { const name = document.getElementById('name'); return name.scrollWidth <= name.clientWidth; }); // it is made to fit
   for (const id of ['title', 'how', 'about']) {
     if (id !== 'title') await go(app, `to-${id}`);
     const lost = await page.evaluate((name) => {
@@ -315,6 +368,13 @@ test('14: How it works and About have these words and no others, fit at every si
       ]);
     }, id);
     assert.deepEqual(lost, [], `${size} ${id}, twice the size`);
+    const broken = await page.evaluate((name) => [...document.querySelectorAll(`#${name} :is(h1, h2)`)].flatMap((e) => [...e.textContent.matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+      const range = document.createRange();
+      range.setStart(e.firstChild, index);
+      range.setEnd(e.firstChild, index + word.length);
+      return range.getClientRects().length > 1;
+    }).map(([word]) => word)), id);
+    assert.deepEqual(broken, [], `${size} ${id}, no word is broken`);
     if (id !== 'title') await go(app, `close-${id}`);
   }
   assert.deepEqual(app.errors, []);
@@ -369,6 +429,7 @@ test('20, 21: a page opened during the opening ends it, and where history fails 
     await pause(page);
     await go(app, 'close-about');
     assert.deepEqual([await isTitle(page), await page.locator('#picture .outline').count(), await page.locator('.scissors').count()], [true, 1, 0]);
+    assert.equal(await page.locator('#snow svg').count(), 4, 'it snows, as after an opening');
     await go(app, 'to-how');
     await go(app, 'start');
     assert.deepEqual([await where(page), app.errors], [DESIGN, []]);
@@ -397,6 +458,32 @@ test('22: a double tap on either link, Close or Start designing does the same as
     await twice('start');
     assert.deepEqual([await where(page), await app.ink(), await page.isVisible('#over'), await page.isVisible('#shape-sheet'), await app.message()], [DESIGN, 'start', false, false, ''], String(size));
   }
+});
+
+test('22: a second press that goes down in time and is held does nothing either, and the next one counts', async () => {
+  const app = await at();
+  const { page } = app;
+  const seen = await page.evaluate(async () => {
+    const later = (ms) => new Promise((done) => { setTimeout(done, ms); });
+    const { x, y, width, height } = document.getElementById('to-how').getBoundingClientRect();
+    const how = { bubbles: true, cancelable: true, isPrimary: true, detail: 1, clientX: x + width / 2, clientY: y + height / 2 };
+    const down = () => document.elementFromPoint(how.clientX, how.clientY).dispatchEvent(new PointerEvent('pointerdown', { ...how, detail: 0 }));
+    const lift = () => { for (const type of ['mousedown', 'click']) document.elementFromPoint(how.clientX, how.clientY).dispatchEvent(new MouseEvent(type, how)); };
+    const open = () => ['title', 'how'].find((id) => !document.getElementById(id).hidden) ?? 'designer';
+    const states = [document.elementFromPoint(how.clientX, how.clientY).id];
+    down();
+    lift();
+    states.push(open(), document.elementFromPoint(how.clientX, how.clientY).id);
+    await later(200);
+    down();
+    await later(170);
+    lift();
+    states.push(open());
+    down();
+    lift();
+    return [...states, open()];
+  });
+  assert.deepEqual([seen, app.errors], [['to-how', 'how', 'start', 'how', 'designer'], []]);
 });
 
 test('23: by keyboard alone, both pages open, close with Escape or Close, and give the focus back to their link', async () => {

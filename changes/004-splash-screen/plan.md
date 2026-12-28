@@ -53,6 +53,13 @@ One script in `start` of `test/browser.mjs` presses Design as each page loads, a
 - **About** fades from the title's blue into a warm white under the story, and shows the hearts.
 - **New flake drops a waiting shape** inside `restart` itself, so both New flake buttons share it.
 
+### Settled after the first QA and review
+- **What moves cannot make the title scroll.** The snow has a layer of its own, fixed to the screen, and the flake a box that clips the corners of what sways. Enlarged text can still scroll.
+- **The double tap guard judges a press once,** when it goes down. However long a second half is held, its click does not count either.
+- **A quick press elsewhere now counts after every screen and after Cut,** not only on the title. Only the end of the unfolding on the finish screen still holds back all presses for 300 ms, because no press brings those buttons.
+- **The name is made to fit by `title.js`** where larger text leaves no room for its longest word. CSS alone cannot see how much larger the text was made.
+- **It snows after How it works or About too,** when one was opened during the opening. Reduced motion switched on in mid-opening ends it.
+
 ## Files that change
 | File | Stage 1 | Stage 2 |
 |---|---|---|

@@ -265,7 +265,7 @@ function drawControls() {
   const splits = Boolean(waiting.line && verdict?.splits);
   const waits = Boolean(waiting.line || (wide && sheet));
   const showing = { unfold: !waits, 'show-print': !waits && wide && !secret, cancel: waits, flip: splits, cut: waits };
-  if (showing.unfold && $('unfold').hidden && !sheet) appeared();
+  if (showing.unfold && $('unfold').hidden && !sheet) appeared({ byPress: true });
   for (const [id, yes] of Object.entries(showing)) {
     if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
     $(id).hidden = !yes;
