@@ -240,6 +240,18 @@ export function openEdges(outline) {
 export const offFold = (p, side) => Math.abs(side === 'point' ? p[1] : cross(p, VALLEY));
 export const sideOf = (p) => (offFold(p, 'point') < offFold(p, 'valley') ? 'point' : 'valley');
 
+const INSIDE = 1e-10; // mm. So near a fold that a line there still meets it
+/** A place between the two folds: where it is, or the nearest place just inside them. */
+export function betweenFolds(p) {
+  // The valley is the point fold mirrored, so both sides are measured as if along x.
+  const swap = ([x, y]) => [x * VALLEY[0] + y * VALLEY[1], x * VALLEY[1] - y * VALLEY[0]];
+  const mirrored = swap(p);
+  if (Math.min(p[1], mirrored[1]) >= INSIDE) return p;
+  const inside = ([x]) => [Math.max(x, 4 * INSIDE), INSIDE]; // at the center too, it has to be between them
+  const [point, valley] = [inside(p), swap(inside(mirrored))];
+  return dist(p, point) <= dist(p, valley) ? point : valley;
+}
+
 /** A place where the paper touches a fold at a single point, which would hold by nothing. */
 export function pinch(outline) {
   for (const line of openEdges(outline)) {

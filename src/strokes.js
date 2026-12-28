@@ -1,4 +1,4 @@
-// Drawing on the open flake: folds a stroke back onto the wedge and makes it one real cut.
+// Drawing on the open flake or the folded paper: brings a stroke onto the wedge and makes it one real cut.
 import { flatten, toPieces } from './bends.js';
 import { LIMITS, LOOP, ON_SCREEN } from './config.js';
 import { VALLEY, dist, distToLine, inPolygon, lerp, nearestOnOutline, stretchesOnPaper } from './geometry.js';
@@ -51,13 +51,13 @@ const places = (folded) => folded.map(({ p }) => p);
  * A closed loop without the overlap or gap where its ends meet, or null if the stroke is not one.
  * Its last place is its first again, so it has no start.
  */
-function closeLoop(stroke, outline, reach) {
+function closeLoop(stroke, outline, { reach, flat }) {
   const length = lengthOf(stroke);
   const gap = dist(stroke[0], stroke.at(-1));
   if (!isClosed(stroke)) return null;
   // A narrow U whose two ends both reach an edge is an ordinary cut, not a loop.
   const open = [stroke[0], stroke.at(-1)].every((p) => {
-    const folded = foldPoint(p);
+    const folded = flat ? p : foldPoint(p);
     return !inPolygon(folded, outline.map((v) => v.p)) || nearestOnOutline(folded, outline).dist <= reach;
   });
   if (open && gap >= LIMITS.minOpening) return null;
@@ -94,18 +94,19 @@ export const canWait = ({ cut, code }) => Boolean(cut) && code !== 'no-edge' && 
 
 /**
  * One stroke on the open flake is one cut, which the folds repeat. `scale` is how many screen points
- * the flake has for each mm. Returns what tryCut returns, with `panel`, where that part of the stroke
+ * the flake has for each mm. `flat` is for a stroke on the folded paper, where nothing beside the wedge
+ * is folded onto it, and all is in panel 0. Returns what tryCut returns, with `panel`, where that part of the stroke
  * was drawn, `notice`, the code of a message about how the cut differs from the stroke, or null, and
  * `asked`, if there is one, the piece that falls away first whatever the line lies nearer to.
  */
-export function cutStroke(design, stroke, scale) {
+export function cutStroke(design, stroke, scale, { flat = false } = {}) {
   const { outline } = design;
-  const sizes = onPaper(scale);
-  const loop = closeLoop(stroke, outline, sizes.reach);
+  const sizes = { ...onPaper(scale), flat };
+  const loop = closeLoop(stroke, outline, sizes);
   // A loop round the centre is a line right across every panel. Whoever draws one means what is inside it.
   const asked = isClosed(stroke) && inPolygon([0, 0], loop ?? stroke) ? 'center' : null;
   const asDrawn = () => ({ ...cutFolded(design, loop ?? stroke, Boolean(loop), sizes, asked ?? undefined), asked });
-  const crease = loop && !asked && nearestCrossed(loop);
+  const crease = loop && !asked && !flat && nearestCrossed(loop);
   if (!crease) return asDrawn();
 
   // A whole shape a little off a crease would lose its shape to the fold, so its middle goes there first.
@@ -141,11 +142,11 @@ function nearestCrossed(ring) {
   return best;
 }
 
-/** Fold a stroke, or a closed loop, where it lies, and cut the best part of it. */
-function cutFolded(design, line, closed, { other, ...sizes }, falls) {
+/** Fold a stroke, or a closed loop, where it lies, unless it is `flat` already, and cut the best part of it. */
+function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   const { outline } = design;
   const attempt = (points, quick) => tryCut(design, { type: 'free', points }, { ...sizes, quick, falls });
-  const folded = foldStroke(line);
+  const folded = flat ? line.map((p) => ({ p, panel: 0 })) : foldStroke(line);
   const all = stretches(places(folded), outline, closed);
   if (!all.length) return { ...attempt(places(folded)), panel: folded[0].panel };
   // A hand that only wanders along an edge has not made a cut there.
@@ -173,7 +174,7 @@ function cutFolded(design, line, closed, { other, ...sizes }, falls) {
       const { points, via } = result.design.cuts.at(-1);
       const made = flatten(toPieces(points, via));
       const elsewhere = runs.some((r) => r !== run && r.line.some((p) => distToLine(p, made) > other));
-      return { ...result, panel: panelAt(run), notice: elsewhere ? 'folded' : result.adjusted ? 'tidied' : null };
+      return { ...result, panel: panelAt(run), notice: elsewhere ? (flat ? 'left-paper' : 'folded') : result.adjusted ? 'tidied' : null };
     }
     if (run === longest) refused = result;
   }

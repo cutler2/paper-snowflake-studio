@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LIMITS } from '../src/config.js';
-import { judge, propose } from '../src/draft.js';
+import { judge, propose, same } from '../src/draft.js';
 import { fromData, toData } from '../src/design.js';
-import { unfold } from '../src/geometry.js';
+import { betweenFolds, unfold } from '../src/geometry.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { canWait, cutStroke, onPaper, panelOf } from '../src/strokes.js';
 import { bendFaults, drawCut } from './bend-checker.mjs';
@@ -291,6 +291,50 @@ test('C11: the line a stroke proposes is judged just as the stroke was, and cuts
   assert.ok(made > 100 && refused > 100, `${made} cut, ${refused} refused`);
 });
 
+const flat = (stroke, design = newDesign()) => cutStroke(design, stroke, CLOSE, { flat: true });
+
+test('29: a stroke that stays on the folded paper gives the same cut whether it is folded or flat', () => {
+  const random = seeded(29);
+  let [made, refused] = [0, 0];
+  let design = newDesign();
+  for (let i = 0; made < 200 || refused < 100; i++) {
+    if (i % 30 === 0) design = newDesign();
+    const stroke = randomStroke(random);
+    if (stroke.some((p) => panelOf(p) !== 0 || Math.hypot(...p) > 100)) continue;
+    const [folded, own] = [cutStroke(design, stroke, CLOSE), flat(stroke, design)];
+    assert.deepEqual([own.ok, own.code, own.panel], [folded.ok, folded.code, folded.panel]);
+    assert.ok(same(own.cut, folded.cut), JSON.stringify([own.cut, folded.cut]));
+    if (own.ok) made++;
+    else refused++;
+    design = own.design ?? design;
+  }
+});
+
+test('29: beside the folded paper there is nothing to cut, so a flat stroke cuts only what it crosses', () => {
+  // Drawn in from well outside the fold, where the open flake has a panel to fold back.
+  const bite = [[44, -20], [56, 12], [68, -20]];
+  const { design, notice, panel } = flat(through(...bite));
+  assert.deepEqual([notice, panel], [null, 0]);
+  const near = nearest(sidesOf(bite, false));
+  const { points } = design.cuts[0];
+  assert.ok(points.every((p) => near(p) < 1.5), JSON.stringify(points));
+  const on = [51.5, 60.5]; // where the lines above cross the fold
+  assert.ok(points.filter((p) => p[1] < 1e-6).every((p, i) => Math.abs(p[0] - on[i]) < 1.5));
+  // Out over the fold and in again, one part is cut and the other is owned up to.
+  assert.equal(flat(through([40, -4], [50, 13], [62, -5], [72, 9], [80, -4])).notice, 'left-paper');
+  assert.equal(flat(through([130, 10], [140, 40])).code, 'no-edge');
+});
+
+test('29: flat, a loop inside the paper moves to a fold, one across a fold is cut where it is, and one round the tip makes a hole', () => {
+  assert.equal(flat(circle(polar(60, 13), 7)).notice, 'moved');
+  const across = flat(circle([60, 3], 8));
+  assert.deepEqual([across.ok, across.notice], [true, null]);
+  assert.ok(Math.abs(Math.max(...unfold(across.design.outline).slice(1).flat().filter((p) => Math.abs(p[1]) < 15 && p[0] > 0).map((p) => p[1])) - 11) < 1, 'its middle stays off the fold');
+  const tip = flat(circle([0, 0], 24));
+  assert.deepEqual([tip.ok, tip.falls, tip.asked], [true, 'center', 'center']);
+  assert.equal(flat(through(polar(24, -10), polar(24, 40))).falls, 'center');
+});
+
 test('panels are counted anticlockwise from the point crease', () => {
   assert.deepEqual([1, 31, 181, 359, -1].map((d) => panelOf(polar(50, d))), [0, 1, 6, 11, 11]);
 });
@@ -319,4 +363,26 @@ test('a stroke on a flake with seven cuts is quick, whether it is cut, moved or 
   const [usual, worst] = [times[Math.floor(times.length * 0.95)], times.at(-1)];
   t.diagnostic(`${times.length} strokes: 95% within ${usual.toFixed(0)} ms, worst ${worst.toFixed(0)} ms`);
   assert.ok(usual <= 75 && worst <= 200, `${usual} ms, worst ${worst} ms`);
+});
+
+test('29: a place beside the folded paper is held at the nearest fold, in panel 0, where a line still meets the fold', () => {
+  for (let i = 0; i < 3600; i++) {
+    const [r, a] = [0.01 + (i % 130), i / 10];
+    const p = polar(r, a);
+    const held = betweenFolds(p);
+    assert.equal(panelOf(held), 0, `${r} at ${a}`);
+    if (a > 0 && a < 30) {
+      assert.deepEqual(held, p);
+      continue;
+    }
+    const away = Math.min(...[0, 30].map((fold) => (Math.cos(((a - fold) * Math.PI) / 180) > 0 ? r * Math.abs(Math.sin(((a - fold) * Math.PI) / 180)) : r)));
+    assert.ok(Math.abs(Math.hypot(held[0] - p[0], held[1] - p[1]) - away) < 1e-6, `${r} at ${a}`);
+  }
+  for (const fold of [0, 30]) {
+    const corner = betweenFolds(polar(60, fold ? 50 : -20));
+    const points = [48, 0, 72].map((at, i) => (i === 1 ? corner : polar(at, fold)));
+    points.splice(1, 0, polar(50, 15));
+    points.splice(3, 0, polar(66, 15));
+    assert.equal(tryCut(newDesign(), { type: 'free', points }, { exact: true }).code, 'meets', `fold at ${fold}`);
+  }
 });

@@ -25,6 +25,7 @@ const MESSAGES = {
   'shape-none': 'There is no room left for this shape. Try a smaller one, or undo a cut.',
   'shape-none-small': 'There is no room left for this shape. Undo a cut to make room.',
   'no-cuts': 'Make a cut first.',
+  'unfold-first': 'Unfold your snowflake first, then print it.',
   'not-saved': 'The picture could not be saved. Try again.',
   'not-printed': 'The print window did not open. Try Print in your browser\u2019s own menu.',
   meets: 'The line meets an edge part way. Move a dot.',
@@ -32,6 +33,7 @@ const MESSAGES = {
   'as-tight': 'That is as tight as scissors can turn through 12 layers.',
   tidied: 'Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted.',
   folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.',
+  'left-paper': 'Your line left the paper, so one part was cut. Move the dots or draw it again if it is not what you wanted.',
   moved: 'Scissors can only cut out a whole shape at a fold, so yours moved there.',
   // Only a loaded design can meet these. By hand, lines are tidied and heights are offered.
   leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
