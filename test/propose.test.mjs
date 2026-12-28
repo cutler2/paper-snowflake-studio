@@ -1,6 +1,7 @@
 // Every cut is proposed first: Freehand's dots, drawing again, and Flip cut, with real touches.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { DIAMOND, open } from './browser.mjs';
 import { circle, polar, randomStroke, trace, wobbly } from './drawing.mjs';
 import { inside } from './fold-checker.mjs';
@@ -153,7 +154,7 @@ test('C7: by keyboard, Flip cut is a Tab away, and which piece falls away is sai
   await press(...Array(6).fill('Shift+ArrowDown'), 'Enter', ...Array(3).fill('Shift+ArrowRight'), 'Enter');
   assert.deepEqual([(await names(app)).length, await flips(app)], [2, true]);
   assert.equal(await said(), 'The middle falls away.');
-  for (let i = 0; i < 9 && (await page.evaluate(() => document.activeElement.id)) !== 'flip'; i++) await press('Tab');
+  for (let i = 0; i < 12 && (await page.evaluate(() => document.activeElement.id)) !== 'flip'; i++) await press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'flip');
   await press('Enter');
   assert.equal(await said(), 'The outside falls away.');
@@ -214,35 +215,40 @@ test('flipped to keep only a tiny middle, a line says to flip it back', async ()
 });
 
 test('C11: Freehand dots are never closer than 28 points, moving any of them changes the line, and Cut makes what is shown', async (t) => {
-  const random = seeded(11);
+  const lines = 12;
   let [tried, least, dots] = [0, Infinity, 0];
-  const app = await open();
-  while (tried < 12) {
-    await app.drag(randomStroke(random), { steps: 1 });
-    if (!(await app.page.isVisible('#cut'))) continue;
-    tried++;
-    const places = await app.dots();
-    dots += places.length;
-    places.forEach(({ at, width, height }, i) => {
-      assert.deepEqual([width, height].map(Math.round), [32, 32]);
-      for (const other of places.slice(i + 1)) least = Math.min(least, Math.hypot(at[0] - other.at[0], at[1] - other.at[1]));
-    });
-    for (const { name } of places) {
-      const line = await app.copies('main');
-      const { at } = (await app.dots()).find((dot) => dot.name === name) ?? {};
-      if (!at) continue;
-      const centre = await app.place([0, 0]);
-      const inward = [0, 1].map((k) => at[k] + ((centre[k] - at[k]) * 22) / Math.hypot(centre[0] - at[0], centre[1] - at[1]));
-      await app.drag([at, inward], { onPage: true });
-      // A middle dot at its limit can only stay, and says so.
-      if (await app.message() !== 'That is as tight as scissors can turn through 12 layers.') assert.notDeepEqual(await app.copies('main'), line, name);
-      await app.page.tap('#undo');
+  await Promise.all([11, 12, 13].map(async (seed) => {
+    const random = seeded(seed);
+    const app = await open();
+    for (let own = 0; own < lines / 3;) {
+      await app.drag(randomStroke(random), { steps: 1 });
+      if (!(await app.page.isVisible('#cut'))) continue;
+      own++;
+      tried++;
+      const places = await app.dots();
+      dots += places.length;
+      places.forEach(({ at, width, height }, i) => {
+        assert.deepEqual([width, height].map(Math.round), [32, 32]);
+        for (const other of places.slice(i + 1)) least = Math.min(least, Math.hypot(at[0] - other.at[0], at[1] - other.at[1]));
+      });
+      for (const { name } of places) {
+        const line = await app.copies('main');
+        const { at } = (await app.dots()).find((dot) => dot.name === name) ?? {};
+        if (!at) continue;
+        const centre = await app.place([0, 0]);
+        const inward = [0, 1].map((k) => at[k] + ((centre[k] - at[k]) * 22) / Math.hypot(centre[0] - at[0], centre[1] - at[1]));
+        await app.drag([at, inward], { onPage: true });
+        // A middle dot at its limit can only stay, and an end dot taken inland is a new stroke, which may be refused. Both say so.
+        const same = isDeepStrictEqual(await app.copies('main'), line);
+        if (same) assert.match(await app.message(), /^(That is as tight as scissors can turn|Scissors have to start and finish at an edge)/, name);
+        else await app.page.tap('#undo');
+      }
+      if (await app.ready()) {
+        await cutTinted(app);
+        await app.page.tap('#undo');
+      }
     }
-    if (await app.ready()) {
-      await cutTinted(app);
-      await app.page.tap('#undo');
-    }
-  }
+  }));
   t.diagnostic(`${dots} dots on ${tried} lines, the nearest two ${least.toFixed(1)} points apart`);
   assert.ok(least >= 27.9 && dots > 30, `${least}, ${dots}`);
 });

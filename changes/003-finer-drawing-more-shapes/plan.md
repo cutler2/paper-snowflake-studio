@@ -153,7 +153,7 @@ Each step is a commit with `npm run check` passing.
 - All shapes at all sizes take 0.24 s each. 24 shapes add 20 s to each of three files that run side by side, and 80 more random designs add about 10 s each.
 - Full products of shapes, sizes and views are tested without a browser. The browser gets one of each.
 - The test that presses every button (27 of spec 002) opens a page per button. It presses one tab and one shape per state, not all eleven. Otherwise it alone would grow by over a minute.
-- I expect 11 to 12 minutes and will report the time at steps 3, 5 and 8. **After step 3: 11 min 58 s**, all 404 tests and the 9 of speed passing. That is after taking out 80 s of waiting in the test of a sandboxed frame, so later steps have to save time where they add any. Above 12, I split files or share a page between cases, and never prove less without asking.
+- I expect 11 to 12 minutes and will report the time at steps 3, 5 and 8. **After step 3: 11 min 58 s**, all 404 tests and the 9 of speed passing. That is after taking out 80 s of waiting in the test of a sandboxed frame, so later steps have to save time where they add any. **After step 8: 11 min 46 s**, all 430 tests and the 10 of speed passing. Above 12, I split files or share a page between cases, and never prove less without asking.
 
 **Changed during the build:**
 - **A short line ties the handle to the corner of its frame.** Standing 14 pt away on its own, it did not read as the corner that the hint speaks of.
