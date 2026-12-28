@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { circle, polar, randomStroke, trace, wobbly } from './drawing.mjs';
-import { inside, nearest, sidesOf } from './fold-checker.mjs';
-import { PHONES, apart, phone, refused } from './screen.mjs';
+import { inside } from './fold-checker.mjs';
+import { PHONES, apart, covers, cutTinted, phone, refused, tinted } from './screen.mjs';
 import { seeded } from './support.mjs';
 
 const MIDDLE = 'The blue part falls away. Flip it, or tap Cut';
@@ -16,33 +16,6 @@ const across = (r) => [-33, 33].map((a) => [r * Math.cos(Math.PI / 6), r * Math.
 const around = (r) => trace((t) => polar(r, 72 * (t - 0.5)), 40);
 const round = (flake) => flake.filter((loop) => inside([0, 0], [loop])).length - 1;
 const size = (loop) => Math.max(...loop.map((p) => Math.hypot(...p)));
-
-/** The tinted paper in every panel, as loops on the flake. */
-async function tinted(app) {
-  const falls = await app.copies('main', 'fall');
-  const m = await app.page.evaluate(() => { const { a, b, c, d, e, f } = document.querySelector('#main .paper').getScreenCTM().inverse(); return [a, b, c, d, e, f]; });
-  return falls.map((loop) => loop.map(([x, y]) => [m[0] * x + m[2] * y + m[4], -(m[1] * x + m[3] * y + m[5])]));
-}
-const covers = (loops, p) => loops.some((loop) => inside(p, [loop]));
-
-/** Tap Cut, and hold the paper that goes to the tint, place by place. Returns how many places went. */
-async function cutTinted(app) {
-  const [old, tint, count] = [await app.flake(), await tinted(app), await app.count()];
-  const near = nearest(tint.flatMap((loop) => sidesOf(loop)));
-  await app.page.tap('#cut');
-  assert.equal(await app.count(), count + 1, await app.message());
-  const flake = await app.flake();
-  let gone = 0;
-  for (let x = -98; x < 98; x += 1.7) {
-    for (let y = -98; y < 98; y += 1.7) {
-      if (near([x, y]) < 0.1 || !inside([x, y], old)) continue;
-      const cut = !inside([x, y], flake);
-      gone += cut;
-      assert.equal(cut, covers(tint, [x, y]), `at ${x}, ${y}`);
-    }
-  }
-  return gone;
-}
 
 for (const size1 of PHONES) {
   test(`C1: at ${size1.join(' by ')}, a line across both panels 24 mm out waits with the middle tinted, and Cut leaves one hole`, async () => {

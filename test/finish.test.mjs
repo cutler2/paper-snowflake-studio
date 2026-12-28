@@ -182,6 +182,7 @@ test('33: cuts drawn with all three tools print, with and without steps, as the 
     assert.equal(await page.locator('#paper [data-role=step]').count(), steps ? 6 : 0);
     if (steps) await page.tap('#steps');
   }
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[id]')].map((e) => e.id).filter((id, i, all) => all.indexOf(id) < i)), [], 'the page styles nothing on the printed sheet by a name both use');
   // The browser's own Print works from the drawing screen, for the design as it is now.
   await page.tap('#close');
   await page.waitForTimeout(350);
@@ -471,13 +472,60 @@ test('41: Back closes Print, then Unfold, and keeps the design, however they wer
   assert.deepEqual(app.errors, []);
 });
 
-test('41: where history throws or does nothing, the buttons still open and close both screens', async () => {
+test('41: Back closes the Shapes sheet and the tool menu, also after each was closed by button, and cuts nothing', async () => {
+  const app = await open(still);
+  const { page } = app;
+  const steps = () => page.evaluate(() => history.state?.screens ?? 0);
+  const showing = () => page.evaluate(() => ['over', 'shape-sheet', 'finish'].filter((id) => !document.getElementById(id).hidden).join());
+  const back = async () => {
+    await page.evaluate(() => history.back());
+    await page.waitForTimeout(350);
+  };
+  await app.cut(DIAMOND);
+  const design = await app.design();
+  const focused = () => page.evaluate(() => document.activeElement.id);
+  for (let round = 0; round < 2; round++) {
+    await page.tap('#tool');
+    assert.deepEqual([await showing(), await steps()], ['over', 1]);
+    await back();
+    assert.deepEqual([await showing(), await steps(), await focused(), await page.getAttribute('#tool', 'aria-expanded')], ['', 0, 'tool', 'false']);
+    await app.tool(round ? 'free' : 'line');
+    await page.waitForTimeout(350);
+    assert.deepEqual([await showing(), await steps()], ['', 0]);
+    await app.shapes('tree');
+    assert.deepEqual([await showing(), await steps()], ['shape-sheet', 1]);
+    await back();
+    assert.deepEqual([await showing(), await steps(), await app.design(), await app.ink(), await focused()], ['', 0, design, '', 'shapes']);
+    await app.shapes('tree');
+    await page.tap('#close-shapes');
+    await page.waitForTimeout(350);
+    assert.deepEqual([await showing(), await steps()], ['', 0]);
+    // The next screen still has its own step.
+    await app.unfold();
+    assert.deepEqual([await showing(), await steps()], ['finish', 1]);
+    await back();
+    assert.deepEqual([await showing(), await steps(), await app.design()], ['', 0, design]);
+  }
+  // Closing one and opening the next at once leaves one step.
+  await page.evaluate(() => { for (const id of ['tool', 'over', 'shapes']) document.getElementById(id).click(); });
+  await page.waitForTimeout(350);
+  assert.deepEqual([await showing(), await steps()], ['shape-sheet', 1]);
+  await app.shape('tree');
+  await page.tap('#cut-out');
+  await page.waitForTimeout(350);
+  assert.deepEqual([await showing(), await steps(), await app.count(), app.errors], ['', 0, 2, []]);
+});
+
+test('41: where history throws or does nothing, the buttons still open and close every screen', async () => {
   for (const broken of ['() => { throw new Error("not here"); }', '() => {}']) {
     const app = await open(still);
     const { page } = app;
     await page.evaluate(`for (const name of ['pushState', 'replaceState', 'go', 'back']) history[name] = ${broken}`);
     await app.cut(DIAMOND);
     for (let round = 0; round < 2; round++) {
+      await app.tool(round ? 'free' : 'line');
+      await app.shapes();
+      await page.tap('#close-shapes');
       await app.unfold();
       await app.printScreen();
       assert.equal(await shown(app), 'finish,printing');

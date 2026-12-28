@@ -54,7 +54,7 @@ button {
 button.main { background: var(--blue); border-color: var(--blue); color: #fff; }
 button[aria-disabled="true"] { background: #edf2f6; border: 1.5px dashed var(--edge); color: #526a7c; cursor: not-allowed; }
 @media (hover: hover) {
-  button:not(.main, [aria-disabled="true"], #small):hover { background: #e9f2f8; }
+  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #small):hover { background: #e9f2f8; }
   button.main:not([aria-disabled="true"]):hover { background: #164a70; }
 }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -128,10 +128,22 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 }
 .fine #message:not(:empty)::before { content: "i"; background: var(--blue); }
 #tool { min-width: 110px; }
-#keys { flex: 1; visibility: hidden; font-size: 13px; line-height: 1.12; }
-#app:has(#stage.keyed:focus-within) #keys { visibility: visible; }
+#keys { font-size: 14px; }
 #actions button { flex: 1; padding: 0 8px; min-height: 46px; }
 #flip[hidden] + #cut { flex: 2; }
+
+/* The Shapes sheet takes the place of the two rows of buttons, and the drawing area gives up the rest of its height. */
+#shape-sheet {
+  flex: none; display: grid; gap: 6px; margin-bottom: -6px; padding: 2px 10px 6px;
+  background: #fff; border-top: 1.5px solid var(--edge); border-radius: 14px 14px 0 0;
+}
+#shape-sheet h2 { font-size: 1.1rem; font-weight: 600; line-height: 44px; }
+#shape { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#shape button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 6px; }
+#shape [aria-checked="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+#sizes { display: flex; gap: 8px; }
+#sizes button { flex: 1; min-height: 46px; padding: 0 6px; }
+#sizes .main { flex: 1.4; }
 
 /* ---- Over it ---- */
 #over { position: fixed; inset: 0; z-index: 1; }

@@ -173,6 +173,38 @@ test('S10: with a line unfinished, dashed, refused or being drawn, the scale and
   await app.lift();
 });
 
+test('S8, S10: a waiting shape shows what it would add as it is dragged, and nothing where it cannot be cut', async () => {
+  const app = await open();
+  await app.cut(DIAMOND);
+  const now = await app.scale();
+  await app.shapes();
+  assert.deepEqual(await app.scale(), now, 'nothing is chosen yet');
+  await app.shape('tree');
+  const shown = await app.scale();
+  assert.deepEqual([shown.change, await app.count()], ['adds', 1], await app.message());
+  assert.match(shown.words, /^Easy, 1 cut\. This cut would make it (Medium|Hard)\.$/);
+  // Onto the diamond, and back to where it can be cut, all in one drag.
+  const from = await app.page.evaluate(() => { const { left, right, top, bottom } = document.querySelector('#main .line').getBoundingClientRect(); return [(left + right) / 2, (top + bottom) / 2]; });
+  const onto = await app.place([62, 0]);
+  await app.slide([from, onto], { onPage: true });
+  await app.settle();
+  assert.deepEqual([await app.scale(), await app.ink()], [now, 'waiting']);
+  await app.touch('touchMove', from);
+  await app.settle();
+  assert.deepEqual(await app.scale(), shown);
+  await app.lift();
+  await app.settle();
+  assert.deepEqual(await app.scale(), shown);
+  await app.page.tap('#cut-out');
+  const after = await app.scale();
+  assert.deepEqual([after.label, after.change, await app.count()], [shown.label, 0, 2]);
+  near(after.full, shown.full + shown.by);
+  await app.page.waitForTimeout(350);
+  await app.shapes('house');
+  await app.page.tap('#close-shapes');
+  assert.deepEqual(await app.scale(), after);
+});
+
 test('S11: twelve cuts can be made, up to Expert, and nothing is asked or refused for it', async () => {
   const app = await expert(); // which checks for a message or question after every cut
   assert.equal(await app.count(), 12);
@@ -240,17 +272,12 @@ test('S13: without color, the current label, the solid part, what is added and w
   assert.ok(now.inside > 0.6 && other.inside < 0.4, `the label ${now.inside}, the others ${other.inside}`);
 });
 
-for (const strokes of [16, 25]) test(`a dot dragged on a frilly Expert flake of ${strokes} strokes keeps up with the scale, on a processor 4 times slower`, async (t) => {
-  const app = await expert({ more: strokes - 12 });
-  // A notch in the outer edge, between the frills, that stays ready to cut, so that every step runs every test.
-  await app.tool('line');
-  await app.drag([polar(92, 9), polar(74, 15)]);
-  await app.drag([polar(74, 15), polar(89, 21)]);
+/** Drag from a place on the page up and down, on a processor 4 times slower, and hold every step to 50 ms. */
+async function keepsUp(app, t, what, from) {
   await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  const { times, ready } = await app.page.evaluate(async () => {
-    const [stage, dot] = [document.getElementById('stage'), document.querySelectorAll('.dot')[1].getBoundingClientRect()];
+  const { times, ready } = await app.page.evaluate(async ([x, y]) => {
+    const stage = document.getElementById('stage');
     stage.setPointerCapture = () => {};
-    const [x, y] = [dot.x + dot.width / 2, dot.y + dot.height / 2];
     const send = (type, dy) => stage.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 9, clientX: x, clientY: y + dy }));
     const real = window.requestAnimationFrame;
     const took = [];
@@ -269,9 +296,32 @@ for (const strokes of [16, 25]) test(`a dot dragged on a frilly Expert flake of 
     }
     send('pointerup', 0);
     return { times: took.sort((a, b) => a - b), ready: could };
-  });
+  }, from);
   const usual = times[Math.floor(times.length * 0.95)];
-  t.diagnostic(`${strokes} strokes, ${await app.count()} cuts, ${times.length} steps, ${ready} of them a cut that can be made: half within ${times[times.length >> 1].toFixed(1)} ms, 95% within ${usual.toFixed(1)}, worst ${times.at(-1).toFixed(1)}`);
+  t.diagnostic(`${what}, ${await app.count()} cuts, ${times.length} steps, ${ready} of them a cut that can be made: half within ${times[times.length >> 1].toFixed(1)} ms, 95% within ${usual.toFixed(1)}, worst ${times.at(-1).toFixed(1)}`);
   assert.ok(times.length > 60 && ready > 30, `${times.length} steps, ${ready} ready`);
   assert.ok(usual < 50, `${usual} ms`);
+}
+
+for (const strokes of [16, 25]) test(`a dot dragged on a frilly Expert flake of ${strokes} strokes keeps up with the scale, on a processor 4 times slower`, async (t) => {
+  const app = await expert({ more: strokes - 12 });
+  // A notch in the outer edge, between the frills, that stays ready to cut, so that every step runs every test.
+  await app.tool('line');
+  await app.drag([polar(92, 9), polar(74, 15)]);
+  await app.drag([polar(74, 15), polar(89, 21)]);
+  await keepsUp(app, t, `${strokes} strokes`, (await app.dots())[1].at);
+});
+
+test('a shape dragged on a frilly Expert flake keeps up with the scale, on a processor 4 times slower', async (t) => {
+  // With room beside one kind of crease, so that most steps run every test.
+  const spared = ([x, y]) => {
+    const [r, a] = [Math.hypot(x, y), Math.abs((Math.atan2(y, x) * 180) / Math.PI)];
+    return r > 26 && r < 64 && Math.abs(a - 30) < 18;
+  };
+  const app = await expert({ more: 10, cuts: 7, spared });
+  await app.shapes('house');
+  await app.page.tap('#smaller');
+  await app.tap(polar(47, 30));
+  assert.ok(await app.ready('cut-out'), await app.message());
+  await keepsUp(app, t, 'a shape', await app.place(polar(47, 30)));
 });

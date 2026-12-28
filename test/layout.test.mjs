@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { message } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
+import { polar } from './drawing.mjs';
 import { PHONES, phone, scaleOf } from './screen.mjs';
 
-const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'as-tight', 'no-cuts', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
+const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-none', 'as-tight', 'no-cuts', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
 
 /** Problems with the page as it stands. */
 const faults = (page) => page.evaluate(() => {
@@ -16,7 +17,7 @@ const faults = (page) => page.evaluate(() => {
   const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
   const covered = !document.getElementById('over').hidden;
   const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
-  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : 'h1, #count, #labels span, #app button, #area, #message, #hint, #keys')].filter(shown);
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : 'h1, #app h2, #count, #labels span, #app button, #area, #message, #hint, #keys')].filter(shown);
   const boxes = all.map((e) => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();
@@ -81,7 +82,8 @@ for (const size of PHONES) {
     await page.keyboard.press('ArrowUp');
     await fine('the key guide');
     assert.ok(await page.isVisible('#keys'));
-    assert.ok(await page.evaluate(() => { const k = document.getElementById('keys'); return k.scrollHeight <= 46 && k.scrollWidth <= k.clientWidth; }), 'the key guide has room');
+    const guide = () => page.evaluate(() => { const [k, n] = ['keys', 'notes'].map((id) => document.getElementById(id)); return k.scrollHeight <= n.clientHeight && k.scrollWidth <= k.clientWidth; });
+    assert.ok(await guide(), 'the key guide has room');
     await page.tap('#tool');
     await fine('the tool menu');
     await page.keyboard.press('Escape');
@@ -95,6 +97,49 @@ for (const size of PHONES) {
       await fine(`12 cuts, ${label}`);
     }
     assert.deepEqual(await area(), start, 'the drawing area never moved');
+
+    // 28: the Shapes sheet, with the close-up wholly in view above it.
+    await app.shapes();
+    await fine('the Shapes sheet');
+    const above = await area();
+    const small = await page.locator('#small').boundingBox();
+    for (let i = 0; i < 2; i++) {
+      for (const p of i ? [[100, 0], [75, 43.3], [50, 86.6], [0, 0]] : [[100, 0], [75, 43.3], [75, -43.3], [0, 0]]) {
+        const [x, y] = await app.place(p);
+        assert.ok(x >= 15.9 && x <= size[0] - 15.9 && y > above.y && y < above.y + above.height, `${p} is at ${x}, ${y}`);
+        // The small flake lies left of the crease that bounds the panels.
+        if (p[0]) assert.ok(x > small.x + small.width || y < small.y, 'the small flake covers a panel');
+      }
+      await app.turn();
+    }
+    for (const name of ['house', 'tree', 'heart']) {
+      await app.shape(name);
+      await fine(name);
+      assert.deepEqual(await area(), above);
+    }
+    for (const code of ['centre', 'bridge', 'small', 'shape-off', 'shape-none']) {
+      await page.evaluate((text) => { document.getElementById('hint').hidden = true; document.getElementById('message').textContent = text; }, message(code));
+      await fine(`the sheet and ${code}`);
+    }
+    await page.tap('#small');
+    await fine('the sheet and the whole flake');
+    const [corner, middle, tip] = [await page.locator('#small').boundingBox(), await app.place([0, 0]), await app.place([-50, 86.6])];
+    assert.ok(tip[0] >= 0 && middle[1] < above.y + above.height, 'the whole flake is in view');
+    for (let i = 0; i < 6; i++) {
+      const at = ([x, y]) => [corner.x + 46 - x, corner.y + 46 - y];
+      const [a, b] = await Promise.all([0, 60].map((d) => app.place(polar(100, 60 * i + d))));
+      const [u, v] = [at(a), [b[0] - a[0], b[1] - a[1]]];
+      const t = Math.min(1, Math.max(0, (u[0] * v[0] + u[1] * v[1]) / (v[0] ** 2 + v[1] ** 2)));
+      assert.ok(Math.hypot(u[0] - t * v[0], u[1] - t * v[1]) >= 45, 'the small picture covers paper');
+    }
+    await page.tap('#small');
+    await page.focus('#stage');
+    await page.keyboard.press('ArrowDown');
+    await page.evaluate(() => { document.getElementById('message').textContent = ''; document.getElementById('hint').hidden = true; document.getElementById('keys').hidden = false; });
+    await fine('the key guide for a shape');
+    assert.ok(await guide(), 'the key guide for a shape has room');
+    await page.tap('#close-shapes');
+    assert.deepEqual(await area(), start);
 
     // 39: the screens after it, with their messages.
     await page.waitForTimeout(350);
@@ -135,6 +180,13 @@ test('it uses the whole screen when that changes, and a phone on its side keeps 
   }
   await app.drag([[60, 12], [80, 0]]);
   await app.page.tap('#cut');
+  await app.shapes('heart');
+  for (const [width, height] of [[844, 340], [768, 1024], [1280, 720]]) {
+    await app.page.setViewportSize({ width, height });
+    await app.settle();
+    assert.deepEqual(await faults(app.page), [], `the Shapes sheet, ${width} by ${height}`);
+  }
+  await app.page.tap('#close-shapes');
   await app.unfold();
   await app.printScreen();
   for (const screen of ['print', 'your snowflake']) {

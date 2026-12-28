@@ -129,6 +129,22 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   await frame.waitForTimeout(350);
   await frame.click('#keep-designing');
   assert.equal(await frame.textContent('#count'), '1 cut');
+  // So do the tool menu and the Shapes sheet, by button and by Back.
+  for (const [button, layer] of [['tool', 'over'], ['shapes', 'shape-sheet']]) {
+    await frame.waitForTimeout(350);
+    await frame.click(`#${button}`);
+    await frame.waitForSelector(`#${layer}`);
+    await page.goBack().catch(() => {});
+    await frame.waitForSelector(`#${layer}`, { state: 'hidden' });
+  }
+  await frame.waitForTimeout(350);
+  await frame.click('#shapes');
+  await frame.waitForTimeout(350);
+  await frame.click('#shape [value=house]');
+  const sheet = await frame.evaluate(() => [document.getElementById('shape-sheet').getBoundingClientRect().bottom, document.documentElement.scrollHeight]);
+  assert.deepEqual(sheet, [620, 620]);
+  await frame.click('#cut-out');
+  assert.equal(await frame.textContent('#count'), '2 cuts');
   await frame.evaluate(() => { document.getElementById('turn').click(); });
   assert.match(await frame.getAttribute('#turn', 'aria-label'), /between two points/);
   assert.deepEqual(errors, []);

@@ -95,6 +95,17 @@ export async function open(options = {}) {
       await page.tap('#tool');
       await page.tap(`#over button[value=${name}]`);
     },
+    /** Open the Shapes sheet and, if one is named, choose a shape. A press soon after another counts as a double tap. */
+    async shapes(name) {
+      await page.waitForTimeout(350);
+      await page.tap('#shapes');
+      await page.waitForTimeout(350);
+      if (name) await this.shape(name);
+    },
+    async shape(name) {
+      await page.tap(`#shape button[value=${name}]`);
+      await settle();
+    },
     /** Press Unfold and wait until the paper lies flat. A press this soon after another counts as a double tap. */
     async unfold() {
       await page.waitForTimeout(350);

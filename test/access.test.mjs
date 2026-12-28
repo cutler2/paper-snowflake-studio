@@ -237,6 +237,65 @@ test('26, S12: messages, the scale, dots and Turn are there for screen readers, 
   assert.ok(spoken.some((name) => name.startsWith('Start dot, ')));
 });
 
+test('26, 28: a shape by keyboard alone: chosen, slid, moved to the other crease, resized, cut and closed, all said', async () => {
+  const app = await open(desktop);
+  const { page } = app;
+  const said = async () => { await page.waitForTimeout(80); return page.textContent('#said'); };
+  await tabTo(page, 'shapes');
+  await press(page, 'Enter');
+  assert.equal(await active(page), 'shapes-title');
+  assert.equal(await app.hint(), 'Choose a shape');
+  await tabTo(page, 'House');
+  await press(page, 'ArrowRight');
+  assert.deepEqual([await active(page), await said()], ['Tree', 'Tree, 24 mm, on a fold line to a point']);
+  await press(page, 'ArrowLeft');
+  assert.deepEqual([await active(page), await said()], ['House', 'House, 24 mm, on a fold line to a point']);
+  await press(page, 'ArrowLeft');
+  assert.deepEqual([await active(page), await said()], ['Heart', 'Heart, 24 mm, on a fold line to a point']);
+  await tabTo(page, 'stage', 'Shift+Tab');
+  assert.match(await page.textContent('#keys'), /^Up and Down slide it/);
+  assert.ok(await page.isVisible('#keys') && !(await page.isVisible('#hint')));
+  const top = async () => Math.min(...(await app.copies('main')).flat().map((p) => p[1]));
+  const scale = Math.hypot(...[0, 1].map(((a, b) => (k) => a[k] - b[k])(await app.place([0, 0]), await app.place([1, 0]))));
+  const before = await top();
+  await press(page, 'ArrowDown', 'Shift+ArrowDown', 'Shift+ArrowDown', 'ArrowUp');
+  assert.ok(Math.abs((await top()) - before - 10 * scale) < 0.1, 'it slid 10 mm inwards');
+  await press(page, 'ArrowRight');
+  assert.equal(await said(), 'Heart, 24 mm, on a fold line between two points');
+  await press(page, '-');
+  assert.equal(await said(), 'Heart, 18 mm, on a fold line between two points');
+  await press(page, '+', '+', '+');
+  await said();
+  await press(page, 'ArrowLeft');
+  assert.equal(await said(), 'Heart, 30 mm, on a fold line to a point');
+  // Out where it cannot be cut, Enter only says why, and that covers the key guide.
+  await press(page, ...times(6, 'Shift+ArrowUp'), 'Enter');
+  assert.deepEqual([await app.count(), await page.isVisible('#keys')], [0, false]);
+  assert.match(await app.message(), /^A shape needs uncut fold/);
+  await press(page, ...times(4, 'Shift+ArrowDown'), 'Enter');
+  assert.deepEqual([await app.count(), await active(page), await page.isVisible('#shape-sheet')], [1, 'stage', false], await app.message());
+  assert.equal(await said(), await page.textContent('#scale-words'));
+  assert.equal(await page.isVisible('#keys'), true);
+
+  await tabTo(page, 'shapes');
+  await press(page, 'Enter', 'Escape');
+  assert.deepEqual([await active(page), await app.count(), await page.isVisible('#shape-sheet')], ['shapes', 1, false]);
+  await press(page, 'Enter');
+  await tabTo(page, 'close-shapes');
+  await press(page, 'Enter');
+  assert.equal(await active(page), 'shapes');
+  assert.deepEqual(app.errors, []);
+});
+
+test('26: the Shapes sheet, its choice and its buttons have names for screen readers, and the drawing stays in reach', async () => {
+  const app = await open();
+  await app.shapes('tree');
+  const { nodes } = await app.cdp.send('Accessibility.getFullAXTree');
+  const seen = nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
+  for (const name of ['dialog: Shapes', 'heading: Shapes', 'button: Close', 'radiogroup: Shape', 'radio: House', 'radio: Tree', 'radio: Heart', 'button: Smaller', 'button: Bigger', 'button: Cut it out', 'button: Undo', 'application: Your snowflake']) assert.ok(seen.includes(name), `${name} in ${seen}`);
+  assert.deepEqual(nodes.filter((n) => n.role?.value === 'radio' && n.properties.some((p) => p.name === 'checked' && p.value.value === 'true')).map((n) => n.name.value), ['Tree']);
+});
+
 const light = (rgb) => {
   const [R, G, B] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
   return 0.2126 * R + 0.7152 * G + 0.0722 * B;
@@ -259,7 +318,7 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
     const own = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     return {
       text: [...document.querySelectorAll('#app *, #over *, .screen *')].filter((e) => shown(e) && own(e)).map((e) => [e.textContent, css(e).color, behind(e)]),
-      borders: [...document.querySelectorAll(':is(#app, .screen) button:not(#small, .main, [role=radio])')].filter(shown).map((e) => [e.id, css(e).borderTopColor, behind(e.parentElement)]),
+      borders: [...document.querySelectorAll(':is(#app, .screen) button:not(#small, .main, #pages button)')].filter(shown).map((e) => [e.id, css(e).borderTopColor, behind(e.parentElement)]),
       strokes: ['.outline', '.creases', '.line', '.spot', '.wrong'].map((name) => [name, css(document.querySelector(`#main ${name}`)).stroke]),
       dots: [...document.querySelectorAll('.dot')].map((e) => css(e, '::before').borderTopColor),
       focus: css(document.documentElement).getPropertyValue('--focus'),
@@ -287,6 +346,11 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
   await check('menu');
   await app.page.keyboard.press('Escape');
   await app.page.tap('#cancel');
+  await app.shapes();
+  await check('the Shapes sheet');
+  await app.shape('heart');
+  await check('a waiting shape');
+  await app.page.tap('#close-shapes');
   await app.tool('free');
   await app.cut(DIAMOND);
   await app.unfold();
@@ -340,6 +404,8 @@ test('27: every button that can be pressed does something, and nothing names a l
     'tool menu': async (app) => { await app.page.tap('#tool'); },
     'your snowflake': async (app) => { await app.cut(DIAMOND); await app.unfold(); },
     print: async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.printScreen(); },
+    'Shapes sheet': async (app) => { await app.cut(DIAMOND); await app.shapes(); },
+    'a waiting shape': async (app) => { await app.cut(DIAMOND); await app.shapes('tree'); },
   };
   const usable = () => [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility === 'visible' && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')
     && !b.matches('[role=radio][aria-checked=true]')); // the choice already made
@@ -362,7 +428,7 @@ test('27: every button that can be pressed does something, and nothing names a l
       if (name === 'save') assert.ok(await saved, 'a picture is offered');
       else assert.notEqual(await look(), before, `${state}: ${name} does nothing`);
       const words = await own.page.evaluate(() => [...document.querySelectorAll('body, body *')].flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('title')]).join(' ') + document.body.innerText);
-      assert.doesNotMatch(words, /Shapes|Surprise|Ideas|Keep the shape|Start over|Center\b|later/, `${state}: ${name}`);
+      assert.doesNotMatch(words, /Surprise|Ideas|Keep the shape|Start over|Center\b|Basics|Winter|Holiday|Faith|Nature|later/, `${state}: ${name}`);
       await own.context.close();
     }
   }
