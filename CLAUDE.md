@@ -47,7 +47,7 @@ Threads run at the same time, so each one keeps its notes and decisions in its o
 
 ## Commands
 - `npm install`: once, to fetch the two pinned packages.
-- `npm run check`: builds, then runs every test. Takes about seven minutes. Needs Playwright with Chromium, and Poppler (`pdftoppm`, `pdftocairo`), installed on the machine.
+- `npm run check`: builds, then runs every test. Takes about ten minutes. Needs Playwright with Chromium, and Poppler (`pdftoppm`, `pdftocairo`), installed on the machine.
 - `npm run build`: writes `dist/paper-snowflake-studio.html`, which opens by double-click.
 
 ## Known mistakes
