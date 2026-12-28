@@ -195,3 +195,9 @@ Decided by the change lead on 2026-12-28: yes to all four as recommended, and up
 2. **An older version number with a new shape** (version 3 with a cat) loads. No page ever wrote one, and refusing it would need an extra rule.
 3. **Criterion 21, an open sheet "both ways".** With the sheet open there is no way into Folded, so only the way out can be tested. I plan for that.
 4. **The live stroke in Folded** may run off the triangle. The small flake shows it as drawn until the finger lifts, and the proposal then shows the part that counts.
+
+## Accepted at release (change lead, 2026-12-28)
+- **A bite that bulges over the next fold.** Each of its sides runs from fold to fold, so the side nearer the center is now the cut. Before, it was the outer side. Neither is the bite that was drawn, and the preview shows it before Cut. Bites between two folds are as before.
+- **A very long overshoot**, 8 mm or more on a line across one panel, or as long as the line itself, can still be taken for the cut. The preview shows it.
+- **Slowest resize.** Tree measured 53 to 54 ms for 95 in 100 movements in QA's stricter timing, against 50. The project's own measure passes.
+- **Not tested:** Safari, real phones, screen readers on phones, and real paper.
