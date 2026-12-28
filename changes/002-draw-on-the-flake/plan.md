@@ -482,7 +482,11 @@ After **Keep designing** the flake is hidden again. **New flake** stays in Surpr
 - **The mode is kept in `view.js`** (`view.folded`) and nowhere else. `ui.js` and `finish.js` ask it.
 - **Places are held by `view.hold`**, which uses `betweenFolds` in `geometry.js` and leaves them alone in Design. It holds them a hair inside the fold, not on it, so that they are always in panel 0. A line there still counts as meeting the fold.
 - **Each picture of the flake has its own clip.** They shared one, so in Surprise the finished flake lost most of its folds and grain. A screenshot showed it, and `surprise.test.mjs` now checks it.
-- **`#paper` is filled on every change**, in Design too: on switching mode, on opening and on closing Your snowflake. One function does all of it.
+- **`#paper` never holds an old flake.** It is filled on switching mode, when Your snowflake has opened or closes, and when the browser says that it is about to print. In Design, a cut, Undo, Redo or New flake empties it, because making the page each time would hold up the next stroke. So in a browser that never says it is printing, its own Print gives a blank page after a cut, not the flake before it. The Print screen always works.
+- **The page to print is made after the opening animation**, not during it, where it cost the first frames.
+- **Any press of a button ends the last message**, also one from a screen reader, which sends no touch or key first.
+- **Arrow keys with Alt, Ctrl or Cmd are left to the browser** on every choice, and holding one down changes the mode once.
+- **A snip too near the center has a code and message of its own**, `near-tip`. What can be cut has not changed.
 - **The scissors point starts on the right fold after switching**, 60 mm out, because the middle of the triangle is not on an edge. Back in Design it starts on the crease to a point.
 - **Switching to Design is announced too**: "Design. The flake is in view again."
 - **Folds are the sides of the triangle**, so the paper's edge hides half of each dash. They are drawn twice as wide to look the same.

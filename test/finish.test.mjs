@@ -217,6 +217,55 @@ test('32: Print shows both versions, and the switch and the pictures choose the 
   assert.deepEqual(outlined, ['rgba(0, 0, 0, 0)', 'rgb(27, 90, 135)']);
 });
 
+test('the page kept for the browser’s own Print never holds an old flake, also where it does not say that it prints', async () => {
+  const app = await open(still);
+  const { page } = app;
+  const paper = () => page.innerHTML('#paper');
+  const changes = {
+    cut: () => app.cut([[26, 0], [32, 9], [38, 0]]),
+    undo: () => page.tap('#undo'),
+    redo: () => page.tap('#redo'),
+    'new flake': () => page.tap('#new-flake'),
+  };
+  await app.cut(DIAMOND);
+  for (const [what, change] of Object.entries(changes)) {
+    await app.unfold();
+    const old = await paper();
+    assert.match(old, /data-role="cut"/);
+    if (what !== 'new flake') {
+      await page.tap('#keep-designing');
+      await page.waitForTimeout(350);
+    }
+    await change();
+    assert.equal(await paper(), '', what);
+    if (what === 'new flake') continue;
+    await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+    assert.match(await paper(), /data-role="cut"/, `${what}: it is made when the browser says that it prints`);
+    assert.notEqual(await paper(), old, what);
+  }
+});
+
+test('31: the page to print is not made while the paper opens, unless it is printed then', async () => {
+  const app = await open();
+  const { page } = app;
+  await app.cut(DIAMOND);
+  const sheets = () => page.evaluate(() => [document.querySelector('#finish').matches('.opening'), document.querySelectorAll('#paper svg').length]);
+  for (const [what, act, then] of [
+    ['it lies flat', () => page.waitForSelector('#finish:not(.opening)'), [false, 1]],
+    ['it is printed', () => page.evaluate(() => dispatchEvent(new Event('beforeprint'))), [true, 1]],
+    ['it is closed', () => page.keyboard.press('Escape'), [false, 1]],
+  ]) {
+    await page.waitForTimeout(350);
+    await page.tap('#unfold');
+    assert.deepEqual(await sheets(), [true, 0], what);
+    await act();
+    assert.deepEqual(await sheets(), then, what);
+    if (await page.isVisible('#finish')) await page.keyboard.press('Escape');
+    await page.tap('#undo');
+    await page.tap('#redo');
+  }
+});
+
 test('34: Print opens the print window, and says so if it did not, until it does', async () => {
   const app = await open(still);
   const { page } = app;

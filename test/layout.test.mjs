@@ -6,7 +6,7 @@ import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { PHONES, phone, scaleOf } from './screen.mjs';
 
-const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
+const CODES = ['no-edge', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
 
 /** Problems with the page as it stands. */
 const faults = (page) => page.evaluate(() => {

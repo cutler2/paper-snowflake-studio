@@ -188,6 +188,7 @@ Hints and messages share the line under the flake. A message replaces the hint, 
 | Neither end, or only one, reaches an edge | "Scissors have to start and finish at an edge. Take the line to an edge." |
 | Enters the tinted area without going right across | "The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area." |
 | A splitting line that would keep only a tiny middle | "That would leave only a tiny middle. Flip the cut to make a hole." |
+| A splitting line less than 5 mm from the center, with the middle falling away | "That is too close to the center. Move the line further out." |
 | Joins the center hole to the outside | "That would cut the flake into pieces. Stop before the center hole." |
 | Strip too thin | "That leaves a strip too thin to survive. Leave more paper here." |
 | Opening or piece too small | "That is too small to cut through 12 layers. Make it bigger." |
@@ -277,7 +278,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 1. The page opens with an uncut close-up of the top point, the dashed starting line, the small flake, an empty scale with no label highlighted, and "0 cuts".
 2. While a Freehand stroke is still in progress, its line shows in all twelve panels of the small flake and in both main panels, each copy matching the others by turning or mirroring. Lifting proposes one cut and the count stays. Cut makes it, and on an uncut flake the count becomes "1 cut".
 3. On an uncut flake, a Freehand stroke from the centered crease 46 mm out, to 13 mm beside it at 62 mm, and back to the crease at 80 mm gives six whole diamonds, no outline more than 1.5 mm from the drawn one.
-4. The same stroke drawn in each of the two main panels, and in the whole view, gives the same flake within 0.5 mm.
+4. The same stroke drawn in each of the two main panels, and in the whole view, gives the same flake within 0.5 mm. Another stroke may be tidied up to about 1 mm differently in the whole view than in the close-up, because the flake is drawn smaller there.
 5. A closed heart drawn across a crease is one cut and gives six matching shapes. A long stroke with a short tail across a crease cuts the long part. If the long part is refused, nothing is cut.
 6. On an uncut flake, a 14 mm circle drawn around a place 60 mm from the center and 13 degrees from a point crease becomes a shape centered on that crease, with the "moved there" message. A heart drawn across either kind of crease with its middle 2, 4 or 6 mm off it gives the same flake as one drawn on it, within 0.5 mm.
 7. In the close-up, an end 14 pt short of an edge joins it at each phone size. One 7 mm short does not, and the stroke is refused.
@@ -351,7 +352,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 
 28. The Shapes sheet lists House, Tree and Heart only. Each can be previewed, moved to both kinds of crease, resized, cut and cancelled, with the close-up wholly visible above the sheet at all phone sizes. In both Turn positions the first preview is on the centered crease when it fits there with 8 mm of paper all round, and a first House, Tree or Heart on an uncut flake is Easy at every height.
 29. In Surprise, all three drawing tools and all three shapes cut the triangle. Until Unfold, no picture, screen reader text or button shows the flake. The scale works as in Design.
-30. Switching mode in both directions leaves cuts, scale, count and Undo unchanged. The same cut gives the same flake in either mode.
+30. Switching mode in both directions leaves cuts, scale, count and Undo unchanged. The same proposed cut gives the same flake in either mode. The same Freehand stroke may be tidied up to about 1 mm differently, because the triangle is drawn larger, and a loop midway between two folds may go to either.
 
 **Unfold, print, save**
 

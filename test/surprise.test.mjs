@@ -259,6 +259,8 @@ test('29, 19: every reason a line cannot be cut is given in Surprise too', async
     await app.drag(stroke, { steps: stroke.length > 20 ? 1 : 8 });
     assert.deepEqual([await app.message(), await app.ready()], [text, true]);
   }
+  await app.drag([polar(4, -20), polar(4, 50)]);
+  await refused(app, 'That is too close to the center. Move the line further out.', cut);
   await app.drag([polar(9, -20), polar(9, 50)]);
   await app.page.tap('#flip');
   await refused(app, 'That would leave only a tiny middle. Flip the cut to make a hole.', cut);
@@ -392,6 +394,81 @@ test('30: switching drops what waits, says so, and keeps cuts, scale, count, Und
   await app.mode('surprise');
   assert.deepEqual(await app.dots(), dots);
   assert.deepEqual(app.errors, []);
+});
+
+/** Press something the way a screen reader does: a click, with no touch or key before it. */
+const click = (app, selector) => app.page.evaluate((one) => document.querySelector(one).click(), selector);
+
+test('a press without a touch or key also ends the last message and a refused stroke', async () => {
+  const app = await open();
+  const { page } = app;
+  const NO_EDGE = /^Scissors have to start/;
+  const refuse = async () => {
+    await app.drag([[50, 9], [55, 12]]);
+    assert.match(await app.message(), NO_EDGE);
+    assert.equal(await app.ink(), 'refused');
+  };
+  const gone = async (what) => {
+    assert.equal(await app.message(), '', what);
+    assert.notEqual(await app.ink(), 'refused', what);
+    assert.equal(await page.getAttribute('#main .wrong', 'd'), '', what);
+  };
+  for (const mode of ['surprise', 'design']) {
+    await refuse();
+    await click(app, `#${mode}`);
+    await gone(mode);
+  }
+  for (const tool of ['free', 'line']) { // the one in use, and another
+    await refuse();
+    await click(app, '#tool');
+    await click(app, `#over [value=${tool}]`);
+    await gone(tool);
+  }
+  await app.drag([[46, 0], [60, 13]]);
+  await click(app, '#cut');
+  assert.match(await app.message(), NO_EDGE, 'the press that gives a message keeps it');
+  await click(app, '#cancel');
+  await gone('cancel');
+});
+
+test('arrow keys on a choice leave the browser its shortcuts, and held down they change the mode once', async () => {
+  const app = await open(still);
+  const { page } = app;
+  /** Whether the page left the key to the browser. */
+  const press = (selector, more) => page.evaluate(([one, rest]) => document.querySelector(one).dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true, ...rest })), [selector, more]);
+  const chosen = (group) => page.evaluate((one) => document.querySelector(`${one} [aria-checked=true]`)?.id || document.querySelector(`${one} [aria-checked=true]`)?.value, group);
+  await app.cut(DIAMOND);
+  const choices = {
+    '#mode': async () => {},
+    '#shape': () => app.shapes('house'),
+    '#pages': async () => { await page.tap('#close-shapes'); await app.unfold(); await app.printScreen(); },
+  };
+  for (const [group, show] of Object.entries(choices)) {
+    await show();
+    const [now, was] = [`${group} [aria-checked=true]`, await chosen(group)];
+    for (const key of ['altKey', 'ctrlKey', 'metaKey']) {
+      assert.equal(await press(now, { [key]: true }), true, `${group}, ${key}`);
+      assert.equal(await chosen(group), was, `${group}, ${key}`);
+    }
+    if (group === '#mode') {
+      await press(now, { repeat: true });
+      assert.equal(await chosen(group), was, 'held down');
+    }
+    assert.equal(await press(now, {}), false, group);
+    assert.notEqual(await chosen(group), was, group);
+    if (group === '#mode') await app.mode('design');
+  }
+  await page.tap('#close');
+  await page.waitForTimeout(350);
+  await page.tap('#keep-designing');
+  await page.tap('#tool');
+  const focused = () => page.evaluate(() => document.activeElement.value);
+  const was = await focused();
+  assert.equal(await press('#over [aria-checked=true]', { key: 'ArrowDown', altKey: true }), true);
+  assert.equal(await focused(), was);
+  assert.equal(await press('#over [aria-checked=true]', { key: 'ArrowDown' }), false);
+  assert.notEqual(await focused(), was);
 });
 
 test('31, 41: from Surprise, Keep designing, Escape and Back return to the triangle as it was, and Back closes the sheet', async () => {

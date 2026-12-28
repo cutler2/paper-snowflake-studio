@@ -16,6 +16,7 @@ const MESSAGES = {
   'no-edge': 'Scissors have to start and finish at an edge. Take the line to an edge.',
   centre: 'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.',
   'tiny-middle': 'That would leave only a tiny middle. Flip the cut to make a hole.',
+  'near-tip': 'That is too close to the center. Move the line further out.',
   joins: 'That would cut the flake into pieces. Stop before the center hole.',
   bridge: 'That leaves a strip too thin to survive. Leave more paper here.',
   small: 'That is too small to cut through 12 layers. Make it bigger.',
@@ -379,7 +380,8 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
   const { removed } = parts;
   // Scissors that cut the middle off cross the whole cone, so there is no narrow opening to get into. The
   // first tip can be any shape. After that a ring falls away, and has to be wide enough to cut off.
-  const narrow = snips ? near < LIMITS.tip : dist(line[0], line.at(-1)) < LIMITS.minOpening - LIMIT_SLACK;
+  if (snips && near < LIMITS.tip) return refuse('near-tip', removed.length > 2 ? removed : circle(line[0]));
+  const narrow = !snips && dist(line[0], line.at(-1)) < LIMITS.minOpening - LIMIT_SLACK;
   const small = narrow || ((!snips || hasHole(outline)) && !fitsCircle(removed, LIMITS.minCircle));
   if (small || removed.length < 3 || Math.abs(area(removed)) < 0.01) return refuse('small', removed.length > 2 ? removed : circle(line[0]));
 

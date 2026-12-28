@@ -5,7 +5,7 @@ import { openPrint } from './print.js';
 import { message } from './rules.js';
 import { inWords } from './scale.js';
 import { score } from './score.js';
-import { appeared, closeScreen, onPress, openScreen } from './screens.js';
+import { appeared, closeScreen, isArrow, onPress, openScreen } from './screens.js';
 import { sheetSvg } from './sheet.js';
 import { openPaper } from './unfold.js';
 import { flakeLayers } from './view.js';
@@ -34,8 +34,8 @@ function single(action) {
 
 /**
  * `design` gives the design as it is now, `isSecret` says whether the flake may not be seen until Unfold, and `restart`
- * puts an uncut design in place. Returns what Unfold does, and `prepare`, to call when `isSecret` changes. Closed
- * screens keep no picture of the flake.
+ * puts an uncut design in place. Returns what Unfold does, `prepare`, to call when `isSecret` changes, and `outdated`, to
+ * call when the design does. Closed screens keep no picture of the flake.
  */
 export function createFinish({ design, isSecret, restart }) {
   const say = (id, code) => { $(id).textContent = code ? message(code) : ''; };
@@ -68,13 +68,19 @@ export function createFinish({ design, isSecret, restart }) {
     save.renew();
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     opening(!still);
-    if (!still) stop = openPaper(outline, $('opening'), () => opening(false));
+    // Making the page to print takes a moment, which would hold up the opening.
+    if (!still) {
+      stop = openPaper(outline, $('opening'), () => {
+        opening(false);
+        prepare();
+      });
+    }
     openScreen('finish', $('unfold'), () => {
       opening(false);
       drawFlake('');
       prepare();
     });
-    prepare();
+    if (still) prepare();
   }
 
   function showSaving(on) {
@@ -123,6 +129,15 @@ export function createFinish({ design, isSecret, restart }) {
     $('paper').innerHTML = outline ? sheetSvg(outline, { steps }) : `<p>${message('unfold-first')}</p>`;
     ready = { outline, steps };
   }
+  /**
+   * The design has changed, so its old page goes. The new one is not made yet, because that would hold up whoever draws
+   * the next line. `beforeprint` makes it, and so does Unfold.
+   */
+  function outdated() {
+    if (!ready.outline) return;
+    $('paper').replaceChildren();
+    ready = {};
+  }
 
   function choose(on) {
     say('printed');
@@ -139,7 +154,7 @@ export function createFinish({ design, isSecret, restart }) {
   onPress('with-steps', () => choose(true));
   onPress('pattern-only', () => choose(false));
   $('pages').addEventListener('keydown', (event) => {
-    if (!event.key.startsWith('Arrow')) return;
+    if (!isArrow(event)) return;
     event.preventDefault();
     choose(!steps);
     $(steps ? 'with-steps' : 'pattern-only').focus();
@@ -156,5 +171,5 @@ export function createFinish({ design, isSecret, restart }) {
     say('printed'); // it did open, only late
   });
 
-  return { unfold: unfoldIt, prepare };
+  return { unfold: unfoldIt, prepare, outdated };
 }

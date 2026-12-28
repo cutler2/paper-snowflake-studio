@@ -74,6 +74,11 @@ try {
   if (history.state) history.replaceState(null, '');
 } catch { /* no history here */ }
 
+// ---- Keys ----
+
+/** Whether an arrow key is meant for the page. With one of these held, it is a shortcut of the browser, such as Back. */
+export const isArrow = (event) => event.key.startsWith('Arrow') && !(event.altKey || event.ctrlKey || event.metaKey);
+
 // ---- Double taps ----
 
 let since = -Infinity;

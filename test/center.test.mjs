@@ -66,7 +66,8 @@ test(`the middle can go from ${tip} mm out, and stay from ${centre}`, () => {
   const at = (r) => across(r / Math.cos(Math.PI / 12));
   const try1 = (r, falls) => exact(newDesign(), at(r), { falls });
   assert.ok(try1(tip + 0.05, 'center').ok);
-  assert.deepEqual([try1(tip - 0.05, 'center').code, try1(tip - 0.05, 'center').splits], ['small', true]);
+  assert.deepEqual([try1(tip - 0.05, 'center').code, try1(tip - 0.05, 'center').splits], ['near-tip', true]);
+  assert.equal(try1(tip - 0.05, 'center').message, 'That is too close to the center. Move the line further out.');
   assert.ok(try1(centre + 0.05, 'outside').ok, try1(centre + 0.05, 'outside').code);
   assert.equal(try1(centre - 0.05, 'outside').code, 'tiny-middle');
   // A loaded design has no Flip cut to be told about.
@@ -195,7 +196,7 @@ test('the format keeps which piece fell away, and refuses it where it cannot be'
   for (const falls of ['outside', 'middle', null, 1, ['center']]) assert.equal(load({ ...free(across(24)), falls }).code, 'unreadable', JSON.stringify(falls));
   const bent = { type: 'free', points: across(24), via: [polar(26, 15)], falls: 'center' };
   assert.deepEqual(load(bent).design.cuts, [bent]);
-  assert.equal(load(free(across(5), 'center')).code, 'small');
+  assert.equal(load(free(across(5), 'center')).code, 'near-tip');
 });
 
 test('paper and gap are the right way round with a hole', () => {

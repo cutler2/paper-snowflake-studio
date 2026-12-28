@@ -1,5 +1,5 @@
 // The menu that opens over the page, beside its button. The page behind cannot be used meanwhile.
-import { closeScreen, openScreen } from './screens.js';
+import { closeScreen, isArrow, openScreen } from './screens.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -26,6 +26,7 @@ export function openMenu(button, name, items, current, choose) {
     if (choice) choose(choice.value);
   };
   over.onkeydown = (event) => {
+    if (event.key.startsWith('Arrow') && !isArrow(event)) return;
     const at = choices.indexOf(document.activeElement);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[event.key];
     if (to !== undefined) choices.at(to % choices.length).focus();

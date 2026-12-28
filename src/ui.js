@@ -8,7 +8,7 @@ import { dragTo, grip, heightFrom, otherCrease, resizeToFit, slide } from './pla
 import { firstFit, message, newDesign, shapeLine, tryCut } from './rules.js';
 import { drawScale } from './scale.js';
 import { score } from './score.js';
-import { SECOND_TAP, appeared, closeScreen, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
+import { SECOND_TAP, appeared, closeScreen, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
 import { createView } from './view.js';
@@ -253,6 +253,7 @@ function change(next) {
   state = next;
   if (state.design !== design) {
     view.drawPaper(state.design);
+    finish.outdated();
     scored = score(state.design.outline);
   }
   if (sheet?.shape && !sheet.cut) findRoom();
@@ -615,6 +616,10 @@ document.addEventListener('pointerdown', (event) => {
   if (active && event.pointerId !== active.id) interrupted();
   forget();
 }, true);
+// A screen reader may press a button with neither. A click on the flake is only the end of a stroke, whose message stays.
+document.addEventListener('click', (event) => {
+  if (event.target.closest('button')) forget();
+}, true);
 
 function forget() {
   if (!note && !atLimit) return;
@@ -805,9 +810,9 @@ onPress('flip', flip);
 onPress('design', () => chooseMode(false));
 onPress('surprise', () => chooseMode(true));
 $('mode').addEventListener('keydown', (event) => {
-  if (!event.key.startsWith('Arrow')) return;
+  if (!isArrow(event)) return;
   event.preventDefault();
-  chooseMode(!view.folded);
+  if (!event.repeat) chooseMode(!view.folded); // held down, it would flicker between the two
 });
 $('cut').addEventListener('click', cutLine); // even when it cannot cut, to repeat why
 $('tool').addEventListener('click', () => openMenu(
@@ -827,7 +832,7 @@ onNewPress('shape', (event) => {
 });
 $('shape').addEventListener('keydown', (event) => {
   const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-  if (!by) return;
+  if (!by || !isArrow(event)) return;
   event.preventDefault();
   const all = [...$('shape').children];
   const next = all.at((all.indexOf(event.target) + by) % all.length);
