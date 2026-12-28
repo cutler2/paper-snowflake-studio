@@ -6,10 +6,12 @@ Owned by the PM.
 - `changes/001-design-print-cut/`: the first version. Design, print, cut and save a picture.
 - `changes/002-draw-on-the-flake/`: draw on the snowflake itself, on a phone or a computer, with a scale that rates the flake.
 - `changes/003-finer-drawing-more-shapes/`: a close-up of the center, drag to resize, a folded view on phones, and 24 shapes in six sets.
+- `changes/004-splash-screen/`: the title screen, How it works and About. Surprise is no longer a mode (CEO, 2026-12-28); Folded keeps the reveal.
 
 All are on `main`. No website is live.
 
 ## Next
+1. `changes/005-effortless-first-snowflake/`: a first cut ready to make, any line becomes a cut, and a calmer first screen. Intent approved (CEO, 2026-12-28); in build.
 2. Random flakes by style (geometric, nature, Christmas), different each time, made with free built-in rules and no AI.
 3. The animation: the flake unfolds, sways down in 3D, lands, melts into a puddle and evaporates.
 
