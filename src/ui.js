@@ -101,7 +101,7 @@ function hint() {
   const now = line();
   if (active?.stroke) return 'Lift your finger to see the cut';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
-  if (!now && view.folded) return 'No peeking until you unfold';
+  if (!now && view.secret) return 'No peeking until you unfold';
   if (tool === 'free') return now ? 'Move the dots, draw it again, or tap Cut' : 'Draw from one fold line to the next';
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
   if (tool === 'curve') return 'Pull the middle dot to bend it';
@@ -190,7 +190,7 @@ function drawInk() {
 }
 
 /** How the flake lies in the drawing area, for the handle. */
-const lie = () => ({ toArea: view.toArea, size: [$('area').clientWidth, $('area').clientHeight], whole: view.whole, half: view.folded });
+const lie = () => ({ toArea: view.toArea, size: [$('area').clientWidth, $('area').clientHeight], whole: view.shows === 'whole', half: view.shows === 'triangle' });
 
 /** The round buttons over the drawing area. */
 function covers() {
@@ -227,11 +227,11 @@ const showScale = () => drawScale(scored, verdict?.ok && !active?.stroke ? score
 const announceScale = () => announce($('scale-words').textContent);
 
 function drawControls() {
-  const { wide } = view;
+  const { wide, secret, shows } = view;
   $('tools').hidden = wide || Boolean(sheet);
   $('actions').hidden = !wide && Boolean(sheet);
   $('all-tools').hidden = !wide;
-  $('folded').hidden = !wide || view.folded;
+  $('folded').hidden = !wide || secret;
   drawShapes();
   drawChoice('all-tools', sheet ? null : tool, tool);
   $('tool').textContent = TOOLS[tool].button;
@@ -243,7 +243,7 @@ function drawControls() {
   // A button that goes away gives its focus back to the flake.
   const splits = Boolean(waiting.line && verdict?.splits);
   const waits = Boolean(waiting.line || (wide && sheet));
-  const showing = { unfold: !waits, 'show-print': !waits && wide && !view.folded, cancel: waits, flip: splits, cut: waits };
+  const showing = { unfold: !waits, 'show-print': !waits && wide && !secret, cancel: waits, flip: splits, cut: waits };
   if (showing.unfold && $('unfold').hidden && !sheet) appeared();
   for (const [id, yes] of Object.entries(showing)) {
     if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
@@ -253,10 +253,10 @@ function drawControls() {
   const falls = splits ? verdict.falls : null;
   if (falls && falls !== fell) announce(falls === 'center' ? 'The middle falls away.' : 'The outside falls away.');
   fell = falls;
-  $('mystery').hidden = !view.folded;
-  $('small').hidden = view.folded || wide;
-  $('small').setAttribute('aria-label', view.whole ? 'Show close-up' : 'Show whole flake');
-  $('turn').hidden = view.whole || view.folded;
+  $('mystery').hidden = !secret;
+  $('small').hidden = secret || wide;
+  $('small').setAttribute('aria-label', shows === 'whole' ? 'Show close-up' : 'Show whole flake');
+  $('turn').hidden = shows !== 'close';
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
 }
 function drawShapes() {
@@ -418,22 +418,22 @@ function chooseTool(name) {
 // ---- Surprise ----
 
 /** Change between Design and Surprise. What waits is dropped, and what is cut stays. */
-function chooseMode(folded) {
-  if (folded === view.folded) return;
+function chooseMode(secret) {
+  if (secret === view.secret) return;
   stop();
   if (sheet) closeSheet();
   dropLine();
-  view.fold(folded, state.design);
+  view.hide(secret);
   finish.prepare();
   point = asSeen([60, 0]);
-  $('stage').setAttribute('aria-label', folded ? 'Folded triangle' : 'Your snowflake');
-  for (const [id, chosen] of [['design', !folded], ['surprise', folded]]) {
+  $('stage').setAttribute('aria-label', secret ? 'Folded triangle' : 'Your snowflake');
+  for (const [id, chosen] of [['design', !secret], ['surprise', secret]]) {
     $(id).setAttribute('aria-checked', String(chosen));
     $(id).tabIndex = chosen ? 0 : -1;
     if (chosen) $(id).focus({ preventScroll: true });
   }
   draw();
-  announce(folded ? 'Surprise. The flake stays hidden until you unfold it.' : 'Design. The flake is in view again.');
+  announce(secret ? 'Surprise. The flake stays hidden until you unfold it.' : 'Design. The flake is in view again.');
 }
 
 // ---- Shapes ----
@@ -501,7 +501,7 @@ const announceShape = () => {
   const { shape, cut } = sheet;
   if (!cut) return;
   const isPoint = cut.edge === 'point';
-  const where = view.folded ? `the ${isPoint ? 'right' : 'left'} fold line` : `a fold line ${isPoint ? 'to a point' : 'between two points'}`;
+  const where = view.shows === 'triangle' ? `the ${isPoint ? 'right' : 'left'} fold line` : `a fold line ${isPoint ? 'to a point' : 'between two points'}`;
   announce(`${SHAPES[shape].name}, ${Math.round(cut.height)} mm, on ${where}`);
 };
 
@@ -699,7 +699,7 @@ $('stage').addEventListener('pointerup', (event) => {
     active = null;
     if (moved) {
       stroke.push(view.toFlake(at));
-      const result = cutStroke(state.design, stroke, view.scale, { flat: view.folded });
+      const result = cutStroke(state.design, stroke, view.scale, { flat: view.shows === 'triangle' });
       if (canWait(result)) {
         const next = draft.propose(result.cut, result.asked);
         ({ panel } = result);
@@ -952,7 +952,7 @@ function lookAgain(change, words) {
 onPress('undo', undo);
 onPress('redo', redo);
 onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
-onPress('small', () => lookAgain(view.toggleWhole, () => (view.whole ? 'Whole flake.' : 'Close-up.')));
+onPress('small', () => lookAgain(view.toggleWhole, () => (view.shows === 'whole' ? 'Whole flake.' : 'Close-up.')));
 onPress('cancel', cancel);
 onPress('flip', flip);
 onPress('design', () => chooseMode(false));
@@ -960,7 +960,7 @@ onPress('surprise', () => chooseMode(true));
 $('mode').addEventListener('keydown', (event) => {
   if (!isArrow(event)) return;
   event.preventDefault();
-  if (!event.repeat) chooseMode(!view.folded); // held down, it would flicker between the two
+  if (!event.repeat) chooseMode(!view.secret); // held down, it would flicker between the two
 });
 $('cut').addEventListener('click', () => (sheet ? cutOut() : cutLine())); // even when it cannot cut, to repeat why
 $('all-tools').innerHTML = Object.entries(TOOLS).map(([value, { label }]) => `<button type="button" role="radio" value="${value}">${label}</button>`).join('');
@@ -979,7 +979,7 @@ onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
 const finish = createFinish({
   design: () => state.design,
-  isSecret: () => view.folded,
+  isSecret: () => view.secret,
   restart() {
     dropLine(); // a line taken back may still be waiting in Redo
     change(history.go(state, newDesign()));

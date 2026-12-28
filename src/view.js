@@ -128,40 +128,45 @@ export function createView(area, triangle) {
   const main = makePicture(area.querySelector('#main'));
   const small = makePicture(area.querySelector('#small'));
   triangle.innerHTML = `<g transform="rotate(${-UPRIGHT})">${flakeLayers('triangle-clip')}</g>`;
-  // `turned` and `whole` are the phone's, and are kept for it while the window is wide or the flake folded.
-  let [turned, whole, folded, wide, at] = [false, false, false, false, null];
-  let still;
-  const isTurned = () => turned && !folded && !wide;
-  const isWhole = () => (whole || wide) && !folded;
+  let secret = false; // Surprise is on, and nothing on the page may show the flake
+  let wide = false; // a computer
+  let phone = { shows: 'close' }; // what a phone shows in Design, 'close' or 'whole', which is kept for it meanwhile
+  let turned = false; // which counts only in the close-up
+  let [design, at, still] = [];
+  const shows = () => (secret ? 'triangle' : wide ? 'whole' : phone.shows);
+  const isTurned = () => turned && shows() === 'close';
 
   /** How far the flake is turned anticlockwise from its point crease lying to the right. */
-  const degrees = () => (folded ? UPRIGHT : isTurned() ? 60 : 90);
+  const degrees = () => (shows() === 'triangle' ? UPRIGHT : isTurned() ? 60 : 90);
 
   function place() {
-    const { clientWidth, clientHeight } = area;
-    if (folded) {
-      at = { main: arrangeFolded(clientWidth, clientHeight) };
-      main.place(at.main, degrees(), false);
-      return;
-    }
-    if (wide) {
-      at = { main: arrangeWide(clientWidth, clientHeight) };
-      main.place(at.main, degrees(), false);
-      return;
-    }
-    at = arrange(clientWidth, clientHeight, whole);
-    main.place(at.main, degrees(), !whole);
-    small.place(at.small, degrees(), whole);
+    const size = [area.clientWidth, area.clientHeight];
+    const now = shows();
+    const both = arrange(...size, now === 'whole');
+    at = now === 'triangle' ? arrangeFolded(...size) : wide ? arrangeWide(...size) : both.main;
+    main.place(at, degrees(), now === 'close');
+    if (!secret && !wide) small.place(both.small, degrees(), now === 'whole');
+    area.classList.toggle('triangle', now === 'triangle');
+  }
+
+  /** Change what is shown. The paper is drawn anew, because it may be folded now, or open, or secret. */
+  function show(change) {
+    view.drawInk({}); // in every panel, before most of them may be left alone
+    change();
+    area.classList.remove('turning');
+    place();
+    view.drawPaper(design);
   }
 
   const view = {
     place,
-    get folded() { return folded; },
+    /** What the large picture shows: the 'close' up of two panels, the 'whole' flake, or the folded 'triangle'. */
+    get shows() { return shows(); },
+    get secret() { return secret; },
     get wide() { return wide; },
     get turned() { return isTurned(); },
-    get whole() { return isWhole(); },
     /** Points on the screen for each mm. */
-    get scale() { return at.main.scale; },
+    get scale() { return at.scale; },
     turn() {
       turned = !turned;
       area.classList.add('turning');
@@ -170,36 +175,28 @@ export function createView(area, triangle) {
       place();
     },
     toggleWhole() {
-      whole = !whole;
-      place();
+      show(() => { phone = { shows: phone.shows === 'whole' ? 'close' : 'whole' }; });
     },
     /** Take the shape for a computer, or for a phone. */
     widen(yes) {
-      wide = yes;
-      area.classList.remove('turning');
-      place();
+      show(() => { wide = yes; });
     },
-    /** Show the folded triangle instead of the flake, or the flake again as it was left. */
-    fold(yes, design) {
-      view.drawInk({}); // in every panel, before most of them are left alone
-      folded = yes;
-      area.classList.toggle('folded', folded);
-      area.classList.remove('turning');
-      place();
-      view.drawPaper(design);
+    /** Show only the folded triangle, or the flake again as it was left. */
+    hide(yes) {
+      show(() => { secret = yes; });
     },
     /** The nearest place where a dot can be. Beside the folded triangle there is no paper to fold onto it. */
-    hold: (p) => (folded ? betweenFolds(p) : p),
+    hold: (p) => (shows() === 'triangle' ? betweenFolds(p) : p),
     /** From the drawing area to the flake, and back. */
-    toFlake: ([x, y]) => spin([(x - at.main.x) / at.main.scale, (at.main.y - y) / at.main.scale], -degrees()),
+    toFlake: ([x, y]) => spin([(x - at.x) / at.scale, (at.y - y) / at.scale], -degrees()),
     toArea(p) {
       const [x, y] = spin(p, degrees());
-      return [at.main.x + x * at.main.scale, at.main.y - y * at.main.scale];
+      return [at.x + x * at.scale, at.y - y * at.scale];
     },
     /** The panel whose copy of these wedge places is nearest the middle of the view. `now` wins a tie. */
     middlePanel(places, now) {
-      if (folded) return 0;
-      if (isWhole()) return now; // all are equally near
+      if (shows() === 'triangle') return 0;
+      if (shows() === 'whole') return now; // all are equally near
       const off = (panel) => {
         const [x, y] = places.reduce((sum, p) => toPanel(p, panel).map((v, k) => sum[k] + v / places.length), [0, 0]);
         const [across, up] = spin([x, y], degrees());
@@ -207,15 +204,18 @@ export function createView(area, triangle) {
       };
       return Array.from({ length: PANELS }, (_, n) => n).reduce((best, n) => (off(n) < off(best) - 1e-6 ? n : best), now);
     },
-    drawPaper({ outline }) {
+    drawPaper(now) {
+      design = now;
+      const { outline } = design;
+      const folded = shows() === 'triangle';
       const wedge = pathData([outline.map((v) => v.p)]);
       const d = folded ? wedge : pathData(unfold(outline));
       const cutEdges = pathData(openEdges(outline), 0, false); // folds are dashed, so they have no outline
       const centre = hasHole(outline) ? 0 : LIMITS.centre;
       main.paper(d, centre, folded ? cutEdges : d);
-      small.paper(folded ? '' : d, centre);
+      small.paper(secret ? '' : d, centre);
       for (const [name, path] of [['paper', wedge], ['clip', wedge], ['outline', cutEdges]]) {
-        triangle.querySelector(`.${name}`).setAttribute('d', folded ? '' : path);
+        triangle.querySelector(`.${name}`).setAttribute('d', secret ? '' : path);
       }
     },
     /**
@@ -229,8 +229,8 @@ export function createView(area, triangle) {
         spot: spot ? pathData([spot]) : '',
         wrong: wrong ? pathData([wrong], 0, false) : '',
       };
-      main.ink(ink, folded ? 1 : PANELS);
-      if (!folded) small.ink(ink, PANELS);
+      main.ink(ink, shows() === 'triangle' ? 1 : PANELS);
+      if (!secret) small.ink(ink, PANELS);
       area.dataset.ink = kind;
     },
     /** The frame round a waiting shape, tied to its handle by a short line, or null. */
