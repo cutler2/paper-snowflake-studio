@@ -94,7 +94,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   .turning .spin { transition: none; }
   .turning :is(.dot, #size, .frame) { opacity: 1; }
 }
-#area path, #area circle, #flake path, #folded path { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+#area path, #area circle, #flake path, .wedge path { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .low { transform: translateY(2.5px); }
 .shade { fill: #1b3143; fill-opacity: .16; }
 .paper { fill: #fff; }
@@ -106,7 +106,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #small .outline { stroke-width: 1; }
 /* Folded, what is left is plain white with a firm edge, folds and all. Round dots along the uncut triangle show under it where paper is gone. */
 .uncut { stroke: var(--line); stroke-width: 2.2; stroke-dasharray: 0 7; }
-:is(.triangle #main, #folded) .outline { stroke-width: 2.6; }
+:is(.triangle #main, .wedge) .outline { stroke-width: 2.6; }
 .triangle #main :is(.shade, .grain, .facets, .creases) { display: none; }
 #small .creases { stroke-width: .7; stroke-dasharray: 2 3; }
 #small .keep { stroke: none; }
@@ -228,21 +228,24 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   text-align: center; touch-action: manipulation;
   background: radial-gradient(circle at var(--glow, 50% 27%), #a9c9e0, transparent 80vmin), linear-gradient(#edf4f9, #dfeaf3); /* so that white paper stands out */
 }
-#hero { flex: 1 1 0; width: 100%; min-height: 0; padding: 0; background: none; border: 0; }
-#picture { width: 100%; height: 100%; overflow: visible; stroke-width: 0; filter: drop-shadow(0 3px 4px rgb(27 49 67 / .32)); }
+:is(#hero, #yours) { flex: 1 1 0; width: 100%; min-height: 0; }
+#hero { padding: 0; background: none; border: 0; }
+#picture { width: 100%; height: 100%; }
+.white { overflow: visible; fill: none; stroke-width: 0; filter: drop-shadow(0 3px 4px rgb(27 49 67 / .32)); }
 #name { margin-top: 6px; font-size: min(43px, 11vw); font-weight: 700; line-height: 1.04; letter-spacing: -.025em; text-wrap: balance; }
 #name:focus { outline: none; }
-#title p { margin: 10px 0 18px; font-size: 17px; }
-#play { display: grid; gap: 10px; }
+#what { margin: 10px 0 0; font-size: 17px; }
+#play { display: grid; gap: 10px; margin-top: 18px; }
 #play button { min-height: 58px; border-radius: 14px; font-size: 21px; font-weight: 600; box-shadow: 0 3px 8px rgb(27 49 67 / .18); }
 
 /* The paper, folded, opening and open, all in one look. */
 #cone, #falling, #unfolding path { fill: #fff; stroke: #7391a7; stroke-width: .4; stroke-linejoin: round; }
 #cone, #falling, #unfolding path:nth-child(even) { fill: #f3f7fa; }
-#picture .outline { stroke: #7391a7; stroke-width: .4; }
-#picture .creases { stroke: #7391a7; stroke-width: .4; stroke-dasharray: none; stroke-opacity: .5; }
-#picture .facets { fill-opacity: .055; }
-#picture .grain { opacity: .55; }
+.white .outline { stroke: #7391a7; stroke-width: .4; }
+.white .creases { stroke: #7391a7; stroke-width: .4; stroke-dasharray: none; stroke-opacity: .5; }
+.white .facets { fill-opacity: .055; }
+.white .grain { opacity: .55; }
+.white .wedge .outline { stroke: var(--line); }
 #falling path { animation: drop .4s ease-in forwards; }
 @keyframes drop { to { transform: translate(0, 16px); opacity: 0; } }
 
@@ -292,7 +295,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #app { display: grid; grid-template-columns: minmax(0, 1fr) min(300px, 45%); grid-auto-rows: min-content; column-gap: 0; max-width: none; padding: 0; overflow: hidden auto; }
   #area { grid-area: 1 / 1 / span 6; position: sticky; top: 0; height: 100vh; height: 100dvh; }
   #app > :not(#area) { grid-column: 2; }
-  .row:first-child { padding-top: 4px; }
+  .row:first-child { gap: 4px; padding: 4px 6px 0; }
+  #mode { font-size: 15px; }
   #notes { height: auto; min-height: 60px; } /* the longest messages need four lines here, and the drawing area does not move */
   .screen { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) min(300px, 45%); padding: 6px 10px; column-gap: 16px; }
   .screen .picture { grid-area: 1 / 1 / span 3; height: 100%; margin: 0; }
@@ -305,16 +309,17 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 
 /* A computer: the whole flake, and beside it a panel 280 wide with everything in view. `ui.js` says when. */
 #app.computer {
-  display: grid; grid-template: repeat(5, auto) minmax(0, 1fr) auto / minmax(0, 1fr) 184px 44px 44px;
+  display: grid; grid-template: repeat(5, auto) minmax(0, 1fr) auto / minmax(0, 1fr) 44px 136px 44px 44px;
   gap: 10px 4px; max-width: none; padding: 0 12px 0 0;
 }
 .computer > :is(header, #scale) { display: contents; }
-.computer :is(#mode, #meter, #all-tools, #shape-sheet, #folded, #actions) { grid-column: 2 / -1; }
+.computer :is(#meter, #all-tools, #shape-sheet, #folded, #actions) { grid-column: 2 / -1; }
 .computer #area { grid-area: 1 / 1 / span 6; margin-right: 8px; }
 .computer #notes { grid-area: 7 / 1; height: 54px; }
-.computer #mode { grid-row: 1; max-width: none; margin: 8px 0 0; }
+.computer #home { grid-area: 1 / 2; margin-top: 8px; }
+.computer #mode { grid-area: 1 / 3 / auto / -1; max-width: none; margin: 8px 0 0; }
 .computer #meter { grid-row: 2; }
-.computer #count { grid-area: 3 / 2; align-self: center; text-align: left; }
+.computer #count { grid-area: 3 / 2 / auto / span 2; align-self: center; text-align: left; }
 .computer :is(#undo, #redo) { grid-row: 3; }
 .computer #all-tools { grid-row: 4; padding: 0; gap: 0; }
 #all-tools button { flex: 1 1 0; padding: 0; border-radius: 0; }
@@ -335,13 +340,14 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
     display: grid; grid-template: 1fr repeat(3, auto) 1fr / minmax(0, 1.2fr) minmax(0, 1fr); column-gap: clamp(24px, 5vw, 72px);
     padding: 14px max(24px, calc(50vw - 560px)); text-align: left; --glow: 29% 50%;
   }
-  #hero { grid-area: 1 / 1 / -1 / 2; height: 100%; }
+  :is(#hero, #yours) { grid-area: 1 / 1 / -1 / 2; height: 100%; }
   #name { grid-area: 2 / 2; }
-  #title p { grid-area: 3 / 2; text-align: left; }
+  #title #what { grid-area: 3 / 2; text-align: left; }
   #play { grid-area: 4 / 2; max-width: 380px; }
 }
 @media (min-width: 1000px) and (min-height: 600px) {
   #name { font-size: 64px; }
-  #title p { margin: 18px 0 30px; font-size: 20px; }
+  #title #what { margin-top: 18px; font-size: 20px; }
+  #play { margin-top: 30px; }
   #play button { min-height: 64px; font-size: 23px; }
 }

@@ -9,7 +9,7 @@ import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
 import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
 import { drawScale } from './scale.js';
 import { score } from './score.js';
-import { SECOND_TAP, appeared, closeScreen, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
+import { SECOND_TAP, appeared, closeScreen, inDesigner, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
 import { createTitle } from './title.js';
@@ -42,6 +42,7 @@ let sheet = null;
 let set = 'Basics'; // the shapes in view
 let wanted = 24; // mm, the size last set by hand, which the next shape starts at if it fits
 let verdict = null; // whether what is waiting can be cut, and what that would do
+let unfolded = null; // the design that Unfold was last pressed on, which is no secret
 let scored = score(state.design.outline); // how hard the flake is to cut as it is
 let atLimit = null; // the message about a bend or a size that has just been stopped at its limit
 let handle = null; // which copy of the waiting shape has the handle, and at which corner. It stays while a finger is down
@@ -1020,19 +1021,22 @@ onChoice('sets', chooseSet, onNewPress);
 onChoice('shape', chooseShape, onNewPress);
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
-const finish = createFinish({
-  design: () => state.design,
-  isSecret: () => view.secret,
-  restart() {
-    dropLine(); // a line taken back may still be waiting in Redo
-    change(history.go(state, newDesign()));
-    draw();
-    $('stage').focus({ preventScroll: true });
-    announce('New flake.');
-    announceScale();
-  },
-});
-for (const [id, open] of [['unfold', finish.unfold], ['show-print', () => finish.print($('show-print'))]]) {
+/** Put an uncut flake in place of this one. */
+function restart() {
+  dropLine(); // a line taken back may still be waiting in Redo
+  sheet = null;
+  change(history.go(state, newDesign()));
+  draw();
+  $('stage').focus({ preventScroll: true });
+  announce('New flake.');
+  announceScale();
+}
+const finish = createFinish({ design: () => state.design, isSecret: () => view.secret, restart });
+function unfold() {
+  unfolded = state.design;
+  finish.unfold();
+}
+for (const [id, open] of [['unfold', unfold], ['show-print', () => finish.print($('show-print'))]]) {
   onNewPress(id, () => {
     if (state.design.cuts.length) {
       open();
@@ -1046,14 +1050,32 @@ for (const [id, open] of [['unfold', finish.unfold], ['show-print', () => finish
 // ---- The title ----
 
 const title = createTitle(announce);
+/** Open the designer as it was left. */
+function openDesigner() {
+  openScreen('app', $('name'), () => {
+    interrupted();
+    const { cuts, outline } = state.design;
+    title.show(cuts.length ? { outline, folded: view.secret && state.design !== unfolded } : null);
+  });
+  title.leave();
+  fitWindow();
+}
 for (const [id, secret] of [['play-design', false], ['play-surprise', true]]) {
   onNewPress(id, () => {
     chooseMode(secret);
-    openScreen('app', $('name'), interrupted);
-    title.settle();
-    fitWindow();
+    openDesigner();
   });
 }
+onNewPress('keep-going', openDesigner);
+onNewPress('start-over', () => {
+  restart();
+  title.next();
+  $('name').focus({ preventScroll: true });
+});
+onNewPress('home', () => {
+  if (screenOpen()) closeScreen(); // the Shapes sheet
+  closeScreen();
+});
 
 // ---- A phone or a computer ----
 
@@ -1061,7 +1083,7 @@ for (const [id, secret] of [['play-design', false], ['play-surprise', true]]) {
 function fitWindow() {
   // A page being printed has the size of the paper, not of the window. When that ends, this is called again. So it is when
   // the designer opens, because on the title a waiting shape could not open its sheet.
-  if (COMPUTER.matches === view.wide || PRINTING.matches || !$('title').hidden) return;
+  if (COMPUTER.matches === view.wide || PRINTING.matches || !inDesigner()) return;
   stop();
   const focused = document.activeElement;
   const kept = sheet?.shape ? sheet : null;

@@ -1,0 +1,276 @@
+// Coming back to the title: your flake on it, Keep going, New flake and the home button.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DIAMOND, open } from './browser.mjs';
+import { COMPUTERS, DESIGN, PHONES, SURPRISE, active, back, computer, faults, isTitle, phone, press, tabTo, where } from './screen.mjs';
+
+const calm = { reducedMotion: 'reduce' };
+const SIZES = [...[...PHONES, [844, 340]].map((size) => [size, phone(size, calm)]), ...COMPUTERS.map((size) => [size, computer(size, calm)])];
+const ORDINARY = ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'Surprise'];
+const YOURS = ['Paper Snowflake Studio', 'Keep going', 'New flake'];
+
+const pause = (page) => page.waitForTimeout(350); // a press this soon after another counts as a double tap
+/** Press a button that may just have appeared, and wait until the next can be pressed. */
+async function go(app, id) {
+  await app.press(`#${id}`);
+  await pause(app.page);
+}
+/** Open at the designer, once a first press counts. */
+async function start(options) {
+  const app = await open({ ...calm, ...options });
+  await pause(app.page);
+  return app;
+}
+const words = (page) => page.evaluate(() => document.getElementById('title').innerText.split(/\n+/).filter(Boolean));
+/** Your flake on the title: its name, whether it is folded, and its outline. Null when the title is the ordinary one. */
+const yours = (page) => page.evaluate(() => {
+  const e = document.getElementById('yours');
+  if (!e.getClientRects().length) return null;
+  return { name: e.getAttribute('aria-label'), folded: Boolean(e.querySelector('.wedge')), d: e.querySelector('.outline').getAttribute('d') };
+});
+const reads = (page) => page.evaluate(() => document.getElementById('said').textContent);
+
+test('15: the home button is whole, 44 points and first in the top row at every size, and leads to a title where nothing is cut off', () => Promise.all(SIZES.map(async ([size, options]) => {
+  const app = await start(options);
+  const { page } = app;
+  const { home, others, clipped } = await page.evaluate(() => {
+    const box = (id) => { const { x, y, right, bottom, width, height } = document.getElementById(id).getBoundingClientRect(); return { x, y, right, bottom, width, height }; };
+    // As wide as the letters, and not only as wide as the button lets them be.
+    const clipped = ['design', 'surprise'].filter((id) => {
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById(id));
+      return range.getBoundingClientRect().width > document.getElementById(id).clientWidth;
+    });
+    return { home: box('home'), others: [box('mode'), ...['undo', 'redo'].map(box)], clipped };
+  });
+  assert.deepEqual([home.width, home.height, clipped], [44, 44, []], String(size));
+  assert.ok(home.right <= others[0].x && home.y === others[0].y && home.y >= 0, String(size));
+  if (size[0] === 360) assert.equal(others[0].width, 184);
+  await app.cut(DIAMOND);
+  await pause(page);
+  assert.deepEqual(await faults(page), []);
+  for (const mode of ['design', 'surprise']) {
+    await go(app, mode);
+    await go(app, 'home');
+    assert.deepEqual([await isTitle(page), await words(page)], [true, YOURS], String(size));
+    const found = await page.evaluate(() => {
+      const title = document.getElementById('title');
+      const path = document.querySelector('#yours .outline');
+      const places = path.getAttribute('d').match(/-?[\d.]+ -?[\d.]+/g).map((pair) => new DOMPoint(...pair.split(' ').map(Number)).matrixTransform(path.getScreenCTM()));
+      const [xs, ys] = [places.map((p) => p.x), places.map((p) => p.y)];
+      const flake = { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+      const rest = [...title.querySelectorAll('#name, button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+      const out = [flake, ...rest].filter((b) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).length;
+      const over = rest.filter((b) => Math.min(b.right, flake.right) > Math.max(b.left, flake.left) && Math.min(b.bottom, flake.bottom) > Math.max(b.top, flake.top)).length;
+      return { scrolls: title.scrollHeight > title.clientHeight, out, over, small: flake.bottom - flake.top < 200 };
+    });
+    assert.deepEqual(found, { scrolls: false, out: 0, over: 0, small: false }, `${size} ${mode}`);
+    await go(app, 'keep-going');
+  }
+  assert.deepEqual(app.errors, []);
+})));
+
+test('16: the title is the ordinary one without a cut, also with a line waiting or a cut undone, and shows a flake with one', async () => {
+  const app = await start();
+  const { page } = app;
+  const ordinary = async () => {
+    await go(app, 'home');
+    assert.deepEqual([await words(page), await yours(page), await active(page)], [ORDINARY, null, 'name']);
+    assert.ok(await page.getAttribute('#picture .outline', 'd'));
+    await go(app, 'play-design');
+  };
+  await ordinary();
+  await app.drag(DIAMOND);
+  await ordinary();
+  assert.equal((await app.dots()).length, 3, 'the line still waits');
+  await go(app, 'cut');
+  const drawn = await app.drawn();
+  await app.drag([[26, 0], [32, 9], [38, 0]]);
+  await go(app, 'home');
+  assert.deepEqual([await words(page), await yours(page), await active(page)], [YOURS, { name: 'Your snowflake', folded: false, d: drawn }, 'name']);
+  assert.equal(await page.locator('#title :is(button, [role=button]) #yours').count(), 0, 'it is a picture');
+  await go(app, 'keep-going');
+  assert.equal(await page.locator('#title .paper').count(), 0, 'nothing of it stays on the title');
+  await go(app, 'cancel');
+  await go(app, 'undo');
+  await ordinary();
+  await go(app, 'redo');
+  assert.equal(await app.count(), 1);
+  assert.deepEqual(app.errors, []);
+});
+
+test('17: Keep going restores mode, view, Turn, tool, Undo, Redo and a waiting line', async () => {
+  const app = await start();
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.cut([[26, 0], [32, 9], [38, 0]]);
+  await go(app, 'undo');
+  await app.turn();
+  await app.tool('line');
+  await app.drag([[40, 0], [48, 8]]);
+  const look = async () => [await where(page), await app.design(), await app.dots(), await page.getAttribute('#turn', 'aria-label'), await page.textContent('#tool')];
+  const before = await look();
+  assert.equal(before[2].length, 2);
+  await go(app, 'home');
+  await go(app, 'keep-going');
+  assert.deepEqual([await look(), await active(page)], [before, 'design']);
+  await go(app, 'cancel');
+  await go(app, 'center');
+  await go(app, 'home');
+  await go(app, 'keep-going');
+  assert.equal(await page.getAttribute('#center', 'aria-label'), 'Back to the close-up');
+  await go(app, 'surprise');
+  await go(app, 'home');
+  await go(app, 'keep-going');
+  assert.deepEqual([await where(page), await active(page)], [SURPRISE, 'surprise']);
+});
+
+test('17: an open sheet closes and drops its shape, which a computer keeps', async () => {
+  const app = await start();
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.shapes('heart');
+  await go(app, 'home');
+  assert.ok(await isTitle(page));
+  await page.waitForTimeout(350);
+  assert.equal(await page.evaluate(() => history.state?.screens ?? 0), 0);
+  await go(app, 'keep-going');
+  assert.deepEqual([await page.isVisible('#shape-sheet'), await app.copies('main'), await where(page)], [false, [], DESIGN]);
+
+  const wide = await start(computer());
+  await wide.cut(DIAMOND);
+  await wide.shapes('heart');
+  const line = await wide.copies('main');
+  await go(wide, 'home');
+  await go(wide, 'keep-going');
+  assert.deepEqual(await wide.copies('main'), line);
+  await go(wide, 'home');
+  await go(wide, 'start-over');
+  await go(wide, 'play-design');
+  assert.deepEqual([await wide.page.locator('#shape [aria-checked=true]').count(), await wide.ink(), wide.errors, app.errors], [0, 'start', [], []], 'New flake drops it');
+});
+
+test('18: New flake shows the ordinary title and plays the opening, and one Undo brings the old flake back', async () => {
+  const app = await start({ reducedMotion: 'no-preference' });
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.drag([[26, 0], [32, 9], [38, 0]]);
+  const drawn = await app.drawn();
+  await go(app, 'home');
+  await page.tap('#start-over');
+  assert.deepEqual([await words(page), await yours(page), await active(page), await page.locator('#cone').count()], [ORDINARY, null, 'name', 1]);
+  await page.waitForTimeout(100);
+  assert.equal(await reads(page), 'New flake. No cuts yet');
+  await page.waitForSelector('#picture .outline', { state: 'attached' });
+  await go(app, 'play-design');
+  assert.deepEqual([await app.count().catch(() => 0), await app.dots()], [0, []]);
+  await go(app, 'undo');
+  assert.deepEqual([await app.count(), await app.drawn(), app.errors], [1, drawn, []]);
+});
+
+test('19: in Surprise the title shows the folded triangle, and the open flake only when Unfold was pressed on it as it is', async () => {
+  const app = await start();
+  const { page } = app;
+  await go(app, 'surprise');
+  await app.cut(DIAMOND);
+  await pause(page);
+  const triangle = await app.drawn();
+  const folded = { name: 'Your snowflake, still folded', folded: true, d: triangle };
+  await go(app, 'home');
+  assert.deepEqual(await yours(page), folded);
+  assert.equal(await page.evaluate(() => document.querySelector('#yours .uncut').getAttribute('d')), await page.evaluate(() => document.querySelector('#main .uncut').getAttribute('d')));
+  assert.equal(await page.evaluate(() => document.querySelector('#yours').getAnimations().length), 0, 'and it is still');
+  await go(app, 'keep-going');
+  await app.unfold();
+  await go(app, 'keep-designing');
+  await go(app, 'home');
+  const { name, folded: isFolded, d } = await yours(page);
+  assert.deepEqual([name, isFolded, d === triangle], ['Your snowflake', false, false]);
+  await go(app, 'keep-going');
+  await app.cut([[26, 0], [32, 9], [38, 0]]);
+  await pause(page);
+  await go(app, 'home');
+  assert.deepEqual([(await yours(page)).name, (await yours(page)).folded], ['Your snowflake, still folded', true]);
+  assert.deepEqual(app.errors, []);
+});
+
+test('20: Back goes from Print to finish, designer and title, one press each, and from an open sheet first to the designer', async () => {
+  const app = await start();
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await app.printScreen();
+  for (const [shown, hidden] of [['finish', 'printing'], ['app', 'finish'], ['title', null]]) {
+    await back(page);
+    assert.ok(await page.isVisible(`#${shown}`));
+    if (hidden) assert.equal(await page.isVisible(`#${hidden}`), false);
+    assert.equal(await isTitle(page), shown === 'title');
+  }
+  await go(app, 'keep-going');
+  await app.shapes();
+  await back(page);
+  assert.deepEqual([await page.isVisible('#shape-sheet'), await where(page)], [false, DESIGN]);
+  await back(page);
+  assert.ok(await isTitle(page));
+});
+
+test('21: where history throws or does nothing, the home button, Keep going and New flake still work', async () => {
+  for (const broken of ['() => { throw new Error("not here"); }', '() => {}']) {
+    const app = await open({ ...calm, title: true });
+    const { page } = app;
+    await page.evaluate(`for (const name of ['pushState', 'replaceState', 'go', 'back']) history[name] = ${broken}`);
+    await go(app, 'play-design');
+    await app.cut(DIAMOND);
+    await app.shapes();
+    await go(app, 'home');
+    assert.deepEqual([await isTitle(page), await words(page)], [true, YOURS]);
+    await go(app, 'keep-going');
+    assert.deepEqual(await where(page), DESIGN);
+    await go(app, 'home');
+    await go(app, 'start-over');
+    assert.deepEqual([await words(page), app.errors], [ORDINARY, []]);
+  }
+});
+
+test('22: a double tap on home, Keep going or New flake does the same as one tap', async () => {
+  for (const [size, options] of [...SIZES.slice(0, 3), SIZES[5]]) {
+    const app = await start(options);
+    const { page } = app;
+    await app.cut(DIAMOND);
+    await pause(page);
+    const twice = async (id) => {
+      const { x, y, width, height } = await page.locator(`#${id}`).boundingBox();
+      for (let i = 0; i < 2; i++) await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await page.waitForTimeout(400);
+    };
+    await twice('home');
+    assert.deepEqual([await isTitle(page), await words(page)], [true, YOURS], String(size));
+    const before = await app.design();
+    await twice('keep-going');
+    assert.deepEqual([await where(page), await app.design(), await app.ink(), await page.isVisible('#over')], [DESIGN, before, '', false], String(size));
+    await twice('home');
+    await twice('start-over');
+    assert.deepEqual([await isTitle(page), await words(page)], [true, ORDINARY], String(size));
+    assert.deepEqual(app.errors, []);
+  }
+});
+
+test('23: by keyboard alone, home, Keep going and New flake, with focus where it is wanted', async () => {
+  const app = await start();
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await tabTo(page, 'home', 'Shift+Tab');
+  await page.keyboard.press('Enter');
+  assert.equal(await active(page), 'name');
+  await page.keyboard.press('Tab');
+  assert.equal(await active(page), 'keep-going');
+  await press(page, 'Enter');
+  assert.deepEqual([await where(page), await active(page)], [DESIGN, 'design']);
+  await press(page, 'Escape', 'Escape');
+  assert.deepEqual(await where(page), DESIGN);
+  await press(page, 'Shift+Tab');
+  for (const key of ['Enter', 'Tab', 'Tab', 'Enter']) await page.keyboard.press(key);
+  assert.deepEqual([await active(page), await words(page)], ['name', ORDINARY]);
+  await page.keyboard.press('Tab');
+  assert.equal(await active(page), 'play-design');
+});

@@ -9,15 +9,19 @@ const under = () => $(open.at(-1)?.id ?? 'title');
 
 /** Whether anything is open on top of the title or the designer. */
 export const isOpen = () => open.some(({ id }) => id !== 'app');
+/** Whether the designer is open. */
+export const inDesigner = () => open[0]?.id === 'app';
 /** Whether the drawing is out of reach. */
-export const isCovered = () => open[0]?.id !== 'app' || open.slice(1).some(({ beside }) => !beside);
+export const isCovered = () => !inDesigner() || open.slice(1).some(({ beside }) => !beside);
 
-/** Show a layer, or hide it. The designer is never hidden, only covered by the title, so that its drawing area keeps its size. */
+/**
+ * Show a layer, or hide it. The designer is never hidden, only covered by the title, so that its drawing area keeps its size.
+ * The title is hidden under anything else, which also stops what moves on it.
+ */
 function show(id, on) {
-  if (id === 'app') {
-    $('app').inert = !on;
-    $('title').hidden = on;
-  } else $(id).hidden = !on;
+  if (id === 'app') $('app').inert = !on;
+  else $(id).hidden = !on;
+  $('title').hidden = open.length > 0;
 }
 
 /**
@@ -29,7 +33,7 @@ export function openScreen(id, back, closed = () => {}, { beside = false } = {})
   open.push({ id, back, closed, beside });
   show(id, true);
   $(id).querySelector('h2[tabindex], [aria-checked="true"]').focus({ preventScroll: true });
-  appeared({ byPress: beside || id === 'app' });
+  appeared({ byPress: beside || open.length === 1 });
   settle();
 }
 
@@ -40,7 +44,7 @@ function hide() {
   closed();
   // The window may have changed size since, and the button gone with it.
   (back.getClientRects().length ? back : $('stage')).focus({ preventScroll: true });
-  appeared();
+  appeared({ byPress: !open.length });
 }
 
 /** Close the screen on top. */

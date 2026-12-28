@@ -3,40 +3,28 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { FLAKES } from '../src/flakes.js';
-import { COMPUTERS, PHONES, active, computer, phone, press } from './screen.mjs';
+import { COMPUTERS, DESIGN, PHONES, SURPRISE, active, back, computer, isTitle, phone, press, where } from './screen.mjs';
 
 const SIZES = [...[...PHONES, [844, 340]].map((size) => [size, phone(size)]), ...COMPUTERS.map((size) => [size, computer(size)])];
 const calm = { reducedMotion: 'reduce' };
 const at = (options) => open({ title: true, ...options });
-
-/** What is in view: 'title' or 'designer', and the mode chosen in the designer. */
-const where = (page) => page.evaluate(() => [
-  document.getElementById('app').inert ? 'title' : 'designer', document.querySelector('#mode [aria-checked=true]').id, document.getElementById('title').hidden,
-]);
-const DESIGN = ['designer', 'design', true];
-const SURPRISE = ['designer', 'surprise', true];
-const isTitle = async (page) => (await where(page)).join().startsWith('title') && !(await where(page))[2];
-const back = async (page) => {
-  await page.evaluate(() => history.back());
-  await page.waitForTimeout(350);
-};
 
 test('1: the page opens on the title with these words and no others, and at every size nothing scrolls, clips or overlaps', () => Promise.all(SIZES.map(async ([size, options]) => {
   const { page, errors } = await at(options);
   assert.ok(await isTitle(page));
   const { words, found } = await page.evaluate(() => {
     const title = document.getElementById('title');
-    const boxes = [...title.querySelectorAll('h1, p, button')].map((e) => {
+    const boxes = [...title.querySelectorAll('h1, p, button')].filter((e) => e.getClientRects().length).map((e) => {
       const range = document.createRange();
       range.selectNodeContents(e);
-      return { name: e.id || 'the sentence', b: (e.matches('button') ? e : range).getBoundingClientRect(), clipped: e.scrollWidth > e.clientWidth + 1 };
+      return { name: e.id, b: (e.matches('button') ? e : range).getBoundingClientRect(), clipped: e.scrollWidth > e.clientWidth + 1 };
     });
     const found = [];
     if (title.scrollHeight > title.clientHeight || title.scrollWidth > title.clientWidth) found.push('the title scrolls');
     if (document.documentElement.scrollHeight > innerHeight || title.clientHeight !== innerHeight) found.push('the page is not as tall as the screen');
     boxes.forEach(({ name, b, clipped }, i) => {
       if (clipped || b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight) found.push(`${name} is cut off`);
-      if (name !== 'name' && name !== 'the sentence' && Math.min(b.width, b.height) < 44) found.push(`${name} is ${b.width} by ${b.height}`);
+      if (!['name', 'what'].includes(name) && Math.min(b.width, b.height) < 44) found.push(`${name} is ${b.width} by ${b.height}`);
       for (const { name: other, b: o } of boxes.slice(i + 1)) {
         if (Math.min(b.right, o.right) > Math.max(b.left, o.left) && Math.min(b.bottom, o.bottom) > Math.max(b.top, o.top)) found.push(`${name} overlaps ${other}`);
       }
@@ -73,7 +61,7 @@ test('4: Design and Surprise each open the designer in that mode, with one step 
     assert.ok(await isTitle(page));
     // Undo and Escape belong to the designer.
     for (const key of ['Control+z', 'Escape']) await page.keyboard.press(key);
-    await app.press('#play-design');
+    await app.press('#keep-going');
     await app.settle();
     assert.deepEqual([await app.design(), await app.dots()], before);
     await page.keyboard.press('Escape');

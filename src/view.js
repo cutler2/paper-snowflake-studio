@@ -80,8 +80,11 @@ const facets = Array.from({ length: PANELS / 2 }, (_, k) => {
 const copies = (name) => Array.from({ length: PANELS }, (_, n) => `<path class="${name}" transform="${panelTransform(n)}"/>`).join('');
 
 const UNCUT = pathData([freshOutline().map(({ p }) => p)]);
-/** The folded triangle: `uncut` is all of it, and lies under what is left. */
-const triangleLayers = '<path class="uncut"/><path class="paper"/><path class="outline"/>';
+/** Draw the folded triangle in an SVG, pointing up, or nothing without an outline. Dots along the uncut triangle lie under what is left. */
+export function drawTriangle(svg, outline) {
+  const wedge = outline ? pathData([outline.map(({ p }) => p)]) : '';
+  svg.innerHTML = `<g class="wedge" transform="rotate(${-UPRIGHT})"><path class="uncut" d="${outline ? UNCUT : ''}"/><path class="paper" d="${wedge}"/><path class="outline" d="${wedge}"/></g>`;
+}
 
 /** The open flake: `paper`, `clip` and `outline` get its path. Each needs an `id` of its own for the clip. */
 export const flakeLayers = (id) => `<clipPath id="${id}"><path class="clip" clip-rule="evenodd"/></clipPath>
@@ -139,7 +142,6 @@ function makePicture(root) {
 export function createView(area, triangle) {
   const main = makePicture(area.querySelector('#main'));
   const small = makePicture(area.querySelector('#small'));
-  triangle.innerHTML = `<g transform="rotate(${-UPRIGHT})">${triangleLayers}</g>`;
   let secret = false; // Surprise is on, and nothing on the page may show the flake
   let wide = false; // a computer
   // What a phone shows in Design, which is kept for it meanwhile: 'close', 'center', 'whole' or 'folded'. `back` is where
@@ -249,9 +251,7 @@ export function createView(area, triangle) {
       if (folded) main.paper(wedge, 0, UNCUT);
       else main.paper(open, centre);
       small.paper(open, centre);
-      for (const [name, path] of [['uncut', UNCUT], ['paper', wedge], ['outline', wedge]]) {
-        triangle.querySelector(`.${name}`).setAttribute('d', secret ? '' : path);
-      }
+      drawTriangle(triangle, secret ? null : outline);
     },
     /**
      * Draw what is not cut yet. `line` is on the wedge or the flake, `fall` is the paper that would fall

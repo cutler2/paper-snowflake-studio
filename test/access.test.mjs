@@ -446,11 +446,11 @@ test('26, 39: on a computer too, text and controls stand out, and everything has
   for (const name of ['radiogroup: Mode', 'radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape set', 'radio: Basics', 'radiogroup: Shape', 'radio: Circle', 'button: Unfold', 'button: Print', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
   assert.ok(!names.some((name) => /Turn|Show|Folded|Close|dialog|Cut it out/.test(name)), String(names));
   const order = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['design', 'undo', 'redo', 'stage', 'Freehand', 'Basics', 'Circle', 'unfold', 'show-print']);
+  assert.deepEqual(order, ['home', 'design', 'undo', 'redo', 'stage', 'Freehand', 'Basics', 'Circle', 'unfold', 'show-print']);
   await app.drag(DIAMOND.slice(0, 2)); // refused
   await check('refused');
   await app.tool('line');
@@ -474,11 +474,11 @@ test('26: Center, Folded and a shape there by keyboard alone, with names, focus 
   const said = async () => { await page.waitForTimeout(80); return page.textContent('#said'); };
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value);
   const order = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['design', 'undo', 'redo', 'stage', 'small', 'center', 'turn', 'tool', 'shapes']);
+  assert.deepEqual(order, ['home', 'design', 'undo', 'redo', 'stage', 'small', 'center', 'turn', 'tool', 'shapes']);
   await tabTo(page, 'center', 'Shift+Tab');
   assert.equal(await page.getAttribute('#center', 'aria-label'), 'Center, closer view');
   await press(page, 'Enter');

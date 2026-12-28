@@ -4,7 +4,7 @@ import { FLAKES } from './flakes.js';
 import { pathData, unfold } from './geometry.js';
 import { appeared, onPress } from './screens.js';
 import { CONE_TURN, openPaper } from './unfold.js';
-import { flakeLayers } from './view.js';
+import { drawTriangle, flakeLayers } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const FROM = [43.3, -37.5]; // mm from where the unfolding has the cone to the middle of the picture
@@ -27,7 +27,17 @@ function outlineOf(n, count = FLAKES[n].length) {
   return outlines.get(key);
 }
 
-/** `announce` says something to a screen reader. Returns `play`, and `settle`, which ends the opening at once. */
+/** Draw an open flake in an SVG. `id` is for its clip. */
+function drawOpen(svg, outline, id) {
+  svg.innerHTML = `<g transform="rotate(-90)">${flakeLayers(id)}</g>`;
+  const d = pathData(unfold(outline));
+  for (const name of ['paper', 'clip', 'outline']) svg.querySelector(`.${name}`).setAttribute('d', d);
+}
+
+/**
+ * `announce` says something to a screen reader. Returns `play`, `next`, which plays another flake, `show`, for coming back,
+ * and `leave`. `show` is given the person's own flake, if there is one: its `outline`, and whether it is `folded`.
+ */
 export function createTitle(announce) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const picture = $('picture');
@@ -37,9 +47,7 @@ export function createTitle(announce) {
   /** The flake lies open. */
   function settle() {
     stop();
-    picture.innerHTML = `<g transform="rotate(-90)">${flakeLayers('title-clip')}</g>`;
-    const d = pathData(unfold(outlineOf(now)));
-    for (const name of ['paper', 'clip', 'outline']) picture.querySelector(`.${name}`).setAttribute('d', d);
+    drawOpen(picture, outlineOf(now), 'title-clip');
     picture.classList.add('sways');
   }
 
@@ -79,15 +87,48 @@ export function createTitle(announce) {
 
   /** Four small flakes fall behind everything, one after another. */
   function snow() {
-    if ($('snow').firstChild) return;
+    if (calm.matches || $('snow').firstChild) return;
     $('snow').innerHTML = [1, 2, 3, 4].map((n) => `<svg viewBox="-104 -104 208 208"><path fill-rule="evenodd" d="${pathData(unfold(outlineOf(n)))}"/></svg>`).join('');
   }
 
-  onPress('hero', () => {
+  /** Put the ordinary title there, or the one with the person's own flake. */
+  function arrange(mine) {
+    for (const id of ['hero', 'what', 'play-design', 'play-surprise']) $(id).toggleAttribute('hidden', Boolean(mine));
+    for (const id of ['yours', 'keep-going', 'start-over']) $(id).toggleAttribute('hidden', !mine);
+  }
+
+  /** Come back, with no opening. */
+  function show(mine) {
+    arrange(mine);
+    if (mine) {
+      const yours = $('yours');
+      yours.setAttribute('aria-label', mine.folded ? 'Your snowflake, still folded' : 'Your snowflake');
+      yours.setAttribute('viewBox', mine.folded ? '-52 -101 104 104' : '-104 -104 208 208');
+      yours.classList.toggle('sways', !mine.folded);
+      if (mine.folded) drawTriangle(yours, mine.outline);
+      else drawOpen(yours, mine.outline, 'yours-clip');
+    } else settle();
+    snow();
+  }
+
+  /** The designer opens. Nothing is left here, least of all a flake that may become a secret. */
+  function leave() {
+    stop();
+    picture.innerHTML = '';
+    $('yours').innerHTML = '';
+  }
+
+  function next() {
+    arrange(null);
+    $('yours').innerHTML = '';
     now = (now + 1) % FLAKES.length;
     play();
-    announce('Another flake.');
     appeared({ byPress: true });
+  }
+
+  onPress('hero', () => {
+    next();
+    announce('Another flake.');
   });
-  return { play, settle };
+  return { play, next, show, leave };
 }

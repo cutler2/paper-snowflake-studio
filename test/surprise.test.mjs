@@ -58,10 +58,21 @@ async function peeks(app) {
     if (paper.innerHTML !== '<p>Unfold your snowflake first, then print it.</p>') seen.push(`printed: ${paper.innerHTML.slice(0, 80)}`);
     return seen;
   }, blank);
-  const words = (await tree(app)).filter((name) => /your snowflake|whole flake|close-up|to a point|between two points|finished flake|: print|save picture|crease|panel/i.test(name));
+  const words = (await tree(app)).filter((name) => /your snowflake(?!, still folded)|whole flake|close-up|to a point|between two points|finished flake|: print|save picture|crease|panel/i.test(name));
   return [...found, ...words];
 }
 const secret = async (app, what) => assert.deepEqual(await peeks(app), [], what);
+
+/** The title shows the flake folded, and gives nothing more away. */
+async function onTitle(app) {
+  await app.page.waitForTimeout(350); // a press this soon after another counts as a double tap
+  await app.press('#home');
+  assert.ok((await tree(app)).includes('image: Your snowflake, still folded'), String(await tree(app)));
+  await secret(app, 'the title');
+  await app.page.waitForTimeout(350);
+  await app.press('#keep-going');
+  await secret(app, 'Keep going');
+}
 
 test('29: nothing gives the flake away at any step, and the same check finds it in Design', async () => {
   const app = await open(still);
@@ -94,6 +105,7 @@ test('29: nothing gives the flake away at any step, and the same check finds it 
   await page.tap('#flip');
   await page.tap('#cut');
   await secret(app, 'a hole');
+  await onTitle(app);
   await app.shapes('tree');
   await secret(app, 'a waiting shape');
   await page.tap('#cut-out');
@@ -143,6 +155,7 @@ test('29, 39: on a computer nothing gives the flake away either: no triangle bes
   await alone('a waiting line');
   await app.press('#cut');
   await alone('a cut');
+  await onTitle(app);
   await app.shapes('tree');
   await alone('a waiting shape');
   await app.press('#cancel');
@@ -565,7 +578,7 @@ test('38: by keyboard alone: into Surprise, a Line with a corner, a dot that sto
   const press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
   const times = (n, key) => Array(n).fill(key);
   const active = () => page.evaluate(() => document.activeElement.id);
-  await press('Tab');
+  await press('Tab', 'Tab');
   assert.equal(await active(), 'design');
   await press('ArrowRight');
   assert.equal(await active(), 'surprise');
