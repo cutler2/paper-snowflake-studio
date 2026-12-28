@@ -72,13 +72,13 @@ export const SHAPES = {
       [10.6, 11], [19, 11.4], ...arc([19.6, 7.2], 4.4, 80, -80), [10, 0],
     ]),
   },
-  // A pair, back to back. Each blade hangs from the boot by one post, so that no paper is cut loose between them.
+  // A pair, toes out, joined only at their tops. Each blade hangs from its boot by one post, so that no paper is cut loose between them.
   skates: {
     name: 'Skates',
     sizes: [23, 36],
     half: at24([
-      [7, 0], [7, 5], [2.4, 5], [2.4, 2.4], [0, 2.4], [0, 15], [4.4, 18.6], [2.4, 14], [2.4, 10.5], [7, 10.5], ...arc([10.2, 13], 3.2, 180, 0),
-      ...curve([13.4, 13], [13.4, 10.4], [15, 8.6], [18, 8.6]), [24, 8.6], [24, 2.6], [15, 0],
+      [16, 0], [7, 3.6], [7, 6], [2.2, 6], [2.2, 3], [0, 3], [0, 15.5], [3.6, 17.8], [2.2, 13.6], [2.2, 10.8], [7, 10.8], ...arc([10.2, 13.4], 3.2, 180, 0),
+      ...curve([13.4, 13.4], [13.4, 10.4], [15.6, 9.2], [18, 9.2]), [24, 10.4], [24, 4], [21.4, 0],
     ]),
   },
   tree: {
@@ -94,22 +94,22 @@ export const SHAPES = {
       ...curve([16, 6.6], [19.5, 5.8], [21, 4], [21.4, 1.8]), [24, 1.8], [24, 0],
     ]),
   },
-  // A pair, back to back, each with a slit of paper under its cuff.
+  // A pair, heel to heel, leaning apart. Each cuff is wider than its leg on both sides.
   stockings: {
     name: 'Stockings',
-    sizes: [22, 39],
+    sizes: [22, 35],
     half: at24([
-      [8, 0], ...curve([8, 0], [5, 0.2], [3, 1.6], [2.4, 5]), ...arc([3.4, 11.4], 3.4, 190, 20), ...curve([6.8, 12.6], [8.4, 9.4], [10, 8.4], [13, 8.4]),
-      [16.8, 8.4], [16.8, 4.6], [18.4, 4.6], [18.4, 10], [24, 10], [24, 2.6], [14, 0],
+      [9, 0], ...curve([9, 0], [5, 1.4], [3.2, 3], [2.4, 7]), ...arc([3.4, 14.4], 3.4, 190, 20), ...curve([6.6, 15.6], [9, 12], [10.6, 10], [14, 9.6]),
+      [17, 10], [16.4, 12.8], [23, 14.4], [24, 4], [17.4, 2.5], [17, 4.4], [14.8, 0],
     ]),
   },
-  // A stable under a star. Two people and a manger are paper left standing in it.
+  // A stable under a star. The child in the manger is paper left standing in it.
   nativity: {
     name: 'Nativity',
-    sizes: [20, 32],
+    sizes: [23, 40],
     half: at24([
-      [4.2, 0], [4.2, 3], [0, 2.4], [0, 4.8], [6.6, 6.2], [8, 5.2], [10.6, 7], [8, 8.8], [6.6, 8.4], [0, 10.6], [0, 13.6], [10, 13.6],
-      [9.2, 18.4], [17, 1.6], [19.8, 5.2], [20.8, 1.6], [24, 0],
+      ...arc([8.2, 0], 3.2, 0, 115), [6.8, 6.6], [2, 2.4], [0, 4.4], [0, 10.6], [8.6, 10.6], [8.6, 15.6], [14.4, 5], [18.4, 3.2],
+      [19.4, 7], [20.6, 1.8], [24, 0],
     ]),
   },
   angel: {
@@ -143,18 +143,21 @@ export const SHAPES = {
       ...arc([12.4, 0], 3.2, 135, 0),
     ]),
   },
+  // A face with whiskers.
   cat: {
     name: 'Cat',
-    sizes: [12, 40],
-    half: at24([[0, 0], [0, 7.6], ...curve([0, 7.6], [6, 9.4], [9, 7], [11, 3.6]), ...arc([16, 0], 6.2, 143, 72), [24, 6.6], [21.6, 2.6], [21.6, 0]]),
+    sizes: [10, 40],
+    half: at24([
+      [0, 0], ...curve([0, 0], [0, 5], [3, 9], [7, 10]), [5.6, 15], [9.4, 10.8], [10.6, 16], [12.4, 10.6], [24, 11], [18.4, 4], [18.4, 0],
+    ]),
   },
-  // Two, sitting back to back, because from the front a dog's outline looks like a shirt.
+  // A hound's face. Paper left between its ears and its cheeks sets them off.
   dog: {
     name: 'Dog',
-    sizes: [17, 40],
+    sizes: [15, 40],
     half: at24([
-      [0, 0], [0, 3.2], [5, 6.4], [0, 7.4], [0, 11.6], [2.2, 11.4], [3.2, 9.4], [11, 8.8], [14, 9.8], [14.4, 14], [17.6, 14.4], [19, 10.8],
-      [21, 9.4], [24, 5.2], [18, 4], [10, 0],
+      [0, 0], ...curve([0, 0], [0, 4.4], [2, 5], [6, 5]), [11, 7.4], [17, 7.4], [8.6, 10], [7, 13], ...curve([7, 13], [8, 16.6], [17, 16], [20.4, 8]),
+      ...curve([20.4, 8], [23, 6.4], [24, 4], [24, 0]),
     ]),
   },
   flower: {

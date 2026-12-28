@@ -113,7 +113,8 @@ Each step is a commit with `npm run check` passing.
 1. **Safety net.** `old-designs.json`, made before anything else.
 2. **Any size.** Ranges, version 4, `firstFit` with the quick check, `resize`, for the three shapes there are. Smaller and Bigger stay for now, in steps of 2 mm without sliding, so that the page works.
 3. **Outlines.** Nativity, Family and Skates first, then the rest. **Changed by the change lead during the build:** all are drawn before recognition, which then judges all 24 at once. This step ends with 24 outlines that pass the paper tests and recognition. One that fails twice goes to the change lead.
-   - **Dog is a pair, sitting back to back.** From the front, every dog I drew with hanging ears looked like a shirt. Paper left between the parts of a shape draws details: the slit under a cuff, and the people and manger in the stable.
+   - Paper left between the parts of a shape draws details: the slit under a cuff, and the child in the manger.
+   - **Five were redrawn after the first recognition**, because the checkers found them odd or confusing, though they named most of them. The dogs had sat back to back and looked like one animal with two heads. **Dog** is now a hound's face, and what keeps it from looking like a shirt is a muzzle narrower than the head and ears that swell towards their ends. **Cat** is a face too, with pointed ears and whiskers. **Skates** are joined only at their tops, with a gap up to the ankles and beyond. **Stockings** lean apart, with cuffs wider than their legs. **Nativity** has one child in a manger in place of two people and a manger.
    - They join `SHAPES` as they pass. The page lists only `SETS`, which holds today's three until step 4.
    - A small script in `/tmp` makes the unnamed, shuffled pictures from the page's own drawing. **The change lead starts the checkers**, since I cannot vouch for my own drawings.
 4. **Sets.** Tabs and sheet, on a phone and a computer.
