@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
-import { active, computer, press, tabTo } from './screen.mjs';
+import { OFF_PAPER, active, computer, press, tabTo } from './screen.mjs';
 
 const times = (n, key) => Array(n).fill(key);
 const desktop = { viewport: { width: 390, height: 664 }, hasTouch: false, isMobile: false };
@@ -86,6 +86,17 @@ test('25: with the keyboard alone: a Line with a corner, a Curve, moving a dot, 
   await press(page, 'Tab');
   assert.equal(await active(page), 'stage');
   assert.deepEqual(app.errors, []);
+});
+
+test('21: by keyboard, a Line between two places off the edges is cut by Enter where its last dot was placed, but not by a double press', async () => {
+  const app = await open(desktop);
+  const { page } = app;
+  await tabTo(page, 'stage');
+  await press(page, 'Shift+ArrowRight', ...times(4, 'ArrowRight'), 'Enter', ...times(2, 'Shift+ArrowUp'), 'Enter', 'Enter');
+  assert.deepEqual([(await app.dots()).map((d) => d.name), await app.ready(), await app.count()], [['Start dot, not on an edge', 'End dot, not on an edge'], true, 0]);
+  await page.waitForTimeout(350);
+  await press(page, 'Enter');
+  assert.deepEqual([await app.count(), await active(page)], [1, 'stage'], await app.message());
 });
 
 test('25: arrow keys that cannot move a dot add no Undo step, and Undo still takes back the line', async () => {
@@ -183,9 +194,9 @@ test('26, S12: messages, the scale, dots and Turn are there for screen readers, 
     await page.waitForTimeout(80);
     return page.evaluate(() => window.heard);
   };
-  await app.drag([[50, 9], [70, 12]]);
+  await app.drag(OFF_PAPER);
   await app.message();
-  await app.drag([[50, 9], [70, 12]]);
+  await app.drag(OFF_PAPER);
   assert.equal((await heard()).message.length, 2, 'the same refusal is read twice');
   await app.drag(DIAMOND);
   const { at } = (await app.dots())[1];
@@ -384,7 +395,7 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
     await check(id);
     await app.press(`#${id}`);
   }
-  await app.drag([[50, 9], [70, 12]]);
+  await app.drag(OFF_PAPER);
   await app.message();
   await check('refused');
   await app.tool('line');
@@ -440,15 +451,15 @@ test('26, 39: on a computer too, text and controls stand out, and everything has
   await check('start');
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
   let names = await tree();
-  for (const name of ['radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape set', 'radio: Basics', 'radiogroup: Shape', 'radio: Circle', 'button: Unfold', 'button: Print', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
-  assert.ok(!names.some((name) => /Turn|Show|Folded|Close|dialog|Cut it out/.test(name)), String(names));
+  for (const name of ['radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape set', 'radio: Basics', 'radiogroup: Shape', 'radio: Circle', 'button: Cut', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
+  assert.ok(!names.some((name) => /Turn|Show|Folded|Close|dialog|Cut it out|Unfold|Print/.test(name)), String(names));
   const order = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 8; i++) {
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['home', 'undo', 'redo', 'stage', 'Freehand', 'Basics', 'Circle', 'unfold', 'show-print']);
-  await app.drag(DIAMOND.slice(0, 2)); // refused
+  assert.deepEqual(order, ['home', 'undo', 'redo', 'stage', 'Freehand', 'Basics', 'Circle', 'cut']);
+  await app.drag([[60, 95], [80, 90]]); // off the paper, and refused
   await check('refused');
   await app.tool('line');
   await app.drag(DIAMOND.slice(0, 2));
@@ -473,7 +484,7 @@ test('26: Center, Folded and a shape there by keyboard alone, with names, focus 
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['home', 'undo', 'redo', 'stage', 'small', 'center', 'turn', 'tool', 'shapes']);
+  assert.deepEqual(order, ['home', 'undo', 'redo', 'stage', 'small', 'center', 'turn', 'fold', 'tool']);
   await tabTo(page, 'center', 'Shift+Tab');
   assert.equal(await page.getAttribute('#center', 'aria-label'), 'Center, closer view');
   await press(page, 'Enter');

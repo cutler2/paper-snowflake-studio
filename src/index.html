@@ -38,6 +38,7 @@
     <button type="button" id="small"></button>
     <button type="button" id="center" class="round"><span></span></button>
     <button type="button" id="turn" class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4v5h-5M17.5 9a7 7 0 1 0 1 6"/></svg><span>Turn</span></button>
+    <button type="button" id="fold" class="round" aria-pressed="false">Folded</button>
   </div>
   <div id="notes">
     <p id="message" class="message" role="status"></p>
@@ -45,9 +46,8 @@
     <p id="keys" hidden></p>
   </div>
   <div class="row" id="tools">
-    <button type="button" id="tool" class="opens main" aria-haspopup="menu" aria-expanded="false"></button>
+    <button type="button" id="tool" class="opens" aria-haspopup="menu" aria-expanded="false"></button>
     <button type="button" id="shapes" aria-haspopup="dialog">Shapes</button>
-    <button type="button" id="fold" aria-pressed="false">Folded</button>
   </div>
   <div class="row" id="all-tools" role="radiogroup" aria-label="Drawing tool" hidden></div>
   <section id="shape-sheet" role="dialog" aria-labelledby="shapes-title" hidden>

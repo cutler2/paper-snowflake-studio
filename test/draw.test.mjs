@@ -12,23 +12,16 @@ test('1: it opens with an uncut close-up of the top point, a dashed start and th
   assert.equal(await app.page.textContent('#count'), '0 cuts');
   assert.deepEqual(await app.scale(), { label: null, full: 0, change: 0, by: 0, words: 'No cuts yet' });
   assert.equal(await app.page.textContent('#tool'), 'Draw');
-  assert.equal(await app.hint(), 'Draw from one fold line to the next');
+  assert.equal(await app.hint(), 'Draw a line anywhere');
   const [tip, centre] = [await app.place([100, 0]), await app.place([0, 0])];
   const area = await app.page.locator('#area').boundingBox();
   assert.ok(Math.abs(tip[0] - 195) < 1 && Math.abs(centre[0] - 195) < 1 && tip[1] > area.y && centre[1] < area.y + area.height);
   assert.equal((await app.flake()).length, 1);
-  assert.equal(await app.ink(), 'start');
-  assert.notEqual(await app.page.evaluate(() => getComputedStyle(document.querySelector('#main .line')).strokeDasharray), 'none');
+  assert.deepEqual([await app.ink(), await app.copies('main')], ['', []], 'nothing that looks like a cut');
   const box = await app.page.locator('#small').boundingBox();
   const whole = await app.page.evaluate(() => { const b = document.querySelector('#small .paper').getBoundingClientRect(); return [b.x, b.y, b.right, b.bottom]; });
   assert.ok(whole[0] > box.x && whole[1] > box.y && whole[2] < box.x + box.width && whole[3] < box.y + box.height);
-  // The start goes at the first touch, and is itself a cut that can be made.
-  const [start] = await app.copies('main');
-  await app.touch('touchStart', [195, 300]);
-  await app.settle();
-  assert.equal((await app.copies('main')).length, 0);
-  await app.lift();
-  await app.cut(start, { onPage: true });
+  await app.cut(DIAMOND);
   assert.equal(await app.count(), 1, await app.message());
   assert.equal((await app.copies('main')).length, 0);
   assert.deepEqual(app.errors, []);
@@ -147,7 +140,7 @@ test('9: a second finger, an interruption or a tap cuts nothing and says nothing
   const before = await app.design();
   const quiet = async (what) => {
     await app.settle();
-    assert.deepEqual([await app.design(), await app.message(), await app.copies('main').then((c) => (c.length ? 'start' : ''))], [before, '', 'start'], what);
+    assert.deepEqual([await app.design(), await app.message(), (await app.copies('main')).length], [before, '', 0], what);
   };
   const at = await app.slide([[46, 0], [62, 13], [80, 0]]);
   await app.touch('touchStart', at, [100, 300]);
@@ -183,7 +176,7 @@ test('a stroke may start off the paper and pass under the small flake and Turn',
   const app = await open();
   const [a, b] = [await app.page.locator('#small').boundingBox(), await app.page.locator('#turn').boundingBox()];
   const over = [[a.x + 40, a.y - 40], [a.x + 40, a.y + 40], [b.x + 30, b.y + 30]];
-  await app.slide([[20, 420], ...over], { onPage: true });
+  await app.slide([[20, 380], ...over], { onPage: true });
   await app.settle();
   assert.equal((await app.copies('main')).length, 12);
   await app.lift();

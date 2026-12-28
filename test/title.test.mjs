@@ -115,7 +115,7 @@ test('6: a double tap on Design does the same as one tap, whatever has appeared 
     for (let i = 0; i < 2; i++) await page.touchscreen.tap(...spot);
     await page.waitForTimeout(100);
     const state = () => page.evaluate(() => [document.getElementById('over').hidden, document.getElementById('shape-sheet').hidden, document.getElementById('message').textContent, document.getElementById('area').dataset.ink]);
-    assert.deepEqual([await where(page), await active(page), await state()], [DESIGN, 'home', [true, true, '', 'start']], String(size));
+    assert.deepEqual([await where(page), await active(page), await state()], [DESIGN, 'home', [true, true, '', '']], String(size));
     // After that the same place is the designer's own.
     await page.waitForTimeout(350);
     const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('#stage, button')?.id, spot);

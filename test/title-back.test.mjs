@@ -180,7 +180,7 @@ test('17: an open sheet closes and drops its shape, which a computer keeps', asy
   await go(wide, 'home');
   await go(wide, 'start-over');
   await go(wide, 'play-design');
-  assert.deepEqual([await wide.page.locator('#shape [aria-checked=true]').count(), await wide.ink(), wide.errors, app.errors], [0, 'start', [], []], 'New flake drops it');
+  assert.deepEqual([await wide.page.locator('#shape [aria-checked=true]').count(), await wide.ink(), wide.errors, app.errors], [0, '', [], []], 'New flake drops it');
 });
 
 test('18: New flake shows the ordinary title and plays the opening, and one Undo brings the old flake back', async () => {
@@ -485,7 +485,7 @@ test('22: a double tap on either link, Close or Start designing does the same as
     }
     await twice('to-how');
     await twice('start');
-    assert.deepEqual([await where(page), await app.ink(), await page.isVisible('#over'), await page.isVisible('#shape-sheet'), await app.message()], [DESIGN, 'start', false, false, ''], String(size));
+    assert.deepEqual([await where(page), await app.ink(), await page.isVisible('#over'), await page.isVisible('#shape-sheet'), await app.message()], [DESIGN, '', false, false, ''], String(size));
   }
 });
 

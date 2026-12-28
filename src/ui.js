@@ -2,7 +2,7 @@
 import { DOTS_APART, SETS, SHAPES } from './config.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
-import { VALLEY, dist, fromPanel, joinAt, lerp, pathData, toPanel } from './geometry.js';
+import { dist, fromPanel, joinAt, lerp, pathData, toPanel } from './geometry.js';
 import { chooseHandle, handleOf, isOnHandle, sizeFor } from './handle.js';
 import { openMenu } from './menu.js';
 import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
@@ -28,9 +28,6 @@ const TOOLS = {
   line: { label: 'Line', button: 'Line', icon: icon('M4 19L20 5') },
   curve: { label: 'Curve', button: 'Curve', icon: icon('M4 18C6 3 18 3 20 18') },
 };
-// One easy cut on the centered crease, and the same on the other one, to show how to start.
-const START = [[44, 0], [58, 13], [74, 0]];
-const START_TURNED = START.map(([x, y]) => [x * VALLEY[0] + y * VALLEY[1], x * VALLEY[1] - y * VALLEY[0]]);
 
 let state = history.start();
 let tool = 'free';
@@ -104,11 +101,12 @@ function hint() {
   if (active?.stroke) return 'Lift your finger to see the cut';
   if (now && isAway(now)) return 'Tap Back to see your line';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
-  if (!now && view.shows === 'triangle' && state.design.cuts.length) return 'Dotted lines show the paper you cut away';
-  if (tool === 'free') return now ? 'Move the dots, draw it again, or tap Cut' : 'Draw from one fold line to the next';
-  if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
+  if (!now && state.design.cuts.length) return view.shows === 'triangle' ? 'Dotted lines show the paper you cut away' : 'Cut again, or unfold it';
+  if (!now || (tool === 'curve' && now.points.length < 2)) return 'Draw a line anywhere';
+  if (tool === 'free') return 'Move the dots, draw it again, or tap Cut';
   if (tool === 'curve') return 'Pull the middle dot to bend it';
-  return now.finished ? 'Move the dots, then tap Cut' : 'Drag on to add a corner, or to an edge to finish';
+  if (now.finished) return 'Move the dots, then tap Cut';
+  return verdict?.ok ? 'Drag on to add a corner, or tap Cut' : 'Drag on to add a corner';
 }
 
 /** Why the waiting line or shape cannot be cut, if it is not simply unfinished or still being made. */
@@ -202,7 +200,6 @@ function drawInk() {
       kind: verdict?.ok ? 'live' : reason() ? 'waiting' : 'unfinished',
     });
   } else if (wrong) view.drawInk({ wrong, spot: note.spot, kind: 'refused' });
-  else if (!state.design.cuts.length && !active && !sheet && view.shows !== 'center') view.drawInk({ line: view.turned ? START_TURNED : START, kind: 'start' });
   else view.drawInk({});
   drawDots();
   const p = scissors();
@@ -263,13 +260,13 @@ function drawControls() {
   // A button that goes away gives its focus back to the flake.
   const splits = Boolean(waiting.line && verdict?.splits);
   const waits = Boolean(waiting.line || (wide && sheet));
-  const showing = { unfold: !waits, 'show-print': !waits && wide, cancel: waits, flip: splits, cut: waits };
+  const cuts = state.design.cuts.length > 0; // until there is one, Cut keeps the place of Unfold
+  const showing = { unfold: !waits && cuts, 'show-print': !waits && cuts && wide, cancel: waits, flip: splits, cut: waits || !cuts };
   if (showing.unfold && $('unfold').hidden && !sheet) appeared();
   for (const [id, yes] of Object.entries(showing)) {
     if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
     $(id).hidden = !yes;
   }
-  for (const id of ['unfold', 'show-print']) enable(id, state.design.cuts.length);
   const falls = splits ? verdict.falls : null;
   if (falls && falls !== fell) announce(falls === 'center' ? 'The middle falls away.' : 'The outside falls away.');
   fell = falls;
@@ -278,10 +275,10 @@ function drawControls() {
   const near = ['close', 'center'].includes(shows);
   $('turn').hidden = !near;
   $('center').hidden = !near || Boolean(sheet);
-  $('center').classList.toggle('main', shows === 'center');
+  $('center').classList.toggle('on', shows === 'center');
   $('center').firstChild.textContent = shows === 'center' ? 'Back' : 'Center';
   $('center').setAttribute('aria-label', shows === 'center' ? 'Back to the close-up' : 'Center, closer view');
-  $('fold').classList.toggle('main', shows === 'triangle');
+  $('fold').hidden = wide || Boolean(sheet);
   $('fold').setAttribute('aria-pressed', String(shows === 'triangle'));
   $('stage').setAttribute('aria-label', shows === 'triangle' ? 'Folded triangle' : 'Your snowflake');
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
@@ -381,7 +378,11 @@ function dropLine() {
 
 function cutLine() {
   stop();
-  if (!waiting.line) return;
+  if (!waiting.line) {
+    say('no-line');
+    draw(true);
+    return;
+  }
   judge();
   if (verdict.ok) {
     const made = verdict;
@@ -828,7 +829,7 @@ function moveDot(id, by) {
   draw();
 }
 
-/** Enter on the flake or a dot: place the next dot, or cut a line that is ready. */
+/** Enter on the flake or a dot: place the next dot, or cut a line that is ready, as it is where its last dot was placed. */
 function enter() {
   const old = waiting.line;
   if (old && !draft.isOpen(old)) {
@@ -851,6 +852,11 @@ function enter() {
     }
     const next = draft.extend(waiting.line, fromPanel(p, panel), on());
     if (next) keep(next);
+    else if (old.points.length > 1) {
+      cutLine();
+      return;
+    }
+    if (draft.isOpen(waiting.line)) done = { key: 'Enter', at: performance.now() }; // again at once, it is one press
   }
   if (switched) note = { text: 'Freehand needs a finger or a mouse, so this is now a Line.', fine: true };
   draw();
@@ -1005,16 +1011,8 @@ function unfold() {
   unfolded = state.design;
   finish.unfold();
 }
-for (const [id, open] of [['unfold', unfold], ['show-print', () => finish.print($('show-print'))]]) {
-  onNewPress(id, () => {
-    if (state.design.cuts.length) {
-      open();
-      return;
-    }
-    say('no-cuts');
-    draw(true);
-  });
-}
+onNewPress('unfold', unfold);
+onNewPress('show-print', () => finish.print($('show-print')));
 
 // ---- The title ----
 

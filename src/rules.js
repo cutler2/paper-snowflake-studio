@@ -24,7 +24,7 @@ const MESSAGES = {
   'shape-off': 'A shape needs uncut fold behind it. Slide it along.',
   'shape-centre': 'The center holds the flake together. Slide the shape away from it.',
   'shape-none': 'There is no room left for this shape. Undo a cut to make room.',
-  'no-cuts': 'Make a cut first.',
+  'no-line': 'Draw a line first.',
   'not-saved': 'The picture could not be saved. Try again.',
   'not-printed': 'The print window did not open. Try Print in your browser\u2019s own menu.',
   meets: 'The line meets an edge part way. Move a dot.',

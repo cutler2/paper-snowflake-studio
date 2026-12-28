@@ -33,11 +33,11 @@ test('10: a line with a corner, dot by dot, is only cut by Cut, and Cancel drops
   const before = await app.drawn();
   await app.tool('line');
   assert.equal(await app.page.textContent('#tool'), 'Line');
-  assert.equal(await app.hint(), 'Drag from a fold line to start');
-  assert.ok(!(await app.page.isVisible('#cut')));
+  assert.equal(await app.hint(), 'Draw a line anywhere');
+  assert.deepEqual([await app.page.isVisible('#cut'), await app.ready()], [true, false]);
   await app.drag([[46, 2], [60, 13]]);
   assert.deepEqual(await names(app), ['Start dot, on a fold line', 'End dot, not on an edge']);
-  assert.equal(await app.hint(), 'Drag on to add a corner, or to an edge to finish');
+  assert.equal(await app.hint(), 'Drag on to add a corner, or tap Cut');
   assert.ok(await app.ready(), 'it can be cut as it is, or go on');
   await app.drag([[60, 13], [78, 3]]);
   assert.deepEqual(await names(app), ['Start dot, on a fold line', 'Corner dot 1', 'End dot, on a fold line']);
@@ -50,7 +50,7 @@ test('10: a line with a corner, dot by dot, is only cut by Cut, and Cancel drops
 
   await app.page.tap('#cancel');
   assert.deepEqual([await names(app), await app.drawn(), await app.count(), await app.ready('undo')], [[], before, 0, false]);
-  assert.ok(!(await app.page.isVisible('#cut')));
+  assert.ok(!(await app.ready()));
 
   await app.drag(CORNERS.slice(0, 2));
   await app.tap([70, 12]); // a tap adds a line too

@@ -66,7 +66,7 @@ test('8, 10: six sets hold the 24 shapes in order, it opens on Basics and later 
     await tab(app, 'Faith');
     await page.keyboard.press('Escape');
     await app.shapes();
-    assert.deepEqual([(await inSheet(app)).chosen, await names(), await app.ink()], ['Faith', LISTED.Faith, options.mouse ? 'start' : '']);
+    assert.deepEqual([(await inSheet(app)).chosen, await names(), await app.ink()], ['Faith', LISTED.Faith, '']);
     await page.reload();
     await app.shapes();
     assert.equal((await inSheet(app)).chosen, 'Basics');
@@ -106,7 +106,7 @@ test('9: at every phone size the tabs slide under a finger, the chosen one comes
 test('28: the sheet opens with nothing chosen, and Cut it out then says to choose', async () => {
   const app = await open();
   const { page } = app;
-  assert.equal(await page.textContent('#tools'), '\n    Draw\n    Shapes\n    Folded\n  ');
+  assert.equal(await page.textContent('#tools'), '\n    Draw\n    Shapes\n  ');
   await app.shapes();
   assert.deepEqual(await page.locator('#shape [aria-checked=true]').count(), 0);
   assert.deepEqual([await app.hint(), await app.ink(), await page.isVisible('#size'), await app.ready('cut-out')], [CHOOSE, '', false, false]);
@@ -352,7 +352,7 @@ test('28: a waiting line stays until a shape is chosen, without its dots, and ch
   await app.shapes('heart');
   assert.notEqual(await line(), drawn);
   await app.page.tap('#close-shapes');
-  assert.deepEqual([await app.ink(), await app.dots(), await app.count(), await app.ready('undo')], ['start', [], 0, false]);
+  assert.deepEqual([await app.ink(), await app.dots(), await app.count(), await app.ready('undo')], ['', [], 0, false]);
 });
 
 test('19, 28: every reason a shape cannot be cut is shown and said again by Cut it out, and changes nothing', async () => {

@@ -218,7 +218,7 @@ function tryJoined(design, line, options) {
  * more is still to come, so a hint is better than a reason.
  */
 export function judge(design, line, options) {
-  if (line.points.length < 2) return no('no-cuts', { waiting: true });
+  if (line.points.length < 2) return no('no-line', { waiting: true });
   const exactly = { ...options, exact: true, falls: line.falls };
   let result = tryCut(design, cutOf(line), exactly);
   if (result.code === 'no-edge') result = tryJoined(design, line, exactly);

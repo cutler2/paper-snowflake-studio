@@ -49,9 +49,13 @@ test('1, 5: at every phone size and turn, Center has the scale, the paper and th
       const [{ main }, { x, y, scale }] = [arrange(w, h, false), arrangeCenter(w, h)];
       assert.ok(Math.abs(scale / main.scale - 2) < 1e-9 && y >= 30 * scale);
       tightest = Math.min(tightest, Math.hypot(x - 52, y - h + 52) - 46 - 14 * scale);
-      // In the close-up, Center covers no part of the two panels: their right side leans 30 degrees.
-      const [cx, cy] = [w - 38, h - 106];
-      assert.ok((cx - main.x) * Math.cos(Math.PI / 6) - (main.y - cy) * Math.sin(Math.PI / 6) >= 30, `${w} by ${h}: Center covers a panel`);
+      // In the close-up, Folded, Turn and Center cover no part of the two panels: their right side leans 30 degrees, to where the
+      // paper ends, 86.6 mm out.
+      for (const up of [38, 106, 174]) {
+        const [cx, cy] = [w - 38 - main.x, main.y - h + up];
+        const along = Math.max(0, Math.min(86.6 * main.scale, cx * 0.5 + cy * Math.cos(Math.PI / 6)));
+        assert.ok(Math.hypot(cx - along * 0.5, cy - along * Math.cos(Math.PI / 6)) >= 30, `${w} by ${h}: the button ${up} up covers a panel`);
+      }
     }
   }
   t.diagnostic(`the small flake is ${tightest.toFixed(1)} points or more from the 14 mm circle`);
@@ -248,7 +252,7 @@ test('in Center, a waiting line that is all out of view says where to find it', 
   const AWAY = 'Tap Back to see your line';
   await app.tool('line');
   await app.drag([[62, 0], [70, 12]]);
-  assert.equal(await app.hint(), 'Drag on to add a corner, or to an edge to finish');
+  assert.equal(await app.hint(), 'Drag on to add a corner, or tap Cut');
   await page.tap('#center');
   assert.equal(await app.hint(), AWAY);
   await page.tap('#center');
@@ -257,7 +261,7 @@ test('in Center, a waiting line that is all out of view says where to find it', 
   await page.tap('#center');
   assert.equal(await app.hint(), AWAY);
   await page.tap('#cancel');
-  assert.equal(await app.hint(), 'Drag from a fold line to start');
+  assert.equal(await app.hint(), 'Draw a line anywhere');
   await app.drag([polar(18, 0), polar(18, 30)]);
   assert.equal(await app.hint(), 'The blue part falls away. Flip it, or tap Cut');
   await page.tap('#cancel');

@@ -14,7 +14,7 @@ export const COMPUTERS = [[1280, 720], [1024, 768], [1000, 600]];
 export const computer = ([width, height] = COMPUTERS[0], more) => ({ viewport: { width, height }, mouse: true, hasTouch: false, isMobile: false, ...more });
 
 /** Every message the line under the flake can hold. */
-export const CODES = ['off-paper', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'smallest', 'largest', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
+export const CODES = ['off-paper', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'smallest', 'largest', 'as-tight', 'no-line', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
 
 /** A stroke in the corner beside the paper, in the close-up on any phone. */
 export const OFF_PAPER = [[98, -40], [90, -48]];
@@ -56,6 +56,11 @@ export const faults = (page) => page.evaluate(() => {
     }
   });
   return found;
+});
+/** The buttons in reach that have the dark fill. */
+export const filled = (page) => page.evaluate(() => {
+  const top = document.getElementById('over').hidden ? document : document.getElementById('over');
+  return [...top.querySelectorAll('button')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible' && !e.closest('[inert]') && getComputedStyle(e).backgroundColor === 'rgb(27, 90, 135)').map((e) => e.id);
 });
 /** Whether the key guide fits its place. */
 export const hasRoom = (page) => page.evaluate(() => { const [k, n] = ['keys', 'notes'].map((id) => document.getElementById(id)); return k.scrollHeight <= n.clientHeight && k.scrollWidth <= k.clientWidth; });

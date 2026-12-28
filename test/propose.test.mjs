@@ -222,7 +222,7 @@ test('C11: Freehand dots are never closer than 28 points, moving any of them cha
     const app = await open();
     for (let own = 0; own < lines / 3;) {
       await app.drag(randomStroke(random), { steps: 1 });
-      if (!(await app.page.isVisible('#cut'))) continue;
+      if (!(await app.page.isVisible('#cancel'))) continue;
       own++;
       tried++;
       const places = await app.dots();

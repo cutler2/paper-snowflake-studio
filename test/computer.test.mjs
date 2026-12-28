@@ -28,8 +28,8 @@ for (const size of COMPUTERS) {
     const area = () => page.locator('#area').boundingBox();
     const start = await area();
     await fine('start');
-    assert.deepEqual(await shown(app, 'turn', 'small', 'tools', 'close-shapes', 'cut-out', 'cancel'), Array(6).fill(false));
-    assert.deepEqual(await shown(app, 'stage', 'undo', 'redo', 'all-tools', 'sets', 'shape', 'folded', 'unfold', 'show-print'), Array(9).fill(true));
+    assert.deepEqual(await shown(app, 'turn', 'small', 'tools', 'close-shapes', 'cut-out', 'cancel', 'unfold', 'show-print'), Array(8).fill(false));
+    assert.deepEqual(await shown(app, 'stage', 'undo', 'redo', 'all-tools', 'sets', 'shape', 'folded', 'cut'), Array(8).fill(true));
     const scale = await scaleOf(app);
     assert.ok(scale >= { 1280: 3.1, 1024: 3.4, 1000: 2.5 }[size[0]], `${scale} points for each mm`);
     const inView = async (places, state) => {
@@ -167,7 +167,7 @@ test('a shape needs no sheet: it takes the place of a line, and Cancel, Escape, 
   assert.deepEqual([await now(), (await app.dots()).length], [['house', null, 12, 'Cut it out'], 0]);
   assert.equal(await app.hint(), 'Drag it to move, or the corner to resize');
   await app.press('#cancel');
-  assert.deepEqual([(await now()).slice(0, 2), await app.count(), await app.ink()], [[null, 'free'], 0, 'start']);
+  assert.deepEqual([(await now()).slice(0, 2), await app.count(), await app.ink()], [[null, 'free'], 0, '']);
   await app.shapes('tree');
   await page.keyboard.press('Escape');
   assert.deepEqual((await now()).slice(0, 2), [null, 'free']);
@@ -196,8 +196,7 @@ test('a shape needs no sheet: it takes the place of a line, and Cancel, Escape, 
 test('Print opens from the drawing, for the flake as it is, and Close, Escape and Back return there', async () => {
   const app = await open(computer());
   const { page } = app;
-  await app.press('#show-print', { force: true });
-  assert.deepEqual([await app.message(), await page.isVisible('#printing')], ['Make a cut first.', false]);
+  assert.equal(await page.isVisible('#show-print'), false, 'not before there is a cut');
   await app.cut(DIAMOND);
   const drawn = await app.drawn();
   for (const close of [() => app.press('#close'), () => page.keyboard.press('Escape'), () => page.goBack()]) {
@@ -313,11 +312,11 @@ test('changing size keeps a waiting shape, whose sheet opens and closes with it'
   await resize(app, PHONE);
   await page.goBack();
   await page.waitForSelector('#shape-sheet', { state: 'hidden' });
-  assert.equal((await app.copies('main')).length, 12, 'only the starting line');
+  assert.equal((await app.copies('main')).length, 0);
   // A sheet with nothing chosen is only closed.
   await app.shapes();
   await resize(app, COMPUTER);
-  assert.deepEqual([await chosen(app, 'shape'), await chosen(app, 'all-tools'), await app.ink()], [null, 'free', 'start']);
+  assert.deepEqual([await chosen(app, 'shape'), await chosen(app, 'all-tools'), await app.ink()], [null, 'free', '']);
   await app.shapes('house');
   await app.press('#cut');
   assert.equal(await app.count(), 1);

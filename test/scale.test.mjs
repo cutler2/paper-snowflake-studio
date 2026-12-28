@@ -208,7 +208,7 @@ test('S8, S10: a waiting shape shows what it would add as it is dragged, and not
 test('S11: twelve cuts can be made, up to Expert, and nothing is asked or refused for it', async () => {
   const app = await expert(); // which checks for a message or question after every cut
   assert.equal(await app.count(), 12);
-  assert.equal(await app.hint(), 'Draw from one fold line to the next');
+  assert.equal(await app.hint(), 'Cut again, or unfold it');
   assert.equal((await app.scale()).words, `Expert, ${await app.count()} cuts`);
   await app.unfold();
   assert.equal(await app.page.textContent('#judged'), `Expert, ${await app.count()} cuts`);

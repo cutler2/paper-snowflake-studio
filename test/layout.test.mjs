@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { message } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
-import { CODES, PHONES, faults, hasRoom, phone, scaleOf } from './screen.mjs';
+import { CODES, PHONES, computer, faults, filled, hasRoom, phone, scaleOf } from './screen.mjs';
 
 /** Every hint in the code, so that a new one is measured too. */
 const HINTS = [...(await readFile(new URL('../src/ui.js', import.meta.url), 'utf8')).match(/function hint\(\) \{[^]*?\n\}/)[0].matchAll(/'([A-Z][^']{10,})'/g)].map((m) => m[1]);
@@ -258,6 +258,119 @@ for (const size of [[768, 1024], [844, 340]]) {
     await say('printed', 'not-printed');
   });
 }
+
+for (const size of [...PHONES, [844, 340]]) {
+  test(`20: at ${size.join(' by ')} Folded stays in one place, covers no paper that matters, and leads back`, async () => {
+    const app = await open(phone(size, { reducedMotion: 'reduce' }));
+    const { page } = app;
+    const place = () => page.locator('#fold').boundingBox();
+    const start = await place();
+    const area = await page.locator('#area').boundingBox();
+    assert.deepEqual([start.width, start.height], [60, 60]);
+    assert.ok(start.x >= area.x && start.y >= area.y && start.x + 60 <= area.x + area.width && start.y + 60 <= area.y + area.height, 'it is whole');
+    /** How far the button is from paper with these corners, in points. */
+    const clear = async (corners) => {
+      const line = await Promise.all(corners.map(app.place));
+      const [x, y] = [start.x + 30, start.y + 30];
+      return Math.min(...line.map(([ax, ay], i) => {
+        const [bx, by] = line[(i + 1) % line.length];
+        const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+        return Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay));
+      })) - 30;
+    };
+    const flake = Array.from({ length: 6 }, (_, i) => polar(100, 60 * i));
+    const views = {
+      'the close-up': [[], [[0, 0], polar(86.6, 30), [100, 0], polar(86.6, -30)]],
+      'the close-up, turned': [['turn'], [[0, 0], [100, 0], polar(86.6, 30), polar(100, 60)]],
+      Center: [['center'], null],
+      'the whole flake': [['small'], flake],
+    };
+    for (const [view, [ids, corners]] of Object.entries(views)) {
+      for (const id of ids) await page.tap(`#${id}`);
+      const seen = async () => [await scaleOf(app), await app.place([50, 0]), await app.place([50, 30])];
+      const before = await seen();
+      assert.deepEqual(await place(), start, view);
+      if (corners) assert.ok(await clear(corners) >= 0, `${view}: it covers paper by ${-await clear(corners)}`);
+      const back = view === 'Center' ? null : before; // Folded leads out of Center to the close-up
+      await page.tap('#fold');
+      assert.deepEqual(await place(), start, `Folded from ${view}`);
+      assert.ok(await clear([[0, 0], [100, 0], polar(86.6, 30)]) >= 0, 'it covers the triangle');
+      await page.tap('#fold');
+      if (back) assert.deepEqual(await seen(), back, view);
+      for (const id of ids) if (id !== 'center') await page.tap(`#${id}`);
+    }
+  });
+}
+
+test('17: only the next step is filled, and what is chosen has a thick outline', async () => {
+  for (const [options, wide] of [[phone(PHONES[0], { reducedMotion: 'reduce' }), false], [computer(undefined, { reducedMotion: 'reduce' }), true]]) {
+    const app = await open(options);
+    const { page } = app;
+    const is = async (ids, state) => assert.deepEqual(await filled(page), ids, `${wide ? 'a computer' : 'a phone'}, ${state}`);
+    await is([], 'nothing drawn');
+    await app.drag(DIAMOND);
+    await is(['cut'], 'a line waits');
+    await app.drag([[8, -1], [14, 5], [23, -1]]);
+    await is([], 'a line that cannot be cut');
+    await app.press('#cancel');
+    await app.cut(DIAMOND);
+    await is(['unfold'], 'a cut');
+    if (!wide) {
+      for (const id of ['center', 'fold']) {
+        await app.press(`#${id}`);
+        await is(['unfold'], `${id} is on`);
+        assert.match(await page.evaluate((one) => getComputedStyle(document.getElementById(one)).boxShadow, id), /inset/);
+        await app.press(`#${id}`);
+      }
+      await app.press('#tool');
+      await is([], 'the tool menu, over the rest');
+      await page.keyboard.press('Escape');
+    }
+    await app.shapes();
+    await is(wide ? ['unfold'] : [], 'the shapes');
+    await app.shape('house');
+    await is([wide ? 'cut' : 'cut-out'], 'a waiting shape');
+    // Told apart without color: the outline, and the shape in it.
+    const [on, off] = await page.evaluate(() => ['true', 'false'].map((chosen) => { const css = getComputedStyle(document.querySelector(`#shape [aria-checked=${chosen}]`)); return [css.boxShadow, css.borderTopColor]; }));
+    assert.ok(on[0] !== 'none' && off[0] === 'none' && on[1] !== off[1]);
+    await app.press(wide ? '#cancel' : '#close-shapes');
+    await app.unfold();
+    await is(['to-print'], 'your snowflake');
+    await app.printScreen();
+    await is(['print'], 'Print');
+  }
+});
+
+test('19: every hint in the designer, and none speaks of a fold line', async () => {
+  assert.ok(HINTS.length >= 13 && HINTS.every((text) => !/fold line/.test(text)), String(HINTS));
+  for (const mouse of [false, true]) {
+    const app = await open({ mouse, reducedMotion: 'reduce' });
+    const tap = mouse ? 'click' : 'tap';
+    const is = async (text) => assert.equal(await app.hint(), text);
+    for (const tool of ['line', 'curve', 'free']) {
+      await app.tool(tool);
+      await is('Draw a line anywhere');
+    }
+    await app.press('#fold');
+    await is('Draw a line anywhere');
+    await app.press('#fold');
+    await app.tool('line');
+    await app.drag([[36, 9], [44, 13]]);
+    await is(`Drag on to add a corner, or ${tap} Cut`);
+    await app.press('#cancel');
+    await app.drag([[30, 0], [32, 4]]);
+    await is('Drag on to add a corner');
+    await app.press('#cancel');
+    await app.tool('free');
+    await app.cut(DIAMOND);
+    for (const tool of ['line', 'curve', 'free']) {
+      await app.tool(tool);
+      await is('Cut again, or unfold it');
+    }
+    await app.press('#fold');
+    await is('Dotted lines show the paper you cut away');
+  }
+});
 
 test('it uses the whole screen when that changes, and a phone on its side keeps the drawing beside the controls', async () => {
   const app = await open();

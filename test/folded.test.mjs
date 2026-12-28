@@ -7,7 +7,7 @@ import { dist, freshOutline, lerp, nearestOnOutline } from '../src/geometry.js';
 import { DIAMOND, open } from './browser.mjs';
 import { circle, polar, trace } from './drawing.mjs';
 import { inside, parsePath } from './fold-checker.mjs';
-import { PHONES, apart, computer, cutTinted, faults, phone, refused, scaleOf } from './screen.mjs';
+import { OFF_PAPER, PHONES, apart, computer, cutTinted, faults, phone, refused, scaleOf } from './screen.mjs';
 
 const UNCUT = freshOutline().map(({ p }) => p);
 
@@ -302,10 +302,10 @@ test('the small flake is hidden in Folded, and is right again when the paper ope
   }
 });
 
-test('29: the triangle stands on its tip, upright, with its starting line and no Turn or Center', async () => {
+test('29: the triangle stands on its tip, upright, with no Turn or Center', async () => {
   const app = await folded();
   const { page } = app;
-  assert.deepEqual([await page.isVisible('#turn'), await page.isVisible('#center'), await app.ink(), (await app.copies('main')).length], [false, false, 'start', 1]);
+  assert.deepEqual([await page.isVisible('#turn'), await page.isVisible('#center'), await app.ink(), await app.hint()], [false, false, '', 'Draw a line anywhere']);
   assert.deepEqual((await tree(app)).filter((name) => /application|radio|heading/.test(name)).sort(), ['application: Folded triangle', 'heading: Paper Snowflake Studio']);
   const [tip, right, left] = await Promise.all([[0, 0], polar(86.6, 0), polar(86.6, 30)].map(app.place));
   assert.ok(Math.abs(right[1] - left[1]) < 0.1 && Math.abs(right[0] + left[0] - 2 * tip[0]) < 0.1 && tip[1] > right[1] + 200);
@@ -384,8 +384,7 @@ test('29: in Folded shapes start on the right fold, go to the left one, and are 
 test('29, 19: every reason a line cannot be cut is given in Folded too', async () => {
   const app = await folded();
   const cut = () => app.page.locator('#cut').tap({ force: true });
-  const NO_EDGE = 'Scissors have to start and finish at an edge. Take the line to an edge.';
-  for (const [text, stroke] of [[NO_EDGE, [[50, 9], [70, 12]]], [NO_EDGE, [[50, -22], [80, -25]]], ['The line crosses itself. Try a simpler one.', [[40, 0], [60, 20], [60, 5], [40, 15], [34, 0]]]]) {
+  for (const [text, stroke] of [['Draw on the paper.', [[50, -22], [80, -25]]], ['The line crosses itself. Try a simpler one.', [[40, 0], [60, 20], [60, 5], [40, 15], [34, 0]]]]) {
     await refused(app, text, () => app.drag(stroke));
     assert.equal(await app.ink(), 'refused');
   }
@@ -436,10 +435,10 @@ test('29, 19: every reason a line cannot be cut is given in Folded too', async (
   assert.equal(await app.message(), 'That is as tight as scissors can turn through 12 layers.');
 });
 
-test('29, 19: every reason a shape cannot be cut is given in Folded too, and Unfold with no cuts', async () => {
+test('29, 19: every reason a shape cannot be cut is given in Folded too, and Cut with no line', async () => {
   const app = await folded();
-  await app.page.locator('#unfold').tap({ force: true });
-  assert.equal(await app.message(), 'Make a cut first.');
+  await app.page.locator('#cut').tap({ force: true });
+  assert.equal(await app.message(), 'Draw a line first.');
   await app.cut(DIAMOND);
   await app.shapes('heart');
   for (const [at, text] of [
@@ -498,10 +497,9 @@ const click = (app, selector) => app.page.evaluate((one) => document.querySelect
 test('a press without a touch or key also ends the last message and a refused stroke', async () => {
   const app = await open();
   const { page } = app;
-  const NO_EDGE = /^Scissors have to start/;
-  const refuse = async () => {
-    await app.drag([[50, 9], [55, 12]]);
-    assert.match(await app.message(), NO_EDGE);
+  const refuse = async (stroke = OFF_PAPER) => {
+    await app.drag(stroke);
+    assert.equal(await app.message(), 'Draw on the paper.');
     assert.equal(await app.ink(), 'refused');
   };
   const gone = async (what) => {
@@ -509,8 +507,8 @@ test('a press without a touch or key also ends the last message and a refused st
     assert.notEqual(await app.ink(), 'refused', what);
     assert.equal(await page.getAttribute('#main .wrong', 'd'), '', what);
   };
-  for (const what of ['Folded', 'open again']) {
-    await refuse();
+  for (const [what, stroke] of [['Folded'], ['open again', [[50, -22], [80, -25]]]]) {
+    await refuse(stroke);
     await click(app, '#fold');
     await gone(what);
   }
@@ -520,9 +518,9 @@ test('a press without a touch or key also ends the last message and a refused st
     await click(app, `#over [value=${tool}]`);
     await gone(tool);
   }
-  await app.drag([[46, 0], [60, 13]]);
+  await app.drag([[46, 0], [48, 4]]);
   await click(app, '#cut');
-  assert.match(await app.message(), NO_EDGE, 'the press that gives a message keeps it');
+  assert.match(await app.message(), /^That is too small/, 'the press that gives a message keeps it');
   await click(app, '#cancel');
   await gone('cancel');
 });
@@ -555,9 +553,9 @@ test('38: by keyboard alone: into Folded, a Line with a corner, a dot that stops
   const active = () => page.evaluate(() => document.activeElement.id);
   await press('Tab');
   assert.equal(await active(), 'home');
-  await press(...times(9, 'Tab'));
+  await press(...times(7, 'Tab'));
   assert.equal(await active(), 'fold');
-  await press('Enter', ...times(3, 'Shift+Tab'));
+  await press('Enter', 'Shift+Tab');
   assert.equal(await active(), 'stage');
   // It starts in the middle of the paper, 60 from the center, and cannot leave the paper at the right fold.
   await press(...times(4, 'Shift+ArrowRight'), 'Enter');
@@ -578,7 +576,7 @@ test('38: by keyboard alone: into Folded, a Line with a corner, a dot that stops
   await page.focus('#stage');
   await press('Enter');
   assert.equal(await app.count(), 1, await app.message());
-  await press('Tab', 'Tab');
+  await press('Tab', 'Tab', 'Tab');
   assert.equal(await active(), 'shapes');
   await page.waitForTimeout(350);
   await press('Enter', ...times(4, 'ArrowRight'), 'Tab', 'Tab', 'Space');

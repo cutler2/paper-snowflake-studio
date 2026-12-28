@@ -139,17 +139,25 @@ test('31: New flake clears Redo, also of a line that was taken back', async () =
   assert.deepEqual([await app.ready('redo'), await app.ready('undo')], [false, true]);
 });
 
-test('Unfold with no cuts says to make one, and it gives way to Cancel and Cut while a line waits', async () => {
+test('18: with no cuts there is no Unfold, and Cut says to draw a line. Unfold comes with the first cut, and gives way to Cancel and Cut while a line waits', async () => {
   const app = await open();
   const { page } = app;
-  assert.ok(!(await app.ready('unfold')));
-  const before = await app.design();
-  await page.locator('#unfold').tap({ force: true });
-  assert.deepEqual([await app.message(), await shown(app), await app.design()], ['Make a cut first.', '', before]);
+  const none = async (what) => {
+    assert.deepEqual([await page.isVisible('#unfold'), await page.isVisible('#show-print'), await page.isVisible('#cut'), await app.ready()], [false, false, true, false], what);
+    const before = await app.design();
+    await page.locator('#cut').tap({ force: true });
+    assert.deepEqual([await app.message(), await shown(app), await app.design()], ['Draw a line first.', '', before], what);
+  };
+  await none('at first');
   await app.drag(DIAMOND);
   assert.deepEqual([await page.isVisible('#unfold'), await page.isVisible('#cut'), await app.message()], [false, true, '']);
   await page.tap('#cut');
   assert.deepEqual([await page.isVisible('#unfold'), await page.isVisible('#cut'), await app.ready('unfold')], [true, false, true]);
+  await app.drag([[20, 0], [26, 9], [32, 0]]);
+  assert.deepEqual([await page.isVisible('#unfold'), await page.isVisible('#cut')], [false, true]);
+  await page.tap('#cancel');
+  await page.tap('#undo');
+  await none('with every cut undone');
 });
 
 test('the second half of a double tap does not press what has just appeared there', async () => {
