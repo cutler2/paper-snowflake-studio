@@ -8,7 +8,7 @@ The layout and journey are sketched in `layout.html` beside this file. Points ma
 The page opens straight into the designer. Someone new cannot tell what it is, that it ends in real cut paper, or what Design and Surprise mean. The CEO asked for a splash screen, more like a game, that introduces it before people start.
 
 ## Proposed outcome
-1. **It opens like a game.** A folded paper cone is snipped and unfolds into a snowflake, which then drifts gently. It takes about three seconds, and every button works from the start. Tapping the flake folds and cuts a different one. **(assumption)**
+1. **It opens like a game.** A folded paper cone is snipped and unfolds into a snowflake, which then drifts gently. It takes about three seconds, and every button works from the start. Tapping the flake folds and cuts a different one. **(the CEO chose this animated opening over the alternatives below, 2026-12-27)**
 2. **It says what this is** in one sentence: "Design a snowflake, then print it and cut it out."
 3. **Two ways to play.** **Design** and **Surprise**, with no description under either. Each opens the designer in that mode, in one tap.
 4. **How it works** is one page with five pictures: design, print, fold, cut, unfold. The pictures carry it: only Fold has a line of its own, and one line lists what you need.
