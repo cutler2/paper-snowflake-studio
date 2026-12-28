@@ -234,6 +234,14 @@ export function createView(area, triangle) {
       area.classList.remove('stepping', 'away');
       place();
     },
+    /** What is shown, for `put` to show again. */
+    take: () => ({ phone, turned }),
+    put(saved) {
+      show(() => {
+        ({ phone, turned } = saved);
+        if (wide) leave();
+      });
+    },
     /** Take the shape for a computer, or for a phone. */
     widen(yes) {
       show(() => { wide = yes; if (yes) leave(); });

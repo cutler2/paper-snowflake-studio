@@ -64,6 +64,7 @@
   <div class="row" id="actions">
     <button type="button" id="unfold" class="main">Unfold</button>
     <button type="button" id="show-print" hidden>Print</button>
+    <button type="button" id="to-flake" class="main" hidden>Back to my flake</button>
     <button type="button" id="cancel" hidden>Cancel</button>
     <button type="button" id="flip" hidden>Flip cut</button>
     <button type="button" id="cut" class="main" hidden>Cut</button>
@@ -97,7 +98,10 @@
     <li><svg class="white" viewBox="0 0 150 100" aria-hidden="true"></svg><div><h3>Unfold</h3></div></li>
   </ol>
   <p>You need a printer, paper and scissors.</p>
-  <button type="button" id="start" class="main">Start designing</button>
+  <div id="ways">
+    <button type="button" id="play-demo">Play the demo</button>
+    <button type="button" id="start" class="main">Start designing</button>
+  </div>
 </section>
 <section id="about" class="screen" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
   <div class="top"><h2 id="about-title" tabindex="-1">About</h2><button type="button" id="close-about">Close</button></div>

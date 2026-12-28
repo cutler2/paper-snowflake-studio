@@ -34,6 +34,7 @@ const TOOLS = {
 let state = history.start();
 let tool = 'free';
 let quiet = false; // whether only the few things that the first cut needs are shown
+let kept = null; // the person's own flake, as `take` gives it, while the demo is played again on other paper
 let tracing = false; // whether a dot runs along the demo cut. Until that ends, the cut has no dots to take
 let waiting = draft.NONE; // the line that is not cut yet, with its own steps. Each version keeps its `panel`
 let panel = 0; // which panel the waiting line's dots are in
@@ -58,6 +59,7 @@ let byMouse = matchMedia('(hover: hover) and (pointer: fine)').matches; // wheth
 let done = {}; // { key, at }: the key that would do more than was meant if pressed again so soon after a cut, or after closing a sheet
 
 const view = createView($('area'), $('folded').querySelector('svg'));
+const START = take(); // an uncut flake in the close-up, as the page begins
 
 const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach });
 const line = () => active?.line ?? waiting.line;
@@ -108,7 +110,10 @@ function hint() {
   if (now && isAway(now)) return 'Tap Back to see your line';
   if (isDemo(now)) return 'Tap Cut, or draw your own';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
-  if (!now && state.design.cuts.length) return view.shows === 'triangle' ? 'Dotted lines show the paper you cut away' : 'Cut again, or unfold it';
+  if (!now && state.design.cuts.length) {
+    if (view.shows === 'triangle') return 'Dotted lines show the paper you cut away';
+    return kept ? 'Every cut repeats all the way around' : 'Cut again, or unfold it';
+  }
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Draw a line anywhere';
   if (tool === 'free') return 'Move the dots, draw it again, or tap Cut';
   if (tool === 'curve') return 'Pull the middle dot to bend it';
@@ -271,8 +276,10 @@ function drawControls() {
   const splits = Boolean(waiting.line && verdict?.splits);
   const waits = Boolean(waiting.line || (wide && sheet));
   const cuts = state.design.cuts.length > 0; // until there is one, Cut keeps the place of Unfold
-  const showing = { unfold: !waits && cuts, 'show-print': !waits && cuts && wide, cancel: waits && !isDemo(waiting.line), flip: splits, cut: waits || !cuts };
-  if (showing.unfold && $('unfold').hidden && !sheet) appeared();
+  const back = Boolean(kept) && !quiet && !waits; // a flake cut in a replay is not unfolded
+  const finished = !kept && !waits && cuts;
+  const showing = { unfold: finished, 'show-print': finished && wide, 'to-flake': back, cancel: waits && !isDemo(waiting.line), flip: splits, cut: waits || !(finished || back) };
+  if (['unfold', 'to-flake'].some((id) => showing[id] && $(id).hidden) && !sheet) appeared();
   for (const [id, yes] of Object.entries(showing)) {
     if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
     $(id).hidden = !yes;
@@ -417,9 +424,13 @@ function cancel() {
   appeared({ byPress: true });
 }
 
-/** Blank paper, with everything else that the first cut would bring. */
+/** Blank paper, with everything else that the first cut would bring. Or in a replay, the person's own flake. */
 function skip() {
   if (!view.wide && sheet) closeScreen();
+  if (kept) {
+    backToFlake();
+    return;
+  }
   cancel();
   quiet = false;
   draw();
@@ -1042,21 +1053,74 @@ onNewPress('show-print', () => finish.print($('show-print')));
 
 // ---- The title ----
 
-/** Put the demo cut on the paper, as a line like any other, and show only what it needs. */
-function startDemo() {
-  quiet = true;
-  waiting = { ...draft.NONE, line: { ...draft.propose({ points: DEMO_CUT }), panel } };
+/** Everything about the flake on the screen that `put` needs to bring it back. None of it is ever changed in place. */
+function take() {
+  return { state, waiting, panel, tool, sheet, set, wanted, point, quiet, fell, wide: view.wide, view: view.take() };
+}
+
+/** Put a flake on the screen just as it was taken. */
+function put(saved) {
+  stop();
+  note = null;
+  atLimit = null;
+  nudged = null;
+  tracing = false;
+  ({ state, waiting, panel, tool, sheet, set, wanted, point, quiet, fell } = saved);
+  view.put(saved.view);
+  view.drawPaper(state.design);
+  finish.outdated();
+  scored = score(state.design.outline);
+  showSet();
+  if (saved.wide !== view.wide) lookAgain(() => {}); // the window has changed size since
   judge();
   draw();
+}
+
+/** Whether there is anything on the paper that the person would miss. */
+const underWay = () => state.design.cuts.length > 0 || Boolean(sheet || (waiting.line && !isDemo(waiting.line)))
+  || [state, waiting].some(({ past, future }) => past.length + future.length > 0);
+
+/** Put the demo cut on fresh paper, as a line like any other, and show only what it needs. A flake that is under way is kept. */
+function startDemo() {
+  kept = underWay() ? take() : null;
+  put({ ...START, waiting: { ...draft.NONE, line: { ...draft.propose({ points: DEMO_CUT }), panel: START.panel } }, quiet: true, wide: view.wide });
   announce('A first cut is ready.');
 }
+
+/** End a replay. Its paper is gone. */
+function endReplay() {
+  const flake = kept;
+  kept = null;
+  put(flake);
+}
+/** On a phone a waiting shape needs its sheet, also if it was left waiting on a computer. */
+const showWaitingShape = () => { if (sheet && !view.wide && !screenOpen()) showSheet(); };
+
+function backToFlake() {
+  endReplay();
+  $('stage').focus({ preventScroll: true });
+  appeared({ byPress: true }); // Unfold, or Undo and Redo, are where the button was
+  showWaitingShape();
+  announce('Your flake is back.');
+}
+onNewPress('to-flake', backToFlake);
 
 /** Open the designer as it was left, or the first time, with the demo. */
 function openDesigner() {
   if (isFirstTime()) startDemo();
+  showDesigner();
+}
+function playDemo() {
+  isFirstTime(); // from now on it is not
+  startDemo();
+  showDesigner();
+}
+
+function showDesigner() {
   openScreen('app', $('name'), () => {
     interrupted();
     endTrace();
+    if (kept) endReplay();
     const { cuts, outline } = state.design;
     title.show(cuts.length ? { outline, folded: view.shows === 'triangle' && state.design !== unfolded } : null);
   });
@@ -1064,6 +1128,7 @@ function openDesigner() {
   fitWindow();
   tracing = isDemo(waiting.line) && !CALM.matches;
   draw();
+  showWaitingShape();
 }
 
 function endTrace() {
@@ -1083,7 +1148,7 @@ for (const type of ['pointerdown', 'click', 'keydown']) {
   document.addEventListener(type, (event) => { if (type !== 'keydown' || !isEcho(event)) view.stopStepping(); }, true);
 }
 
-const title = createTitle(announce, openDesigner);
+const title = createTitle(announce, openDesigner, playDemo);
 onNewPress('play-design', openDesigner);
 onNewPress('keep-going', openDesigner);
 onNewPress('start-over', () => {
@@ -1121,7 +1186,7 @@ function fitWindow() {
 for (const query of [COMPUTER, PRINTING]) query.addEventListener('change', fitWindow);
 
 addEventListener('beforeunload', (event) => {
-  if (!state.design.cuts.length) return;
+  if (!(kept?.state ?? state).design.cuts.length) return;
   event.preventDefault();
   event.returnValue = true; // what older browsers look for
 });

@@ -368,7 +368,7 @@ test('14: How it works and About have these words and no others, fit at every si
   const app = await at(size[0] >= 1000 ? computer(size) : phone(size));
   const { page } = app;
   assert.equal(STORY.length, 4);
-  for (const [id, wanted] of [['how', [...HOW, 'Start designing']], ['about', ['About', 'Close', ...STORY]]]) {
+  for (const [id, wanted] of [['how', [...HOW, 'Play the demo', 'Start designing']], ['about', ['About', 'Close', ...STORY]]]) {
     await go(app, `to-${id}`);
     const fits = () => page.evaluate((name) => { const e = document.getElementById(name); return [e.scrollHeight <= e.clientHeight, e.scrollWidth <= e.clientWidth]; }, id);
     assert.deepEqual([await wordsOf(page, id), await faults(page), await fits()], [wanted, [], [true, true]], `${size} ${id}`);
@@ -437,14 +437,14 @@ test('20: Back leads from both pages to the title, and after Start designing or 
   await back(page);
   assert.ok(await isTitle(page));
   await go(app, 'to-how');
-  assert.deepEqual(await wordsOf(page, 'how'), [...HOW, 'Keep going']);
+  assert.deepEqual(await wordsOf(page, 'how'), [...HOW, 'Play the demo', 'Keep going']);
   await go(app, 'start');
   assert.deepEqual([await where(page), await app.count(), await page.getAttribute('#fold', 'aria-pressed')], [DESIGN, 1, 'true'], 'as it was left');
   await back(page);
   assert.ok(await isTitle(page));
   await go(app, 'start-over');
   await go(app, 'to-how');
-  assert.deepEqual(await wordsOf(page, 'how'), [...HOW, 'Start designing']);
+  assert.deepEqual(await wordsOf(page, 'how'), [...HOW, 'Play the demo', 'Start designing']);
   assert.deepEqual(app.errors, []);
 });
 
@@ -512,7 +512,7 @@ test('22: a second press that goes down in time and is held does nothing either,
     lift();
     return [...states, open()];
   });
-  assert.deepEqual([seen, app.errors], [['to-how', 'how', 'start', 'how', 'designer'], []]);
+  assert.deepEqual([seen, app.errors], [['to-how', 'how', 'play-demo', 'how', 'designer'], []]);
 });
 
 test('23: by keyboard alone, both pages open, close with Escape or Close, and give the focus back to their link', async () => {
@@ -532,6 +532,8 @@ test('23: by keyboard alone, both pages open, close with Escape or Close, and gi
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
   await press(page, 'Tab', 'Tab');
+  assert.equal(await active(page), 'play-demo');
+  await press(page, 'Tab');
   assert.equal(await active(page), 'start');
   await page.keyboard.press('Enter');
   assert.deepEqual([await where(page), await active(page)], [DESIGN, 'home']);

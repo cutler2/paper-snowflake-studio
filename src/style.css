@@ -276,7 +276,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #how li > svg { position: absolute; inset: 5px auto 5px 0; width: 43%; height: calc(100% - 10px); }
 #how h3 { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.2; }
 #how li p { text-align: left; }
-#start { flex: none; min-height: 52px; border-radius: 14px; font-size: 19px; font-weight: 600; }
+#ways { flex: none; display: flex; flex-wrap: wrap; gap: 10px; }
+#ways button { flex: 1 1 0; min-width: min-content; min-height: 52px; padding: 0 8px; border-radius: 14px; font-size: 19px; font-weight: 600; }
 .piece { fill: #fff; }
 .tint { fill: #f0f5f9; }
 #how .drawn { vector-effect: non-scaling-stroke; }
@@ -423,7 +424,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #how li { flex: 1 1 0; gap: 6px; padding: 0; text-align: center; }
   #how li > svg { position: static; width: 100%; height: auto; }
   #how li p { text-align: center; }
-  #start { align-self: center; margin-bottom: auto; padding: 0 40px; }
+  #ways { align-self: center; display: grid; grid-template-columns: 1fr 1fr; margin-bottom: auto; }
+  #ways button { padding: 0 32px; }
   #about { display: grid; grid-template: auto minmax(min-content, 1fr) / 1fr 1.25fr; column-gap: clamp(24px, 5vw, 72px); }
   #about .top { grid-column: 1 / -1; }
   #hearts { grid-area: 2 / 1; height: 100%; }
