@@ -351,7 +351,7 @@ A throwaway version gave: line 3, petal 4, diamond 5, House 7, Tree 13, Heart 6 
 - With no limit on cuts, a very long outline could slow every step. The gate covers ten cuts, and the tests report the time at 25.
 
 ## Shapes on the phone screen
-Status: waiting for the change lead. Covers spec "Shapes (Stage 2)", criterion 28, the Design half of 29 (its Surprise half waits for Surprise), and what Shapes touches in 27, 36 to 39 and 41. The engine, design format and printed sheet do not change.
+Status: approved by change lead on 2026-12-27 and built. Covers spec "Shapes (Stage 2)", criterion 28, the Design half of 29 (its Surprise half waits for Surprise), and what Shapes touches in 27, 36 to 39 and 41. The engine, design format and printed sheet do not change.
 
 **The sheet** takes the place of the tool row and action row, so the drawing area shrinks by itself and the scale and message line stay. It is about 170 pt tall in three rows: "Shapes" and Close; House, Tree and Heart with pictures; Smaller, Bigger and Cut it out. By arithmetic the close-up is then about 1.8 pt per mm at 375 by 548 and 3 at 390 by 664, against 2.5 and 3.4 without the sheet. Undo, Redo, Turn and the small flake keep working.
 
@@ -394,6 +394,20 @@ Status: waiting for the change lead. Covers spec "Shapes (Stage 2)", criterion 2
 **For the change lead**
 1. **The spec has no hints for shapes.** I propose "Choose a shape", then "Drag it along a fold line, then tap Cut it out". Pressing Cut it out with nothing chosen repeats the first.
 2. **The key guide is covered while a message shows**, although the spec says it shows whenever the flake has focus. I recommend accepting this, since there is no other free place at 360 wide.
+
+**Decided by the change lead:** both hints, and the key guide giving way to a message. Both are in the spec.
+
+### As built, and where it differs
+- **The sheet is 157 pt tall**, so the close-up is larger than planned: about 3.2 pt per mm at 390 by 664, 2.1 at 375 by 548 and 2.2 at 360 by 560.
+- **`placing.js` has no `place`**, because `firstFit` does that alone. It has `grip`, which finds the way from the finger to the shape's middle, and `heightFrom`, the next height on offer.
+- **A shape changes crease when its middle, not the finger, is nearer the other one.** Otherwise a shape held by its side would jump as soon as it was touched. If the finger is not on the shape, the two are the same.
+- **A shape stops at the center and at the outside of the paper.** It cannot be dragged off its crease.
+- **Smaller and Bigger are also unavailable until a shape is chosen.**
+- **The reason for a waiting line is hidden** while the sheet is open with nothing chosen, because its dots cannot be used then.
+- **Shapes ignores a tap within 0.3 seconds of a cut**, because the double tap rule counts from when Unfold comes back.
+- **The sheet's id is `shape-sheet`.** As `sheet`, its styles also applied to the printed page, which has that id, and the test of criterion 33 caught it. That test now also checks that no id is used twice.
+- **Tests.** The dragging speed is measured on an Expert flake with one place spared for the shape, because on the other Expert flakes none fits.
+- **Speed**, on a processor slowed 4 times: 95% of steps while dragging took under 29 ms, 36 at worst. Choosing a shape took 102 ms at worst, also when nothing fits.
 
 ## Order of work: Stage 2, in outline
 Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page is gone. The rest is detailed when its turn comes.

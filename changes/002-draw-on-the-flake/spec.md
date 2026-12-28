@@ -215,6 +215,8 @@ If several apply to a cut that was made, only the lowest one in the table shows.
 | "Pull the middle dot to bend it" | Curve, both ends set |
 | "The blue part falls away. Flip it, or tap Cut" | A splitting line, ready |
 | "Move the dots, draw it again, or tap Cut" | Freehand, any other line ready |
+| "Choose a shape" | Shapes sheet open, nothing chosen. Pressing Cut it out then repeats it |
+| "Drag it along a fold line, then tap Cut it out" | A shape chosen |
 
 ### Shapes (Stage 2)
 - One **Shapes** button opens a sheet from the bottom with House, Tree, Heart, Smaller, Bigger, **Cut it out** and Close. There are no categories or empty boxes. The close-up shrinks to stay wholly visible above it, and Turn still works.
@@ -251,7 +253,7 @@ All controls are reached by Tab in reading order. Menus and sheets take focus wh
 - Freehand needs a finger or mouse. Pressing Enter on the flake with Freehand chosen switches to Line, says so, and places the first dot.
 - For Curve, placing the second end moves focus to the middle dot.
 - Shapes keep the keys of spec 001: Up and Down slide, Left and Right change crease, + and - resize, Enter cuts.
-- A key guide shows while the flake has keyboard focus.
+- A key guide shows while the flake has keyboard focus. It takes the place of the hint, and a message covers it. While a shape waits it gives the keys for shapes.
 - Each dot has a name, such as "Start dot, on a fold line". The small flake is "Show whole flake" or "Show close-up". Turn says which crease is centered. A cut is announced with the scale's sentence.
 
 ### Look
