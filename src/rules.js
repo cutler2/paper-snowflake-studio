@@ -429,11 +429,11 @@ function closestToCentre(a, b) {
 }
 
 /**
- * The first place a shape fits, or null. Working inwards from the outside of the flake, along the
- * point edge first, leaves the most room for further shapes.
+ * The first place a shape fits, or null, trying the fold `first` before the other. Working inwards
+ * from the outside of the flake leaves the most room for further shapes.
  */
-export function firstFit(design, shape, height) {
-  for (const edge of ['point', 'valley']) {
+export function firstFit(design, shape, height, first = 'point') {
+  for (const edge of first === 'point' ? ['point', 'valley'] : ['valley', 'point']) {
     for (let at = RADIUS - Math.ceil(height * 0.7); at >= LIMITS.centre; at -= 0.5) {
       const cut = { type: 'shape', shape, edge, at, height };
       if (tryCut(design, cut, { quick: true }).ok) return cut;

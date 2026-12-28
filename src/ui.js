@@ -3,11 +3,11 @@ import { DOTS_APART } from './config.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
-import { isOpen as menuOpen, openMenu } from './menu.js';
+import { openMenu } from './menu.js';
 import { message, newDesign } from './rules.js';
 import { drawScale } from './scale.js';
 import { score } from './score.js';
-import { appeared, closeScreen, isOpen as screenOpen, onPress as onNewPress } from './screens.js';
+import { appeared, closeScreen, isCovered, isOpen as screenOpen, onPress as onNewPress } from './screens.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
 import { createView } from './view.js';
@@ -562,13 +562,10 @@ $('stage').addEventListener('focusout', () => drawInk());
 
 document.addEventListener('keydown', forget, true);
 document.addEventListener('keydown', (event) => {
-  if (menuOpen()) return;
   const key = event.key.toLowerCase();
-  if (screenOpen()) {
-    if (key === 'escape') closeScreen();
-    return;
-  }
-  if (key === 'escape') {
+  if (key === 'escape' && screenOpen()) closeScreen();
+  else if (isCovered()) return;
+  else if (key === 'escape') {
     interrupted();
     if (waiting.line) cancel();
   } else if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || (key === 'y' && !event.shiftKey))) {

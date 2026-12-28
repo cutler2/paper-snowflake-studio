@@ -1,19 +1,25 @@
-// The screens that open over the drawing: what is out of reach meanwhile, where focus goes, and the Back button.
+// What opens over the drawing or beside it, such as a screen, a menu or a sheet: what is out of reach meanwhile, where
+// focus goes, and the Back button.
 const $ = (id) => document.getElementById(id);
 const SECOND_TAP = 300; // ms
 const LOST = 1000; // ms to wait for the browser to go back, before taking it that it will not
 
-const open = []; // the lowest first: { id, back, closed }
+const open = []; // the lowest first: { id, back, closed, beside }
 const under = () => $(open.at(-1)?.id ?? 'app');
 
 export const isOpen = () => open.length > 0;
+/** Whether the drawing is out of reach. */
+export const isCovered = () => open.some(({ beside }) => !beside);
 
-/** Show a screen. `back` gets the focus when it closes, and then `closed` is called. */
-export function openScreen(id, back, closed = () => {}) {
-  under().inert = true;
-  open.push({ id, back, closed });
+/**
+ * Show a screen. When it closes, `closed` is called and then `back` gets the focus. With `beside`, what was there
+ * can still be used.
+ */
+export function openScreen(id, back, closed = () => {}, { beside = false } = {}) {
+  under().inert = !beside;
+  open.push({ id, back, closed, beside });
   $(id).hidden = false;
-  $(id).querySelector('h2').focus();
+  $(id).querySelector('h2, [aria-checked="true"]').focus({ preventScroll: true });
   appeared();
   settle();
 }
@@ -22,9 +28,9 @@ function hide() {
   const { id, back, closed } = open.pop();
   $(id).hidden = true;
   under().inert = false;
+  closed();
   back.focus({ preventScroll: true });
   appeared();
-  closed();
 }
 
 /** Close the screen on top. */
