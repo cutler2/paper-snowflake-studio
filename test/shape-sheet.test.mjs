@@ -293,13 +293,15 @@ test('28: when a shape fits nowhere the page says so, and Smaller, Undo or anoth
   assert.match(await app.page.textContent('#said'), /House, 18 mm, on a fold line (to a point|between two points)$/);
 });
 
-test('28: Bigger straight after choosing keeps every shape cuttable, on both creases', async () => {
+test('28: a first shape is Easy, and Bigger straight after choosing keeps it so and cuttable, on both creases', async () => {
   for (const [i, edge] of EDGES.entries()) {
     for (const name of Object.keys(SHAPES)) {
       const app = await open();
       if (i) await app.turn();
       await app.shapes(name);
+      assert.match((await app.scale()).words, /make it Easy\.$/, `${name} ${edge}`);
       await app.page.tap('#bigger');
+      assert.match((await app.scale()).words, /make it Easy\.$/, `bigger ${name} ${edge}`);
       assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out')], ['', 'live', true], `${name} ${edge}`);
       await app.page.tap('#cut-out');
       await app.settle();

@@ -222,8 +222,8 @@ If several apply to a cut that was made, only the lowest one in the table shows.
 
 ### Shapes (Stage 2)
 - One **Shapes** button opens a sheet from the bottom with House, Tree, Heart, Smaller, Bigger, **Cut it out** and Close. There are no categories or empty boxes. The close-up shrinks to stay wholly visible above it, and Turn still works.
-- Choosing a shape previews it in every panel at the first place it fits, trying the centered crease first. Drag it along either kind of crease. Where it cannot be cut, it is dashed, the reason shows and Cut it out is unavailable.
-- Smaller and Bigger keep the shape's middle in place. If a shape that could be cut no longer could be there, it slides to the nearest place on the same crease where it can. If there is none, it stays and is dashed, with the reason.
+- Choosing a shape previews it in every panel at the outermost place that leaves at least 8 mm of paper all round it, so that it adds no tightness to the scale. It tries the centered crease, then the other. If neither has one, it takes the outermost place where it fits, in the same order. Drag it along either kind of crease. Where it cannot be cut, it is dashed, the reason shows and Cut it out is unavailable.
+- Smaller and Bigger keep the shape's middle in place. If a shape that could be cut no longer could be there, or would go from 8 mm of paper all round to less, it slides to the nearest place on the same crease with 8 mm, or else the nearest where it can be cut. A shape dragged to a tighter place stays there while it can be cut. If there is none, it stays and is dashed, with the reason.
 - Cut it out makes the cut, closes the sheet and returns to the drawing tool. Close and Escape cut nothing. Shape rules are those of spec 001, and every flake offers all three heights. The scale shows what a previewed shape would add, as for a waiting line.
 
 ### Surprise (Stage 2)
@@ -344,7 +344,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 ### Stage 2: the rest
 **Shapes and Surprise**
 
-28. The Shapes sheet lists House, Tree and Heart only. Each can be previewed, moved to both kinds of crease, resized, cut and cancelled, with the close-up wholly visible above the sheet at all phone sizes. In both Turn positions the first preview is on the centered crease when it fits there.
+28. The Shapes sheet lists House, Tree and Heart only. Each can be previewed, moved to both kinds of crease, resized, cut and cancelled, with the close-up wholly visible above the sheet at all phone sizes. In both Turn positions the first preview is on the centered crease when it fits there with 8 mm of paper all round, and a first House, Tree or Heart on an uncut flake is Easy at every height.
 29. In Surprise, all three drawing tools and all three shapes cut the triangle. Until Unfold, no picture, screen reader text or button shows the flake. The scale works as in Design.
 30. Switching mode in both directions leaves cuts, scale, count and Undo unchanged. The same cut gives the same flake in either mode.
 

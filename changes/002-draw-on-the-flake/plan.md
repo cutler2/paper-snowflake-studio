@@ -416,6 +416,9 @@ Status: approved by change lead on 2026-12-27 and built. Covers spec "Shapes (St
 - **A shape too near the center has a code of its own, `shape-centre`**, also for a loaded design. What can be cut has not changed.
 - **When Undo makes room, the shape that appears is announced** after the scale.
 
+### After trying the page
+- **A shape prefers a roomy place** (`isRoomy` and `bestOf` in `rules.js`), because a first House went as far out as the limits allow, left a 4 mm strip, and was rated Medium. Only the paper round the shape counts, so this also works on a flake that is already tight elsewhere. What can be cut has not changed. The search is slowest when nothing fits, which takes as long as before.
+
 ## Order of work: Stage 2, in outline
 Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page is gone. The rest is detailed when its turn comes.
 1. Shapes sheet: see "Shapes on the phone screen".

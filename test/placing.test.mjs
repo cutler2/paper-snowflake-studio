@@ -4,15 +4,16 @@ import { test } from 'node:test';
 import { LIMITS, SHAPES } from '../src/config.js';
 import { VALLEY, dist } from '../src/geometry.js';
 import { dragTo, grip, heightFrom, otherCrease, resize, resizeToFit, slide } from '../src/placing.js';
-import { firstFit, newDesign, tryCut } from '../src/rules.js';
+import { firstFit, isRoomy, newDesign, tryCut } from '../src/rules.js';
+import { score } from '../src/score.js';
 import { polar } from './drawing.mjs';
 
 const EDGES = ['point', 'valley'];
 const house = (edge, at, height = 24) => ({ type: 'shape', shape: 'house', edge, at, height });
 const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what ?? ''} ${a} and ${b}`);
-/** Fill a crease, so that no house fits on it. */
-function fill(edge, height, design = newDesign()) {
-  for (let cut = firstFit(design, 'house', height, edge); cut?.edge === edge; cut = firstFit(design, 'house', height, edge)) ({ design } = tryCut(design, cut));
+/** Fill the flake, so that no house of this height fits on it. */
+function fill(height, design = newDesign()) {
+  for (let cut = firstFit(design, 'house', height); cut; cut = firstFit(design, 'house', height)) ({ design } = tryCut(design, cut));
   return design;
 }
 
@@ -35,8 +36,7 @@ test('28: a shape first goes to the crease asked for, and to the other only when
 });
 
 test('28: when nothing fits there is no place, and a smaller one may still fit', () => {
-  let design = fill('point', 24);
-  design = fill('valley', 24, design);
+  const design = fill(24);
   assert.equal(firstFit(design, 'house', 24), null);
   assert.equal(firstFit(design, 'house', 24, 'valley'), null);
   assert.ok(design.cuts.length > 2);
@@ -98,18 +98,63 @@ test('heights go one step at a time and stop at both ends, and resizing keeps th
   assert.deepEqual(resize(house('valley', 40), 18), house('valley', 43, 18));
 });
 
-test('28: a new height slides a shape that could be cut to the nearest place where it still can, and no other', () => {
-  const fits = (cut, design = newDesign()) => tryCut(design, cut).ok;
+const scoreOf = (cut, design = newDesign()) => score(tryCut(design, cut).design.outline);
+
+test('a first shape goes where it is sturdy, as far out as that allows, and stays so at every height', () => {
+  for (const edge of EDGES) {
+    for (const shape of Object.keys(SHAPES)) {
+      const cut = firstFit(newDesign(), shape, 24, edge);
+      for (const height of LIMITS.heights) {
+        const next = resizeToFit(newDesign(), cut, height);
+        const { label, points } = scoreOf(next);
+        // Half way out there is paper to spare. A small heart has points for its own tight bends, wherever it is.
+        const least = scoreOf({ ...next, at: 52 - height / 2 }).points;
+        assert.deepEqual([next.edge, label, points], [edge, 'Easy', least], `${shape} ${height} ${edge}`);
+      }
+      assert.ok(scoreOf(slide(cut, 0.5)).points > scoreOf(cut).points, `${shape} ${edge} could go further out`);
+    }
+  }
+});
+
+test('a shape takes a roomy place on the other crease before a tight one on this, and a tight one if there is no other', () => {
+  const seen = new Set();
+  for (const edge of EDGES) {
+    const folds = [edge, EDGES.find((one) => one !== edge)];
+    for (const height of LIMITS.heights) {
+      let design = newDesign();
+      for (let cut = firstFit(design, 'house', height, edge); cut; cut = firstFit(design, 'house', height, edge)) {
+        const [all, roomy] = [() => true, (one) => isRoomy(design.outline, one)].map((want) => folds.filter((on) =>
+          Array.from({ length: 160 }, (_, i) => house(on, 10 + i / 2, height)).some((one) => want(one) && tryCut(design, one, { quick: true }).ok)));
+        assert.equal(cut.edge, roomy[0] ?? all[0]);
+        assert.equal(isRoomy(design.outline, cut), roomy.length > 0);
+        seen.add(roomy.length ? roomy[0] === all[0] ? 'roomy' : 'roomy on the other' : 'tight');
+        ({ design } = tryCut(design, cut));
+      }
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['roomy', 'roomy on the other', 'tight']);
+});
+
+test('28: a new height slides a shape only if it has to, to the nearest roomy place, or else the nearest where it fits', () => {
+  const open = newDesign();
+  const fits = (cut) => tryCut(open, cut).ok;
+  const roomy = (cut) => fits(cut) && isRoomy(open.outline, cut);
   for (const edge of EDGES) {
     for (const shape of Object.keys(SHAPES)) {
       for (const [from, to] of [[18, 24], [24, 30], [30, 24], [24, 18]]) {
-        const cut = firstFit(newDesign(), shape, from, edge);
-        const [plain, next] = [resize(cut, to), resizeToFit(newDesign(), cut, to)];
-        assert.ok(fits(next), `${shape} ${edge} ${from} to ${to}`);
-        assert.deepEqual([next.edge, next.height], [edge, to]);
-        const by = Math.abs(next.at - plain.at);
-        if (fits(plain)) assert.equal(by, 0);
-        for (let d = 0; d < by - 1e-9; d += 0.5) assert.ok(!fits(slide(plain, d)) && !fits(slide(plain, -d)), 'nothing is nearer');
+        for (let at = 10; at < 85; at += 1) {
+          const cut = { ...house(edge, at, from), shape };
+          if (!fits(cut)) continue;
+          const [plain, next] = [resize(cut, to), resizeToFit(open, cut, to)];
+          const what = `${shape} ${edge} ${at} ${from} to ${to}`;
+          if (fits(plain) && (roomy(plain) || !roomy(cut))) {
+            assert.deepEqual(next, plain, `${what} moved`);
+            continue;
+          }
+          assert.ok(roomy(next), what);
+          assert.deepEqual([next.edge, next.height], [edge, to]);
+          for (let d = 0; d < Math.abs(next.at - plain.at) - 1e-9; d += 0.5) assert.ok(!roomy(slide(plain, d)) && !roomy(slide(plain, -d)), `${what}: nearer`);
+        }
       }
     }
   }
@@ -117,7 +162,7 @@ test('28: a new height slides a shape that could be cut to the nearest place whe
   assert.deepEqual(resizeToFit(newDesign(), house('point', 5), 30), house('point', 2, 30));
   // This cut leaves room on its crease for a small house only, once the large ones are in.
   const { design } = tryCut(newDesign(), { type: 'free', points: [[60, 0], [66, 8], [72, 0]] });
-  const full = fill('valley', 30, fill('point', 30, design));
+  const full = fill(30, design);
   const last = firstFit(full, 'house', 18);
   assert.ok(last);
   assert.deepEqual(resizeToFit(full, last, 30), resize(last, 30));

@@ -1,7 +1,7 @@
 // The waiting shape, as plain data: a cut in the design format that slides along either kind of crease.
 import { LIMITS, RADIUS } from './config.js';
 import { VALLEY, distToLine, inPolygon, offFold, toPanel } from './geometry.js';
-import { shapeLine, tryCut } from './rules.js';
+import { bestOf, isRoomy, shapeLine, tryCut } from './rules.js';
 import { foldPoint, panelOf } from './strokes.js';
 
 const CLOSER = 2; // mm nearer another crease has to be before a dragged shape goes there, so that it does not flicker
@@ -41,17 +41,19 @@ export const heightFrom = (height, by) => LIMITS.heights[LIMITS.heights.indexOf(
 export const resize = (cut, height) => put(cut, { height, at: cut.at + (cut.height - height) / 2 });
 
 const STEP = 0.5; // mm between the places tried
-/** The same, but one that could be cut slides to the nearest place where it still can, if there is any. */
+/**
+ * The same, but a shape that could be cut stays one, and one in a roomy place stays in one, if there is any on
+ * its crease. It slides to the nearest. One put in a tight place moves only if it could no longer be cut there.
+ */
 export function resizeToFit(design, cut, height) {
   const fits = (one) => tryCut(design, one, { quick: true }).ok;
+  const roomy = (one) => isRoomy(design.outline, one);
   const next = resize(cut, height);
-  if (fits(next) || !fits(cut)) return next;
+  if (!fits(cut) || (fits(next) && (roomy(next) || !roomy(cut)))) return next;
+  const places = [next];
   for (let by = STEP; by < RADIUS; by += STEP) {
-    for (const way of [by, -by]) {
-      const moved = slide(next, way);
-      // Past either end of the crease it would only stay at the end.
-      if (Math.abs(moved.at - next.at) > by - STEP && fits(moved)) return moved;
-    }
+    // Past either end of the crease it would only stay at the end.
+    places.push(...[by, -by].map((way) => slide(next, way)).filter((moved) => Math.abs(moved.at - next.at) > by - STEP));
   }
-  return next;
+  return bestOf(design, places) ?? next;
 }

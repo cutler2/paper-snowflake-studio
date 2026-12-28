@@ -1,7 +1,7 @@
 // The one gate every cut passes through, whether drawn, placed or loaded.
 import ClipperLib from 'clipper-lib';
 import {
-  AS_WRITTEN, LIMITS, LIMIT_SLACK, MAX_SLIVER, MERGE, ON_EDGE, RADIUS, SHAPES, SLIT_LENGTH, SLIT_WIDTH, SNAP,
+  AS_WRITTEN, LIMITS, LIMIT_SLACK, MAX_SLIVER, MERGE, ON_EDGE, RADIUS, SCORE, SHAPES, SLIT_LENGTH, SLIT_WIDTH, SNAP,
 } from './config.js';
 import { between, fit, flatten, loosen, moveEnds, toCut, toPieces, tooTight } from './bends.js';
 import {
@@ -431,16 +431,37 @@ function closestToCentre(a, b) {
   return [a[0] + t * d[0], a[1] + t * d[1]];
 }
 
+/** Whether a shape has so much paper on every side that it adds no tightness to the scale. It may still not be a cut. */
+export function isRoomy(outline, cut) {
+  const [{ strip }] = SCORE.tightness;
+  const line = shapeLine(cut);
+  const far = (from, to) => from.every((p) => distToLine(p, to) >= strip - LIMIT_SLACK);
+  // Across the other fold it meets its own mirror image.
+  return line.every((p) => 2 * offFold(p, cut.edge === 'point' ? 'valley' : 'point') >= strip - LIMIT_SLACK)
+    && openEdges(outline).every((edge) => far(line, edge) && far(edge, line));
+}
+
+/** The first of these cuts that fits and is roomy, or else the first that fits, or null. */
+export function bestOf(design, cuts) {
+  let tight = null;
+  for (const cut of cuts) {
+    // Whether it is roomy is quick to see, and whether it fits is not.
+    if (tight && !isRoomy(design.outline, cut)) continue;
+    if (!tryCut(design, cut, { quick: true }).ok) continue;
+    if (tight || isRoomy(design.outline, cut)) return cut;
+    tight = cut;
+  }
+  return tight;
+}
+
 /**
- * The first place a shape fits, or null, trying the fold `first` before the other. Working inwards
- * from the outside of the flake leaves the most room for further shapes.
+ * Where a shape first goes, or null: the first roomy place, or else the first where it fits, trying the
+ * fold `first` before the other. Working inwards from the outside leaves the most room for further shapes.
  */
 export function firstFit(design, shape, height, first = 'point') {
+  const places = [];
   for (const edge of first === 'point' ? ['point', 'valley'] : ['valley', 'point']) {
-    for (let at = RADIUS - Math.ceil(height * 0.7); at >= LIMITS.centre; at -= 0.5) {
-      const cut = { type: 'shape', shape, edge, at, height };
-      if (tryCut(design, cut, { quick: true }).ok) return cut;
-    }
+    for (let at = RADIUS - Math.ceil(height * 0.7); at >= LIMITS.centre; at -= 0.5) places.push({ type: 'shape', shape, edge, at, height });
   }
-  return null;
+  return bestOf(design, places);
 }
