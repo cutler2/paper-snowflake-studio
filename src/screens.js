@@ -107,7 +107,7 @@ for (const type of ['pointerdown', 'mousedown', 'click']) {
     const near = from && Math.hypot(clientX - from[0], clientY - from[1]) <= NEAR;
     const second = near && timeStamp - since <= SECOND_TAP;
     if (type === 'pointerdown' && isPrimary) dropped = second;
-    if (from && !near && type === 'click' && !dropped) since = -Infinity;
+    if (from && !near && !dropped && (type === 'click' || isPrimary)) since = -Infinity; // a press elsewhere, or a stroke, comes between
     if (byHand && (second || (dropped && type !== 'pointerdown'))) {
       // It must not reach what has no guard of its own, such as the drawing.
       event.stopImmediatePropagation();

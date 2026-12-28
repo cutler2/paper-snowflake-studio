@@ -265,7 +265,7 @@ function drawControls() {
   const splits = Boolean(waiting.line && verdict?.splits);
   const waits = Boolean(waiting.line || (wide && sheet));
   const showing = { unfold: !waits, 'show-print': !waits && wide && !secret, cancel: waits, flip: splits, cut: waits };
-  if (showing.unfold && $('unfold').hidden && !sheet) appeared({ byPress: true });
+  if (showing.unfold && $('unfold').hidden && !sheet) appeared();
   for (const [id, yes] of Object.entries(showing)) {
     if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
     $(id).hidden = !yes;
@@ -354,6 +354,7 @@ function commit({ design }) {
   change(history.go(state, design));
   $('stage').focus({ preventScroll: true });
   draw();
+  appeared({ byPress: true }); // Unfold is where Cut was
   announceScale();
   done = { key: 'Enter', at: performance.now() };
 }
@@ -402,6 +403,7 @@ function cancel() {
   sheet = null;
   if ($('stage').contains(document.activeElement) || document.activeElement === $('cancel')) $('stage').focus({ preventScroll: true });
   draw();
+  appeared({ byPress: true });
 }
 
 /** Take the other piece away instead. */

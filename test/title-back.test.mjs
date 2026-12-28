@@ -294,6 +294,23 @@ test('22: a quick press of home counts just after Cut or Keep designing', async 
       document.getElementById(name).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: x + width / 2, clientY: y + height / 2 }));
     }
   }, ids);
+  // A stroke between two presses of Cut makes them two.
+  await app.drag(DIAMOND);
+  const [first, stroke] = await page.evaluate(() => {
+    const { x, y, width, height } = document.getElementById('cut').getBoundingClientRect();
+    const press = { bubbles: true, cancelable: true, isPrimary: true, detail: 1, clientX: x + width / 2, clientY: y + height / 2 };
+    const seen = [];
+    document.body.addEventListener('click', () => seen.push('cut'));
+    const down = (more) => document.body.dispatchEvent(new PointerEvent('pointerdown', { ...press, detail: 0, ...more }));
+    document.getElementById('cut').dispatchEvent(new MouseEvent('click', press));
+    down({ clientY: 300 });
+    down();
+    document.body.dispatchEvent(new MouseEvent('click', press));
+    return [seen[0], seen[1]];
+  });
+  assert.deepEqual([first, stroke, await app.count()], ['cut', 'cut', 1]);
+  await pause(page);
+  await go(app, 'undo');
   await app.drag(DIAMOND);
   await both('cut', 'home');
   assert.deepEqual([await isTitle(page), await words(page)], [true, YOURS]);
