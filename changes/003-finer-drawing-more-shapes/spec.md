@@ -59,7 +59,7 @@ In Folded, in Surprise and in the computer's side panel:
 
 **Outlines**
 - One closed silhouette, the same on both sides of the fold, with no inner holes. Simple enough to know at a glance and to follow with scissors: at most 16 lines and bends on the folded half. At its smallest size, nothing in the whole shape is narrower than 2 mm, except where it tapers to a tip.
-- Mittens, skates and stockings are pairs joined at the fold. The deer faces forward. The bird spreads its wings. Cat and dog must differ in outline, not only in ears of a slightly different size.
+- Mittens, skates, stockings and dogs are pairs joined at the fold. The dogs sit back to back. The deer faces forward. The bird spreads its wings. Cat and dog must differ in outline, not only in ears of a slightly different size.
 - The sketches show the subject, not the final line. Skates must be redrawn simpler. When detail and recognition pull apart, drop detail.
 - House, Tree and Heart keep exactly today's outlines.
 
@@ -176,7 +176,7 @@ Spec 002's "Look" holds for everything new: 44 pt touch areas, text at 4.5:1, an
 ### How recognition is judged
 - **Pictures.** For each shape, the finished flake with only that shape, as Unfold shows it, once at 24 mm and once at its smallest size. No names, set names or file names that give it away. Shuffled.
 - **Checkers.** Two, working apart, who have not seen this spec, the intent, the layout or the code.
-- **Round 1.** For each picture, "What is this?" in their own words. A plain synonym counts: gloves for mittens, reindeer or stag for deer, people for family, manger scene or stable for nativity, any bird for bird. "Animal" for cat, dog or deer does not, and nor does "star" alone for Star of Bethlehem.
+- **Round 1.** For each picture, "What is this?" in their own words. A plain synonym counts: gloves for mittens, reindeer or stag for deer, people for family, manger scene or stable for nativity, any bird for bird, socks for stockings, any flower for flower, any leaf for leaf. "Animal" for cat, dog or deer does not, and nor does "star" alone for Star of Bethlehem.
 - **Round 2.** The same pictures, choosing from the 24 names.
 - **Pass.** At 24 mm, at least one checker names it in round 1 and both choose it in round 2. At the smallest size, both choose it in round 2. A shape that fails is redrawn and shown to new checkers, mixed with at least five others.
 - The report gives every answer. The CEO sees all 24 on finished flakes at release and may still remove any.

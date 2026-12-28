@@ -29,7 +29,7 @@ The CEO loves the designer that is now on `main`, and found four things missing:
 
 On a phone the sets are one row that slides sideways, and the sheet is no taller than today. On a computer they take two short rows.
 
-A shape is cut on a fold, so its two sides always match. Mittens, skates and stockings therefore come as pairs, the deer faces you, and the bird spreads its wings.
+A shape is cut on a fold, so its two sides always match. Mittens, skates, stockings and dogs therefore come as pairs, the deer faces you, and the bird spreads its wings.
 
 ## What stays, what is replaced, what goes
 | | |
