@@ -132,6 +132,50 @@ test('a line started at a crease belongs to the side it is drawn into', () => {
   assert.equal(draft.panelFor(polar(60, 29), polar(60, 40), 4.5), 1);
 });
 
+test('a straight drag across any number of panels, begun beside a fold, is the line that was drawn from that fold to the next', () => {
+  const reach = 4;
+  for (const way of [1, -1]) {
+    for (let first = 0; first < 12; first++) {
+      for (const slip of [-3.8, -1, 0, 1, 3.8]) {
+        for (const [r, slant] of [[18, 0], [18, 8], [22, -5], [40, 10]]) {
+          // It begins `slip` mm past the fold, on the far side of it or in the panel it is drawn into.
+          const fold = 30 * first;
+          const start = polar(r, fold - way * (Math.asin(slip / r) * 180) / Math.PI);
+          const far = polar(r + slant, fold + way * 100);
+          const at = (t) => [0, 1].map((k) => start[k] + (far[k] - start[k]) * t);
+          let panel;
+          let line;
+          for (let t = 0.02; t <= 1; t += 0.02) {
+            panel = draft.panelFor(start, at(t), reach);
+            const begun = draft.begin('line', fromPanel(start, panel), on(fresh, reach));
+            line = draft.extend(begun, fromPanel(at(t), panel), on(fresh, reach)) ?? begun;
+          }
+          const what = `fold ${fold}, ${way}, ${slip} mm past, ${r} mm out, slant ${slant}`;
+          assert.equal(panel, (first + (way > 0 ? 0 : 11)) % 12, what);
+          assert.ok(draft.judge(fresh, line).splits, `${what}: ${draft.judge(fresh, line).code}`);
+          const [a, b] = line.points.map((p) => toPanel(p, panel));
+          assert.ok(dist(a, start) <= Math.abs(slip) + 0.01, what);
+          // Where the finger crossed the next fold, but for the little that its beginning moved.
+          const cross = ([x, y], degrees) => y * Math.cos((degrees * Math.PI) / 180) - x * Math.sin((degrees * Math.PI) / 180);
+          const [from, to] = [start, far].map((p) => cross(p, fold + way * 30));
+          assert.ok(dist(b, at(from / (from - to))) <= 3, `${what}: ends ${b}, crossed at ${at(from / (from - to))}`);
+        }
+      }
+    }
+  }
+});
+
+test('an end just past a fold stays beside the finger, and does not jump as the finger goes on', () => {
+  const line = draft.begin('line', polar(40, 30), on(fresh));
+  assert.ok(dist(draft.extend(line, [80, -2], on(fresh)).points[1], [80, 0]) < 3);
+  let last = null;
+  for (let degrees = 5; degrees > -150; degrees -= 0.5) {
+    const [, end] = draft.extend(line, polar(50, degrees), on(fresh)).points;
+    if (last && degrees < -1) assert.ok(dist(end, last) < 1, `it jumps at ${degrees}`);
+    last = end;
+  }
+});
+
 test('17: a draft steps back and forward through its dots, and a new change clears the way forward', () => {
   const line = make('line', [[46, 0], [60, 14]]);
   const longer = draft.extend(line, [78, 0], on(fresh));

@@ -161,11 +161,18 @@ function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
     if (slid) return { ...slid.result, panel: panelAt(longest), notice: slid.by > other ? 'moved' : null };
   }
 
-  const tried = runs
+  let tried = runs
     .filter((run) => lengthOf(run.line) >= lengthOf(longest.line) / 2)
     .filter((run) => joins(run.line[0], run.from) && joins(run.line.at(-1), run.to))
-    .map((run) => ({ run, removed: removedBy(outline, run.line, falls) }))
+    .map((run) => ({ run, ...removedBy(outline, run.line, falls) }))
     .sort((a, b) => b.removed - a.removed);
+  if (!closed && !falls) {
+    // A line drawn on past the far fold comes back as another line across the paper, further out. Of
+    // several that split it, the one nearest the center was meant.
+    const out = ({ run }) => distToLine([0, 0], run.line);
+    const across = tried.filter((t) => t.splits).sort((a, b) => out(a) - out(b));
+    tried = tried.map((t) => (t.splits ? across.shift() : t));
+  }
   let refused = null;
   for (const { run } of tried) {
     // Only the longest stretch needs its problem spot, which is slow to find.

@@ -14,7 +14,7 @@ export const COMPUTERS = [[1280, 720], [1024, 768], [1000, 600]];
 export const computer = ([width, height] = COMPUTERS[0], more) => ({ viewport: { width, height }, mouse: true, hasTouch: false, isMobile: false, ...more });
 
 /** Every message the line under the flake can hold. */
-export const CODES = ['no-edge', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
+export const CODES = ['no-edge', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'smallest', 'largest', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
 
 /** Problems with the page as it stands. */
 export const faults = (page) => page.evaluate(() => {
@@ -30,11 +30,21 @@ export const faults = (page) => page.evaluate(() => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();
     range.selectNodeContents(e);
-    return { e, name: e.id || e.textContent.trim(), b: (e.matches('p') ? range : e).getBoundingClientRect() };
+    return { e, name: e.id || e.textContent.trim() || e.value, b: (e.matches('p') ? range : e).getBoundingClientRect() };
   }).filter(({ b }) => b.width);
-  boxes.forEach(({ e, name, b }, i) => {
+  // The tabs slide in a strip that cuts them off.
+  const strip = document.getElementById('sets').getBoundingClientRect();
+  for (const box of boxes) {
+    if (!box.e.closest('#sets')) continue;
+    if (box.b.width < 44 || box.b.height < 44) found.push(`${box.name} is ${box.b.width} by ${box.b.height}`);
+    const [left, right] = [Math.max(box.b.left, strip.left), Math.min(box.b.right, strip.right)];
+    box.cut = right - left < box.b.width - 0.5;
+    box.b = { left, right, top: box.b.top, bottom: box.b.bottom, width: Math.max(0, right - left), height: box.b.height };
+  }
+  boxes.forEach(({ e, name, b, cut }, i) => {
+    if (cut && !b.width) return;
     if (b.left < 0 || b.top < 0 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5) found.push(`${name} is off the screen`);
-    if (e.matches('button') && (b.width < 44 || b.height < 44)) found.push(`${name} is ${b.width} by ${b.height}`);
+    if (e.matches('button') && !cut && (b.width < 44 || b.height < 44)) found.push(`${name} is ${b.width} by ${b.height}`);
     if (e.matches('button') && e.scrollWidth > e.clientWidth + 1 && e.id !== 'small') found.push(`${name} is clipped`);
     for (const other of boxes.slice(i + 1)) {
       if (e.id === 'area' && document.getElementById('area').contains(other.e)) continue;

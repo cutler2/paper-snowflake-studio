@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after } from 'node:test';
+import { SETS } from '../src/config.js';
 import { fromData } from '../src/design.js';
 import { sheetSvg } from '../src/sheet.js';
 import { LETTER, parsePath } from './fold-checker.mjs';
@@ -29,7 +30,7 @@ export async function openSheet(cuts, { steps = true, ...options } = {}) {
   await app.cut(DIAMOND);
   await app.unfold();
   await app.printScreen();
-  const { ok, design, message } = fromData({ version: 3, cuts });
+  const { ok, design, message } = fromData({ version: 4, cuts });
   if (!ok) throw new Error(message);
   const put = (svg) => app.page.evaluate((text) => { document.getElementById('paper').innerHTML = text; }, svg);
   await put(sheetSvg(design.outline, { steps }));
@@ -119,10 +120,38 @@ export async function open({ mouse = false, ...options } = {}) {
       }
       if (name) await this.shape(name);
     },
+    /** Choose a shape, after its set. */
     async shape(name) {
+      const [set] = Object.entries(SETS).find(([, shapes]) => shapes.includes(name));
+      if (await page.getAttribute(`#sets [value=${set}]`, 'aria-checked') !== 'true') await press(`#sets [value=${set}]`);
       await press(`#shape button[value=${name}]`);
       await settle();
     },
+    /** Where the handle of a waiting shape is on the page. */
+    handle: () => page.evaluate(() => { const { x, y, width, height } = document.getElementById('size').getBoundingClientRect(); return [x + width / 2, y + height / 2]; }),
+    /** Drag the handle so many points away from the shape, or towards it, both ways. */
+    async pull(by, how) {
+      const [at, corner] = [await this.handle(), await page.evaluate(() => {
+        const { left, top } = document.getElementById('area').getBoundingClientRect();
+        return document.querySelector('#main .frame').getAttribute('d').match(/M([\d.-]+),([\d.-]+)L/).slice(1).map((v, k) => Number(v) + [left, top][k]);
+      })];
+      await this.drag([at, at.map((v, k) => v + by * Math.sign(v - corner[k]))], { onPage: true, ...how });
+    },
+    /** Set the size of a waiting shape by keys, which is a whole mm. */
+    async size(mm) {
+      const now = () => page.evaluate(() => Number(document.getElementById('size').getAttribute('aria-valuetext').match(/, (\d+) mm$/)[1]));
+      if (!mm) return now();
+      await page.focus('#stage');
+      for (let k = 0; k < 20 && await now() !== mm; k++) await page.keyboard.press(await now() < mm ? '+' : '-');
+      return now();
+    },
+    /** The waiting shape as it is drawn: how far out it starts on its fold, and its size. */
+    waiting: () => page.evaluate(() => {
+      const places = document.querySelector('#main .line').getAttribute('d').match(/-?[\d.]+/g).map(Number);
+      const on = Math.abs(places[1]) < 0.01 ? [1, 0] : [Math.cos(Math.PI / 6), -Math.sin(Math.PI / 6)]; // its fold
+      const along = places.flatMap((x, i) => (i % 2 ? [] : [x * on[0] + places[i + 1] * on[1]]));
+      return { at: Math.min(...along), height: Math.round((Math.max(...along) - Math.min(...along)) * 100) / 100 };
+    }),
     /** Press Unfold and wait until the paper lies flat. A press this soon after another counts as a double tap. */
     async unfold() {
       await page.waitForTimeout(350);

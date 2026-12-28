@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { SHAPES } from '../src/config.js';
 import { fromData } from '../src/design.js';
 import { sheetSvg } from '../src/sheet.js';
 import { provePaperMatches } from './designs.mjs';
@@ -35,16 +36,19 @@ test('32: pattern only is the same page with the six steps taken out, and nothin
   }
 });
 
-test('33: designs that mix shapes with cuts drawn by hand match paper, in both versions', (t) => {
+test('11, 33: designs that mix shapes with cuts drawn by hand match paper, in both versions', (t) => {
   let worst = 0;
   let mixed = 0;
-  for (let seed = 1, made = 0; made < 40; seed++) {
+  const shapes = new Set();
+  for (let seed = 1, made = 0; made < 120; seed++) {
     const design = randomMix(seed);
     if (new Set(design.cuts.map((cut) => cut.type)).size < 2) continue;
     made++;
+    for (const cut of design.cuts) if (cut.type === 'shape') shapes.add(cut.shape);
     if (design.cuts.some(({ via }) => via)) mixed++;
     worst = Math.max(worst, provePaperMatches(design, `mix ${seed}`));
   }
-  assert.ok(mixed >= 40, `${mixed} with a bend`);
-  t.diagnostic(`${mixed} of 40 have a bend too, worst gap ${worst.toFixed(4)} mm`);
+  assert.ok(mixed >= 80, `${mixed} with a bend`);
+  assert.equal(shapes.size, Object.keys(SHAPES).length);
+  t.diagnostic(`${mixed} of 120 have a bend too, worst gap ${worst.toFixed(4)} mm`);
 });

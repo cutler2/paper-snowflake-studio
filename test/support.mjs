@@ -20,12 +20,19 @@ export function seeded(seed) {
 
 const pick = (random, list) => list[Math.floor(random() * list.length)];
 
+/** The smallest size of a shape, 24 mm and the largest. */
+export const sizesOf = (shape) => [SHAPES[shape].sizes[0], 24, SHAPES[shape].sizes[1]];
+
+/** Any size of a shape, to a tenth of a mm, and as often as not one of its smaller ones. */
+function anySize(random, shape) {
+  const [smallest, largest] = SHAPES[shape].sizes;
+  return Math.round((smallest + (largest - smallest) * random() * (random() < 0.5 ? 0.4 : 1)) * 10) / 10;
+}
+
 function randomCut(random, { outline }) {
   if (random() < 0.35) {
-    return {
-      type: 'shape', shape: pick(random, Object.keys(SHAPES)), edge: pick(random, ['point', 'valley']),
-      at: LIMITS.centre + Math.round(random() * 100) / 2, height: pick(random, LIMITS.heights),
-    };
+    const shape = pick(random, Object.keys(SHAPES));
+    return { type: 'shape', shape, edge: pick(random, ['point', 'valley']), at: LIMITS.centre + Math.round(random() * 100) / 2, height: anySize(random, shape) };
   }
   return randomLine(random, outline);
 }

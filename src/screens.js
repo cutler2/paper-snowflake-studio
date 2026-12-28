@@ -19,8 +19,8 @@ export function openScreen(id, back, closed = () => {}, { beside = false } = {})
   under().inert = !beside;
   open.push({ id, back, closed, beside });
   $(id).hidden = false;
-  $(id).querySelector('h2, [aria-checked="true"]').focus({ preventScroll: true });
-  appeared();
+  $(id).querySelector('h2[tabindex], [aria-checked="true"]').focus({ preventScroll: true });
+  appeared({ byPress: beside });
   settle();
 }
 
@@ -82,9 +82,20 @@ export const isArrow = (event) => event.key.startsWith('Arrow') && !(event.altKe
 
 // ---- Double taps ----
 
+const NEAR = 30; // points. Both halves of a double tap are within this of each other
 let since = -Infinity;
-/** Call this when buttons appear where others were. */
-export const appeared = () => { since = performance.now(); };
+let pressed = null; // where the page was last pressed
+let from = null; // the press that brought the new buttons, where only the very next one, near it, is its second half
+document.addEventListener('click', ({ clientX, clientY }) => {
+  pressed = [clientX, clientY];
+  if (from && Math.hypot(clientX - from[0], clientY - from[1]) > NEAR) since = -Infinity;
+}, true);
+
+/** Call this when buttons appear where others were. `byPress`: at once, on a press, so that a press elsewhere is meant. */
+export const appeared = ({ byPress = false } = {}) => {
+  since = performance.now();
+  from = byPress ? pressed : null;
+};
 
 /** Press a button that may just have appeared. The second half of a double tap on the one before it does not count. */
 export const onPress = (id, action) => $(id).addEventListener('click', (event) => {

@@ -50,7 +50,11 @@ test('40: nothing is left of the old screen, and no style, element or export is 
     const { page } = await open(options);
     const text = await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join());
     assert.doesNotMatch(text, /Start over|Difficulty|Free cut|Ideas|Keep the shape/i);
-    assert.equal(await page.locator('select, input, #labels button').count(), 0, 'nothing chooses a level');
+    assert.equal(await page.locator('select, input:not(#size), #labels button').count(), 0, 'nothing chooses a level');
+  }
+  // What change 003 took out: Smaller and Bigger, the fixed heights, sliding on resize, and dashed folds on the triangle.
+  for (const [name, text] of Object.entries(src)) {
+    assert.doesNotMatch(text, /[">'](smaller|bigger|sizes)["<']|#sizes|heightFrom|resizeToFit|shape-none-small|LIMITS\.heights|\bheights:|snow ?crystal|candy ?cane/i, name);
   }
   const html = src['index.html'];
   const code = Object.entries(src).filter(([name]) => name.endsWith('.js'));
@@ -113,6 +117,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
   const page = await (await open()).context.newPage();
   const errors = [];
+  // Going back within a frame loads no page, so there is no end of it to wait for.
+  const back = () => page.goBack({ timeout: 1000 }).catch(() => {});
   page.on('pageerror', (error) => errors.push(String(error)));
   await page.setContent('<meta name="viewport" content="width=device-width"><body style="margin:0;height:100vh"><iframe sandbox="allow-scripts" style="border:0;width:100%;height:520px"></iframe>');
   await page.evaluate((text) => { document.querySelector('iframe').srcdoc = text; }, html);
@@ -152,7 +158,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   assert.deepEqual(fits, [true, 620]);
   await frame.click('#print');
   await frame.waitForFunction(() => /^The print window did not open/.test(document.getElementById('printed').textContent));
-  await page.goBack().catch(() => {});
+  await back();
   await frame.waitForSelector('#printing', { state: 'hidden' });
   await frame.waitForTimeout(350);
   await frame.click('#keep-designing');
@@ -162,12 +168,13 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
     await frame.waitForTimeout(350);
     await frame.click(`#${button}`);
     await frame.waitForSelector(`#${layer}`);
-    await page.goBack().catch(() => {});
+    await back();
     await frame.waitForSelector(`#${layer}`, { state: 'hidden' });
   }
   await frame.waitForTimeout(350);
   await frame.click('#shapes');
   await frame.waitForTimeout(350);
+  await frame.click('#sets [value=Home]');
   await frame.click('#shape [value=house]');
   const sheet = await frame.evaluate(() => [document.getElementById('shape-sheet').getBoundingClientRect().bottom, document.documentElement.scrollHeight]);
   assert.deepEqual(sheet, [620, 620]);

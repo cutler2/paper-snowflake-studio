@@ -53,13 +53,29 @@ function joinFrom(from, p, on) {
 }
 
 /**
- * Which panel of the open flake a new line belongs to. It is the one the line goes into, if it was
- * begun within reach of that panel, or else the one it was begun in.
+ * Which panel of the open flake a new line belongs to. Of the panels it runs through, it is the last one that it was
+ * begun within reach of, or else the one it was begun in.
  */
 export function panelFor(start, now, reach) {
-  const panel = panelOf(now);
-  const [x, y] = fromPanel(start, panel);
-  return Math.max(-y, y * VALLEY[0] - x * VALLEY[1]) <= reach ? panel : panelOf(start);
+  const own = panelOf(start);
+  const way = start[0] * now[1] - start[1] * now[0] > 0 ? 1 : -1;
+  for (let panel = panelOf(now); panel !== own; panel = (panel - way + 12) % 12) {
+    const [x, y] = fromPanel(start, panel);
+    if (Math.max(-y, y * VALLEY[0] - x * VALLEY[1]) <= reach) return panel;
+  }
+  return own;
+}
+
+/**
+ * Where a straight drag to `p` ends on its panel, if it has gone on past a fold. Just past, that is beside the finger.
+ * A whole panel further, it is where the drag crossed the fold, because by then nothing else of the panel is near.
+ */
+function leaving(from, p) {
+  const swap = ([x, y]) => [x * VALLEY[0] + y * VALLEY[1], x * VALLEY[1] - y * VALLEY[0]]; // the other fold, as if along x
+  const passed = [[from, p], [swap(from), swap(p)]].filter(([, [, y]]) => y < 0)
+    .map(([a, [x, y]]) => ({ t: a[1] / (a[1] - y), past: Math.atan2(-y, x) / (Math.PI / 6) }))
+    .sort((a, b) => a.t - b.t)[0];
+  return passed ? lerp(p, lerp(from, p, Math.max(0, passed.t)), Math.min(1, passed.past)) : p;
 }
 
 // ---- Making and moving a line. `on` is { outline, reach } ----
@@ -74,8 +90,9 @@ const isFull = (line) => line.tool === 'curve' || line.points.length > LIMITS.ma
 export const isOpen = (line) => line.points.length < 2 || (!line.finished && !isFull(line));
 
 /** Add the next dot, or return null if it would lie on the last one. */
-export function extend(line, p, on) {
+export function extend(line, to, on) {
   const last = line.points.at(-1);
+  const p = leaving(last, to);
   const end = line.tool === 'curve' ? join(p, on) : joinFrom(last, p, on);
   if (dist(last, end) < APART) return null;
   return { ...line, points: [...line.points, end], via: [...line.via, null], finished: line.tool === 'curve' || onEdge(end, on.outline) };

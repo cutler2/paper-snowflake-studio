@@ -87,6 +87,49 @@ test('5: a long stroke with a short tail across a crease cuts the long part, or 
   assert.deepEqual([refused.ok, refused.code], [false, 'centre']);
 });
 
+/** A straight line `out` mm from the center across the two panels beside the crease at 0, going on past each side by so many mm. */
+function pastFolds(out, slant, before, after) {
+  const [along, up] = [-Math.sin(slant * (Math.PI / 180)), Math.cos(slant * (Math.PI / 180))];
+  const [from, to] = [-1, 1].map((side) => (side * out) / (up * Math.sqrt(3) - side * along));
+  const at = (t) => [out + along * t, up * t];
+  return { line: through(at(from - before), at(to + after)), length: to - from, reach: Math.max(...[from, to].map((t) => Math.hypot(...at(t)))) };
+}
+
+test('a straight line across the middle makes the hole that was drawn, however far it runs on past the far fold', () => {
+  const random = seeded(12);
+  let tried = 0;
+  for (const slant of [0, 10, -10]) {
+    for (let out = 12; out <= 24; out += 1) {
+      for (let past = 0; past <= 15; past += 1.5) {
+        for (const other of [0, 3]) {
+          for (const ends of [[past, other], [other, past]]) {
+            const { line, length, reach } = pastFolds(out, slant, ...ends);
+            if (past > length - 1) continue; // about as much was drawn past the line as of it, so either can be meant
+            for (const middle of [0, 30]) { // both Turn positions
+              for (const scale of [CLOSE, 2 * CLOSE]) {
+                for (const shake of [0, 0.2]) {
+                  const { design, falls } = cuts(wobbly(turn(line, middle), random, shake), scale);
+                  const far = Math.max(...design.cuts[0].points.map((p) => Math.hypot(...p)));
+                  const what = `${out} mm out, slanted ${slant}, ${ends} mm past the folds, on ${middle}, shaken ${shake}`;
+                  assert.equal(falls, 'center', what);
+                  assert.ok(far <= reach + 1, `${what}: ${far} mm, not ${reach}`);
+                  tried++;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(tried > 10000, String(tried));
+  // Across one panel only, begun a little short of the fold.
+  for (let past = 0; past <= 6; past++) {
+    const { design } = cuts(through([12.1, 1.5], [12.1, 7 + past]));
+    assert.ok(Math.max(...design.cuts[0].points.map((p) => Math.hypot(...p))) < 15, `${past} mm past`);
+  }
+});
+
 test('6: a circle in the middle of a panel moves to the fold, centered on it', () => {
   const at = polar(60, 13);
   for (let start = 0; start < 1; start += 0.1) {

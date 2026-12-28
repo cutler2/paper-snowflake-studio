@@ -1,11 +1,12 @@
 // The page: turns touch, mouse and keys into cuts, waiting lines and waiting shapes, and says what is going on.
-import { DOTS_APART, SHAPES } from './config.js';
+import { DOTS_APART, SETS, SHAPES } from './config.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
-import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
+import { VALLEY, dist, fromPanel, joinAt, lerp, pathData, toPanel } from './geometry.js';
+import { chooseHandle, handleOf, isOnHandle, sizeFor } from './handle.js';
 import { openMenu } from './menu.js';
-import { dragTo, grip, heightFrom, otherCrease, resizeToFit, slide } from './placing.js';
-import { firstFit, message, newDesign, shapeLine, tryCut } from './rules.js';
+import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
+import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
 import { drawScale } from './scale.js';
 import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
@@ -34,13 +35,15 @@ let state = history.start();
 let tool = 'free';
 let waiting = draft.NONE; // the line that is not cut yet, with its own steps. Each version keeps its `panel`
 let panel = 0; // which panel the waiting line's dots are in
-// While the Shapes sheet is open: { shape, cut }, the name chosen and the shape waiting, if it fits anywhere. A computer
-// has the shapes in view all the time, so there it is only set while one is chosen.
+// While the Shapes sheet is open: { shape, cut, near }, the name chosen, the shape waiting, if it fits anywhere, and the
+// panel it was last dragged in. A computer has the shapes in view all the time, so there it is only set while one is chosen.
 let sheet = null;
-let height = 24; // mm, of the last shape
+let set = 'Basics'; // the shapes in view
+let wanted = 24; // mm, the size last set by hand, which the next shape starts at if it fits
 let verdict = null; // whether what is waiting can be cut, and what that would do
 let scored = score(state.design.outline); // how hard the flake is to cut as it is
-let atLimit = false; // a bend has just been stopped at its tightest
+let atLimit = null; // the message about a bend or a size that has just been stopped at its limit
+let handle = null; // which copy of the waiting shape has the handle, and at which corner. It stays while a finger is down
 let active = null; // the finger or mouse button that is down
 let note = null; // { text, fine, stroke, spot }: what was just said, and a refused stroke, until the next touch or key
 let point = [0, 60]; // the scissors point: mm right of the flake's center and up, as seen
@@ -85,18 +88,22 @@ const KEYS = {
   line: 'Arrows move, Shift for 5 mm. Enter places a dot, or cuts. Tab goes to a dot. Escape drops the line.',
   shape: 'Up and Down slide it, Shift for 5 mm. Left and Right change fold line. +\u00a0and\u00a0- resize. Enter cuts. Escape closes.',
 };
-KEYS.placed = KEYS.shape.replace('closes', 'drops it'); // on a computer there is no sheet to close
+KEYS.size = 'Up and Down resize. Enter cuts. Escape closes.';
+const placed = (keys) => keys.replace('closes', 'drops it'); // on a computer there is no sheet to close
 const CHOOSE = 'Choose a shape';
 
 /** Words for a finger, or for a mouse if that is what is used. */
-const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace('Lift your finger', 'Let go') : text);
+const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace(/^Tap\b/, 'Click').replace('Lift your finger', 'Let go') : text);
 
 function hint() {
-  if (sheet) return sheet.shape ? 'Drag it along a fold line, then tap Cut it out' : CHOOSE;
+  if (active?.held) return 'Bigger or smaller, to any size that fits';
+  if (sheet) return sheet.shape ? 'Drag it to move, or the corner to resize' : CHOOSE;
   const now = line();
   if (active?.stroke) return 'Lift your finger to see the cut';
+  if (now && isAway(now)) return 'Tap Back to see your line';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
-  if (!now && view.folded) return 'No peeking until you unfold';
+  if (!now && view.secret) return 'No peeking until you unfold';
+  if (!now && view.shows === 'triangle' && state.design.cuts.length) return 'Dotted lines show the paper you cut away';
   if (tool === 'free') return now ? 'Move the dots, draw it again, or tap Cut' : 'Draw from one fold line to the next';
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
   if (tool === 'curve') return 'Pull the middle dot to bend it';
@@ -109,13 +116,14 @@ const reason = () => (verdict && !verdict.ok && !verdict.waiting && !active?.mak
 function drawWords(again = false) {
   // Until a shape is chosen, nothing can be done about a waiting line.
   const why = sheet && !sheet.shape ? null : reason();
-  const text = note?.text ?? why ?? (atLimit ? message('as-tight') : '');
+  const text = note?.text ?? why ?? (atLimit ? message(atLimit) : '');
   $('notes').classList.toggle('fine', note ? Boolean(note.fine) : !why);
   showMessage(text, again);
   const words = forHand(hint());
   if ($('hint').textContent !== words) $('hint').textContent = words;
   const keyed = $('stage').matches('.keyed:focus-within') && !(sheet && !sheet.cut);
-  $('keys').textContent = KEYS[!sheet ? 'line' : view.wide ? 'placed' : 'shape'];
+  const keys = KEYS[!sheet ? 'line' : document.activeElement === $('size') ? 'size' : 'shape'];
+  $('keys').textContent = view.wide ? placed(keys) : keys;
   $('keys').hidden = Boolean(text) || !keyed;
   $('hint').hidden = Boolean(text) || keyed;
 }
@@ -128,7 +136,24 @@ function dotsNow() {
   const now = line();
   if (!now || active?.stroke || sheet) return [];
   const all = draft.dotsOf(now);
-  return now.tool === 'free' ? draft.thin(all, DOTS_APART / view.scale, active?.dot?.id ?? nudged?.id) : all;
+  const apart = now.tool === 'free' ? draft.thin(all, DOTS_APART / view.scale, active?.dot?.id ?? nudged?.id) : all;
+  // Center shows only a part of the paper.
+  return view.shows === 'center' ? apart.filter((dot) => dot.id === active?.dot?.id || inArea(view.toArea(toPanel(dot.p, panel)))) : apart;
+}
+/** Whether a place is in view, or so near the edge that it only looks to be on it. */
+const inArea = (at) => within(at).every((v, k) => Math.abs(v - at[k]) <= 1);
+/** The nearest place in the drawing area. */
+const within = ([x, y]) => [Math.min($('area').clientWidth, Math.max(0, x)), Math.min($('area').clientHeight, Math.max(0, y))];
+
+/** Whether every copy of a line is out of view, as in Center for one that is far out. */
+function isAway(now) {
+  if (view.shows !== 'center') return false;
+  const shape = draft.shapeOf(now);
+  const places = [shape[0], ...shape.slice(1).flatMap((b, i) => {
+    const parts = Math.ceil(dist(shape[i], b)); // no longer than 1 mm
+    return Array.from({ length: parts }, (_, k) => lerp(shape[i], b, (k + 1) / parts));
+  })];
+  return !Array.from({ length: 12 }, (_, copy) => copy).some((copy) => places.some((p) => inArea(view.toArea(toPanel(p, copy)))));
 }
 
 /** The dots are real elements, so that Tab reaches them and a screen reader can name them. */
@@ -176,11 +201,42 @@ function drawInk() {
       kind: verdict?.ok ? 'live' : reason() ? 'waiting' : 'unfinished',
     });
   } else if (wrong) view.drawInk({ wrong, spot: note.spot, kind: 'refused' });
-  else if (!state.design.cuts.length && !active && !sheet) view.drawInk({ line: view.turned ? START_TURNED : START, kind: 'start' });
+  else if (!state.design.cuts.length && !active && !sheet && view.shows !== 'center') view.drawInk({ line: view.turned ? START_TURNED : START, kind: 'start' });
   else view.drawInk({});
   drawDots();
   const p = scissors();
   view.drawPoint($('stage').matches('.keyed:focus') && !sheet ? view.toArea(p) : null, joinAt(foldPoint(p), state.design.outline).dist <= on().reach);
+}
+
+/** How the flake lies in the drawing area, for the handle. */
+const lie = () => ({ toArea: view.toArea, size: [$('area').clientWidth, $('area').clientHeight], whole: view.shows === 'whole', half: view.shows === 'triangle' });
+
+/** The round buttons over the drawing area. */
+function covers() {
+  const { left, top } = $('area').getBoundingClientRect();
+  return ['small', 'mystery', 'center', 'turn'].map((id) => $(id).getBoundingClientRect()).filter(({ width }) => width)
+    .map((box) => ({ place: [box.left + box.width / 2 - left, box.top + box.height / 2 - top], r: box.width / 2 }));
+}
+
+/** The frame round the waiting shape, and the handle. That is a real slider, so that a screen reader can change the size too. */
+function drawHandle() {
+  const cut = sheet?.cut;
+  const slider = $('size');
+  if (!cut && slider === document.activeElement) $('stage').focus({ preventScroll: true });
+  slider.hidden = !cut;
+  if (!cut) {
+    view.drawFrame(null);
+    return;
+  }
+  if (!active) handle = chooseHandle(cut, lie(), covers(), sheet.near);
+  const now = handleOf(cut, handle, lie());
+  view.drawFrame(now);
+  const [x, y] = now.place;
+  slider.style.transform = `translate(${x}px, ${y}px)`;
+  const { name, sizes } = SHAPES[cut.shape];
+  [slider.min, slider.max] = sizes;
+  slider.value = Math.round(cut.height);
+  slider.setAttribute('aria-valuetext', `${name}, ${slider.value} mm`);
 }
 
 const enable = (id, yes) => $(id).setAttribute('aria-disabled', String(!yes));
@@ -190,11 +246,11 @@ const showScale = () => drawScale(scored, verdict?.ok && !active?.stroke ? score
 const announceScale = () => announce($('scale-words').textContent);
 
 function drawControls() {
-  const { wide } = view;
+  const { wide, secret, shows } = view;
   $('tools').hidden = wide || Boolean(sheet);
   $('actions').hidden = !wide && Boolean(sheet);
   $('all-tools').hidden = !wide;
-  $('folded').hidden = !wide || view.folded;
+  $('folded').hidden = !wide || secret;
   drawShapes();
   drawChoice('all-tools', sheet ? null : tool, tool);
   $('tool').textContent = TOOLS[tool].button;
@@ -206,7 +262,7 @@ function drawControls() {
   // A button that goes away gives its focus back to the flake.
   const splits = Boolean(waiting.line && verdict?.splits);
   const waits = Boolean(waiting.line || (wide && sheet));
-  const showing = { unfold: !waits, 'show-print': !waits && wide && !view.folded, cancel: waits, flip: splits, cut: waits };
+  const showing = { unfold: !waits, 'show-print': !waits && wide && !secret, cancel: waits, flip: splits, cut: waits };
   if (showing.unfold && $('unfold').hidden && !sheet) appeared();
   for (const [id, yes] of Object.entries(showing)) {
     if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
@@ -216,16 +272,25 @@ function drawControls() {
   const falls = splits ? verdict.falls : null;
   if (falls && falls !== fell) announce(falls === 'center' ? 'The middle falls away.' : 'The outside falls away.');
   fell = falls;
-  $('mystery').hidden = !view.folded;
-  $('small').hidden = view.folded || wide;
-  $('small').setAttribute('aria-label', view.whole ? 'Show close-up' : 'Show whole flake');
-  $('turn').hidden = view.whole || view.folded;
+  $('mystery').hidden = !secret;
+  $('small').hidden = secret || wide;
+  $('small').setAttribute('aria-label', { whole: 'Show close-up', triangle: 'Show open flake' }[shows] ?? 'Show whole flake');
+  const near = ['close', 'center'].includes(shows);
+  $('turn').hidden = !near;
+  $('center').hidden = !near || Boolean(sheet);
+  $('center').classList.toggle('main', shows === 'center');
+  $('center').firstChild.textContent = shows === 'center' ? 'Back' : 'Center';
+  $('center').setAttribute('aria-label', shows === 'center' ? 'Back to the close-up' : 'Center, closer view');
+  $('fold').hidden = secret;
+  $('fold').classList.toggle('main', shows === 'triangle');
+  $('fold').setAttribute('aria-pressed', String(shows === 'triangle'));
+  $('stage').setAttribute('aria-label', shows === 'triangle' ? 'Folded triangle' : 'Your snowflake');
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
 }
 function drawShapes() {
-  drawChoice('shape', sheet?.shape, sheet?.shape ?? Object.keys(SHAPES)[0]); // with none, Tab goes to the first
-  enable('smaller', sheet?.shape && heightFrom(height, -1));
-  enable('bigger', sheet?.shape && heightFrom(height, 1));
+  const own = SETS[set];
+  drawChoice('sets', set, set);
+  drawChoice('shape', sheet?.shape, own.includes(sheet?.shape) ? sheet.shape : own[0]); // with none, Tab goes to the first
   enable('cut-out', sheet?.shape && verdict.ok);
 }
 /** One choice of several buttons: which is chosen, and which Tab goes to. */
@@ -244,6 +309,7 @@ function draw(again) {
   showScale();
   drawWords(again);
   drawControls();
+  drawHandle();
 }
 
 let frame = 0;
@@ -253,6 +319,7 @@ function drawSoon() {
     frame = 0;
     if (active?.line || active?.shape) judge({ quick: true });
     drawInk();
+    drawHandle();
     showScale();
     drawWords();
   });
@@ -263,7 +330,7 @@ function drawSoon() {
 function judge(options) {
   const now = line();
   if (sheet?.cut) verdict = tryCut(state.design, sheet.cut, options);
-  else if (sheet?.shape) verdict = { ok: false, message: message(heightFrom(height, -1) ? 'shape-none' : 'shape-none-small') };
+  else if (sheet?.shape) verdict = { ok: false, message: message('shape-none') };
   else verdict = now ? draft.judge(state.design, now, options) : null;
 }
 
@@ -308,7 +375,7 @@ function keep(next, followsOn = false) {
 function dropLine() {
   waiting = draft.NONE;
   verdict = null;
-  atLimit = false;
+  atLimit = null;
   nudged = null;
 }
 
@@ -346,7 +413,7 @@ function flip() {
 function stepTo(own, whole) {
   stop();
   nudged = null;
-  atLimit = false;
+  atLimit = null;
   const [next, design] = [own(waiting), whole(state)];
   const hadShape = sheet?.cut;
   const lineSteps = next.past.length !== waiting.past.length;
@@ -379,33 +446,34 @@ function chooseTool(name) {
 // ---- Surprise ----
 
 /** Change between Design and Surprise. What waits is dropped, and what is cut stays. */
-function chooseMode(folded) {
-  if (folded === view.folded) return;
+function chooseMode(secret) {
+  if (secret === view.secret) return;
   stop();
   if (sheet) closeSheet();
   dropLine();
-  view.fold(folded, state.design);
+  view.hide(secret);
   finish.prepare();
   point = asSeen([60, 0]);
-  $('stage').setAttribute('aria-label', folded ? 'Folded triangle' : 'Your snowflake');
-  for (const [id, chosen] of [['design', !folded], ['surprise', folded]]) {
+  for (const [id, chosen] of [['design', !secret], ['surprise', secret]]) {
     $(id).setAttribute('aria-checked', String(chosen));
     $(id).tabIndex = chosen ? 0 : -1;
     if (chosen) $(id).focus({ preventScroll: true });
   }
   draw();
-  announce(folded ? 'Surprise. The flake stays hidden until you unfold it.' : 'Design. The flake is in view again.');
+  announce(secret ? 'Surprise. The flake stays hidden until you unfold it.' : 'Design. The flake is in view again.');
 }
 
 // ---- Shapes ----
 
 function openSheet() {
   stop();
+  if (view.shows === 'center') lookAgain(view.center);
   sheet = { shape: null, cut: null };
   showSheet();
 }
 function showSheet() {
   openScreen('shape-sheet', $('shapes'), dropShape, { beside: true });
+  showTab();
   draw();
 }
 function dropShape() {
@@ -417,9 +485,37 @@ function dropShape() {
 /** Drop the waiting shape and close the sheet, where there is one. */
 const closeSheet = () => (view.wide ? dropShape() : closeScreen());
 
+/** Look at the shapes of another set. What waits stays as it is. */
+function chooseSet(name) {
+  set = name;
+  showSet();
+  drawShapes();
+  showTab();
+  appeared({ byPress: true }); // other tabs and shapes are now where these were
+}
+function showSet() {
+  $('shape').innerHTML = SETS[set].map((value) => {
+    const { name } = SHAPES[value];
+    return `<button type="button" role="radio" value="${value}" aria-label="${name}" title="${name}">${pictureOf(value)}</button>`;
+  }).join('');
+}
+/** Slide the tabs so that the one before the chosen one comes first. They end half way through a tab, to show that there are more. */
+function showTab() {
+  const tabs = [...$('sets').children];
+  const before = tabs[Math.max(0, tabs.findIndex((tab) => tab.value === set) - 1)];
+  $('sets').scrollLeft = before.offsetLeft - tabs[0].offsetLeft;
+}
+/** A shape as a picture 34 points high. */
+function pictureOf(shape) {
+  const half = shapeLine({ shape, edge: 'point', at: 0, height: 32 }).map(([up, out]) => [out, 33 - up]);
+  const whole = [...half, ...half.map(([out, y]) => [-out, y]).reverse()];
+  const wide = Math.max(...half.map(([out]) => out)) + 1;
+  return `<svg viewBox="${-wide} 0 ${2 * wide} 34" width="${2 * wide}" aria-hidden="true"><path d="${pathData([whole.map(([x, y]) => [x, -y])])}"/></svg>`;
+}
+
 /** Put the chosen shape at the first place it fits. */
 function findRoom() {
-  sheet.cut = firstFit(state.design, sheet.shape, height, view.turned ? 'valley' : 'point');
+  sheet.cut = firstFit(state.design, sheet.shape, wanted, view.turned ? 'valley' : 'point');
 }
 
 /** Change the waiting shape, or put one there, and say which it is now. */
@@ -434,8 +530,8 @@ const announceShape = () => {
   const { shape, cut } = sheet;
   if (!cut) return;
   const isPoint = cut.edge === 'point';
-  const where = view.folded ? `the ${isPoint ? 'right' : 'left'} fold line` : `a fold line ${isPoint ? 'to a point' : 'between two points'}`;
-  announce(`${SHAPES[shape].name}, ${height} mm, on ${where}`);
+  const where = view.shows === 'triangle' ? `the ${isPoint ? 'right' : 'left'} fold line` : `a fold line ${isPoint ? 'to a point' : 'between two points'}`;
+  announce(`${SHAPES[shape].name}, ${Math.round(cut.height)} mm, on ${where}`);
 };
 
 function chooseShape(name) {
@@ -447,14 +543,25 @@ function chooseShape(name) {
   });
 }
 
-function changeHeight(by) {
-  const next = heightFrom(height, by);
-  if (!sheet?.shape || !next) return;
-  place(() => {
-    height = next;
-    if (sheet.cut) sheet.cut = resizeToFit(state.design, sheet.cut, height);
-    else findRoom();
-  });
+const STEP = 2; // mm that a key changes the size by
+
+/** Give a shape the size asked for, or the nearest it can have. */
+function sized(cut, size) {
+  const held = hold(cut.shape, size);
+  atLimit = size < held ? 'smallest' : size > held ? 'largest' : null;
+  return resize(cut, held);
+}
+
+function changeSize(steps) {
+  if (!sheet.cut) return;
+  stop();
+  const { height } = sheet.cut;
+  sheet.cut = sized(sheet.cut, height + steps * STEP);
+  wanted = sheet.cut.height;
+  judge();
+  draw(wanted === height); // stopped again, it says so again
+  // A slider with the focus says its own value.
+  if (wanted !== height && document.activeElement !== $('size')) announceShape();
 }
 
 function cutOut() {
@@ -481,7 +588,7 @@ function dotAt(at) {
   const near = dotsNow()
     .map((dot) => ({ ...dot, at: view.toArea(toPanel(dot.p, panel)) }))
     .sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
-  return dist(near.at, at) <= TOUCH[waiting.line.tool] ? near : null;
+  return near && dist(near.at, at) <= TOUCH[waiting.line.tool] ? near : null;
 }
 
 /** Whether a dot is in view, with no button over it. */
@@ -506,12 +613,18 @@ function dragShape(at) {
   sheet.cut = dragTo(sheet.cut, view.hold([0, 1].map((k) => p[k] + active.grip[k])));
 }
 
+/** Resize the waiting shape, as it was when the finger took the handle. */
+function dragSize(at) {
+  const { shape, held, grip: by } = active;
+  sheet.cut = sized(shape, sizeFor(shape, held, lie(), at.map((v, k) => v - by[k])));
+}
+
 function follow(at) {
   const { from, dot, again } = active;
   const p = paperAt(at);
   const old = again ? null : waiting.line;
   let next = old;
-  atLimit = false;
+  atLimit = null;
   if (!old) {
     const start = paperAt(from);
     panel = draft.panelFor(start, p, on().reach);
@@ -526,7 +639,11 @@ function follow(at) {
     if (draft.isOpen(old) && (!dot || dot.kind === 'end' || old.points.length < 2)) {
       active.making = true;
       next = draft.extend(old, held, on()) ?? old;
-    } else if (dot) ({ line: next, atLimit } = draft.move(old, dot, held, on()));
+    } else if (dot) {
+      const moved = draft.move(old, dot, held, on());
+      next = moved.line;
+      if (moved.atLimit) atLimit = 'as-tight';
+    }
   }
   active.line = next;
 }
@@ -541,7 +658,7 @@ function redraw(at) {
   const target = paperAt([0, 1].map((k) => dot.at[k] + at[k] - from[k]));
   if (draft.inland(dot.p, active.panel, target, state.design.outline) <= onPaper(view.scale).leave) return;
   ({ panel } = active);
-  atLimit = false;
+  atLimit = null;
   Object.assign(active, { stroke: path, path: null, dot: null, line: null });
 }
 
@@ -549,12 +666,15 @@ $('stage').addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || event.button || active) return;
   $('stage').classList.remove('keyed');
   nudged = null;
-  atLimit = false;
+  atLimit = null;
   const from = placeOf(event);
   if (sheet) {
     if (!sheet.cut) return;
     $('stage').setPointerCapture(event.pointerId);
-    active = { id: event.pointerId, from, last: from, moved: false, panel, shape: sheet.cut, grip: grip(sheet.cut, paperAt(from), on().reach) };
+    const now = handleOf(sheet.cut, handle, lie());
+    active = { id: event.pointerId, from, last: from, moved: false, panel, shape: sheet.cut };
+    if (isOnHandle(from, now)) Object.assign(active, { held: handle, grip: from.map((v, k) => v - now.place[k]) });
+    else active.grip = grip(sheet.cut, paperAt(from), on().reach);
     draw();
     return;
   }
@@ -579,7 +699,7 @@ $('stage').addEventListener('pointermove', (event) => {
     (active.stroke ?? active.path)?.push(view.toFlake(at));
     redraw(at);
   }
-  if (active.shape && active.moved) dragShape(placeOf(event));
+  if (active.shape && active.moved) (active.held ? dragSize : dragShape)(placeOf(event));
   else if (!active.stroke && active.moved) follow(placeOf(event));
   if (active.moved || active.stroke) drawSoon();
 });
@@ -588,12 +708,18 @@ $('stage').addEventListener('pointerup', (event) => {
   if (event.pointerId !== active?.id) return;
   const at = placeOf(event);
   if (active.shape) {
-    const { shape } = active;
-    dragShape(active.moved ? at : active.from);
+    const { shape, held, moved, from } = active;
+    if (!held) {
+      dragShape(moved ? at : from);
+      sheet.near = panelOf(paperAt(at));
+    } else if (moved) {
+      dragSize(at);
+      wanted = sheet.cut.height;
+    }
     active = null;
     judge();
     draw();
-    if (sheet.cut.edge !== shape.edge) announceShape();
+    if (held ? moved : sheet.cut.edge !== shape.edge) announceShape();
     return;
   }
   redraw(at);
@@ -602,7 +728,7 @@ $('stage').addEventListener('pointerup', (event) => {
     active = null;
     if (moved) {
       stroke.push(view.toFlake(at));
-      const result = cutStroke(state.design, stroke, view.scale, { flat: view.folded });
+      const result = cutStroke(state.design, stroke, view.scale, { flat: view.shows === 'triangle' });
       if (canWait(result)) {
         const next = draft.propose(result.cut, result.asked);
         ({ panel } = result);
@@ -635,7 +761,7 @@ const interrupted = () => {
   if (!active) return;
   stop();
   note = null;
-  atLimit = false;
+  atLimit = null;
   draw();
 };
 $('stage').addEventListener('pointercancel', interrupted);
@@ -656,7 +782,7 @@ document.addEventListener('click', (event) => {
 function forget() {
   if (!note && !atLimit) return;
   note = null;
-  atLimit = false;
+  atLimit = null;
   drawInk();
   drawWords();
 }
@@ -698,17 +824,25 @@ function moveDot(id, by) {
   const dot = dotsNow().find((one) => one.id === id);
   const followsOn = nudged?.id === id;
   const [x, y] = view.toArea(toPanel(followsOn ? nudged.p : dot.p, panel));
-  const target = paperAt([x + by[0] * view.scale, y - by[1] * view.scale]);
+  const next = [x + by[0] * view.scale, y - by[1] * view.scale];
+  const inCenter = view.shows === 'center';
+  const target = paperAt(inCenter ? within(next) : next);
+  const before = panel;
   if (dot.kind === 'middle') panel = draft.bendSide(waiting.line, panel, fromPanel(target, panel));
   const wanted = draft.hold(fromPanel(target, panel), on());
   const result = draft.move(waiting.line, dot, wanted, on());
+  // A dot out of view would lose the focus, and an edge or a bend can take it there, so it stays where it was.
+  if (inCenter && !inArea(view.toArea(toPanel(draft.dotsOf(result.line).find((one) => one.id === id).p, panel)))) {
+    panel = before;
+    return;
+  }
   const changed = isNew(result.line);
   if (changed) keep(result.line, followsOn && nudged.stored);
   const { past } = waiting;
   // Back where the keys began, there is nothing to undo.
   const stored = (changed || Boolean(followsOn && nudged.stored)) && !draft.same(past.at(-1), waiting.line);
   if (changed && !stored) waiting = { ...waiting, past: past.slice(0, -1) };
-  ({ atLimit } = result);
+  atLimit = result.atLimit ? 'as-tight' : null;
   nudged = { id, p: atLimit && dot.kind === 'middle' ? result.line.via[dot.index] : wanted, stored };
   draw();
 }
@@ -739,17 +873,17 @@ function enter() {
   }
   if (switched) note = { text: 'Freehand needs a finger or a mouse, so this is now a Line.', fine: true };
   draw();
-  if (tool === 'curve' && waiting.line.points.length > 1) dots.get('middle0').focus({ preventScroll: true });
+  if (tool === 'curve' && waiting.line.points.length > 1) dots.get('middle0')?.focus({ preventScroll: true });
 }
 
 /** Whether a key is only held down, or pressed twice like a double tap. Another key in between shows that it is meant. */
 const isEcho = ({ key, repeat, timeStamp }) => repeat || (key === done.key && timeStamp - done.at < SECOND_TAP);
 
-/** Keys for the waiting shape. Returns whether this was one. */
-function shapeKey(key, by) {
-  const size = { '+': 1, '=': 1, '-': -1 }[key];
+/** Keys for the waiting shape, or for its handle. Returns whether this was one. */
+function shapeKey(key, by, onHandle) {
+  const size = { '+': 1, '=': 1, '-': -1, ...(onHandle && { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }) }[key];
   if (key === 'Enter') cutOut();
-  else if (size) changeHeight(size);
+  else if (size) changeSize(size);
   else if (!by) return false;
   else if (sheet.cut && by[0]) place(() => { sheet.cut = otherCrease(sheet.cut); });
   else if (sheet.cut) {
@@ -770,7 +904,7 @@ $('stage').addEventListener('keydown', (event) => {
   const [id] = [...dots].find(([, dot]) => dot === event.target) ?? [];
   $('stage').classList.add('keyed');
   if (sheet) {
-    if (shapeKey(event.key, by)) event.preventDefault();
+    if (shapeKey(event.key, by, event.target === $('size'))) event.preventDefault();
     return;
   }
   if (by && id) moveDot(id, by);
@@ -782,6 +916,8 @@ $('stage').addEventListener('keydown', (event) => {
   else return;
   event.preventDefault();
 });
+// A screen reader moves the slider by steps of its own. Any counts as one of ours.
+$('size').addEventListener('input', () => changeSize(Math.sign($('size').value - Math.round(sheet.cut.height))));
 $('stage').addEventListener('focusin', (event) => {
   // The scissors point and the key guide are for keys, so they stay away while someone uses a finger.
   if (event.target.matches(':focus-visible')) $('stage').classList.add('keyed');
@@ -834,7 +970,7 @@ function onChoice(id, choose, press = onPress) {
     const all = [...$(id).children];
     const next = all.at((all.indexOf(event.target) + by) % all.length);
     choose(next.value);
-    next.focus();
+    next.focus({ preventScroll: true });
   });
 }
 
@@ -853,7 +989,12 @@ function lookAgain(change, words) {
 onPress('undo', undo);
 onPress('redo', redo);
 onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
-onPress('small', () => lookAgain(view.toggleWhole, () => (view.whole ? 'Whole flake.' : 'Close-up.')));
+onPress('center', () => lookAgain(view.center, () => (view.shows === 'center' ? 'Center, closer view.' : 'Close-up.')));
+onPress('small', () => {
+  const folded = view.shows === 'triangle';
+  lookAgain(view.swap, () => (folded ? 'Open flake.' : view.shows === 'whole' ? 'Whole flake.' : 'Close-up.'));
+});
+onPress('fold', () => lookAgain(view.fold, () => (view.shows === 'triangle' ? 'Folded triangle.' : 'Open flake.')));
 onPress('cancel', cancel);
 onPress('flip', flip);
 onPress('design', () => chooseMode(false));
@@ -861,7 +1002,7 @@ onPress('surprise', () => chooseMode(true));
 $('mode').addEventListener('keydown', (event) => {
   if (!isArrow(event)) return;
   event.preventDefault();
-  if (!event.repeat) chooseMode(!view.folded); // held down, it would flicker between the two
+  if (!event.repeat) chooseMode(!view.secret); // held down, it would flicker between the two
 });
 $('cut').addEventListener('click', () => (sheet ? cutOut() : cutLine())); // even when it cannot cut, to repeat why
 $('all-tools').innerHTML = Object.entries(TOOLS).map(([value, { label }]) => `<button type="button" role="radio" value="${value}">${label}</button>`).join('');
@@ -870,21 +1011,17 @@ $('tool').addEventListener('click', () => openMenu(
   $('tool'), 'Drawing tool', Object.entries(TOOLS).map(([value, { label, icon: picture }]) => ({ value, label, icon: picture })), tool, chooseTool,
 ));
 
-$('shape').innerHTML = Object.entries(SHAPES).map(([value, { name }]) => {
-  const half = shapeLine({ shape: value, edge: 'point', at: 0, height: 20 }).map(([up, out]) => [out, 22 - up]);
-  const whole = [...half, ...half.map(([out, y]) => [-out, y]).reverse()].map(([x, y]) => `${12 + x} ${y}`);
-  return `<button type="button" role="radio" value="${value}">${icon(`M${whole.join('L')}Z`)}${name}</button>`;
-}).join('');
+$('sets').innerHTML = Object.keys(SETS).map((name) => `<button type="button" role="radio" value="${name}">${name}</button>`).join('');
+showSet();
 onNewPress('shapes', openSheet);
 onNewPress('close-shapes', closeScreen);
+onChoice('sets', chooseSet, onNewPress);
 onChoice('shape', chooseShape, onNewPress);
-onNewPress('smaller', () => changeHeight(-1));
-onNewPress('bigger', () => changeHeight(1));
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
 const finish = createFinish({
   design: () => state.design,
-  isSecret: () => view.folded,
+  isSecret: () => view.secret,
   restart() {
     dropLine(); // a line taken back may still be waiting in Redo
     change(history.go(state, newDesign()));

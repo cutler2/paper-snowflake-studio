@@ -1,8 +1,8 @@
 // A design as plain data, so that something other than a hand can make one.
 //
-// { version: 3, cuts: [...] } where a cut is
+// { version: 4, cuts: [...] } where a cut is
 //   { type: 'free', points: [[x, y], ...], via: [null, [x, y], ...], falls: 'center' }  or
-//   { type: 'shape', shape: 'house' | 'tree' | 'heart', edge: 'point' | 'valley', at, height }
+//   { type: 'shape', shape: 'house' | 'tree' | ..., edge: 'point' | 'valley', at, height }
 // in mm, with the centre at [0, 0], the point edge along x and the valley edge at 30 degrees.
 //
 // `via` has one entry for each piece between two points. It is null for a straight line, or the place
@@ -12,11 +12,12 @@
 // `falls` is there only if a line from fold to fold takes the center away and leaves a hole. Without
 // it, the center stays.
 //
-// Versions 1 and 2 also load. They named a difficulty, which is not read, and version 1 has no `via` or `falls`.
+// Versions 1 to 3 also load. They had three shapes at three heights. Versions 1 and 2 named a difficulty, which is not
+// read, and version 1 has no `via` or `falls`.
 import { SHAPES } from './config.js';
 import { newDesign, tryCut } from './rules.js';
 
-const VERSION = 3;
+const VERSION = 4;
 
 export const toData = ({ cuts }) => structuredClone({ version: VERSION, cuts });
 
@@ -67,7 +68,7 @@ export function fromData(data) {
     const own = { version: data.version, cuts: data.cuts };
     return { ...own, count: Array.isArray(own.cuts) ? own.cuts.length : null };
   }) ?? {};
-  if (![1, 2, VERSION].includes(version)) return unreadable(null, 'This design was made for a different version.');
+  if (![1, 2, 3, VERSION].includes(version)) return unreadable(null, 'This design was made for a different version.');
   if (count === null) return unreadable(null, 'This design has no list of cuts.');
   let design = newDesign();
   for (let i = 0; i < count; i++) {

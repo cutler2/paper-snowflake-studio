@@ -55,9 +55,9 @@ for (const [where, options] of Object.entries(PLACES)) {
     // A shape: chosen, slid along, taken to the next fold line, resized and cut.
     await app.shapes('house');
     await app.drag([polar(40, 0), polar(52, 30)]);
-    await app.press('#smaller');
-    await wait(page);
-    await app.press('#bigger');
+    await app.pull(-12);
+    assert.match(await said(page), /^House, 1\d mm, on a fold line between two points$/);
+    await app.pull(12);
     assert.match(await said(page), /^House, 24 mm, on a fold line between two points$/);
     assert.ok(await app.ready(cutOut.slice(1)), await app.message());
     await app.press(cutOut);
@@ -110,12 +110,14 @@ for (const [where, options] of Object.entries(PLACES)) {
       await press(page, 'Enter');
       await wait(page);
     }
+    await tabTo(page, 'Basics');
+    await press(page, ...times(4, 'ArrowRight'));
     await tabTo(page, 'House');
     await press(page, 'Space');
     assert.match(await said(page), /^House, 24 mm/);
     await tabTo(page, 'stage', 'Shift+Tab');
     await press(page, 'ArrowRight', 'ArrowDown', '-', '+');
-    assert.match(await said(page), /^House, 24 mm, on a fold line /);
+    assert.match(await said(page), /House, 24 mm, on a fold line (to a point|between two points)$/);
     await tabTo(page, wide ? 'cut' : 'cut-out');
     assert.ok(await app.ready(wide ? 'cut' : 'cut-out'), await app.message());
     await press(page, 'Enter');

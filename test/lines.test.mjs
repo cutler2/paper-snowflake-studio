@@ -114,7 +114,7 @@ test('12: a line that cannot be cut is dashed, says why, and Cut only repeats it
   for (const [i, bad, text, good] of [
     [3, [74, 9], NO_EDGE, [70, 0]],
     [2, [60, 0], 'The line meets an edge part way. Move a dot.', [66, 14]],
-    [1, [6, 3], 'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.', [48, 14]],
+    [1, [6, 3], 'The center holds the flake together. Cut right across it to make a hole, or stay further out.', [48, 14]],
     [1, polar(55, 28), 'That leaves a strip too thin to survive. Leave more paper here.', [48, 14]],
   ]) {
     await pull(app, i, bad);
