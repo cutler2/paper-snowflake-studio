@@ -34,8 +34,8 @@ function single(action) {
 
 /**
  * `design` gives the design as it is now, `isSecret` says whether the flake may not be seen until Unfold, and `restart`
- * puts an uncut design in place. Returns what Unfold does, `prepare`, to call when `isSecret` changes, and `outdated`, to
- * call when the design does. Closed screens keep no picture of the flake.
+ * puts an uncut design in place. Returns what Unfold does, what the Print beside it does, `prepare`, to call when
+ * `isSecret` changes, and `outdated`, to call when the design does. Closed screens keep no picture of the flake.
  */
 export function createFinish({ design, isSecret, restart }) {
   const say = (id, code) => { $(id).textContent = code ? message(code) : ''; };
@@ -106,19 +106,23 @@ export function createFinish({ design, isSecret, restart }) {
     restart();
   });
   onPress('save', save.press);
-  onPress('to-print', () => {
+  onPress('to-print', () => showPrint($('to-print')));
+
+  // ---- Print ----
+
+  /** Open the Print screen from `button`. */
+  function showPrint(button) {
     for (const steps of [true, false]) {
       $(steps ? 'with-steps' : 'pattern-only').querySelector('image')
         .setAttribute('href', `data:image/svg+xml,${encodeURIComponent(sheetSvg(design().outline, { steps }))}`);
     }
     say('printed');
     printIt.renew();
-    openScreen('printing', $('to-print'), () => {
+    prepare(); // from the drawing, nothing has yet
+    openScreen('printing', button, () => {
       for (const image of $('pages').querySelectorAll('image')) image.removeAttribute('href');
     });
-  });
-
-  // ---- Print ----
+  }
 
   let steps = true;
   let ready = {}; // what #paper holds
@@ -171,5 +175,5 @@ export function createFinish({ design, isSecret, restart }) {
     say('printed'); // it did open, only late
   });
 
-  return { unfold: unfoldIt, prepare, outdated };
+  return { unfold: unfoldIt, print: showPrint, prepare, outdated };
 }

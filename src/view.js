@@ -7,6 +7,8 @@
 //
 // Folded, the large picture is the triangle that is really cut, and the small one is empty, so that nothing on the
 // page gives the flake away. The triangle lies in panel 0, where places on the flake and on the wedge are the same.
+//
+// On a computer there is room for the whole flake, upright, and the small picture is not shown.
 import { LIMITS } from './config.js';
 import { betweenFolds, freshOutline, hasHole, openEdges, pathData, toPanel, unfold } from './geometry.js';
 
@@ -44,6 +46,12 @@ export function arrange(width, height, whole) {
   return whole
     ? { main: wholeFlake(width, height), small: { x: SMALL / 2, y: SMALL - 11, scale: 0.7 } }
     : { main: near, small: { x: SMALL / 2, y: SMALL / 2, scale: 0.42 } };
+}
+
+/** The same for the whole flake alone, on a computer. */
+function arrangeWide(width, height) {
+  const across = 2 * Math.cos(30 * DEG); // for each mm from the center to a point, which is up
+  return { x: width / 2, y: height / 2, scale: Math.min((width - 2 * CLEAR) / across, (height - 2 * EDGE) / 2) / 100 };
 }
 
 /** The same for the folded triangle alone. It keeps its place and size when parts are cut off. */
@@ -115,20 +123,29 @@ function makePicture(root) {
   };
 }
 
-/** The view of the flake in `area`, which holds #main and #small. */
-export function createView(area) {
+/** The view of the flake in `area`, which holds #main and #small. `triangle` is the picture of it folded, for a computer. */
+export function createView(area, triangle) {
   const main = makePicture(area.querySelector('#main'));
   const small = makePicture(area.querySelector('#small'));
-  let [turned, whole, folded, at] = [false, false, false, null];
+  triangle.innerHTML = `<g transform="rotate(${-UPRIGHT})">${flakeLayers('triangle-clip')}</g>`;
+  // `turned` and `whole` are the phone's, and are kept for it while the window is wide or the flake folded.
+  let [turned, whole, folded, wide, at] = [false, false, false, false, null];
   let still;
+  const isTurned = () => turned && !folded && !wide;
+  const isWhole = () => (whole || wide) && !folded;
 
   /** How far the flake is turned anticlockwise from its point crease lying to the right. */
-  const degrees = () => (folded ? UPRIGHT : turned ? 60 : 90);
+  const degrees = () => (folded ? UPRIGHT : isTurned() ? 60 : 90);
 
   function place() {
     const { clientWidth, clientHeight } = area;
     if (folded) {
       at = { main: arrangeFolded(clientWidth, clientHeight) };
+      main.place(at.main, degrees(), false);
+      return;
+    }
+    if (wide) {
+      at = { main: arrangeWide(clientWidth, clientHeight) };
       main.place(at.main, degrees(), false);
       return;
     }
@@ -140,8 +157,9 @@ export function createView(area) {
   const view = {
     place,
     get folded() { return folded; },
-    get turned() { return turned && !folded; },
-    get whole() { return whole && !folded; },
+    get wide() { return wide; },
+    get turned() { return isTurned(); },
+    get whole() { return isWhole(); },
     /** Points on the screen for each mm. */
     get scale() { return at.main.scale; },
     turn() {
@@ -153,6 +171,12 @@ export function createView(area) {
     },
     toggleWhole() {
       whole = !whole;
+      place();
+    },
+    /** Take the shape for a computer, or for a phone. */
+    widen(yes) {
+      wide = yes;
+      area.classList.remove('turning');
       place();
     },
     /** Show the folded triangle instead of the flake, or the flake again as it was left. */
@@ -175,7 +199,7 @@ export function createView(area) {
     /** The panel whose copy of these wedge places is nearest the middle of the view. `now` wins a tie. */
     middlePanel(places, now) {
       if (folded) return 0;
-      if (whole) return now; // all are equally near
+      if (isWhole()) return now; // all are equally near
       const off = (panel) => {
         const [x, y] = places.reduce((sum, p) => toPanel(p, panel).map((v, k) => sum[k] + v / places.length), [0, 0]);
         const [across, up] = spin([x, y], degrees());
@@ -184,11 +208,15 @@ export function createView(area) {
       return Array.from({ length: PANELS }, (_, n) => n).reduce((best, n) => (off(n) < off(best) - 1e-6 ? n : best), now);
     },
     drawPaper({ outline }) {
-      const d = pathData(folded ? [outline.map((v) => v.p)] : unfold(outline));
+      const wedge = pathData([outline.map((v) => v.p)]);
+      const d = folded ? wedge : pathData(unfold(outline));
+      const cutEdges = pathData(openEdges(outline), 0, false); // folds are dashed, so they have no outline
       const centre = hasHole(outline) ? 0 : LIMITS.centre;
-      // Folds are dashed, so they have no outline.
-      main.paper(d, centre, folded ? pathData(openEdges(outline), 0, false) : d);
+      main.paper(d, centre, folded ? cutEdges : d);
       small.paper(folded ? '' : d, centre);
+      for (const [name, path] of [['paper', wedge], ['clip', wedge], ['outline', cutEdges]]) {
+        triangle.querySelector(`.${name}`).setAttribute('d', folded ? '' : path);
+      }
     },
     /**
      * Draw what is not cut yet. `line` is on the wedge or the flake, `fall` is the paper that would fall

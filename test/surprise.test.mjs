@@ -5,7 +5,7 @@ import { SHAPES } from '../src/config.js';
 import { DIAMOND, open, pdfPages, renderPdf, run } from './browser.mjs';
 import { circle, polar, trace } from './drawing.mjs';
 import { parsePath } from './fold-checker.mjs';
-import { apart, cutTinted, refused } from './screen.mjs';
+import { apart, computer, cutTinted, refused } from './screen.mjs';
 
 const NO_PEEKING = 'No peeking until you unfold';
 const LEFT_BITE = [polar(30, 32), polar(36, 16), polar(45, 32)];
@@ -117,6 +117,37 @@ test('29: nothing gives the flake away at any step, and the same check finds it 
   assert.ok(await app.count() > 0);
   await secret(app, 'New flake and Undo');
   assert.deepEqual(app.errors, []);
+});
+
+test('29, 39: on a computer nothing gives the flake away either: no triangle beside it, no small flake and no Print', async () => {
+  const app = await open(computer(undefined, still));
+  const { page } = app;
+  await app.cut(DIAMOND);
+  assert.ok((await peeks(app)).some((one) => /: print/i.test(one)), 'Print is offered in Design');
+  await app.press('#show-print', { force: true }); // so that its pictures have been made
+  await page.waitForTimeout(350);
+  await app.press('#show-print');
+  await page.waitForTimeout(350);
+  await app.press('#close');
+  await app.mode('surprise');
+  const alone = async (what) => {
+    await secret(app, what);
+    assert.deepEqual(await page.evaluate(() => ['#show-print', '#folded', '#small', '#turn'].filter((id) => document.querySelector(id).getClientRects().length)), [], what);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#folded path:not(.facets, .creases)')].map((e) => e.getAttribute('d') ?? '').join('')), '', what);
+  };
+  await alone('on switching');
+  await app.drag(LEFT_BITE);
+  await alone('a waiting line');
+  await app.press('#cut');
+  await alone('a cut');
+  await app.shapes('tree');
+  await alone('a waiting shape');
+  await app.press('#cancel');
+  await app.press('#undo');
+  await alone('Undo');
+  await app.unfold();
+  await app.press('#keep-designing');
+  await alone('Keep designing');
 });
 
 test('29: the browser’s own Print gives one line of words until Unfold, also where it does not say that it prints', async () => {

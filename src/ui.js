@@ -16,6 +16,7 @@ import { createView } from './view.js';
 const $ = (id) => document.getElementById(id);
 const TAP = 6; // points a finger may move and still be tapping
 const CLOSE = 1.5; // points between two places on a stroke that are worth telling apart
+const COMPUTER = matchMedia('(min-width: 1000px) and (min-height: 600px)'); // room for the whole flake with the tools beside it
 const TOUCH = { free: 16, line: 22, curve: 22 }; // how near a dot a finger has to be to take it
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -32,7 +33,9 @@ let state = history.start();
 let tool = 'free';
 let waiting = draft.NONE; // the line that is not cut yet, with its own steps. Each version keeps its `panel`
 let panel = 0; // which panel the waiting line's dots are in
-let sheet = null; // while the Shapes sheet is open: { shape, cut }, the name chosen and the shape waiting, if it fits anywhere
+// While the Shapes sheet is open: { shape, cut }, the name chosen and the shape waiting, if it fits anywhere. A computer
+// has the shapes in view all the time, so there it is only set while one is chosen.
+let sheet = null;
 let height = 24; // mm, of the last shape
 let verdict = null; // whether what is waiting can be cut, and what that would do
 let scored = score(state.design.outline); // how hard the flake is to cut as it is
@@ -44,9 +47,10 @@ let fell = null; // which piece a screen reader was last told would fall away
 // { id, p, stored }: which dot the arrow keys are moving, where they have taken it before it joins an edge, and
 // whether that is an undo step yet.
 let nudged = null;
+let byMouse = matchMedia('(hover: hover) and (pointer: fine)').matches; // whether a mouse was last used, or at first, is there
 let done = {}; // { key, at }: the key that would do more than was meant if pressed again so soon after a cut, or after closing a sheet
 
-const view = createView($('area'));
+const view = createView($('area'), $('folded').querySelector('svg'));
 
 const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach });
 const line = () => active?.line ?? waiting.line;
@@ -80,7 +84,11 @@ const KEYS = {
   line: 'Arrows move, Shift for 5 mm. Enter places a dot, or cuts. Tab goes to a dot. Escape drops the line.',
   shape: 'Up and Down slide it, Shift for 5 mm. Left and Right change fold line. +\u00a0and\u00a0- resize. Enter cuts. Escape closes.',
 };
+KEYS.placed = KEYS.shape.replace('closes', 'drops it'); // on a computer there is no sheet to close
 const CHOOSE = 'Choose a shape';
+
+/** Words for a finger, or for a mouse if that is what is used. */
+const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace('Lift your finger', 'Let go') : text);
 
 function hint() {
   if (sheet) return sheet.shape ? 'Drag it along a fold line, then tap Cut it out' : CHOOSE;
@@ -103,9 +111,10 @@ function drawWords(again = false) {
   const text = note?.text ?? why ?? (atLimit ? message('as-tight') : '');
   $('notes').classList.toggle('fine', note ? Boolean(note.fine) : !why);
   showMessage(text, again);
-  if ($('hint').textContent !== hint()) $('hint').textContent = hint();
+  const words = forHand(hint());
+  if ($('hint').textContent !== words) $('hint').textContent = words;
   const keyed = $('stage').matches('.keyed:focus-within') && !(sheet && !sheet.cut);
-  $('keys').textContent = KEYS[sheet ? 'shape' : 'line'];
+  $('keys').textContent = KEYS[!sheet ? 'line' : view.wide ? 'placed' : 'shape'];
   $('keys').hidden = Boolean(text) || !keyed;
   $('hint').hidden = Boolean(text) || keyed;
 }
@@ -180,40 +189,50 @@ const showScale = () => drawScale(scored, verdict?.ok && !active?.stroke ? score
 const announceScale = () => announce($('scale-words').textContent);
 
 function drawControls() {
-  for (const id of ['tools', 'actions']) $(id).hidden = Boolean(sheet);
-  if (sheet) drawSheet();
+  const { wide } = view;
+  $('tools').hidden = wide || Boolean(sheet);
+  $('actions').hidden = !wide && Boolean(sheet);
+  $('all-tools').hidden = !wide;
+  $('folded').hidden = !wide || view.folded;
+  drawShapes();
+  drawChoice('all-tools', sheet ? null : tool, tool);
   $('tool').textContent = TOOLS[tool].button;
   $('tool').setAttribute('aria-label', `${TOOLS[tool].button}. Drawing tool: ${TOOLS[tool].label}`);
   enable('undo', waiting.past.length || state.past.length);
   enable('redo', waiting.future.length || state.future.length);
   enable('cut', verdict?.ok);
+  $('cut').textContent = sheet ? 'Cut it out' : 'Cut';
   // A button that goes away gives its focus back to the flake.
   const splits = Boolean(waiting.line && verdict?.splits);
-  const showing = { unfold: !waiting.line, cancel: waiting.line, flip: splits, cut: waiting.line };
+  const waits = Boolean(waiting.line || (wide && sheet));
+  const showing = { unfold: !waits, 'show-print': !waits && wide && !view.folded, cancel: waits, flip: splits, cut: waits };
   if (showing.unfold && $('unfold').hidden && !sheet) appeared();
   for (const [id, yes] of Object.entries(showing)) {
     if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
     $(id).hidden = !yes;
   }
-  enable('unfold', state.design.cuts.length);
+  for (const id of ['unfold', 'show-print']) enable(id, state.design.cuts.length);
   const falls = splits ? verdict.falls : null;
   if (falls && falls !== fell) announce(falls === 'center' ? 'The middle falls away.' : 'The outside falls away.');
   fell = falls;
   $('mystery').hidden = !view.folded;
-  $('small').hidden = view.folded;
+  $('small').hidden = view.folded || wide;
   $('small').setAttribute('aria-label', view.whole ? 'Show close-up' : 'Show whole flake');
   $('turn').hidden = view.whole || view.folded;
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
 }
-function drawSheet() {
-  const chosen = sheet.shape ?? Object.keys(SHAPES)[0]; // with none, Tab goes to the first
-  for (const button of $('shape').children) {
-    button.setAttribute('aria-checked', String(button.value === sheet.shape));
-    button.tabIndex = button.value === chosen ? 0 : -1;
+function drawShapes() {
+  drawChoice('shape', sheet?.shape, sheet?.shape ?? Object.keys(SHAPES)[0]); // with none, Tab goes to the first
+  enable('smaller', sheet?.shape && heightFrom(height, -1));
+  enable('bigger', sheet?.shape && heightFrom(height, 1));
+  enable('cut-out', sheet?.shape && verdict.ok);
+}
+/** One choice of several buttons: which is chosen, and which Tab goes to. */
+function drawChoice(id, chosen, stop) {
+  for (const button of $(id).children) {
+    button.setAttribute('aria-checked', String(button.value === chosen));
+    button.tabIndex = button.value === stop ? 0 : -1;
   }
-  enable('smaller', sheet.shape && heightFrom(height, -1));
-  enable('bigger', sheet.shape && heightFrom(height, 1));
-  enable('cut-out', sheet.shape && verdict.ok);
 }
 
 const centered = () => `The fold line ${view.turned ? 'between two points' : 'to a point'} is in the center`;
@@ -310,6 +329,7 @@ function cutLine() {
 function cancel() {
   stop();
   dropLine();
+  sheet = null;
   if ($('stage').contains(document.activeElement) || document.activeElement === $('cancel')) $('stage').focus({ preventScroll: true });
   draw();
 }
@@ -347,9 +367,10 @@ const undo = () => stepTo(draft.back, history.undo);
 const redo = () => stepTo(draft.forward, history.redo);
 
 function chooseTool(name) {
-  if (name === tool) return;
+  if (name === tool && !sheet) return;
   stop();
   dropLine();
+  sheet = null;
   tool = name;
   draw();
 }
@@ -360,7 +381,7 @@ function chooseTool(name) {
 function chooseMode(folded) {
   if (folded === view.folded) return;
   stop();
-  if (sheet) closeScreen();
+  if (sheet) closeSheet();
   dropLine();
   view.fold(folded, state.design);
   finish.prepare();
@@ -380,14 +401,20 @@ function chooseMode(folded) {
 function openSheet() {
   stop();
   sheet = { shape: null, cut: null };
-  openScreen('shape-sheet', $('shapes'), () => {
-    stop();
-    sheet = null;
-    judge();
-    draw();
-  }, { beside: true });
+  showSheet();
+}
+function showSheet() {
+  openScreen('shape-sheet', $('shapes'), dropShape, { beside: true });
   draw();
 }
+function dropShape() {
+  stop();
+  sheet = null;
+  judge();
+  draw();
+}
+/** Drop the waiting shape and close the sheet, where there is one. */
+const closeSheet = () => (view.wide ? dropShape() : closeScreen());
 
 /** Put the chosen shape at the first place it fits. */
 function findRoom() {
@@ -411,17 +438,17 @@ const announceShape = () => {
 };
 
 function chooseShape(name) {
-  if (name === sheet.shape) return;
+  if (name === sheet?.shape) return;
   place(() => {
     dropLine();
-    sheet.shape = name;
+    sheet = { shape: name, cut: null };
     findRoom();
   });
 }
 
 function changeHeight(by) {
   const next = heightFrom(height, by);
-  if (!sheet.shape || !next) return;
+  if (!sheet?.shape || !next) return;
   place(() => {
     height = next;
     if (sheet.cut) sheet.cut = resizeToFit(state.design, sheet.cut, height);
@@ -433,7 +460,7 @@ function cutOut() {
   stop();
   if (sheet.shape && verdict.ok) {
     const made = verdict;
-    closeScreen();
+    closeSheet();
     commit(made);
     return;
   }
@@ -613,6 +640,10 @@ const interrupted = () => {
 $('stage').addEventListener('pointercancel', interrupted);
 // Any touch or key ends the last message. A second finger ends the stroke as well.
 document.addEventListener('pointerdown', (event) => {
+  if (byMouse !== (event.pointerType === 'mouse')) {
+    byMouse = !byMouse;
+    drawWords();
+  }
   if (active && event.pointerId !== active.id) interrupted();
   forget();
 }, true);
@@ -774,7 +805,7 @@ document.addEventListener('keydown', (event) => {
   } else if (isCovered()) return;
   else if (key === 'escape') {
     interrupted();
-    if (waiting.line && !isEcho(event)) cancel();
+    if ((waiting.line || sheet) && !isEcho(event)) cancel();
   } else if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || (key === 'y' && !event.shiftKey))) {
     event.preventDefault();
     if (key === 'y' || event.shiftKey) redo();
@@ -785,9 +816,26 @@ document.addEventListener('keydown', (event) => {
 // ---- Controls ----
 
 /** Buttons that cannot be used now stay focusable, so the keyboard never loses its place. */
-const onPress = (id, action) => $(id).addEventListener('click', () => {
-  if ($(id).getAttribute('aria-disabled') !== 'true') action();
+const onPress = (id, action) => $(id).addEventListener('click', (event) => {
+  if ($(id).getAttribute('aria-disabled') !== 'true') action(event);
 });
+
+/** Choose one of several buttons, by a press or with the arrow keys. */
+function onChoice(id, choose, press = onPress) {
+  press(id, (event) => {
+    const button = event.target.closest('button');
+    if (button) choose(button.value);
+  });
+  $(id).addEventListener('keydown', (event) => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!by || !isArrow(event)) return;
+    event.preventDefault();
+    const all = [...$(id).children];
+    const next = all.at((all.indexOf(event.target) + by) % all.length);
+    choose(next.value);
+    next.focus();
+  });
+}
 
 /** After the view changes, the dots go to the copy of the line nearest its middle. */
 function lookAgain(change, words) {
@@ -798,7 +846,7 @@ function lookAgain(change, words) {
   nudged = null;
   judge();
   draw();
-  announce(words());
+  if (words) announce(words());
 }
 
 onPress('undo', undo);
@@ -814,7 +862,9 @@ $('mode').addEventListener('keydown', (event) => {
   event.preventDefault();
   if (!event.repeat) chooseMode(!view.folded); // held down, it would flicker between the two
 });
-$('cut').addEventListener('click', cutLine); // even when it cannot cut, to repeat why
+$('cut').addEventListener('click', () => (sheet ? cutOut() : cutLine())); // even when it cannot cut, to repeat why
+$('all-tools').innerHTML = Object.entries(TOOLS).map(([value, { label }]) => `<button type="button" role="radio" value="${value}">${label}</button>`).join('');
+onChoice('all-tools', chooseTool);
 $('tool').addEventListener('click', () => openMenu(
   $('tool'), 'Drawing tool', Object.entries(TOOLS).map(([value, { label, icon: picture }]) => ({ value, label, icon: picture })), tool, chooseTool,
 ));
@@ -826,19 +876,7 @@ $('shape').innerHTML = Object.entries(SHAPES).map(([value, { name }]) => {
 }).join('');
 onNewPress('shapes', openSheet);
 onNewPress('close-shapes', closeScreen);
-onNewPress('shape', (event) => {
-  const button = event.target.closest('button');
-  if (button) chooseShape(button.value);
-});
-$('shape').addEventListener('keydown', (event) => {
-  const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-  if (!by || !isArrow(event)) return;
-  event.preventDefault();
-  const all = [...$('shape').children];
-  const next = all.at((all.indexOf(event.target) + by) % all.length);
-  chooseShape(next.value);
-  next.focus();
-});
+onChoice('shape', chooseShape, onNewPress);
 onNewPress('smaller', () => changeHeight(-1));
 onNewPress('bigger', () => changeHeight(1));
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
@@ -855,14 +893,39 @@ const finish = createFinish({
     announceScale();
   },
 });
-onNewPress('unfold', () => {
-  if (state.design.cuts.length) {
-    finish.unfold();
-    return;
-  }
-  say('no-cuts');
-  draw(true);
-});
+for (const [id, open] of [['unfold', finish.unfold], ['show-print', () => finish.print($('show-print'))]]) {
+  onNewPress(id, () => {
+    if (state.design.cuts.length) {
+      open();
+      return;
+    }
+    say('no-cuts');
+    draw(true);
+  });
+}
+
+// ---- A phone or a computer ----
+
+/** Take the shape that fits the window. What waits stays, with or without a sheet. */
+function fitWindow() {
+  // A page being printed has the size of the paper, and the window is as it was.
+  if (COMPUTER.matches === view.wide || matchMedia('print').matches) return;
+  stop();
+  const focused = document.activeElement;
+  const kept = sheet?.shape ? sheet : null;
+  if (!view.wide && (sheet || !$('over').hidden)) closeScreen(); // the sheet or the tool menu
+  $('app').classList.toggle('computer', COMPUTER.matches);
+  $('shape-sheet').setAttribute('role', COMPUTER.matches ? 'group' : 'dialog');
+  $('shape-sheet').hidden = !COMPUTER.matches;
+  for (const id of ['close-shapes', 'cut-out']) $(id).hidden = COMPUTER.matches;
+  sheet = kept;
+  lookAgain(() => view.widen(COMPUTER.matches));
+  if (kept && !view.wide) showSheet();
+  // A button that is gone gives its focus to the flake.
+  if (focused !== document.body && !focused.getClientRects().length) $('stage').focus({ preventScroll: true });
+  else focused.focus({ preventScroll: true });
+}
+COMPUTER.addEventListener('change', fitWindow);
 
 addEventListener('beforeunload', (event) => {
   if (!state.design.cuts.length) return;
@@ -899,3 +962,4 @@ function paperGrain() {
 paperGrain();
 view.drawPaper(state.design);
 draw();
+fitWindow();

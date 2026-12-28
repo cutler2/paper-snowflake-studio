@@ -51,8 +51,8 @@ async function start(options) {
 /** The first cut to try, on the centered crease: criterion 3 of the spec. */
 export const DIAMOND = [[46, 0], [62, 13], [80, 0]];
 
-/** The page, on a phone. Places are mm on the open flake, the point crease along x and y up. */
-export async function open(options = {}) {
+/** The page, on a phone and by touch unless told otherwise. Places are mm on the open flake, the point crease along x and y up. */
+export async function open({ mouse = false, ...options } = {}) {
   const app = await start({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, ...options });
   const { page, context } = app;
   const cdp = await context.newCDPSession(page);
@@ -63,19 +63,28 @@ export async function open(options = {}) {
     const p = new DOMPoint(px, -py).matrixTransform(document.querySelector('#main .paper').getScreenCTM());
     return [p.x, p.y];
   }, [x, y]);
+  /** The finger, or the mouse. */
+  const hand = mouse ? {
+    down: async (at) => { await page.mouse.move(...at); await page.mouse.down(); },
+    move: (at) => page.mouse.move(...at),
+    up: () => page.mouse.up(),
+  } : { down: (at) => touch('touchStart', at), move: (at) => touch('touchMove', at), up: () => touch('touchEnd') };
+  const press = (selector, how) => (mouse ? page.click(selector, how) : page.tap(selector, how));
+  /** Whether the tools and shapes stay in view, as on a computer. */
+  const isWide = () => page.isVisible('#all-tools');
   /** Put a finger down and move it, in steps of a few points, without lifting it. */
   const slide = async (places, { onPage = false, steps = 8 } = {}) => {
     const at = onPage ? places : await Promise.all(places.map(place));
-    await touch('touchStart', at[0]);
+    await hand.down(at[0]);
     for (let i = 1; i < at.length; i++) {
-      for (let t = 1; t <= steps; t++) await touch('touchMove', [0, 1].map((k) => at[i - 1][k] + ((at[i][k] - at[i - 1][k]) * t) / steps));
+      for (let t = 1; t <= steps; t++) await hand.move([0, 1].map((k) => at[i - 1][k] + ((at[i][k] - at[i - 1][k]) * t) / steps));
     }
     return at.at(-1);
   };
-  const lift = () => touch('touchEnd');
+  const lift = () => hand.up();
   const settle = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
   return {
-    ...app, cdp, touch, place, slide, lift, settle,
+    ...app, cdp, touch, press, place, slide, lift, settle,
     async drag(places, how) {
       await slide(places, how);
       await lift();
@@ -84,7 +93,7 @@ export async function open(options = {}) {
     /** Draw a stroke and, if it left a line waiting, tap Cut. */
     async cut(places, how) {
       await this.drag(places, how);
-      if (await page.isVisible('#cut')) await page.locator('#cut').tap({ force: true });
+      if (await page.isVisible('#cut')) await press('#cut', { force: true });
       await settle();
     },
     async tap(p) {
@@ -93,33 +102,36 @@ export async function open(options = {}) {
     },
     /** Change to 'surprise' or 'design'. */
     async mode(name) {
-      await page.tap(`#${name}`);
+      await press(`#${name}`);
       await settle();
     },
     async tool(name) {
-      await page.tap('#tool');
-      await page.tap(`#over button[value=${name}]`);
+      if (await isWide()) return press(`#all-tools [value=${name}]`);
+      await press('#tool');
+      return press(`#over button[value=${name}]`);
     },
-    /** Open the Shapes sheet and, if one is named, choose a shape. A press soon after another counts as a double tap. */
+    /** Open the Shapes sheet, where there is one, and if a shape is named, choose it. A press soon after another counts as a double tap. */
     async shapes(name) {
       await page.waitForTimeout(350);
-      await page.tap('#shapes');
-      await page.waitForTimeout(350);
+      if (!(await isWide())) {
+        await press('#shapes');
+        await page.waitForTimeout(350);
+      }
       if (name) await this.shape(name);
     },
     async shape(name) {
-      await page.tap(`#shape button[value=${name}]`);
+      await press(`#shape button[value=${name}]`);
       await settle();
     },
     /** Press Unfold and wait until the paper lies flat. A press this soon after another counts as a double tap. */
     async unfold() {
       await page.waitForTimeout(350);
-      await page.tap('#unfold');
+      await press('#unfold');
       await page.waitForSelector('#finish:not(.opening)');
       await page.waitForTimeout(350);
     },
     async printScreen() {
-      await page.tap('#to-print');
+      await press('#to-print');
       await page.waitForTimeout(350);
     },
     async pdf(paper) {
@@ -128,7 +140,7 @@ export async function open(options = {}) {
       return file;
     },
     async turn() {
-      await page.tap('#turn');
+      await press('#turn');
       await page.waitForFunction(() => !document.querySelector('.turning'));
     },
     count: async () => Number((await page.textContent('#count')).match(/^(\d+) cuts?$/)[1]),

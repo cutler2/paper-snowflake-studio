@@ -49,12 +49,7 @@
     <button type="button" id="tool" class="opens main" aria-haspopup="menu" aria-expanded="false"></button>
     <button type="button" id="shapes" aria-haspopup="dialog">Shapes</button>
   </div>
-  <div class="row" id="actions">
-    <button type="button" id="unfold" class="main">Unfold</button>
-    <button type="button" id="cancel" hidden>Cancel</button>
-    <button type="button" id="flip" hidden>Flip cut</button>
-    <button type="button" id="cut" class="main" hidden>Cut</button>
-  </div>
+  <div class="row" id="all-tools" role="radiogroup" aria-label="Drawing tool" hidden></div>
   <section id="shape-sheet" role="dialog" aria-labelledby="shapes-title" hidden>
     <div class="top"><h2 id="shapes-title" tabindex="-1">Shapes</h2><button type="button" id="close-shapes">Close</button></div>
     <div id="shape" role="radiogroup" aria-label="Shape"></div>
@@ -64,6 +59,17 @@
       <button type="button" id="cut-out" class="main">Cut it out</button>
     </div>
   </section>
+  <div id="folded" aria-hidden="true" hidden>
+    <p>Folded, it looks like this</p>
+    <svg viewBox="-27 -98 54 100"></svg>
+  </div>
+  <div class="row" id="actions">
+    <button type="button" id="unfold" class="main">Unfold</button>
+    <button type="button" id="show-print" hidden>Print</button>
+    <button type="button" id="cancel" hidden>Cancel</button>
+    <button type="button" id="flip" hidden>Flip cut</button>
+    <button type="button" id="cut" class="main" hidden>Cut</button>
+  </div>
 </main>
 <p id="said" class="unseen" role="status"></p>
 <div id="over" hidden></div>

@@ -10,6 +10,68 @@ import { seeded } from './support.mjs';
 
 export const PHONES = [[390, 664], [375, 548], [360, 560], [360, 640], [412, 750]];
 export const phone = ([width, height], more) => ({ viewport: { width, height }, ...more });
+export const COMPUTERS = [[1280, 720], [1024, 768], [1000, 600]];
+export const computer = ([width, height] = COMPUTERS[0], more) => ({ viewport: { width, height }, mouse: true, hasTouch: false, isMobile: false, ...more });
+
+/** Every message the line under the flake can hold. */
+export const CODES = ['no-edge', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
+
+/** Problems with the page as it stands. */
+export const faults = (page) => page.evaluate(() => {
+  const found = [];
+  const root = document.documentElement;
+  if (root.scrollWidth > innerWidth || root.scrollHeight > innerHeight) found.push('the page scrolls');
+  if (document.getElementById('app').getBoundingClientRect().height !== innerHeight) found.push('the page is not as tall as the screen');
+  const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
+  const covered = !document.getElementById('over').hidden;
+  const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : '#app h2, #count, #labels span, #app button, #area, #message, #hint, #keys, #folded > *')].filter(shown);
+  const boxes = all.map((e) => {
+    // Words are as large as their letters, not the box they are in.
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    return { e, name: e.id || e.textContent.trim(), b: (e.matches('p') ? range : e).getBoundingClientRect() };
+  }).filter(({ b }) => b.width);
+  boxes.forEach(({ e, name, b }, i) => {
+    if (b.left < 0 || b.top < 0 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5) found.push(`${name} is off the screen`);
+    if (e.matches('button') && (b.width < 44 || b.height < 44)) found.push(`${name} is ${b.width} by ${b.height}`);
+    if (e.matches('button') && e.scrollWidth > e.clientWidth + 1 && e.id !== 'small') found.push(`${name} is clipped`);
+    for (const other of boxes.slice(i + 1)) {
+      if (e.id === 'area' && document.getElementById('area').contains(other.e)) continue;
+      const o = other.b;
+      if (Math.min(b.right, o.right) - Math.max(b.left, o.left) > 0.5 && Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) > 0.5) found.push(`${name} overlaps ${other.name}`);
+    }
+  });
+  return found;
+});
+/** Whether the key guide fits its place. */
+export const hasRoom = (page) => page.evaluate(() => { const [k, n] = ['keys', 'notes'].map((id) => document.getElementById(id)); return k.scrollHeight <= n.clientHeight && k.scrollWidth <= k.clientWidth; });
+
+/** What has the focus. */
+export const active = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent);
+/** Focus must always be visible, wherever it is. */
+async function seen(page) {
+  const ok = await page.evaluate(() => {
+    const e = document.activeElement;
+    if (e === document.body) return true;
+    const { outlineStyle, outlineWidth } = getComputedStyle(e, e.matches('.dot') ? '::before' : null);
+    return outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2 && e.getBoundingClientRect().width > 0;
+  });
+  assert.ok(ok, `no focus ring on ${await active(page)}`);
+}
+export async function press(page, ...keys) {
+  for (const key of keys) {
+    await page.keyboard.press(key);
+    await seen(page);
+  }
+}
+export async function tabTo(page, name, key = 'Tab') {
+  for (let i = 0; i < 20; i++) {
+    if ((await active(page)).startsWith(name)) return;
+    await press(page, key);
+  }
+  assert.fail(`${key} never reached ${name}`);
+}
 
 /** The furthest two flakes are apart, in mm. */
 export function apart(a, b) {
@@ -35,7 +97,7 @@ export const covers = (loops, p) => loops.some((loop) => inside(p, [loop]));
 export async function cutTinted(app, button = 'cut') {
   const [old, tint, count] = [await app.flake(), await tinted(app), await app.count()];
   const near = nearest(tint.flatMap((loop) => sidesOf(loop)));
-  await app.page.tap(`#${button}`);
+  await app.press(`#${button}`);
   assert.equal(await app.count(), count + 1, await app.message());
   const flake = await app.flake();
   let gone = 0;

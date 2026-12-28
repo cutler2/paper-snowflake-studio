@@ -4,38 +4,7 @@ import { test } from 'node:test';
 import { message } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
-import { PHONES, phone, scaleOf } from './screen.mjs';
-
-const CODES = ['no-edge', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
-
-/** Problems with the page as it stands. */
-const faults = (page) => page.evaluate(() => {
-  const found = [];
-  const root = document.documentElement;
-  if (root.scrollWidth > innerWidth || root.scrollHeight > innerHeight) found.push('the page scrolls');
-  if (document.getElementById('app').getBoundingClientRect().height !== innerHeight) found.push('the page is not as tall as the screen');
-  const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
-  const covered = !document.getElementById('over').hidden;
-  const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
-  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : '#app h2, #count, #labels span, #app button, #area, #message, #hint, #keys')].filter(shown);
-  const boxes = all.map((e) => {
-    // Words are as large as their letters, not the box they are in.
-    const range = document.createRange();
-    range.selectNodeContents(e);
-    return { e, name: e.id || e.textContent.trim(), b: (e.matches('p') ? range : e).getBoundingClientRect() };
-  }).filter(({ b }) => b.width);
-  boxes.forEach(({ e, name, b }, i) => {
-    if (b.left < 0 || b.top < 0 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5) found.push(`${name} is off the screen`);
-    if (e.matches('button') && (b.width < 44 || b.height < 44)) found.push(`${name} is ${b.width} by ${b.height}`);
-    if (e.matches('button') && e.scrollWidth > e.clientWidth + 1 && e.id !== 'small') found.push(`${name} is clipped`);
-    for (const other of boxes.slice(i + 1)) {
-      if (e.id === 'area' && document.getElementById('area').contains(other.e)) continue;
-      const o = other.b;
-      if (Math.min(b.right, o.right) - Math.max(b.left, o.left) > 0.5 && Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) > 0.5) found.push(`${name} overlaps ${other.name}`);
-    }
-  });
-  return found;
-});
+import { CODES, PHONES, faults, hasRoom, phone, scaleOf } from './screen.mjs';
 
 for (const size of PHONES) {
   test(`21: at ${size.join(' by ')} everything fits, in every state`, async () => {
@@ -82,8 +51,7 @@ for (const size of PHONES) {
     await page.keyboard.press('ArrowUp');
     await fine('the key guide');
     assert.ok(await page.isVisible('#keys'));
-    const guide = () => page.evaluate(() => { const [k, n] = ['keys', 'notes'].map((id) => document.getElementById(id)); return k.scrollHeight <= n.clientHeight && k.scrollWidth <= k.clientWidth; });
-    assert.ok(await guide(), 'the key guide has room');
+    assert.ok(await hasRoom(page), 'the key guide has room');
     await page.tap('#tool');
     await fine('the tool menu');
     await page.keyboard.press('Escape');
@@ -137,7 +105,7 @@ for (const size of PHONES) {
     await page.keyboard.press('ArrowDown');
     await page.evaluate(() => { document.getElementById('message').textContent = ''; document.getElementById('hint').hidden = true; document.getElementById('keys').hidden = false; });
     await fine('the key guide for a shape');
-    assert.ok(await guide(), 'the key guide for a shape has room');
+    assert.ok(await hasRoom(page), 'the key guide for a shape has room');
     // At any width, the minus stays on the line of its "and".
     const parted = await page.evaluate(() => {
       const keys = document.getElementById('keys');
@@ -209,6 +177,66 @@ for (const size of PHONES) {
   });
 }
 
+for (const size of [[768, 1024], [844, 340]]) {
+  test(`37: at ${size.join(' by ')} nothing overlaps or is cut off in any state, and drawing never scrolls the page`, async () => {
+    const app = await open(phone(size, { reducedMotion: 'reduce' }));
+    const { page } = app;
+    const fine = async (state) => {
+      assert.deepEqual(await faults(page), [], state);
+      assert.deepEqual(await page.evaluate(() => [scrollX, scrollY, document.getElementById('app').scrollTop, document.documentElement.scrollTop]), [0, 0, 0, 0], `${state}: it scrolled`);
+    };
+    const say = async (id, code) => {
+      await page.evaluate(([one, text]) => { document.getElementById('hint').hidden = true; document.getElementById(one).textContent = text; }, [id, message(code)]);
+      await fine(code);
+    };
+    await fine('start');
+    // Strokes in every direction, from edge to edge of the drawing area.
+    const { x, y, width, height } = await page.locator('#area').boundingBox();
+    const [left, right, top, bottom] = [x + 20, x + width - 20, y + 20, y + height - 20];
+    for (const stroke of [[[left, top], [left, bottom]], [[left, bottom], [left, top]], [[left, top], [right, top]], [[right, top], [left, top]], [[left, bottom], [right, top]], [[right, top], [left, bottom]]]) {
+      await app.drag(stroke, { onPage: true, steps: 4 });
+      await fine(`a stroke ${stroke}`);
+      if (await page.isVisible('#cancel')) await page.tap('#cancel');
+    }
+    await app.cut(DIAMOND);
+    await app.tool('line');
+    await app.drag([[30, 0], [36, 10]]);
+    await fine('a waiting line');
+    await page.tap('#small');
+    await fine('the whole flake');
+    await page.tap('#small');
+    await app.tool('free');
+    await app.drag([[30, -18], [30, 18]]);
+    assert.ok(await page.isVisible('#flip'));
+    await fine('three buttons');
+    for (const code of CODES) await say('message', code);
+    await page.focus('#stage');
+    await page.keyboard.press('ArrowUp');
+    assert.ok(await page.isVisible('#keys') && await hasRoom(page));
+    await fine('the key guide');
+    await page.tap('#tool');
+    await fine('the tool menu');
+    await page.keyboard.press('Escape');
+    await page.tap('#cancel');
+    for (const mode of ['design', 'surprise']) {
+      await app.mode(mode);
+      await fine(mode);
+      await app.shapes();
+      await fine(`the Shapes sheet in ${mode}`);
+      await app.shape('tree');
+      await app.drag([[60, 5], [45, 5]]);
+      await fine(`a shape in ${mode}`);
+      await page.tap('#close-shapes');
+    }
+    await app.unfold();
+    await fine('your snowflake');
+    await say('saved', 'not-saved');
+    await app.printScreen();
+    await fine('print');
+    await say('printed', 'not-printed');
+  });
+}
+
 test('it uses the whole screen when that changes, and a phone on its side keeps the drawing beside the controls', async () => {
   const app = await open();
   await app.tool('line');
@@ -220,7 +248,7 @@ test('it uses the whole screen when that changes, and a phone on its side keeps 
   const [dot] = (await app.dots()).map((d) => d.at);
   const at = await app.place([46, 0]);
   assert.ok(Math.hypot(dot[0] - at[0], dot[1] - at[1]) < 0.5, 'the dots moved with the flake');
-  for (const [width, height] of [[768, 1024], [1280, 720]]) {
+  for (const [width, height] of [[768, 1024]]) {
     await app.page.setViewportSize({ width, height });
     await app.settle();
     assert.deepEqual(await faults(app.page), [], `${width} by ${height}`);
@@ -228,14 +256,14 @@ test('it uses the whole screen when that changes, and a phone on its side keeps 
   await app.drag([[60, 12], [80, 0]]);
   await app.page.tap('#cut');
   await app.mode('surprise');
-  for (const [width, height] of [[844, 340], [768, 1024], [1280, 720]]) {
+  for (const [width, height] of [[844, 340], [768, 1024]]) {
     await app.page.setViewportSize({ width, height });
     await app.settle();
     assert.deepEqual(await faults(app.page), [], `Surprise, ${width} by ${height}`);
   }
   await app.mode('design');
   await app.shapes('heart');
-  for (const [width, height] of [[844, 340], [768, 1024], [1280, 720]]) {
+  for (const [width, height] of [[844, 340], [768, 1024]]) {
     await app.page.setViewportSize({ width, height });
     await app.settle();
     assert.deepEqual(await faults(app.page), [], `the Shapes sheet, ${width} by ${height}`);
@@ -244,7 +272,7 @@ test('it uses the whole screen when that changes, and a phone on its side keeps 
   await app.unfold();
   await app.printScreen();
   for (const screen of ['print', 'your snowflake']) {
-    for (const [width, height] of [[844, 340], [768, 1024], [1280, 720]]) {
+    for (const [width, height] of [[844, 340], [768, 1024]]) {
       await app.page.setViewportSize({ width, height });
       await app.settle();
       assert.deepEqual(await faults(app.page), [], `${screen}, ${width} by ${height}`);

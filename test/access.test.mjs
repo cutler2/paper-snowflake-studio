@@ -3,31 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
+import { active, computer, press, tabTo } from './screen.mjs';
 
-const active = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent);
-/** Focus must always be visible, wherever it is. */
-async function seen(page) {
-  const ok = await page.evaluate(() => {
-    const e = document.activeElement;
-    if (e === document.body) return true;
-    const { outlineStyle, outlineWidth } = getComputedStyle(e, e.matches('.dot') ? '::before' : null);
-    return outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2 && e.getBoundingClientRect().width > 0;
-  });
-  assert.ok(ok, `no focus ring on ${await active(page)}`);
-}
-async function press(page, ...keys) {
-  for (const key of keys) {
-    await page.keyboard.press(key);
-    await seen(page);
-  }
-}
-async function tabTo(page, name, key = 'Tab') {
-  for (let i = 0; i < 20; i++) {
-    if ((await active(page)).startsWith(name)) return;
-    await press(page, key);
-  }
-  assert.fail(`${key} never reached ${name}`);
-}
 const times = (n, key) => Array(n).fill(key);
 const desktop = { viewport: { width: 390, height: 664 }, hasTouch: false, isMobile: false };
 
@@ -352,8 +329,8 @@ const contrast = (a, b) => {
 };
 const rgb = (css) => css.match(/[\d.]+/g).slice(0, 3).map(Number);
 
-test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls and focus at least 3 to 1', async () => {
-  const app = await open({ deviceScaleFactor: 3 }); // as on an iPhone
+/** Ways to measure and to check the contrast of all that is on the page now. */
+function contrastOf(app) {
   const measure = () => app.page.evaluate(() => {
     const css = (e, part) => getComputedStyle(e, part);
     const shown = (e) => e.getClientRects().length && css(e).visibility === 'visible';
@@ -379,6 +356,12 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
     for (const [what, a] of strokes) for (const b of what === '.creases' && state !== 'Surprise' ? surfaces.slice(0, 1) : surfaces) assert.ok(contrast(rgb(a), b) >= 3, `${state}: ${what} is ${contrast(rgb(a), b).toFixed(2)}`);
     for (const a of dots) for (const b of surfaces) assert.ok(contrast(rgb(a), b) >= 3);
   };
+  return { measure, check, surfaces };
+}
+
+test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls and focus at least 3 to 1', async () => {
+  const app = await open({ deviceScaleFactor: 3 }); // as on an iPhone
+  const { measure, check, surfaces } = contrastOf(app);
   await check('start');
   await app.mode('surprise');
   await check('Surprise');
@@ -432,6 +415,38 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
   assert.ok(contrast(darkest, usual) >= 3, `creases are ${contrast(darkest, usual).toFixed(2)}`);
 });
 
+test('26, 39: on a computer too, text and controls stand out, and everything has a name in reading order', async () => {
+  const app = await open(computer());
+  const { page } = app;
+  const { check } = contrastOf(app);
+  await check('start');
+  const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
+  let names = await tree();
+  for (const name of ['radiogroup: Mode', 'radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape', 'radio: House', 'button: Smaller', 'button: Bigger', 'button: Unfold', 'button: Print', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
+  assert.ok(!names.some((name) => /Turn|Show|Folded|Close|dialog|Cut it out/.test(name)), String(names));
+  const order = [];
+  for (let i = 0; i < 10; i++) {
+    await press(page, 'Tab');
+    order.push(await active(page));
+  }
+  assert.deepEqual(order, ['design', 'undo', 'redo', 'stage', 'Freehand', 'House', 'smaller', 'bigger', 'unfold', 'show-print']);
+  await app.drag(DIAMOND.slice(0, 2)); // refused
+  await check('refused');
+  await app.tool('line');
+  await app.drag(DIAMOND.slice(0, 2));
+  await check('a waiting line');
+  await app.press('#cancel');
+  await app.shapes('heart');
+  await check('a waiting shape');
+  names = await tree();
+  assert.ok(names.includes('button: Cut it out') && names.includes('button: Cancel') && !names.includes('button: Cut'), String(names));
+  await app.press('#cut');
+  await page.focus('#stage');
+  await check('keys');
+  await app.mode('surprise');
+  await check('Surprise');
+});
+
 test('26: with reduced motion, Turn is instant', async () => {
   const app = await open({ reducedMotion: 'reduce' });
   const moving = await app.page.evaluate(() => {
@@ -456,17 +471,22 @@ test('27: every button that can be pressed does something, and nothing names a l
     'Shapes sheet': async (app) => { await app.cut(DIAMOND); await app.shapes(); },
     'a waiting shape': async (app) => { await app.cut(DIAMOND); await app.shapes('tree'); },
     Surprise: async (app) => { await app.mode('surprise'); await app.cut(DIAMOND); },
+    'on a computer': async (app) => { await app.cut(DIAMOND); await app.cut([[26, 0], [32, 9], [38, 0]]); await app.page.tap('#undo'); },
+    'on a computer, a waiting line': async (app) => { await app.drag([[24, -15], [24, 15]]); },
+    'on a computer, a waiting shape': async (app) => { await app.shapes('tree'); },
+    'on a computer, Surprise': async (app) => { await app.mode('surprise'); await app.cut(DIAMOND); },
     'a waiting line in Surprise': async (app) => { await app.mode('surprise'); await app.drag([polar(24, -5), polar(24, 35)]); },
   };
   const usable = () => [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility === 'visible' && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')
     && !b.matches('[role=radio][aria-checked=true]')); // the choice already made
   for (const [state, prepare] of Object.entries(states)) {
-    const app = await open({ reducedMotion: 'reduce' });
+    const options = { reducedMotion: 'reduce', ...(state.startsWith('on a computer') && { viewport: { width: 1280, height: 720 } }) };
+    const app = await open(options);
     await prepare(app);
     const count = await app.page.evaluate(`(${usable})().length`);
     assert.ok(count >= 2, state);
     for (let i = 0; i < count; i++) {
-      const own = i ? await open({ reducedMotion: 'reduce' }) : app;
+      const own = i ? await open(options) : app;
       if (i) await prepare(own);
       await own.page.waitForTimeout(350); // a press right after another counts as a double tap
       // The print window, and a saved picture, show outside the page.
