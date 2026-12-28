@@ -12,6 +12,10 @@ export function openMenu(button, name, items, current, choose) {
     + items.map(({ value, label, icon }) =>
       `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${value === current}" value="${value}">${icon}${label}</button>`).join('')
     + '</div>';
+  // On a phone on its side there may not be room for all of it below the button.
+  const menu = over.firstChild;
+  over.hidden = false;
+  menu.style.translate = `0 ${Math.min(0, innerHeight - 4 - menu.getBoundingClientRect().bottom)}px`;
   button.setAttribute('aria-expanded', 'true');
   openScreen('over', button, () => {
     over.innerHTML = '';
