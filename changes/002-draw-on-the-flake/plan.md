@@ -568,7 +568,7 @@ The layout's four level names are the scale. Its set names, "+", "Center" and "I
 - **The new row of tools answers at once after a cut**, without the wait against double taps, because nothing appears there.
 - **Two faults on a phone on its side**, both there before, which the new test of 37 found at 844 by 340. The longest messages ran over the tool buttons, so there the line under the flake now grows. The drawing area does not move. The tool menu ran off the bottom, so it now moves up as far as it must. Nothing else on the phone changed: 153 screenshots at nine sizes, before and after, differ only in that menu.
 - **The journeys (38) are in `journey.test.mjs`.** Each also checks that nothing is requested or stored.
-- **Speed on the computer screen**, at 1280 by 720 with the processor slowed 4 times and an Expert flake with ten cuts: 95% of frames within 7 ms, lifting at most 84 ms, cutting 21.
+- **Speed on the computer screen**, at 1280 by 720 with the processor slowed 4 times and an Expert flake with ten cuts: 95% of frames within 8 ms, lifting at most 105 ms, cutting 29.
 
 ### Criterion 40
 `page.test.mjs` checks the page for words and controls of the old screen, and `src/` for styles, elements and exports that nothing uses. It found none from the old screen. A search by hand of `src/`, `test/` and `build.mjs` found "difficulty" only where old designs are loaded and tested.
