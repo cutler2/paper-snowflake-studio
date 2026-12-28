@@ -419,10 +419,67 @@ Status: approved by change lead on 2026-12-27 and built. Covers spec "Shapes (St
 ### After trying the page
 - **A shape prefers a roomy place** (`isRoomy` and `bestOf` in `rules.js`), because a first House went as far out as the limits allow, left a 4 mm strip, and was rated Medium. Only the paper round the shape counts, so this also works on a flake that is already tight elsewhere. What can be cut has not changed. The search is slowest when nothing fits, which takes as long as before.
 
+## Surprise on the phone screen
+Status: draft, for the change lead. Covers spec "Surprise (Stage 2)", the mode switch in the top row, criteria 29 and 30, and what Surprise touches in 27, 28, 31 and 36 to 41. Rules, scale, design format and printed sheet do not change.
+
+**Mode switch.** Design and Surprise are one choice of two, like the Print versions: arrow keys move it, and each half is at least 44 pt high. At 360 wide, Undo and Redo leave about 236 pt, not enough for the switch and the title. So the title is no longer shown. It stays as the page's heading for screen readers and as the tab's name. Pressing the mode already chosen does nothing.
+
+**Switching**
+- Drops a waiting line, or a waiting shape and its sheet, closed by the usual path so that Back stays right. Focus stays on the switch. Cuts, scale, count, Undo, Redo and the drawing tool stay.
+- Design comes back in the view and Turn position it was left in. The change is instant, with no turning, and is announced: "Surprise. The flake stays hidden until you unfold it."
+
+**The triangle** is a third view in `view.js`: the kept outline drawn once, upright, center at the bottom, as large as fits. It has the center tint, the starting line, dashed folds, and solid cut edges and outside. A center hole shows as a missing tip. Turn and the small flake go; the "?" is a plain drawing that touches pass through.
+
+**Drawing on it**
+- **A stroke is not folded.** Outside the triangle there is no paper, but today's `cutStroke` would fold that part back in. In a trial, a bite drawn from well outside the fold became a different, much larger cut. `cutStroke` gets `{ flat: true }`: places are taken as they are, always in panel 0, and a loop across a fold is not centered. In the same trial, 500 random bites that stay on the paper gave the same cut both ways, and a loop in the middle, a loop round the tip and a line right across all worked.
+- **Dots, shapes and the scissors point are held on the triangle** by one function that brings a place just inside the two folds. Then `draft.js` and `placing.js` need no change. The path of a new stroke is not held.
+- A first shape tries the right fold, then the left. When announced it is "on the right fold line" or "on the left fold line", since there are no points to name.
+
+**Nothing gives the flake away before Unfold**
+
+| Where | In Surprise |
+|---|---|
+| Copies | The page draws 12 copies of the line and tint. Only one is filled |
+| Small flake | Its paper and line are emptied, not only hidden |
+| Screen reader | The drawing area is "Folded triangle". Dots, messages and the scale's sentence describe only the cutting |
+| Unfold and Print screens | Out of reach until Unfold. On closing, the pictures of the flake and pages are emptied, in both modes |
+| The browser's own Print | `#paper` holds one line, "Unfold your snowflake first, then print it." It is put there on entering Surprise and on closing Your snowflake, not only at `beforeprint`, which may not come. While Your snowflake is open it holds the sheet |
+
+After **Keep designing** the flake is hidden again. **New flake** stays in Surprise.
+
+**Hints.** "No peeking until you unfold" replaces the ready hint of every tool. Once something is being drawn or waits, the usual hints show.
+
+| File | Change |
+|---|---|
+| `src/view.js` | The triangle view, one copy of the ink, emptying the small flake |
+| `src/strokes.js` | `flat` |
+| `src/finish.js` | Empties its pictures; the line for the browser's Print |
+| `src/ui.js`, `src/index.html`, `src/style.css` | Switch, "?", holding places on the triangle, hints and names |
+
+**For the computer layout later.** The switch moves into the side panel as it is. The triangle drawing serves "Folded, it looks like this", and Surprise there is this same view in a larger area. The wording for a mouse is left to that slice.
+
+**Tests**
+- `surprise.test.mjs`, by touch. **29:** each tool and shape cuts the triangle; bites that start outside the paper; a hole, Flip cut and a bite on the hole; every message for lines and shapes that can occur; tint equals what goes. **30:** the same cuts in either mode give the same flake within 0.5 mm; switching with cuts, a waiting line, a waiting shape, an unfinished line and in the whole and turned views.
+- **No peeking**, checked after each step, also after Unfold and Keep designing and after Undo: no path or picture in the document reaches beyond the triangle or holds the flake, the accessibility tree has no flake wording, and the page printed by the browser holds only the line of text. The check must fail in Design.
+- `strokes.test.mjs`: `flat` against folding for strokes on the paper. `layout`, `access`, `finish` and `scale`: all phone sizes and a phone on its side, keys alone, contrast, Back, Keep designing, New flake. The list of later features loses "Surprise", and the title is no longer expected on screen.
+
+**Order.** `flat` and its tests; the triangle view; switch and dropping; hiding and print; keys and names; full check and screenshots.
+
+**Risks**
+- **A new way to show the flake could be added later and forgotten here.** The no-peeking check reads the whole document, not a list of places.
+- **Near the tip the triangle is narrower than a finger.** Reach is up to 6 mm, so both ends of a short line there may join the same fold. The same is true in Design, but there the finger can use the next panel. Only a real phone shows how it feels.
+- **The dots of a small cut crowd** in one panel, as in Design. The existing thinning covers it.
+
+**For the change lead**
+1. **The title leaves the screen.** The layout shows none. I recommend this.
+2. **The line for the browser's Print is not in the spec.** I recommend it over a blank page.
+3. **"Your line crossed a fold, so one part was cut…" is untrue on the triangle**, where a stroke can only leave the paper and come back. I propose "Your line left the paper, so one part was cut. Move the dots or draw it again if it is not what you wanted." It needs a row in the spec's table.
+4. **The hint replaces "Drag from a fold line to start"** for Line and Curve too. The starting line still shows how to begin on an uncut triangle. I read the spec this way.
+
 ## Order of work: Stage 2, in outline
 Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page is gone. The rest is detailed when its turn comes.
 1. Shapes sheet: see "Shapes on the phone screen".
-2. Mode switch and Surprise: the wedge as a third view in `view.js`, with no flake on the page until Unfold.
+2. Mode switch and Surprise: see "Surprise on the phone screen".
 3. Unfold screen on `unfold.js`, then New flake.
 4. Print screen. `sheet.js` gains "pattern only", which leaves out the steps and nothing else. The page with steps must be identical to today's, compared as text for saved designs.
 5. Save picture, unchanged.
