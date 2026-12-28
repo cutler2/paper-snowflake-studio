@@ -332,7 +332,7 @@ test('26: the Shapes sheet, its choice and its buttons have names for screen rea
   const { nodes } = await app.cdp.send('Accessibility.getFullAXTree');
   const seen = nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
   for (const name of ['dialog: Shapes', 'heading: Shapes', 'button: Close', 'radiogroup: Shape set', 'radio: Holiday', 'radiogroup: Shape', 'radio: Tree', 'radio: Bell', 'radio: Stockings', 'slider: Size', 'button: Cut it out', 'button: Undo', 'application: Your snowflake']) assert.ok(seen.includes(name), `${name} in ${seen}`);
-  assert.deepEqual(nodes.filter((n) => n.role?.value === 'radio' && n.properties.some((p) => p.name === 'checked' && p.value.value === 'true')).map((n) => n.name.value).sort(), ['Design', 'Holiday', 'Tree']);
+  assert.deepEqual(nodes.filter((n) => n.role?.value === 'radio' && n.properties.some((p) => p.name === 'checked' && p.value.value === 'true')).map((n) => n.name.value).sort(), ['Holiday', 'Tree']);
 });
 
 const light = (rgb) => {
@@ -369,7 +369,7 @@ function contrastOf(app) {
     for (const [what, a, b] of text) assert.ok(contrast(rgb(a), rgb(b)) >= 4.5, `${state}: "${what}" is ${contrast(rgb(a), rgb(b)).toFixed(2)}`);
     for (const [what, a, b] of borders) assert.ok(contrast(rgb(a), rgb(b)) >= 3, `${state}: the edge of ${what}`);
     // Creases lie only on paper, but folded they are its sides.
-    for (const [what, a] of strokes) for (const b of what === '.creases' && state !== 'Surprise' ? surfaces.slice(0, 1) : surfaces) assert.ok(contrast(rgb(a), b) >= 3, `${state}: ${what} is ${contrast(rgb(a), b).toFixed(2)}`);
+    for (const [what, a] of strokes) for (const b of what === '.creases' && state !== 'fold' ? surfaces.slice(0, 1) : surfaces) assert.ok(contrast(rgb(a), b) >= 3, `${state}: ${what} is ${contrast(rgb(a), b).toFixed(2)}`);
     for (const a of dots) for (const b of surfaces) assert.ok(contrast(rgb(a), b) >= 3);
   };
   return { measure, check, surfaces };
@@ -379,9 +379,6 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
   const app = await open({ deviceScaleFactor: 3 }); // as on an iPhone
   const { measure, check, surfaces } = contrastOf(app);
   await check('start');
-  await app.mode('surprise');
-  await check('Surprise');
-  await app.mode('design');
   for (const id of ['center', 'fold']) {
     await app.press(`#${id}`);
     await check(id);
@@ -443,14 +440,14 @@ test('26, 39: on a computer too, text and controls stand out, and everything has
   await check('start');
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
   let names = await tree();
-  for (const name of ['radiogroup: Mode', 'radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape set', 'radio: Basics', 'radiogroup: Shape', 'radio: Circle', 'button: Unfold', 'button: Print', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
+  for (const name of ['radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape set', 'radio: Basics', 'radiogroup: Shape', 'radio: Circle', 'button: Unfold', 'button: Print', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
   assert.ok(!names.some((name) => /Turn|Show|Folded|Close|dialog|Cut it out/.test(name)), String(names));
   const order = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 9; i++) {
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['home', 'design', 'undo', 'redo', 'stage', 'Freehand', 'Basics', 'Circle', 'unfold', 'show-print']);
+  assert.deepEqual(order, ['home', 'undo', 'redo', 'stage', 'Freehand', 'Basics', 'Circle', 'unfold', 'show-print']);
   await app.drag(DIAMOND.slice(0, 2)); // refused
   await check('refused');
   await app.tool('line');
@@ -464,8 +461,6 @@ test('26, 39: on a computer too, text and controls stand out, and everything has
   await app.press('#cut');
   await page.focus('#stage');
   await check('keys');
-  await app.mode('surprise');
-  await check('Surprise');
 });
 
 test('26: Center, Folded and a shape there by keyboard alone, with names, focus always in sight, and every change said', async () => {
@@ -474,11 +469,11 @@ test('26: Center, Folded and a shape there by keyboard alone, with names, focus 
   const said = async () => { await page.waitForTimeout(80); return page.textContent('#said'); };
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value);
   const order = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 9; i++) {
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['home', 'design', 'undo', 'redo', 'stage', 'small', 'center', 'turn', 'tool', 'shapes']);
+  assert.deepEqual(order, ['home', 'undo', 'redo', 'stage', 'small', 'center', 'turn', 'tool', 'shapes']);
   await tabTo(page, 'center', 'Shift+Tab');
   assert.equal(await page.getAttribute('#center', 'aria-label'), 'Center, closer view');
   await press(page, 'Enter');
@@ -505,7 +500,7 @@ test('26: Center, Folded and a shape there by keyboard alone, with names, focus 
   const button = (await tree()).find((n) => n.role.value === 'button' && n.name.value === 'Folded');
   assert.equal(button.properties.find((p) => p.name === 'pressed').value.value, 'true');
   const names = (await tree()).map((n) => `${n.role.value}: ${n.name.value}`);
-  for (const name of ['application: Folded triangle', 'button: Show open flake']) assert.ok(names.includes(name), `${name} in ${names}`);
+  assert.ok(names.includes('application: Folded triangle') && !names.some((name) => /your snowflake|open flake|whole flake|close-up/i.test(name)), String(names));
   await tabTo(page, 'shapes', 'Shift+Tab');
   await press(page, 'Enter', 'ArrowRight', 'Tab', 'Tab', 'Space');
   assert.match(await said(), /^Snowman, 24 mm, on the right fold line$/);
@@ -514,9 +509,9 @@ test('26: Center, Folded and a shape there by keyboard alone, with names, focus 
   assert.match(await said(), /^Snowman, 26 mm, on the left fold line$/);
   await press(page, 'Shift+ArrowDown', 'Enter');
   assert.deepEqual([await app.count(), await active(page)], [1, 'stage'], await app.message());
-  await tabTo(page, 'small');
+  await tabTo(page, 'fold');
   await press(page, 'Enter');
-  assert.deepEqual([await active(page), await said()], ['small', 'Open flake.']);
+  assert.deepEqual([await active(page), await said()], ['fold', 'Open flake.']);
   assert.deepEqual(app.errors, []);
 });
 
@@ -546,12 +541,10 @@ test('27: every button that can be pressed does something, and nothing names a l
     print: async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.printScreen(); },
     'Shapes sheet': async (app) => { await app.cut(DIAMOND); await app.shapes(); },
     'a waiting shape': async (app) => { await app.cut(DIAMOND); await app.shapes('tree'); },
-    Surprise: async (app) => { await app.mode('surprise'); await app.cut(DIAMOND); },
     'on a computer': async (app) => { await app.cut(DIAMOND); await app.cut([[26, 0], [32, 9], [38, 0]]); await app.page.tap('#undo'); },
     'on a computer, a waiting line': async (app) => { await app.drag([[24, -15], [24, 15]]); },
     'on a computer, a waiting shape': async (app) => { await app.shapes('tree'); },
-    'on a computer, Surprise': async (app) => { await app.mode('surprise'); await app.cut(DIAMOND); },
-    'a waiting line in Surprise': async (app) => { await app.mode('surprise'); await app.drag([polar(24, -5), polar(24, 35)]); },
+    'a waiting line in Folded': async (app) => { await app.page.tap('#fold'); await app.drag([polar(24, -5), polar(24, 35)]); },
   };
   // Of each choice, one button that is not chosen stands for the rest, which other tests go through.
   const usable = () => {

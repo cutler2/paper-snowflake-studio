@@ -85,7 +85,6 @@ const WAYS = {
   'the close-up by touch': [{}],
   'the whole flake by touch': [{}, (app) => app.press('#small')],
   'Folded by touch': [{}, (app) => app.press('#fold')],
-  'Surprise by touch': [{}, (app) => app.mode('surprise')],
   'a computer by mouse': [computer()],
 };
 Object.entries(WAYS).forEach(([where, [options, prepare]], way, { length }) => {
@@ -93,7 +92,7 @@ Object.entries(WAYS).forEach(([where, [options, prepare]], way, { length }) => {
     const app = await open(options);
     const { page } = app;
     await prepare?.(app);
-    const folded = /^(Folded|Surprise)/.test(where);
+    const folded = where.startsWith('Folded');
     const own = Object.keys(SHAPES).filter((_, i) => i % length === way);
     for (const [i, shape] of own.entries()) {
       const wanted = sizesOf(shape)[(i + way) % 3];

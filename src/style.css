@@ -25,11 +25,8 @@ h1, h2, p { margin: 0; }
   display: flex; flex-direction: column; gap: 5px; height: min(100%, 100dvh); max-width: 600px; margin: 0 auto; padding: 4px 0 6px;
 }
 .row { display: flex; align-items: center; gap: 8px; padding: 0 10px; flex: none; }
-#mode { flex: 1; display: grid; grid-template-columns: 1fr 1fr; max-width: 260px; margin-right: auto; }
-#mode button { padding: 0; }
-#design { border-radius: 9px 0 0 9px; border-right: 0; }
-#surprise { border-radius: 0 9px 9px 0; }
-:is(#mode, #sets, #shape, #all-tools) [aria-checked="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+:is(#sets, #shape, #all-tools) [aria-checked="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+#home { margin-right: auto; }
 
 /* How hard the flake is to cut. Solid is the flake as it is, striped what the waiting cut adds, and hollow what it takes away. */
 #scale { position: relative; gap: 12px; user-select: none; -webkit-user-select: none; }
@@ -77,12 +74,11 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #stage.keyed:focus { outline: 3px solid var(--focus); outline-offset: -3px; }
 #folded p { font-size: 14px; }
 #folded svg { display: block; fill: none; stroke-width: 0; }
-#small, #mystery { position: absolute; left: 6px; bottom: 6px; width: 92px; height: 92px; border-radius: 50%; }
 #small {
+  position: absolute; left: 6px; bottom: 6px; width: 92px; height: 92px; border-radius: 50%;
   padding: 0; overflow: hidden; background: var(--ice); border: 0; box-shadow: inset 0 0 0 1.5px var(--line);
 }
 #small::after { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--line); border-radius: 50%; }
-#mystery { display: grid; place-items: center; border: 1.5px dashed var(--line); font-size: 1.7rem; pointer-events: none; }
 #fold { margin-left: auto; }
 :is(#turn, #center) { position: absolute; right: 8px; bottom: 8px; width: 60px; height: 60px; align-content: center; font-size: .8rem; line-height: 1.1; }
 #center { bottom: 76px; }
@@ -341,8 +337,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #app { display: grid; grid-template-columns: minmax(0, 1fr) min(300px, 45%); grid-auto-rows: min-content; column-gap: 0; max-width: none; padding: 0; overflow: hidden auto; }
   #area { grid-area: 1 / 1 / span 6; position: sticky; top: 0; height: 100vh; height: 100dvh; }
   #app > :not(#area) { grid-column: 2; }
-  .row:first-child { gap: 4px; padding: 4px 6px 0; }
-  #mode { font-size: 15px; }
+  .row:first-child { padding-top: 4px; }
   #notes { height: auto; min-height: 60px; } /* the longest messages need four lines here, and the drawing area does not move */
   .screen { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) min(300px, 45%); padding: 6px 10px; column-gap: 16px; }
   .screen .picture { grid-area: 1 / 1 / span 3; height: 100%; margin: 0; }
@@ -355,30 +350,28 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 
 /* A computer: the whole flake, and beside it a panel 280 wide with everything in view. `ui.js` says when. */
 #app.computer {
-  display: grid; grid-template: repeat(5, auto) minmax(0, 1fr) auto / minmax(0, 1fr) 44px 136px 44px 44px;
+  display: grid; grid-template: repeat(4, auto) minmax(0, 1fr) auto / minmax(0, 1fr) 44px 136px 44px 44px;
   gap: 10px 4px; max-width: none; padding: 0 12px 0 0;
 }
 .computer > :is(header, #scale) { display: contents; }
 .computer :is(#meter, #all-tools, #shape-sheet, #folded, #actions) { grid-column: 2 / -1; }
-.computer #area { grid-area: 1 / 1 / span 6; margin-right: 8px; }
-.computer #notes { grid-area: 7 / 1; height: 54px; }
-.computer #home { grid-area: 1 / 2; margin-top: 8px; }
-.computer #mode { grid-area: 1 / 3 / auto / -1; max-width: none; margin: 8px 0 0; }
+.computer #area { grid-area: 1 / 1 / span 5; margin-right: 8px; }
+.computer #notes { grid-area: 6 / 1; height: 54px; }
+.computer :is(#home, #undo, #redo, #count) { grid-row: 1; margin-top: 8px; }
+.computer #count { grid-column: 3; align-self: center; margin-left: 8px; text-align: left; }
 .computer #meter { grid-row: 2; }
-.computer #count { grid-area: 3 / 2 / auto / span 2; align-self: center; text-align: left; }
-.computer :is(#undo, #redo) { grid-row: 3; }
-.computer #all-tools { grid-row: 4; padding: 0; gap: 0; }
+.computer #all-tools { grid-row: 3; padding: 0; gap: 0; }
 #all-tools button { flex: 1 1 0; padding: 0; border-radius: 0; }
 #all-tools button:first-child { border-radius: 9px 0 0 9px; }
 #all-tools button:last-child { border-radius: 0 9px 9px 0; }
 #all-tools button + button { border-left: 0; }
-.computer #shape-sheet { grid-row: 5; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; }
+.computer #shape-sheet { grid-row: 4; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; }
 .computer #sets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; overflow: visible; }
 .computer #sets button { width: auto; }
 .computer #shape { gap: 4px; }
-.computer #folded { grid-row: 6; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; }
+.computer #folded { grid-row: 5; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; }
 .computer #folded svg { width: 100%; height: 100%; }
-.computer #actions { grid-row: 7; align-self: center; padding: 0; }
+.computer #actions { grid-row: 6; align-self: center; padding: 0; }
 
 /* The title with the flake on the left, on a phone on its side and on a computer. */
 @media ((orientation: landscape) and (max-height: 480px)) or ((min-width: 1000px) and (min-height: 600px)) {

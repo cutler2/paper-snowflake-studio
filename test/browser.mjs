@@ -118,11 +118,6 @@ export async function open({ mouse = false, ...options } = {}) {
       await page.touchscreen.tap(...(await place(p)));
       await settle();
     },
-    /** Change to 'surprise' or 'design'. */
-    async mode(name) {
-      await press(`#${name}`);
-      await settle();
-    },
     async tool(name) {
       if (await isWide()) return press(`#all-tools [value=${name}]`);
       await press('#tool');

@@ -28,9 +28,9 @@ function outlineOf(n, count = FLAKES[n].length) {
 /**
  * `announce` says something to a screen reader. Returns `play`, `next`, which plays another flake, `show`, for coming back,
  * and `leave`. `show` is given the person's own flake, if there is one: its `outline`, and whether it is `folded`.
- * `start` is what Start designing does, on a page over the title, and `goOn` what it does once there is a flake.
+ * `design` opens the designer, for the button on How it works.
  */
-export function createTitle(announce, { start, goOn }) {
+export function createTitle(announce, design) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const picture = $('picture');
   let now = 0; // which flake it is
@@ -85,7 +85,7 @@ export function createTitle(announce, { start, goOn }) {
 
   /** Put the ordinary title there, or the one with the person's own flake. */
   function arrange(mine) {
-    for (const id of ['hero', 'what', 'play-design', 'play-surprise']) $(id).toggleAttribute('hidden', Boolean(mine));
+    for (const id of ['hero', 'what', 'play-design']) $(id).toggleAttribute('hidden', Boolean(mine));
     for (const id of ['yours', 'keep-going', 'start-over']) $(id).toggleAttribute('hidden', !mine);
     $('start').textContent = mine ? 'Keep going' : 'Start designing';
   }
@@ -104,7 +104,7 @@ export function createTitle(announce, { start, goOn }) {
     snow();
   }
 
-  /** The designer opens. Nothing is left here, least of all a flake that may become a secret. */
+  /** The designer opens. No picture is left here. */
   function leave() {
     stop();
     picture.innerHTML = '';
@@ -133,9 +133,8 @@ export function createTitle(announce, { start, goOn }) {
     onPress(close, closeScreen);
   }
   onPress('start', () => {
-    const more = !$('yours').hasAttribute('hidden');
     closeScreen();
-    (more ? goOn : start)();
+    design();
   });
 
   calm.addEventListener('change', () => {

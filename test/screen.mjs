@@ -57,13 +57,10 @@ export const faults = (page) => page.evaluate(() => {
 /** Whether the key guide fits its place. */
 export const hasRoom = (page) => page.evaluate(() => { const [k, n] = ['keys', 'notes'].map((id) => document.getElementById(id)); return k.scrollHeight <= n.clientHeight && k.scrollWidth <= k.clientWidth; });
 
-/** What is in view: 'title' or 'designer', and the mode chosen in the designer. */
-export const where = (page) => page.evaluate(() => [
-  document.getElementById('app').inert ? 'title' : 'designer', document.querySelector('#mode [aria-checked=true]').id, document.getElementById('title').hidden,
-]);
-export const DESIGN = ['designer', 'design', true];
-export const SURPRISE = ['designer', 'surprise', true];
-export const isTitle = async (page) => (await where(page)).join().startsWith('title') && !(await where(page))[2];
+/** What can be used, 'title' or 'designer', and whether the title is hidden. */
+export const where = (page) => page.evaluate(() => [document.getElementById('app').inert ? 'title' : 'designer', document.getElementById('title').hidden]);
+export const DESIGN = ['designer', true];
+export const isTitle = async (page) => (await where(page)).join() === 'title,false';
 export const back = async (page) => {
   await page.evaluate(() => history.back());
   await page.waitForTimeout(350);

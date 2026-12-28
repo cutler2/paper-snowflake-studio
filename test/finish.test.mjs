@@ -72,6 +72,7 @@ for (const cuts of [[ACROSS, DIAMOND], [DIAMOND]]) test(`31: the opening is the 
   assert.ok(views.at(-1).wrong < 250, `just before the end, ${views.at(-1).wrong} of 10,000 places differ`);
   await page.clock.runFor(500); // less than 2 seconds in all
   assert.equal(await page.getAttribute('#flake .paper', 'd'), drawn);
+  assert.equal(await page.getAttribute('#finish-clip path', 'd'), drawn, 'with its folds and grain all over');
   assert.ok(await page.isVisible('#opened') && await page.isVisible('#to-print'));
   assert.equal(await page.locator('#opening path').count(), 0);
   assert.deepEqual(app.errors, []);
@@ -619,4 +620,38 @@ test('41: after a reload with a screen open, the page starts at the drawing and 
   await page.evaluate(() => history.back());
   await page.waitForTimeout(200);
   assert.deepEqual([await shown(app), await app.count()], ['', 1]);
+});
+
+test('arrow keys on a choice leave the browser its shortcuts', async () => {
+  const app = await open(still);
+  const { page } = app;
+  /** Whether the page left the key to the browser. */
+  const press = (selector, more) => page.evaluate(([one, rest]) => document.querySelector(one).dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true, ...rest })), [selector, more]);
+  const chosen = (group) => page.evaluate((one) => document.querySelector(`${one} [aria-checked=true]`)?.id || document.querySelector(`${one} [aria-checked=true]`)?.value, group);
+  await app.cut(DIAMOND);
+  const choices = {
+    '#shape': () => app.shapes('house'),
+    '#pages': async () => { await page.tap('#close-shapes'); await app.unfold(); await app.printScreen(); },
+  };
+  for (const [group, show] of Object.entries(choices)) {
+    await show();
+    const [now, was] = [`${group} [aria-checked=true]`, await chosen(group)];
+    for (const key of ['altKey', 'ctrlKey', 'metaKey']) {
+      assert.equal(await press(now, { [key]: true }), true, `${group}, ${key}`);
+      assert.equal(await chosen(group), was, `${group}, ${key}`);
+    }
+    assert.equal(await press(now, {}), false, group);
+    assert.notEqual(await chosen(group), was, group);
+  }
+  await page.tap('#close');
+  await page.waitForTimeout(350);
+  await page.tap('#keep-designing');
+  await page.tap('#tool');
+  const focused = () => page.evaluate(() => document.activeElement.value);
+  const was = await focused();
+  assert.equal(await press('#over [aria-checked=true]', { key: 'ArrowDown', altKey: true }), true);
+  assert.equal(await focused(), was);
+  assert.equal(await press('#over [aria-checked=true]', { key: 'ArrowDown' }), false);
+  assert.notEqual(await focused(), was);
 });

@@ -4,6 +4,14 @@ Status: approved by change lead, 2026-12-28
 
 No new dependency. The cutting engine, printed sheet, picture and design format do not change. I tried the points marked **(tried)** in a throwaway copy, in Chromium only.
 
+## Changed on 2026-12-28: no Surprise mode
+The spec's section of the same name wins over what is said about Surprise and the mode switch below.
+- **Removed:** the mode in `view.js`, its switch and announcements in `ui.js`, the question mark, the second title button, and what kept the flake out of the page: `isSecret`, the "Unfold your snowflake first" page, and emptying the finish and Print pictures when they close. The page for the browser's own Print is still made at Unfold, because not every browser says that it prints.
+- **Folded** hides the small flake. The title shows the triangle if the designer is in Folded and its design is not the one last unfolded.
+- **While the Shapes sheet is open in Folded,** nothing opens the paper, because the sheet covers the Folded button and the small flake is gone. Close, or the cut, brings the button back.
+- **Top row:** home is at one end, and Undo and Redo at the other. On a computer the count stands beside home, so the panel has one row less and the folded picture is 54 pt taller. The drawing area is the same at every size (measured before and after).
+- **Tests:** `surprise` is gone. What it proved about the triangle, tools, reasons, keys and the way back is in `folded`, and arrow keys on a choice in `finish`. Criterion 19 is in `folded` (all that can be seen or heard, at every phone size) and in `title-back`.
+
 ## How it fits together
 
 ### Screens and Back (`screens.js`)

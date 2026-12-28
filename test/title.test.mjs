@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { FLAKES } from '../src/flakes.js';
-import { COMPUTERS, DESIGN, PHONES, SURPRISE, active, back, computer, isTitle, phone, press, where } from './screen.mjs';
+import { COMPUTERS, DESIGN, PHONES, active, back, computer, isTitle, phone, press, where } from './screen.mjs';
 
 const SIZES = [...[...PHONES, [844, 340]].map((size) => [size, phone(size)]), ...COMPUTERS.map((size) => [size, computer(size)])];
 const calm = { reducedMotion: 'reduce' };
@@ -33,17 +33,17 @@ test('1: the page opens on the title with these words and no others, and at ever
     if (wide < 200) found.push(`the flake is ${wide} across`);
     return { words: title.innerText.split(/\n+/).filter(Boolean), found };
   });
-  assert.deepEqual(words, ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'Surprise', 'How it works', 'About'], String(size));
+  assert.deepEqual(words, ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'How it works', 'About'], String(size));
   assert.deepEqual([found, errors], [[], []], String(size));
 })));
 
-test('4: Design and Surprise each open the designer in that mode, with one step for Back, which returns to the title and keeps the flake', async () => {
+test('4: Design opens the designer, with one step for Back, which returns to the title and keeps the flake', async () => {
   for (const options of [{}, computer()]) {
     const app = await at(options);
     const { page } = app;
     const steps = () => page.evaluate(() => history.state?.screens ?? 0);
-    await app.press('#play-surprise');
-    assert.deepEqual([await where(page), await active(page), await steps()], [SURPRISE, 'surprise', 1]);
+    await app.press('#play-design');
+    assert.deepEqual([await where(page), await active(page), await steps()], [DESIGN, 'home', 1]);
     await back(page);
     assert.deepEqual([await isTitle(page), await active(page), await steps()], [true, 'name', 0]);
     // Forward opens nothing.
@@ -51,7 +51,7 @@ test('4: Design and Surprise each open the designer in that mode, with one step 
     await page.waitForTimeout(350);
     assert.deepEqual([await isTitle(page), await steps()], [true, 0]);
     await app.press('#play-design');
-    assert.deepEqual([await where(page), await active(page)], [DESIGN, 'design']);
+    assert.deepEqual([await where(page), await active(page)], [DESIGN, 'home']);
     await page.waitForTimeout(350);
     await app.cut(DIAMOND);
     // A waiting line is still there after coming back.
@@ -88,8 +88,8 @@ test('4: with a sheet, a menu or the finish screen open, Back closes that first,
   for (const broken of ['() => { throw new Error("not here"); }', '() => {}']) {
     const other = await at();
     await other.page.evaluate(`for (const name of ['pushState', 'replaceState', 'go', 'back']) history[name] = ${broken}`);
-    await other.page.tap('#play-surprise');
-    assert.deepEqual([await where(other.page), other.errors], [SURPRISE, []]);
+    await other.page.tap('#play-design');
+    assert.deepEqual([await where(other.page), other.errors], [DESIGN, []]);
   }
 });
 
@@ -107,25 +107,23 @@ test('4: a window that changes between phone and computer size on the title is f
   assert.deepEqual([await where(page), await page.isVisible('#close-shapes'), (await app.copies('main')).length, app.errors], [DESIGN, true, 12, []]);
 });
 
-test('6: a double tap on Design or Surprise does the same as one tap, whatever has appeared under the finger', async () => {
+test('6: a double tap on Design does the same as one tap, whatever has appeared under the finger', async () => {
   for (const [size, options] of [...SIZES.slice(0, 3), SIZES[5]]) {
-    for (const name of ['design', 'surprise']) {
-      const app = await at(options);
-      const { page } = app;
-      const spot = await page.evaluate((id) => { const b = document.getElementById(id).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, `play-${name}`);
-      for (let i = 0; i < 2; i++) await page.touchscreen.tap(...spot);
-      await page.waitForTimeout(100);
-      const state = () => page.evaluate(() => [document.getElementById('over').hidden, document.getElementById('shape-sheet').hidden, document.getElementById('message').textContent, document.getElementById('area').dataset.ink]);
-      assert.deepEqual([await where(page), await active(page), await state()], [name === 'design' ? DESIGN : SURPRISE, name, [true, true, '', 'start']], `${size} ${name}`);
-      // After that the same place is the designer's own.
-      await page.waitForTimeout(350);
-      const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('#stage, button')?.id, spot);
-      if (under === 'tool') {
-        await page.touchscreen.tap(...spot);
-        assert.ok(await page.isVisible('#over'), `${size} ${name}`);
-      }
-      assert.deepEqual(app.errors, []);
+    const app = await at(options);
+    const { page } = app;
+    const spot = await page.evaluate(() => { const b = document.getElementById('play-design').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+    for (let i = 0; i < 2; i++) await page.touchscreen.tap(...spot);
+    await page.waitForTimeout(100);
+    const state = () => page.evaluate(() => [document.getElementById('over').hidden, document.getElementById('shape-sheet').hidden, document.getElementById('message').textContent, document.getElementById('area').dataset.ink]);
+    assert.deepEqual([await where(page), await active(page), await state()], [DESIGN, 'home', [true, true, '', 'start']], String(size));
+    // After that the same place is the designer's own.
+    await page.waitForTimeout(350);
+    const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest('#stage, button')?.id, spot);
+    if (under === 'tool') {
+      await page.touchscreen.tap(...spot);
+      assert.ok(await page.isVisible('#over'), String(size));
     }
+    assert.deepEqual(app.errors, []);
   }
 });
 
@@ -187,19 +185,19 @@ test('2, 3: a whole cone, two snips, a cut cone and an unfolding, with no jump, 
   }
 });
 
-test('4: pressed at any moment, Design and Surprise open the designer with one tap, and leave nothing of the opening', () => Promise.all(
-  [100, 1000, 2000, 4000].flatMap((ms) => [['design', DESIGN], ['surprise', SURPRISE]].map(async ([name, there]) => {
+test('4: pressed at any moment, Design opens the designer with one tap, and leaves nothing of the opening', () => Promise.all(
+  [100, 1000, 2000, 4000].map(async (ms) => {
     const { page, errors } = await at();
     await page.waitForTimeout(ms);
-    await page.tap(`#play-${name}`);
-    assert.deepEqual(await where(page), there, `${ms} ms`);
+    await page.tap('#play-design');
+    assert.deepEqual(await where(page), DESIGN, `${ms} ms`);
     assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => document.getElementById('title').contains(a.effect.target)).length), 0, 'nothing on the title moves');
     await page.waitForTimeout(400);
     await back(page);
     const { stage, scissors } = await picture(page);
     assert.deepEqual([await isTitle(page), stage, scissors, errors], [true, 'open', 0, []]);
   }),
-)));
+));
 
 test('5, 6, 11: each press of the flake cuts the next of five, also in mid-opening, says so once, and a double tap counts once', async () => {
   const { page, run, errors } = await stopped();
@@ -271,23 +269,20 @@ test('8: reduced motion switched on during the opening ends it at once', async (
   assert.deepEqual([(await picture(page)).stage, await page.evaluate(() => document.getAnimations().length)], ['open', 0]);
 });
 
-test('10: by keyboard alone the flake changes and either mode starts, with focus always visible, and only what is in view can be reached', async () => {
-  for (const [presses, there] of [[1, DESIGN], [2, SURPRISE]]) {
-    const { page } = await at(calm);
-    assert.equal(await page.evaluate(() => document.activeElement === document.body), true, 'loading moves no focus');
-    await press(page, 'Tab');
-    assert.equal(await active(page), 'hero');
-    const { open } = await picture(page);
-    await press(page, 'Enter');
-    assert.equal(await active(page), 'hero');
-    assert.notEqual((await picture(page)).open, open);
-    for (let i = 0; i < presses; i++) await press(page, 'Tab');
-    await press(page, 'Enter');
-    assert.deepEqual(await where(page), there);
-    await back(page);
-    await page.keyboard.press('Tab');
-    assert.equal(await active(page), 'play-design', 'from the name, the first large button is next');
-  }
+test('10: by keyboard alone the flake changes and Design starts, with focus always visible, and only what is in view can be reached', async () => {
+  const { page } = await at(calm);
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true, 'loading moves no focus');
+  await press(page, 'Tab');
+  assert.equal(await active(page), 'hero');
+  const { open } = await picture(page);
+  await press(page, 'Enter');
+  assert.equal(await active(page), 'hero');
+  assert.notEqual((await picture(page)).open, open);
+  await press(page, 'Tab', 'Enter');
+  assert.deepEqual([await where(page), await active(page)], [DESIGN, 'home']);
+  await back(page);
+  await page.keyboard.press('Tab');
+  assert.equal(await active(page), 'play-design', 'from the name, the large button is next');
 });
 
 test('10: words have a contrast of 4.5 and more, wherever the snow is, and the edges of buttons 3', async () => {
@@ -297,10 +292,10 @@ test('10: words have a contrast of 4.5 and more, wherever the snow is, and the e
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const ratio = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  const css = await page.evaluate(() => Object.fromEntries(['name', 'play-design', 'play-surprise'].map((id) => { const { color, backgroundColor, borderTopColor } = getComputedStyle(document.getElementById(id)); return [id, { color, backgroundColor, borderTopColor }]; })));
+  const css = await page.evaluate(() => Object.fromEntries(['name', 'play-design', 'start-over'].map((id) => { const { color, backgroundColor, borderTopColor } = getComputedStyle(document.getElementById(id)); return [id, { color, backgroundColor, borderTopColor }]; })));
   const darkest = 'rgb(169 201 224)'; // of the background, behind the middle of the flake
   assert.ok(ratio(css.name.color, darkest) >= 4.5, 'and snow is lighter still. The sentence, the links and the two pages have the same color');
-  for (const id of ['play-design', 'play-surprise']) assert.ok(ratio(css[id].color, css[id].backgroundColor) >= 4.5);
-  assert.ok(ratio(css['play-surprise'].borderTopColor, 'rgb(223 234 243)') >= 3);
+  for (const id of ['play-design', 'start-over']) assert.ok(ratio(css[id].color, css[id].backgroundColor) >= 4.5);
+  assert.ok(ratio(css['start-over'].borderTopColor, 'rgb(223 234 243)') >= 3);
   assert.ok(ratio(css['play-design'].backgroundColor, 'rgb(223 234 243)') >= 3);
 });

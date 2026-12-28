@@ -33,11 +33,10 @@ function single(action) {
 }
 
 /**
- * `design` gives the design as it is now, `isSecret` says whether the flake may not be seen until Unfold, and `restart`
- * puts an uncut design in place. Returns what Unfold does, what the Print beside it does, `prepare`, to call when
- * `isSecret` changes, and `outdated`, to call when the design does. Closed screens keep no picture of the flake.
+ * `design` gives the design as it is now, and `restart` puts an uncut one in place. Returns what Unfold does, what the
+ * Print beside it does, and `outdated`, to call when the design changes.
  */
-export function createFinish({ design, isSecret, restart }) {
+export function createFinish({ design, restart }) {
   const say = (id, code) => { $(id).textContent = code ? message(code) : ''; };
 
   // ---- Your snowflake ----
@@ -55,13 +54,10 @@ export function createFinish({ design, isSecret, restart }) {
     appeared();
   }
 
-  function drawFlake(d) {
-    for (const name of ['shade', 'paper', 'clip', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', d);
-  }
-
   function unfoldIt() {
     const { outline } = design();
-    drawFlake(pathData(unfold(outline)));
+    const d = pathData(unfold(outline));
+    for (const name of ['shade', 'paper', 'clip', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', d);
     $('judged').textContent = inWords(score(outline));
     say('saved');
     showSaving(false);
@@ -77,7 +73,6 @@ export function createFinish({ design, isSecret, restart }) {
     }
     openScreen('finish', $('unfold'), () => {
       opening(false);
-      drawFlake('');
       prepare();
     });
     if (still) prepare();
@@ -119,18 +114,16 @@ export function createFinish({ design, isSecret, restart }) {
     say('printed');
     printIt.renew();
     prepare(); // from the drawing, nothing has yet
-    openScreen('printing', button, () => {
-      for (const image of $('pages').querySelectorAll('image')) image.removeAttribute('href');
-    });
+    openScreen('printing', button);
   }
 
   let steps = true;
   let ready = {}; // what #paper holds
-  /** Any way of printing prints #paper. Not every browser says when it is about to, so it is kept free of secrets. */
+  /** Any way of printing prints #paper. Not every browser says when it is about to, so Unfold makes it too. */
   function prepare() {
-    const outline = isSecret() && $('finish').hidden ? null : design().outline;
+    const { outline } = design();
     if (ready.outline === outline && ready.steps === steps) return;
-    $('paper').innerHTML = outline ? sheetSvg(outline, { steps }) : `<p>${message('unfold-first')}</p>`;
+    $('paper').innerHTML = sheetSvg(outline, { steps });
     ready = { outline, steps };
   }
   /**
@@ -175,5 +168,5 @@ export function createFinish({ design, isSecret, restart }) {
     say('printed'); // it did open, only late
   });
 
-  return { unfold: unfoldIt, print: showPrint, prepare, outdated };
+  return { unfold: unfoldIt, print: showPrint, outdated };
 }
