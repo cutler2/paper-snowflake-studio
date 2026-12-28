@@ -33,7 +33,8 @@ svg{display:block;stroke-linejoin:round;stroke-linecap:round}
 .bar{display:flex;gap:7px;min-height:44px}.modes{display:flex;flex:1}.modes button{flex:1;border-radius:0;padding:0}.modes button:first-child{border-radius:8px 0 0 8px}.modes button+button{border-left:0}.modes button:last-child{border-radius:0 8px 8px 0;border-left:0}
 .app .round{width:44px;padding:0;flex:none;border-radius:50%;display:grid;place-items:center}.round svg{width:24px;fill:none;stroke:currentColor;stroke-width:1.5}
 .scale{display:grid;grid-template-columns:repeat(4,1fr) auto;font-size:14px;text-align:center;gap:2px 0}.scale i{height:11px;border:1.5px solid;border-left-width:0}.scale i:first-child{border-left-width:1.5px;border-radius:6px 0 0 6px}.scale i:nth-child(4){border-radius:0 6px 6px 0}.scale b{font-weight:400;grid-row:2}.scale span{grid-row:1/3;grid-column:5;padding-left:10px;align-self:center;min-width:52px}
-.wait{visibility:hidden}
+.wait{visibility:hidden}.bar{position:relative}.app .skip{position:absolute;right:0;top:0;padding:0 18px}
+.menu{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center;width:100%;max-width:400px;margin:auto}.menu svg{height:190px}.steps{flex:1;margin:0;padding:0 0 0 1.2em;font-size:22px;align-content:center}
 .arrive{animation:arrive .7s ease-out}@keyframes arrive{from{opacity:0}}
 .stage{flex:1;min-height:0;background:var(--sky);border-radius:7px;position:relative;overflow:hidden}
 .stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:none;cursor:crosshair}
@@ -71,7 +72,8 @@ svg{display:block;stroke-linejoin:round;stroke-linecap:round}
 <section><h2>Try it on a phone</h2>
 <div class="try"><figure><div class="app" id="phone"></div></figure>
 <div><p>This is what opens after someone taps Design on the title screen.</p>
-<ul><li>Tap <b>Cut</b> without doing anything else.</li><li>Or draw any line, anywhere on the paper.</li><li>Unfold it and go to Print.</li></ul>
+<ul><li>Tap <b>Cut</b> without doing anything else, or <b>Skip</b> for blank paper.</li><li>Or draw any line, anywhere on the paper.</li><li>Unfold it and go to Print.</li></ul>
+<p>To see it again, tap the flake button at the top left, then <b>How it works</b>.</p>
 <p>The dots for adjusting a line stay in the product but are left out of this sketch.</p>
 <button class="replay" id="replay">Start again</button></div></div></section>
 
@@ -83,10 +85,11 @@ svg{display:block;stroke-linejoin:round;stroke-linecap:round}
 
 <section><h2>On a computer</h2><p>The same start, with the whole flake in view. This one works too. On a phone, slide it sideways.</p><div class="wide"><div class="app" id="computer"></div></div></section>
 
-<section><h2>No guide, for now</h2>
+<section><h2>The demo</h2>
+<p>The first cut is the demo. It plays the first time on each phone or computer, can be skipped, and can be played again from How it works.</p>
 <p>I had planned three prompts: make a cut, unfold it, print it. With these changes, each step is the one dark button on the screen, so the prompts would repeat what is already there. If people who have never seen it still get stuck at a step, that step gets a prompt.</p></section>
 
-<section><h2>What I would like you to judge</h2><ol><li>Is it right that a first cut is already drawn, or would you rather start with blank paper?</li><li>Is it good that the other buttons wait until the first cut?</li><li>Did you get stuck anywhere before Print?</li></ol></section>
+<section><h2>What I would like you to judge</h2><ol><li>Is one real cut enough of a demo?</li><li>Is it good that the other buttons wait until the first cut?</li><li>Did you get stuck anywhere before Print?</li></ol></section>
 
 <script>
 {
@@ -168,6 +171,7 @@ function hint(s) {
   if (s.wait?.first) return 'Tap Cut, or draw your own';
   if (s.wait) return s.shape ? 'Tap Cut, or choose another' : 'Draw it again, or tap Cut';
   if (!s.cuts.length) return 'Draw a line anywhere';
+  if (s.kept) return 'Every cut repeats all the way around';
   return s.secret ? 'No peeking until you unfold' : 'Cut again, or unfold it';
 }
 function designer(s, wide) {
@@ -176,10 +180,11 @@ function designer(s, wide) {
   const finger = s.wait?.first && !calm && !s.still ? `<circle class="finger" r="${wide ? 5 : 3.5}"><animateMotion dur="7s" repeatCount="indefinite" path="${FIRST.line}" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;.06;.26;1"/><animate attributeName="opacity" dur="7s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.05;.26;.3;1"/></circle>` : '';
   const act = s.wait
     ? `${s.wait.first ? '' : b('Cancel', 'cancel', 'big')}${b('Cut', 'cut', 'big on', s.wait.first ? '' : 'style="flex:2"')}`
+    : s.kept && n ? b('Back to my flake', 'mine', 'big on')
     : b('Unfold', 'unfold', `big ${n ? 'on' : 'off'}`);
   return `<div class="screen designer">
     <div class="bar">${b(HOME, 'home', 'round', 'aria-label="Title screen"')}<div class="modes ${hide}">${b('Design', 'design', s.secret ? '' : 'on')}${b('Surprise', 'surprise', s.secret ? 'on' : '')}</div>
-      ${b(UNDO, 'undo', `round ${hide} ${s.past.length ? '' : 'off'}`, 'aria-label="Undo"')}${b(REDO, 'redo', `round ${hide} ${s.next.length ? '' : 'off'}`, 'aria-label="Redo"')}</div>
+      ${b(UNDO, 'undo', `round ${hide} ${s.past.length ? '' : 'off'}`, 'aria-label="Undo"')}${b(REDO, 'redo', `round ${hide} ${s.next.length ? '' : 'off'}`, 'aria-label="Redo"')}${early ? b('Skip', 'skip', 'skip') : ''}</div>
     <div class="scale ${hide}">${[0, 1, 2, 3].map((i) => `<i style="background:linear-gradient(90deg,var(--ink) ${Math.max(0, Math.min(1, n / 3 - i)) * 100}%,#0000 0)"></i>`).join('')}<b>Easy</b><b>Medium</b><b>Hard</b><b>Expert</b><span>${n} ${n === 1 ? 'cut' : 'cuts'}</span></div>
     <div class="stage">${svg(view.join(' '), `<g class="pad"${s.secret ? ' transform="rotate(-15)"' : ''}>${s.secret ? `<g transform="rotate(15)">${flake(s.cuts, s.wait, {one: true, first: true})}</g>` : flake(s.cuts, s.today ? null : s.wait, {first: !s.still})}${s.today ? SPOTS.map((t) => `<path class="ps" style="stroke-width:2.5;stroke-dasharray:6 6" d="${FIRST.line}" transform="${t}"/>`).join('') : ''}${finger}</g>`, `class="draw" ${s.still ? '' : 'role="application"'}`)}
       ${wide ? '' : `<div class="mini">${s.secret ? '?' : svg(WHOLE.join(' '), flake(s.cuts, s.wait))}</div>
@@ -195,7 +200,9 @@ const finish = (s) => `<div class="screen"><div class="top"><h4>Your snowflake</
 const page = (s, steps) => svg('-108 -140 216 280', `<rect x="-107" y="-139" width="214" height="278" class="paper"/><g transform="scale(.92)">${flake(s.cuts, null)}</g>${steps ? [[-98, -130], [40, -130], [-98, 100], [45, 100]].map(([x, y]) => `<rect x="${x}" y="${y}" width="24" height="24" class="paper"/><path class="crease" style="stroke-dasharray:none" d="M${x + 29} ${y + 6}h26M${x + 29} ${y + 14}h20"/>`).join('') : ''}`);
 const print = (s) => `<div class="screen print"><div class="top"><h4>Print</h4>${b('Close', 'close')}</div><div class="pages">${b(`${page(s, true)}With folding steps`, 'steps', s.bare ? '' : 'pick')}${b(`${page(s, false)}Pattern only`, 'bare', s.bare ? 'pick' : '')}</div>
   <p class="say" role="status">${s.said || 'One page, on Letter or A4 paper'}</p><div class="choices">${b('Print', 'send', 'big on all')}</div></div>`;
-const VIEWS = {designer, finish, print};
+const title = (s) => `<div class="screen"><div class="menu">${svg(WHOLE.join(' '), flake(s.cuts, null))}<h4>Paper Snowflake Studio</h4>${b('Keep going', 'back', 'big on')}${b('New flake', 'fresh', 'big')}${b('How it works', 'how')}</div></div>`;
+const how = () => `<div class="screen"><div class="top"><h4>How it works</h4>${b('Close', 'home')}</div><ol class="steps">${['Design', 'Print', 'Fold', 'Cut', 'Unfold'].map((t) => `<li>${t}</li>`).join('')}</ol><p class="say">The pictures you approved go here</p>${b('Play the demo', 'demo', 'big on')}</div>`;
+const VIEWS = {designer, finish, print, title, how};
 const fresh = () => ({view: 'designer', cuts: [], past: [], next: [], wait: FIRST, met: false, secret: false, made: 0});
 
 function start(root, wide) {
@@ -238,7 +245,11 @@ function start(root, wide) {
     print() { s.view = 'print'; draw(); }, close() { s.view = 'finish'; s.p = 1; draw(); }, back() { s.view = 'designer'; draw(); },
     steps() { s.bare = false; draw(); }, bare() { s.bare = true; draw(); },
     send() { s.said = 'The print window opens here'; draw(); s.said = ''; },
-    fresh() { s = {...fresh(), wait: null, met: true}; draw(); }, home() { s = fresh(); draw(); },
+    fresh() { s = {...fresh(), wait: null, met: true}; draw(); }, home() { if (s.kept) s = s.kept; s.wait = s.shape = null; s.met = true; s.view = 'title'; draw(); },
+    how() { s.view = 'how'; draw(); },
+    demo() { const kept = s.cuts.length ? s : null; s = {...fresh(), kept}; draw(); },
+    mine() { s = s.kept; s.view = 'designer'; draw(); },
+    skip() { if (s.kept) return ACTS.mine(); s.met = true; s.wait = s.shape = null; s.arrive = true; draw(); s.arrive = false; },
     later() { s.said = 'Works as it does today'; draw(); s.said = ''; },
   };
   root.addEventListener('click', (e) => { const el = e.target.closest('button'); if (!el) return; run++; const act = el.dataset.do; ACTS[act](el); const again = root.querySelector(`[data-do="${act}"]`) || root.querySelector('.big.on'); again?.focus({preventScroll: true}); });
@@ -278,16 +289,17 @@ document.getElementById('replay').addEventListener('click', again);
 const still = (s, h, p) => `<figure><div class="app still" inert>${VIEWS[s.view || 'designer']({...fresh(), wait: null, still: true, ...s})}</div><figcaption><h3>${h}</h3><p>${p}</p></figcaption></figure>`;
 document.getElementById('compare').innerHTML =
   still({today: true}, 'Today', 'Twelve buttons, a scale at zero, and a dotted diamond that looks like a cut but is not one. Unfold is there but does nothing yet. Folded sits right above it and means something else.')
-  + still({wait: FIRST}, 'New', 'Five buttons. The diamond is a real cut, ready to make. The rest arrives with the first cut, and Folded moves beside the paper with the other views.');
+  + still({wait: FIRST}, 'New', 'Six buttons. The diamond is a real cut, ready to make. The rest arrives with the first cut, and Folded moves beside the paper with the other views.');
 
 const TWO = [FIRST, cutFrom([[48, -88], [32, -72], [42, -64]])], THREE = [...TWO, shapeCut('Heart', 1)];
 document.getElementById('journey').innerHTML = [
-  [{wait: FIRST}, '1. Start', 'A finger traces the first cut. One button is dark: Cut.'],
+  [{wait: FIRST}, '1. Start', 'A finger traces the first cut. Tap Cut, draw your own, or Skip for blank paper.'],
   [{cuts: [FIRST], past: [[]], met: true, back: true}, '2. The first cut', 'The view steps back to show it all the way round, then returns. The other buttons arrive.'],
   [{cuts: [FIRST], past: [[]], met: true, wait: TWO[1]}, '3. Draw your own', 'Any line works. Nothing is cut until you tap Cut.'],
   [{cuts: THREE, past: [[]], met: true}, '4. Ready to unfold', 'Unfold is now the dark button.'],
   [{view: 'finish', cuts: THREE}, '5. It unfolds', 'The same opening animation as today, then Print comes first.'],
   [{view: 'print', cuts: THREE}, '6. Print', 'Two pictures to choose from. The switch that made the same choice is gone.'],
+  [{view: 'how'}, 'Any time: play it again', 'How it works has a Play the demo button. If you have a flake under way, the demo uses separate paper and takes you back to it.'],
 ].map((a) => still(...a)).join('');
 
 document.getElementById('lines').innerHTML = [
