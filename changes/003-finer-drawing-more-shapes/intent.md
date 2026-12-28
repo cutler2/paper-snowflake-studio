@@ -31,6 +31,8 @@ On a phone the sets are one row that slides sideways, and the sheet is no taller
 
 A shape is cut on a fold, so its two sides always match. Mittens, skates and stockings therefore come as pairs, the cat, dog and deer face you, and the bird spreads its wings.
 
+Edited after approval: the cat and dog were redrawn as faces.
+
 ## What stays, what is replaced, what goes
 | | |
 |---|---|
