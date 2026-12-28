@@ -44,7 +44,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 .page li{margin:0;display:grid;grid-template-columns:66px 1fr;gap:14px;align-items:center}.page li svg{width:66px;height:66px}
 .page li b{display:block;font-weight:400;font-size:21px}
 .need{padding:8px 0!important}
-.about{flex:1;display:flex;flex-direction:column;gap:14px;font-size:18px;line-height:1.35}.about svg{height:150px;margin:0 auto}
+.about{flex:1;display:flex;flex-direction:column;gap:14px;font-size:18px;line-height:1.35}.about svg{height:120px;flex:none;margin:0 auto}
 .designer{gap:8px}.bar{display:flex;gap:7px}.bar .modes{display:flex;flex:1}.bar .modes button{flex:1;border-radius:0}.bar .modes button:first-child{border-radius:8px 0 0 8px}.bar .modes button:last-child{border-radius:0 8px 8px 0;border-left:0}
 .app .round{width:44px;flex:none;border-radius:50%;display:grid;place-items:center}.round svg{width:26px;fill:none}
 .app .new{border-color:var(--blue);border-width:3px}
@@ -129,7 +129,9 @@ const VIEWS = {
     <p class="need">You need a printer, paper and scissors.</p>
     <button class="big on" data-do="design" style="min-height:48px">Start designing</button></div>`,
   about: () => `<div class="page"><div class="top"><h3>About</h3><button data-go="title">Close</button></div>
-    <div class="about">${flake(2)}<div><p style="border:1.5px dashed;border-radius:8px;padding:14px">Your story goes here. Until then: This started as a family tradition of making paper snowflakes together.</p>
+    <div class="about">${flake(2)}<div><p>Every Christmas, my dad made paper snowflakes for our family. He worked something from that year into each design, or something special about one of us.</p>
+    <p style="margin-top:12px">They were intricate and full of meaning, but hard to learn and hard to teach. I made this app so you can make your own.</p>
+    <p style="margin-top:12px">My favorite part is the big reveal, because you never really know how all your cuts will turn out until you unfold the paper.</p>
     <p style="margin-top:12px">No sign-in, and we collect nothing about you.</p></div></div></div>`,
   designer: (s) => `<div class="designer"><div class="bar"><button class="round new" data-go="title" aria-label="Title screen">${homeIcon}</button>
     <div class="modes"><button class="${s.mode === 'design' ? 'on' : ''}" data-do="design">Design</button><button class="${s.mode === 'surprise' ? 'on' : ''}" data-do="surprise">Surprise</button></div>${arrow()}${arrow(true)}</div>

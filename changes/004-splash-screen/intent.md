@@ -12,7 +12,7 @@ The page opens straight into the designer. Someone new cannot tell what it is, t
 2. **It says what this is** in one sentence: "Design a snowflake, then print it and cut it out."
 3. **Two ways to play.** **Design** and **Surprise**, with no description under either. Each opens the designer in that mode, in one tap.
 4. **How it works** is one page with five pictures: design, print, fold, cut, unfold. The pictures carry it: only Fold has a line of its own, and one line lists what you need.
-5. **About** tells a little of the story, in the CEO's own words, and says that there is no sign-in and nothing is collected.
+5. **About** tells the CEO's story, worded below, and says that there is no sign-in and nothing is collected.
 6. **You can come back.** A small flake button in the designer leads to the title screen, and so does the browser's Back. Your flake is then on the title screen, and **Keep going** comes first, with **New flake** below it. A Surprise flake that has not been unfolded is shown folded. **(assumption)**
 
 ## What stays, what is replaced, what goes
@@ -43,8 +43,16 @@ Everyone, most of all people who arrive without knowing what this is. People who
 - They choose between Design and Surprise without asking what the words mean.
 - The CEO says that it feels like the start of a game.
 
-## Open questions
-- The CEO will send the story for About. It will be public, so it goes in only as they approve it. Until it arrives, the one general sentence in the layout stands in.
+## About, word for word
+Approved by the CEO on 2026-12-27 for the public page. Use it exactly.
+
+> Every Christmas, my dad made paper snowflakes for our family. He worked something from that year into each design, or something special about one of us.
+>
+> They were intricate and full of meaning, but hard to learn and hard to teach. I made this app so you can make your own.
+>
+> My favorite part is the big reveal, because you never really know how all your cuts will turn out until you unfold the paper.
+>
+> No sign-in, and we collect nothing about you.
 
 ## Alternatives considered
 - **One guided snip before anything else:** the most like a game, but it stands between people and their own flake.
