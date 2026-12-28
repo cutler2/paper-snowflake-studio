@@ -2,9 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
-import { COMPUTERS, PHONES, active, computer, phone } from './screen.mjs';
+import { FLAKES } from '../src/flakes.js';
+import { COMPUTERS, PHONES, active, computer, phone, press } from './screen.mjs';
 
 const SIZES = [...[...PHONES, [844, 340]].map((size) => [size, phone(size)]), ...COMPUTERS.map((size) => [size, computer(size)])];
+const calm = { reducedMotion: 'reduce' };
 const at = (options) => open({ title: true, ...options });
 
 /** What is in view: 'title' or 'designer', and the mode chosen in the designer. */
@@ -39,6 +41,8 @@ test('1: the page opens on the title with these words and no others, and at ever
         if (Math.min(b.right, o.right) > Math.max(b.left, o.left) && Math.min(b.bottom, o.bottom) > Math.max(b.top, o.top)) found.push(`${name} overlaps ${other}`);
       }
     });
+    const wide = document.getElementById('picture').getScreenCTM().a * 200; // from point to point
+    if (wide < 200) found.push(`the flake is ${wide} across`);
     return { words: title.innerText.split(/\n+/).filter(Boolean), found };
   });
   assert.deepEqual(words, ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'Surprise'], String(size));
@@ -135,4 +139,172 @@ test('6: a double tap on Design or Surprise does the same as one tap, whatever h
       assert.deepEqual(app.errors, []);
     }
   }
+});
+
+/** What the picture shows: 'cone', 'unfolding' or 'open', and the outline of an open flake. */
+const picture = (page) => page.evaluate(() => {
+  const open = document.querySelector('#picture .outline')?.getAttribute('d');
+  return { stage: open ? 'open' : document.getElementById('cone') ? 'cone' : 'unfolding', open, scissors: document.querySelectorAll('.scissors').length };
+});
+/** A page whose clock only moves when told to, and `run`, which moves it on to so many ms after the start. */
+async function stopped(options) {
+  const app = await at({ ...options, before: async (page) => { await page.clock.install({ time: 0 }); await page.clock.pauseAt(1000); } });
+  let now = 0;
+  return { ...app, async run(to) { await app.page.clock.runFor(to - now); now = to; } };
+}
+
+test('2, 3: a whole cone, two snips, a cut cone and an unfolding, with no jump, ending on the flake that was cut, while nothing else moves', async () => {
+  for (const options of [{}, computer()]) {
+    const { page, run, errors } = await stopped(options);
+    const look = () => page.evaluate(() => {
+      const on = (path) => {
+        const m = path.getScreenCTM();
+        return path.getAttribute('d').match(/-?[\d.]+ -?[\d.]+/g).map((pair) => { const p = new DOMPoint(...pair.split(' ').map(Number)).matrixTransform(m); return [p.x, p.y]; });
+      };
+      const boxes = [...document.querySelectorAll('#hero, #name, #title p, #play button')].map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height]; });
+      const [cone, open] = ['#cone', '#picture .outline'].map((name) => document.querySelector(name));
+      return { boxes: String(boxes), cone: cone && on(cone), layers: [...document.querySelectorAll('#unfolding path')].map(on), open: open && on(open) };
+    });
+    const far = (a, b) => Math.max(...a.map((p) => Math.min(...b.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])))));
+    const first = await look();
+    assert.equal(first.cone.length, 3, 'whole');
+    let [before, changes, started, ended, most] = [first, 0, 0, 0, 0];
+    for (let t = 16; t <= 3600 && !ended; t += 16) {
+      await run(t);
+      const now = await look();
+      assert.equal(now.boxes, first.boxes, `${t} ms`);
+      if (now.cone) {
+        if (String(now.cone) !== String(before.cone)) changes++;
+        assert.deepEqual(now.cone[0], first.cone[0], 'the tip stays');
+      } else if (now.layers.length) {
+        if (!started) {
+          started = t;
+          for (const layer of now.layers) assert.ok(far(layer, before.cone) < 1.5, `${far(layer, before.cone)} points when it starts to unfold`);
+        } else {
+          now.layers.forEach((layer, i) => layer.forEach((p, k) => { most = Math.max(most, Math.hypot(p[0] - before.layers[i][k][0], p[1] - before.layers[i][k][1])); }));
+        }
+      } else {
+        ended = t;
+        const all = before.layers.flat(); // the frame before, still moving
+        assert.ok(far(now.open, all) < 4, `${far(now.open, all)} points when it lies open`);
+      }
+      before = now;
+    }
+    assert.equal(changes, 2, 'two snips');
+    assert.ok(started >= 1400 && ended >= 2500 && ended <= 3500, `${started} to ${ended} ms`);
+    // Half way through a fold, the outermost corner goes this far in one frame, of 16 ms.
+    const reach = await page.evaluate(() => document.getElementById('picture').getScreenCTM().a * 100);
+    assert.ok(most < 0.11 * reach, `a corner moves ${most} points in a frame`);
+    assert.deepEqual(errors, []);
+  }
+});
+
+test('4: pressed at any moment, Design and Surprise open the designer with one tap, and leave nothing of the opening', () => Promise.all(
+  [100, 1000, 2000, 4000].flatMap((ms) => [['design', DESIGN], ['surprise', SURPRISE]].map(async ([name, there]) => {
+    const { page, errors } = await at();
+    await page.waitForTimeout(ms);
+    await page.tap(`#play-${name}`);
+    assert.deepEqual(await where(page), there, `${ms} ms`);
+    assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => document.getElementById('title').contains(a.effect.target)).length), 0, 'nothing on the title moves');
+    await page.waitForTimeout(400);
+    await back(page);
+    const { stage, scissors } = await picture(page);
+    assert.deepEqual([await isTitle(page), stage, scissors, errors], [true, 'open', 0, []]);
+  }),
+)));
+
+test('5, 6, 11: each press of the flake cuts the next of five, also in mid-opening, says so once, and a double tap counts once', async () => {
+  const { page, run, errors } = await stopped();
+  const said = () => page.textContent('#said');
+  await run(3200);
+  assert.equal(await said(), '', 'the opening says nothing');
+  await page.evaluate(() => {
+    window.words = [];
+    new MutationObserver(() => { if (document.getElementById('said').textContent) window.words.push(document.getElementById('said').textContent); }).observe(document.getElementById('said'), { childList: true });
+  });
+  const seen = [(await picture(page)).open];
+  for (let i = 1; i <= FLAKES.length; i++) {
+    await page.tap('#hero');
+    assert.equal((await picture(page)).stage, 'cone');
+    await run(3200 + i * 4000);
+    seen.push((await picture(page)).open);
+  }
+  assert.equal(new Set(seen).size, 5);
+  assert.equal(seen[5], seen[0]);
+  assert.deepEqual(await page.evaluate(() => window.words), Array(5).fill('Another flake.'));
+  // In mid-opening, at each stage of it. The clock of a press is the page's own, so a double tap is two presses at once.
+  let now = 23200;
+  let n = 0;
+  for (const ms of [400, 1000, 2000]) {
+    await page.tap('#hero');
+    await run(now += ms);
+    await page.tap('#hero');
+    await page.tap('#hero');
+    assert.equal((await picture(page)).stage, 'cone');
+    await run(now += 4000);
+    n = (n + 2) % 5;
+    assert.deepEqual(await picture(page), { stage: 'open', open: seen[n], scissors: 0 }, `${ms} ms`);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('6: a tap on Design just after one on the flake counts', async () => {
+  const { page } = await at();
+  await page.evaluate(() => {
+    for (const id of ['hero', 'play-design']) {
+      const { x, y, width, height } = document.getElementById(id).getBoundingClientRect();
+      document.getElementById(id).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: x + width / 2, clientY: y + height / 2 }));
+    }
+  });
+  assert.deepEqual(await where(page), DESIGN);
+});
+
+test('8: with reduced motion the open flake is there at once and stands still, on load and after a tap', async () => {
+  const { page } = await at(calm);
+  const seen = [];
+  for (let i = 0; i < 2; i++) {
+    const { stage, open } = await picture(page);
+    assert.equal(stage, 'open');
+    seen.push(open);
+    const shots = [await page.screenshot()];
+    await page.waitForTimeout(1000);
+    shots.push(await page.screenshot());
+    assert.ok(shots[0].equals(shots[1]));
+    await page.tap('#hero');
+  }
+  assert.notEqual(seen[0], seen[1]);
+});
+
+test('10: by keyboard alone the flake changes and either mode starts, with focus always visible, and only what is in view can be reached', async () => {
+  for (const [presses, there] of [[1, DESIGN], [2, SURPRISE]]) {
+    const { page } = await at(calm);
+    assert.equal(await page.evaluate(() => document.activeElement === document.body), true, 'loading moves no focus');
+    await press(page, 'Tab');
+    assert.equal(await active(page), 'hero');
+    const { open } = await picture(page);
+    await press(page, 'Enter');
+    assert.equal(await active(page), 'hero');
+    assert.notEqual((await picture(page)).open, open);
+    for (let i = 0; i < presses; i++) await press(page, 'Tab');
+    await press(page, 'Enter');
+    assert.deepEqual(await where(page), there);
+    await back(page);
+    await page.keyboard.press('Tab');
+    assert.equal(await active(page), 'play-design', 'from the name, the first large button is next');
+  }
+});
+
+test('10: words have a contrast of 4.5 and more, wherever the snow is, and the edges of buttons 3', async () => {
+  const { page } = await at(calm);
+  const light = (color) => {
+    const [r, g, b] = color.match(/[\d.]+/g).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const css = await page.evaluate(() => Object.fromEntries(['name', 'play-design', 'play-surprise'].map((id) => { const { color, backgroundColor, borderTopColor } = getComputedStyle(document.getElementById(id)); return [id, { color, backgroundColor, borderTopColor }]; })));
+  const darkest = 'rgb(169 201 224)'; // of the background, behind the middle of the flake
+  assert.ok(ratio(css.name.color, darkest) >= 4.5, 'and snow is lighter still');
+  for (const id of ['play-design', 'play-surprise']) assert.ok(ratio(css[id].color, css[id].backgroundColor) >= 4.5);
+  assert.ok(ratio(css['play-surprise'].borderTopColor, 'rgb(223 234 243)') >= 3);
+  assert.ok(ratio(css['play-design'].backgroundColor, 'rgb(223 234 243)') >= 3);
 });

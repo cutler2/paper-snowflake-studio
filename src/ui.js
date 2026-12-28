@@ -12,6 +12,7 @@ import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
+import { createTitle } from './title.js';
 import { createView } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1044,10 +1045,12 @@ for (const [id, open] of [['unfold', finish.unfold], ['show-print', () => finish
 
 // ---- The title ----
 
+const title = createTitle(announce);
 for (const [id, secret] of [['play-design', false], ['play-surprise', true]]) {
   onNewPress(id, () => {
     chooseMode(secret);
     openScreen('app', $('name'), interrupted);
+    title.settle();
     fitWindow();
   });
 }
@@ -1111,3 +1114,4 @@ function paperGrain() {
 paperGrain();
 view.drawPaper(state.design);
 draw();
+title.play();

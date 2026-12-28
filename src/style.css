@@ -58,7 +58,7 @@ button {
 button.main { background: var(--blue); border-color: var(--blue); color: #fff; }
 button[aria-disabled="true"] { background: #edf2f6; border: 1.5px dashed var(--edge); color: #526a7c; cursor: not-allowed; }
 @media (hover: hover) {
-  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #small):hover { background: #e9f2f8; }
+  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #small, #hero):hover { background: #e9f2f8; }
   button.main:not([aria-disabled="true"]):hover { background: #164a70; }
 }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -226,12 +226,63 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #title {
   gap: 0; padding: 10px max(20px, calc(50vw - 200px)) max(16px, env(safe-area-inset-bottom)); overflow: hidden auto;
   text-align: center; touch-action: manipulation;
+  background: radial-gradient(circle at var(--glow, 50% 27%), #a9c9e0, transparent 80vmin), linear-gradient(#edf4f9, #dfeaf3); /* so that white paper stands out */
 }
-#name { margin-top: auto; font-size: 43px; font-weight: 700; line-height: 1.04; letter-spacing: -.025em; text-wrap: balance; }
+#hero { flex: 1 1 0; width: 100%; min-height: 0; padding: 0; background: none; border: 0; }
+#picture { width: 100%; height: 100%; overflow: visible; stroke-width: 0; filter: drop-shadow(0 3px 4px rgb(27 49 67 / .32)); }
+#name { margin-top: 6px; font-size: min(43px, 11vw); font-weight: 700; line-height: 1.04; letter-spacing: -.025em; text-wrap: balance; }
 #name:focus { outline: none; }
 #title p { margin: 10px 0 18px; font-size: 17px; }
 #play { display: grid; gap: 10px; }
-#play button { min-height: 58px; border-radius: 14px; font-size: 21px; font-weight: 600; }
+#play button { min-height: 58px; border-radius: 14px; font-size: 21px; font-weight: 600; box-shadow: 0 3px 8px rgb(27 49 67 / .18); }
+
+/* The paper, folded, opening and open, all in one look. */
+#cone, #falling, #unfolding path { fill: #fff; stroke: #7391a7; stroke-width: .4; stroke-linejoin: round; }
+#cone, #falling, #unfolding path:nth-child(even) { fill: #f3f7fa; }
+#picture .outline { stroke: #7391a7; stroke-width: .4; }
+#picture .creases { stroke: #7391a7; stroke-width: .4; stroke-dasharray: none; stroke-opacity: .5; }
+#picture .facets { fill-opacity: .055; }
+#picture .grain { opacity: .55; }
+#falling path { animation: drop .4s ease-in forwards; }
+@keyframes drop { to { transform: translate(0, 16px); opacity: 0; } }
+
+/* The scissors come in from the lower right, snip twice across the cone, further in the second time, and leave. `title.js` cuts the paper when they close. */
+.scissors { animation: travel 1.5s both; }
+.over { animation: snip 1.5s both; }
+.under { animation: snip 1.5s both; scale: 1 -1; }
+.steel { fill: #cfdce6; stroke: var(--line); stroke-width: .7; stroke-linejoin: round; }
+.grip { fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; }
+.pivot { fill: var(--line); }
+@keyframes travel {
+  0%, 12% { transform: translate(60px, 78px) rotate(45deg); opacity: 0; animation-timing-function: ease-out; }
+  44%, 58% { transform: translate(13px, 31px) rotate(45deg); opacity: 1; animation-timing-function: ease-in-out; }
+  72%, 85% { transform: translate(30px, 1px) rotate(45deg); opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: translate(62px, 33px) rotate(45deg); opacity: 0; }
+}
+@keyframes snip {
+  0%, 47% { transform: rotate(17deg); animation-timing-function: ease-in; }
+  57% { transform: rotate(1deg); animation-timing-function: ease-out; }
+  70%, 74% { transform: rotate(15deg); animation-timing-function: ease-in; }
+  84%, 100% { transform: rotate(1deg); }
+}
+
+/* It drifts, and so do the small ones behind it. */
+.sways { animation: sway 11s infinite; }
+@keyframes sway {
+  0% { transform: none; animation-timing-function: ease-out; }
+  25% { transform: rotate(4deg); animation-timing-function: ease-in-out; }
+  75% { transform: rotate(-4deg); animation-timing-function: ease-in; }
+}
+#snow svg { position: absolute; z-index: -1; top: -60px; fill: #fff; opacity: 0; animation: fall 22s linear infinite; }
+#snow svg:nth-child(1) { left: 6%; width: 34px; }
+#snow svg:nth-child(2) { left: 80%; width: 46px; animation-delay: 5s; animation-duration: 26s; }
+#snow svg:nth-child(3) { left: 30%; width: 26px; animation-delay: 9s; }
+#snow svg:nth-child(4) { left: 62%; width: 30px; animation-delay: 15s; animation-duration: 25s; }
+@keyframes fall { from { opacity: .75; } to { transform: translate(30px, calc(100dvh + 70px)) rotate(150deg); opacity: .75; } }
+@media (prefers-reduced-motion: reduce) {
+  .sways { animation: none; }
+  #snow { display: none; }
+}
 
 /* The printed sheet, which print.css shows. */
 #paper { display: none; }
@@ -282,9 +333,10 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 @media ((orientation: landscape) and (max-height: 480px)) or ((min-width: 1000px) and (min-height: 600px)) {
   #title {
     display: grid; grid-template: 1fr repeat(3, auto) 1fr / minmax(0, 1.2fr) minmax(0, 1fr); column-gap: clamp(24px, 5vw, 72px);
-    padding: 14px max(24px, calc(50vw - 560px)); text-align: left;
+    padding: 14px max(24px, calc(50vw - 560px)); text-align: left; --glow: 29% 50%;
   }
-  #name { grid-area: 2 / 2; margin: 0; }
+  #hero { grid-area: 1 / 1 / -1 / 2; height: 100%; }
+  #name { grid-area: 2 / 2; }
   #title p { grid-area: 3 / 2; text-align: left; }
   #play { grid-area: 4 / 2; max-width: 380px; }
 }

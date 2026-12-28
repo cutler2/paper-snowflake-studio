@@ -30,13 +30,20 @@ The title becomes the lowest layer, and the designer is a layer that opens over 
 
 ### The five flakes (new `src/flakes.js`)
 - Five version 4 designs, loaded by `fromData`, each when its turn comes. **(tried: three rough ones, one with hearts and one with an open center, pass the rules and load in under 10 ms)**
-- **Still to be made,** by a throwaway script, and judged by eye from the page's own drawing. The change lead sees all five before the CEO does.
+- **Made** with a throwaway script, and judged by eye from the page's own drawing: an ice crystal, lace with an open center, a star, hearts, and trees under stars. The change lead sees all five before the CEO does.
 - **Proven** by the independent checks in `test/designs.mjs`: paper matches, within limits, and reloads. The last two only need exporting.
 
 ### Old tests go through the title
 One script in `start` of `test/browser.mjs` presses Design as each page loads, and puts the focus back at the top of the designer. It also covers the tests that reload and the one in a frame. `open({ title: true })` stays on the title.
 
 **(tried on 13 of the 19 test files that open the page)** Only five old tests fail, four in `finish` and one in `surprise`. All five state the number of history steps, which is now one more. Those numbers change and nothing else in them.
+
+### Settled while building stage 1
+- **Which cuts fall at which snip:** each design lists its outer cuts first. Both snips come from the same side, first across the outer part of the cone and then nearer the center, so the blades lie over the paper that goes. One blade passes behind the paper.
+- **The snow starts when the first opening ends,** not before it. Loading its four flakes then does not hold up the first paint or the opening.
+- **The background is darker behind the flake,** in the designer's blues, or white paper hardly shows on it.
+- **The name takes one size down on narrow phones,** so that it keeps to two lines and the flake gets the room.
+- **`from` moves the cone in `openPaper`** for both screens. The finish screen leaves it at nothing.
 
 ## Files that change
 | File | Stage 1 | Stage 2 |

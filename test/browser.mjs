@@ -51,7 +51,7 @@ function pressDesign() {
   });
 }
 
-async function start({ title, ...options }) {
+async function start({ title, before, ...options }) {
   const context = await browser.newContext(options);
   if (!title) await context.addInitScript(pressDesign);
   const page = await context.newPage();
@@ -60,6 +60,7 @@ async function start({ title, ...options }) {
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('request', (r) => requests.push(r.url()));
+  await before?.(page);
   await page.goto(PAGE);
   return { page, context, errors, requests };
 }
@@ -67,7 +68,8 @@ async function start({ title, ...options }) {
 /** The first cut to try, on the centered crease: criterion 3 of the spec. */
 export const DIAMOND = [[46, 0], [62, 13], [80, 0]];
 
-/** The page, on a phone and by touch unless told otherwise, at the designer, or with `title` at the title. Places are mm on the open flake, the point crease along x and y up. */
+/** The page, on a phone and by touch unless told otherwise, at the designer, or with `title` at the title. `before` is done before
+ * it loads. Places are mm on the open flake, the point crease along x and y up. */
 export async function open({ mouse = false, ...options } = {}) {
   const app = await start({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, ...options });
   const { page, context } = app;
