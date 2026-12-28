@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
-import { expert } from './screen.mjs';
+import { OFF_PAPER, expert } from './screen.mjs';
 
 const ZIGZAG = [[46, 0], [50, 11], [55, 6], [61, 13], [66, 5], [72, 10], [76, 0]];
 const ROUND_IT = [[38, 0], [60, 22], [86, 0]];
@@ -63,13 +63,13 @@ test('S8, S10: a refused drawing again puts back the waiting cut, with its own s
   await app.drag([[55, 0], [62, 8], [69, 0]]);
   const before = await all();
   assert.deepEqual([before.scale.change, before.ready, before.tint.length > 0], ['adds', true, true]);
-  // The start dot goes up the crease, past where the line can be cut, and then well into the paper.
+  // The start dot goes up the crease, past where the line can be cut, and then well into the paper and across itself.
   const { at } = (await app.dots())[0];
   const up = await app.place([62, 0]);
-  await app.slide([at, up, [up[0] + 40, up[1]]], { onPage: true });
+  await app.slide([at, up, ...[[60, 0], [60, -30], [30, -30], [30, 110]].map(([x, y]) => [up[0] + x, up[1] + y])], { onPage: true });
   await app.lift();
   await app.settle();
-  assert.equal(await app.message(), 'Scissors have to start and finish at an edge. Take the line to an edge.');
+  assert.equal(await app.message(), 'The line crosses itself. Try a simpler one.');
   assert.deepEqual(await all(), before);
   await app.page.tap('#cut');
   await app.settle();
@@ -153,14 +153,14 @@ test('S10: with a line unfinished, dashed, refused or being drawn, the scale and
   await app.cut(DIAMOND);
   const [now, count] = [await app.scale(), await app.count()];
   const same = async (what) => assert.deepEqual([await app.scale(), await app.count()], [now, count], what);
-  await app.drag([[20, 9], [40, 14]]);
+  await app.drag(OFF_PAPER);
   await same('refused');
   await app.drag([[8, -1], [14, 5], [23, -1]]);
   assert.equal(await app.ink(), 'waiting');
   await same('dashed');
   await app.page.tap('#cancel');
   await app.tool('line');
-  await app.drag([[30, 0], [36, 8]]);
+  await app.drag([[30, 0], [32, 4]]); // too short to be taken on to an edge
   assert.equal(await app.ink(), 'unfinished');
   await same('unfinished');
   await app.page.tap('#cancel');

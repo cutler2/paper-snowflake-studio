@@ -30,7 +30,7 @@ test('10: a line takes corners until it meets an edge, and joins one within reac
   let line = make('line', [[46, 2]]);
   assert.deepEqual(line.points, [[46, 0]]);
   line = draft.extend(line, [60, 14], on(fresh));
-  assert.deepEqual([line.finished, draft.judge(fresh, line).waiting], [false, true]);
+  assert.deepEqual([line.finished, draft.isOpen(line), draft.judge(fresh, line).ok], [false, true, true], 'it can be cut, and still go on');
   line = draft.extend(line, [78, 3], on(fresh));
   assert.deepEqual([line.finished, line.points.at(-1)], [true, [78, 0]]);
   assert.ok(!draft.isOpen(line));
@@ -49,7 +49,7 @@ test('11: every dot moves, held to its panel, and an end stays joined to an edge
   assert.ok(Math.abs(y * VALLEY[0] - x * VALLEY[1]) < 1e-9, 'stopped at the other crease');
   assert.deepEqual(moved('start', [40, 3]).points[0], [40, 0]);
   assert.deepEqual(moved('end', [70, 9]).points[2], [70, 9]);
-  assert.equal(draft.judge(fresh, moved('end', [70, 9])).code, 'no-edge');
+  assert.deepEqual(draft.judge(fresh, moved('end', [70, 9])).joined.points.at(-1), [70, 0], 'left inland, it is taken on to an edge');
   assert.equal(draft.judge(fresh, moved('corner', [62, 0])).code, 'meets');
   assert.equal(draft.judge(fresh, moved('start', [8, 0])).code, 'centre');
 });

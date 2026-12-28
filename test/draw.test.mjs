@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { circle, heart, mirror, polar, through, trace, turn } from './drawing.mjs';
 import { nearest, sidesOf, worstGap } from './fold-checker.mjs';
-import { PHONES, apart, phone, refused, scaleOf } from './screen.mjs';
+import { OFF_PAPER, PHONES, apart, phone, refused, scaleOf } from './screen.mjs';
 
 test('1: it opens with an uncut close-up of the top point, a dashed start and the whole flake', async () => {
   const app = await open();
@@ -116,13 +116,15 @@ test('5, 6: a heart across a crease, a long stroke with a tail, and a circle ins
 });
 
 for (const size of PHONES) {
-  test(`7: at ${size.join(' by ')}, an end 14 points short of an edge joins it and one 7 mm short does not`, async () => {
+  test(`7: at ${size.join(' by ')}, an end 14 points short of an edge joins it, and so does one 7 mm short`, async () => {
     const app = await open(phone(size));
     const scale = await scaleOf(app);
-    await refused(app, 'Scissors have to start and finish at an edge. Take the line to an edge.', () => app.drag([[46, 7], [62, 15], [80, 0]]));
-    await app.cut([[46, 14 / scale], [62, 16], [80, 0]]);
-    assert.equal(await app.count(), 1, await app.message());
-    assert.equal((await app.flake()).length, 7);
+    for (const short of [14 / scale, 7]) {
+      await app.cut([[46, short], [62, 16], [80, 0]]);
+      assert.equal(await app.count(), 1, await app.message());
+      assert.equal((await app.flake()).length, 7);
+      await app.page.tap('#undo');
+    }
   });
 }
 
@@ -191,10 +193,10 @@ test('a stroke may start off the paper and pass under the small flake and Turn',
   assert.equal(await app.count(), 1, await app.message());
 });
 
-test('19: a stroke that reaches no edge or crosses itself is refused in words, with a dashed stroke and an outlined spot until the next touch', async () => {
+test('19: a stroke that is off the paper or crosses itself is refused in words, with a dashed stroke and an outlined spot until the next touch', async () => {
   const app = await open();
   const cases = {
-    'Scissors have to start and finish at an edge. Take the line to an edge.': [[50, 9], [70, 12]],
+    'Draw on the paper.': OFF_PAPER,
     'The line crosses itself. Try a simpler one.': [[40, 0], [60, 20], [60, 5], [40, 15], [34, 0]],
   };
   for (const [text, stroke] of Object.entries(cases)) {

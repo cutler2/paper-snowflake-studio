@@ -210,6 +210,10 @@ export const ON_SCREEN = {
 // If it crosses a crease, and its middle is within `near` of its half width of it, it is centered there.
 export const LOOP = { length: 12, gap: 0.25, shift: 0.2, near: 0.5 };
 
+// A line that stops short of an edge is taken on to one. `across` is how many times longer a way from fold to fold counts, and
+// `mark` the shortest line, in mm, that is taken on at all.
+export const JOIN = { across: 3, mark: 6 };
+
 export const DOTS_APART = 28; // points between two dots on a Freehand line, or a finger cannot tell which it has
 
 // Tolerances

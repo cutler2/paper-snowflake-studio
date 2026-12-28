@@ -189,7 +189,7 @@ function drawDots() {
 
 function drawInk() {
   const now = line();
-  const shown = sheet?.cut ? shapeLine(sheet.cut) : now && draft.shapeOf(now);
+  const shown = sheet?.cut ? shapeLine(sheet.cut) : now && draft.shapeOf(verdict?.joined ?? now); // a loose end goes on to an edge
   const wrong = note?.stroke;
   if (active?.stroke) view.drawInk({ line: active.moved ? active.stroke : null, kind: 'live' });
   else if (shown) {

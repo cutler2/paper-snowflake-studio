@@ -6,9 +6,8 @@ import { bendAt, measure } from './bend-checker.mjs';
 import { open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { inside, nearest, sidesOf } from './fold-checker.mjs';
-import { refused, scaleOf } from './screen.mjs';
+import { apart, cutTinted, refused, scaleOf } from './screen.mjs';
 
-const NO_EDGE = 'Scissors have to start and finish at an edge. Take the line to an edge.';
 const CORNERS = [[46, 0], [60, 13], [78, 0]];
 const names = async (app) => (await app.dots()).map((d) => d.name);
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -39,7 +38,7 @@ test('10: a line with a corner, dot by dot, is only cut by Cut, and Cancel drops
   await app.drag([[46, 2], [60, 13]]);
   assert.deepEqual(await names(app), ['Start dot, on a fold line', 'End dot, not on an edge']);
   assert.equal(await app.hint(), 'Drag on to add a corner, or to an edge to finish');
-  assert.ok(!(await app.ready()));
+  assert.ok(await app.ready(), 'it can be cut as it is, or go on');
   await app.drag([[60, 13], [78, 3]]);
   assert.deepEqual(await names(app), ['Start dot, on a fold line', 'Corner dot 1', 'End dot, on a fold line']);
   assert.equal(await app.hint(), 'Move the dots, then tap Cut');
@@ -108,11 +107,47 @@ test('11: dots of a Line and a Curve can be dragged, the copies follow, and Cut 
   }
 });
 
+test('13: a Line and a Curve that stop well short of every edge are drawn on to one, with their dots where they were put', async () => {
+  for (const tool of ['line', 'curve']) {
+    const app = await open();
+    await app.tool(tool);
+    const ends = [[36, 9], [44, 13]];
+    await app.drag(ends);
+    assert.deepEqual([await app.ink(), await app.ready(), await app.message()], ['live', true, '']);
+    const dots = (await app.dots()).filter(({ name }) => /not on an edge/.test(name));
+    assert.equal(dots.length, 2);
+    for (const [i, p] of ends.entries()) assert.ok(gap(dots[i].at, await app.place(p)) < 1);
+    const reach = Math.min(...(await app.copies('main')).map((copy) => gap(copy[0], dots[0].at)));
+    assert.ok(reach > 20, 'the line goes on from its first dot');
+    if (tool === 'line') {
+      await app.drag([ends[1], [52, 9]]);
+      assert.deepEqual([(await names(app))[1], await app.ready()], ['Corner dot 1', true]);
+    }
+    assert.ok(await cutTinted(app) > 100);
+  }
+});
+
+test('14: the same Line in Center and in the close-up gives the same flake', async () => {
+  const flakes = [];
+  for (const near of [false, true]) {
+    const app = await open();
+    await app.tool('line');
+    if (near) {
+      await app.press('#center');
+      await app.page.waitForFunction(() => !document.querySelector('.turning'));
+    }
+    await app.drag([[36, 9], [44, 13]]);
+    await app.press('#cut');
+    assert.equal(await app.count(), 1);
+    flakes.push(await app.flake());
+  }
+  assert.ok(apart(...flakes) < 0.1, `${apart(...flakes)} mm`);
+});
+
 test('12: a line that cannot be cut is dashed, says why, and Cut only repeats it; moving the dot back makes it ready', async () => {
   const app = await lineOf([[46, 0], [48, 14], [66, 14], [70, 0]]);
   assert.ok(await app.ready());
   for (const [i, bad, text, good] of [
-    [3, [74, 9], NO_EDGE, [70, 0]],
     [2, [60, 0], 'The line meets an edge part way. Move a dot.', [66, 14]],
     [1, [6, 3], 'The center holds the flake together. Cut right across it to make a hole, or stay further out.', [48, 14]],
     [1, polar(55, 28), 'That leaves a strip too thin to survive. Leave more paper here.', [48, 14]],
@@ -139,14 +174,14 @@ test('12: a line that crosses itself says so', async () => {
   assert.ok(await app.ready(), await app.message());
 });
 
-test('12: a petal that is too small, and an end moved off its edge, say so', async () => {
+test('12: a petal that is too small says so, and an end moved off its edge is taken on to it', async () => {
   const app = await open();
   await app.tool('curve');
   await app.drag([[50, 0], [62, 0]]);
   await pull(app, 1, [56, 2]);
   await refused(app, 'That is too small to cut through 12 layers. Make it bigger.', () => app.page.locator('#cut').tap({ force: true }));
   await pull(app, 0, [48, 9]);
-  assert.equal(await app.message(), NO_EDGE);
+  assert.deepEqual([await app.message(), await app.ready(), (await names(app))[0]], ['', true, 'Start dot, not on an edge']);
 });
 
 test('13: a Line stops at eight lines, and its last dot can still be taken to an edge', async () => {

@@ -1,0 +1,231 @@
+// Lines that stop short of an edge are taken on to one. Sizes are mm on the flake.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { JOIN } from '../src/config.js';
+import * as draft from '../src/draft.js';
+import { VALLEY, dist, inPolygon, nearestOnOutline, selfCrossing, toPanel } from '../src/geometry.js';
+import { newDesign, tryCut } from '../src/rules.js';
+import { canWait, cutStroke, foldPoint, lengthOf } from '../src/strokes.js';
+import { provePaperMatches, proveReloads, proveWithinLimits } from './designs.mjs';
+import { circle, polar, randomStroke, through, trace, wobbly } from './drawing.mjs';
+import { outcome, recorded, strokes } from './old-strokes.mjs';
+import { randomDesign, randomFrill, seeded } from './support.mjs';
+
+const CLOSE = 3.4;
+const fresh = newDesign();
+const prove = (design, name) => [provePaperMatches, proveWithinLimits, proveReloads].forEach((proof) => proof(design, name));
+/** A line as its dots leave it, with nothing joined. */
+const line = (tool, points, via = points.slice(1).map(() => null)) => ({ tool, points, via, bent: via.some(Boolean), finished: tool !== 'line', falls: null });
+const flakes = (count) => Array.from({ length: count }, (_, i) => randomDesign(i, 25)).filter((design) => design.cuts.length);
+
+/** The four drawings that were refused, as `layout.html` has them: right of the middle and up, on the close-up's upright crease. */
+const DRAWINGS = {
+  'a short line': [[14, 70], [36, 66]],
+  'a V': [[14, 82], [24, 62], [34, 82]],
+  'a curve': trace((t) => [24 + 11 * Math.cos((20 + 180 * t) * (Math.PI / 180)), 68 - 11 * Math.sin((20 + 180 * t) * (Math.PI / 180))], 20),
+  'a zigzag': [[-24, 62], [-12, 74], [0, 62], [12, 74], [24, 62]],
+};
+
+test('9: each of the four refused drawings waits as a cut, in every panel and at every size, and none runs from fold to fold', () => {
+  for (const [name, drawn] of Object.entries(DRAWINGS)) {
+    const stroke = through(...drawn.map(([right, up]) => [up, -right])); // with that crease along x
+    for (const scale of [1.4, 1.64, 2.5, 3.4, 3.8, 4.5]) {
+      for (let panel = 0; panel < 12; panel++) {
+        const result = cutStroke(fresh, stroke.map((p) => toPanel(p, panel)), scale);
+        assert.deepEqual([result.ok, result.splits, canWait(result)], [true, false, true], `${name}, panel ${panel}, ${scale}: ${result.message}`);
+        if (!panel) prove(result.design, name);
+      }
+    }
+  }
+});
+
+test('10: what the version before cut, or refused for another reason, comes out the same', (t) => {
+  const before = recorded();
+  let [cuts, others, joined] = [0, 0, 0];
+  let i = 0;
+  for (const { design, stroke, scale, how } of strokes()) {
+    const was = before[i++];
+    const result = cutStroke(design, stroke, scale, how);
+    if (!was) {
+      joined += result.ok;
+      assert.notEqual(result.code, 'no-edge', `stroke ${i}`);
+      continue;
+    }
+    assert.equal(outcome(result), was, `stroke ${i}: ${result.code}`);
+    if (result.ok) cuts++;
+    else others++;
+  }
+  assert.equal(i, before.length);
+  assert.ok(cuts >= 1000, `${cuts} cuts`);
+  t.diagnostic(`${cuts} cuts and ${others} refusals as before, and ${joined} new cuts of ${before.filter((one) => !one).length} strokes that reached no edge`);
+});
+
+/** A stroke that stays on the paper, does not cross itself and is no loop. */
+function openStroke(random, { outline }, flat) {
+  const paper = outline.map((corner) => corner.p);
+  for (;;) {
+    const corners = [polar(12 + random() * 75, random() * (flat ? 30 : 360))];
+    let heading = random() * 6.28;
+    for (let i = 0; i < 1 + random() * 4; i++) {
+      const [x, y] = corners.at(-1);
+      const step = flat ? 3 + random() * 12 : 6 + random() * 22;
+      corners.push([x + step * Math.cos(heading), y + step * Math.sin(heading)]);
+      heading += (random() - 0.5) * 3;
+    }
+    const stroke = wobbly(through(...corners), random, random() * 0.4);
+    const length = lengthOf(stroke);
+    if (length >= JOIN.mark && dist(stroke[0], stroke.at(-1)) > length / 4 && !selfCrossing(stroke)
+      && stroke.every((p) => inPolygon(flat ? p : foldPoint(p), paper))) return stroke;
+  }
+}
+
+for (const [what, designs, wanted, most] of [['an uncut flake', [fresh], 1000, 0.97], ['cut flakes', flakes(24), 400, 0.85]]) {
+  test(`11, 16: random open strokes on ${what} that reach no edge are never refused for that, and what they become is a real cut`, (t) => {
+    const random = seeded(11);
+    const [reasons, times] = [{}, []];
+    let [tried, made] = [0, 0];
+    for (let i = 0; tried < wanted; i++) {
+      const design = designs[i % designs.length];
+      const how = { flat: i % 2 === 1 };
+      const stroke = openStroke(random, design, how.flat);
+      const scale = [1.64, 2.5, 3.4, 3.8][i % 4];
+      // Within reach at both ends of any part, the version before would have cut it, or given another reason.
+      const near = (p) => nearestOnOutline(p, design.outline).dist <= 6;
+      if ([stroke[0], stroke.at(-1)].map((p) => (how.flat ? p : foldPoint(p))).every(near)) continue;
+      tried++;
+      const began = performance.now();
+      const result = cutStroke(design, stroke, scale, how);
+      times.push(performance.now() - began);
+      assert.notEqual(result.code, 'no-edge');
+      if (!result.ok) {
+        reasons[result.code] = (reasons[result.code] ?? 0) + 1;
+        continue;
+      }
+      if (made++ % 8 === 0) prove(result.design, `stroke ${i}`);
+      for (const p of [result.cut.points[0], result.cut.points.at(-1)]) assert.ok(nearestOnOutline(p, design.outline).dist < 1e-5, 'its ends lie on an edge');
+    }
+    times.sort((a, b) => a - b);
+    t.diagnostic(`${made} of ${tried} became cuts, others ${JSON.stringify(reasons)}; 95% within ${times[Math.floor(tried * 0.95)].toFixed(0)} ms, worst ${times.at(-1).toFixed(0)}`);
+    assert.ok(made >= most * tried);
+    // 'leaves' is for a stroke that itself brushes a fold. The page judges it again as a waiting line, and says that it 'meets' an edge.
+    assert.deepEqual(Object.keys(reasons).filter((code) => !['bridge', 'centre', 'near-tip', 'small', 'joins', 'tiny-middle', 'crosses', 'leaves'].includes(code)), []);
+  });
+}
+
+test('12: straight across and 8 mm short of the far fold, a line makes a center hole, and beside an earlier cut it joins that', () => {
+  const short = polar(30, 30 - (Math.asin(8 / 30) * 180) / Math.PI); // 8 mm from the fold between points
+  assert.ok(Math.abs(short[0] * VALLEY[1] - short[1] * VALLEY[0] - 8) < 1e-9);
+  for (const result of [cutStroke(fresh, through([30, 0], short), CLOSE), draft.judge(fresh, line('line', [[30, 0], short]))]) {
+    assert.deepEqual([result.ok, result.falls], [true, 'center']);
+    prove(result.design, 'a center hole');
+  }
+
+  const { design } = tryCut(fresh, { type: 'free', points: [[40, 0], [55, 17], [70, 0]] }, { exact: true });
+  // Square to the cut's outer side, which runs from the tip at [55, 17] to [70, 0].
+  const side = [62.5, 8.5];
+  const away = [17, 15].map((v) => v / Math.hypot(17, 15));
+  const end = side.map((v, k) => v + 8 * away[k]);
+  const start = polar(86, 14);
+  const result = draft.judge(design, line('line', [start, end]));
+  assert.ok(result.ok, result.message);
+  assert.ok(dist(result.joined.points.at(-1), side) < 1e-6, JSON.stringify(result.joined));
+});
+
+test('13, 16: a Line and a Curve with both ends well inside the paper can be cut, their dots stay, and what is drawn is what is cut', () => {
+  const random = seeded(13);
+  for (const tool of ['line', 'curve']) {
+    for (let made = 0; made < 150;) {
+      const points = [0, 1].map(() => polar(15 + random() * 70, random() * 30));
+      if (dist(...points) < JOIN.mark || points.some((p) => !inPolygon(p, fresh.outline.map((v) => v.p)) || nearestOnOutline(p, fresh.outline).dist < 8)) continue;
+      made++;
+      const drawn = line(tool, points);
+      const before = JSON.stringify(drawn);
+      const result = draft.judge(fresh, drawn);
+      assert.ok(result.ok, `${before}: ${result.message}`);
+      assert.equal(JSON.stringify(drawn), before);
+      assert.deepEqual(result.joined.points.slice(1, -1), points);
+      assert.deepEqual(result.design.cuts[0].points.length, 4);
+      result.design.cuts[0].points.forEach((p, i) => assert.ok(dist(p, result.joined.points[i]) < 1e-6));
+      assert.equal(draft.isOpen(drawn), tool === 'line', 'a corner can still be added to a Line');
+      if (made % 5 === 0) prove(result.design, before);
+    }
+  }
+});
+
+test('13: joins count toward the parts of a line, and with no room for one the message is the same as for too many', () => {
+  const zigzag = (parts, from) => Array.from({ length: parts + 1 }, (_, i) => (i || from === 'inside' ? [40 + i * 5, i % 2 ? 14 : 9] : [40, 0]));
+  for (const [parts, from, code] of [[7, 'edge', undefined], [6, 'inside', undefined], [8, 'edge', 'most-lines'], [7, 'inside', 'most-lines']]) {
+    const result = draft.judge(fresh, line('line', zigzag(parts, from)));
+    assert.deepEqual([result.code, result.waiting], [code, undefined], `${parts} parts from the ${from}`);
+  }
+});
+
+test('15: a line that cannot be cut however it is joined waits, joined the shortest way, with that reason', () => {
+  const near = [[3.1, 1.7], [37, 12.8]]; // it begins too near the center
+  const stroke = cutStroke(fresh, through(...near), CLOSE);
+  assert.deepEqual([stroke.ok, canWait(stroke)], [false, true]);
+  const curve = draft.judge(fresh, line('curve', near));
+  assert.ok(!curve.ok && !curve.waiting && curve.joined && curve.message);
+  assert.ok(draft.judge(fresh, line('line', near)).waiting, 'a Line can still go on');
+});
+
+test('15: a mark under 6 mm is not joined, and a stroke off the paper is told to draw on it', () => {
+  const mark = (length) => through(polar(60, 15), polar(60 + length, 15));
+  assert.deepEqual([cutStroke(fresh, mark(5.9), CLOSE).code, cutStroke(fresh, mark(6.1), CLOSE).ok], ['small', true]);
+  assert.ok(!canWait(cutStroke(fresh, mark(5.9), CLOSE)));
+  assert.equal(draft.judge(fresh, line('curve', [polar(60, 15), polar(65.9, 15)])).code, 'small');
+  const off = cutStroke(fresh, through([120, 0], [120, 30]), CLOSE);
+  assert.deepEqual([off.code, off.message, canWait(off)], ['off-paper', 'Draw on the paper.', false]);
+});
+
+test('15: a loop is never joined, and one that fits on neither fold is refused with the reason there', () => {
+  const small = cutStroke(fresh, circle(polar(60, 14), 2), CLOSE);
+  assert.deepEqual([small.ok, small.code, canWait(small)], [false, 'small', false]);
+  const large = cutStroke(fresh, circle(polar(50, 15), 12, 0.3), 1.64);
+  assert.ok(large.ok, 'one that fits moves there');
+  // On flakes with little room, whatever the reason.
+  const random = seeded(15);
+  const reasons = {};
+  for (const design of [...flakes(12), randomFrill(1), randomFrill(5)]) {
+    const paper = design.outline.map((v) => v.p);
+    for (let i = 0; i < 60; i++) {
+      const ring = circle(polar(15 + random() * 75, 5 + random() * 20), 2 + random() * 5, random());
+      if (!ring.every((p) => inPolygon(p, paper))) continue;
+      const { ok, code, notice, cut } = cutStroke(design, ring, CLOSE);
+      if (!ok) reasons[code] = (reasons[code] ?? 0) + 1;
+      if (ok) assert.ok([null, 'moved'].includes(notice) && Math.abs(lengthOf(cut.points)) > 0);
+    }
+  }
+  assert.ok(Object.keys(reasons).length >= 2 && !reasons['no-edge'], JSON.stringify(reasons));
+});
+
+test('15: with the paper gone from under an end, a line has nowhere to go and says to draw on it', () => {
+  const { design } = tryCut(fresh, { type: 'free', points: [[40, 0], [55, 17], [70, 0]] }, { exact: true });
+  assert.equal(draft.judge(design, line('curve', [[55, 6], polar(90, 15)])).code, 'off-paper');
+});
+
+test('16: on hard flakes too, random strokes and lines never end as a cut short of an edge', () => {
+  const random = seeded(16);
+  for (const design of [1, 5, 9, 13].map(randomFrill)) {
+    for (let i = 0; i < 60; i++) {
+      assert.notEqual(cutStroke(design, randomStroke(random), CLOSE).code, 'no-edge');
+      const points = [0, 1].map(() => polar(10 + random() * 80, random() * 30));
+      assert.notEqual(draft.judge(design, line('curve', points)).code, 'no-edge');
+    }
+  }
+});
+
+test('16: the quick answer to whether a line can be cut is the same as the slow one', () => {
+  const random = seeded(17);
+  const codes = {};
+  for (const design of [2, 6, 9, 13].map(randomFrill)) {
+    for (let i = 0; i < 120; i++) {
+      const points = [0, 1].map(() => polar(10 + random() * 80, random() * 30));
+      const cut = { type: 'free', points: points.map((p) => nearestOnOutline(p, design.outline).point) };
+      const [quick, slow] = [true, false].map((yes) => tryCut(design, cut, { exact: true, quick: yes }).code ?? 'ok');
+      assert.equal(quick, slow);
+      codes[slow] = (codes[slow] ?? 0) + 1;
+    }
+  }
+  assert.ok(codes.bridge > 20 && codes.ok > 20, JSON.stringify(codes));
+});

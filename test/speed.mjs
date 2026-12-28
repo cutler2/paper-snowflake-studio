@@ -47,7 +47,7 @@ test('a stroke on a flake with seven cuts is quick, whether it is cut, moved or 
       const began = performance.now();
       const { code } = cutStroke(design, stroke, CLOSE);
       const took = performance.now() - began;
-      if (code !== 'no-edge' || i % 4 === 0) times.push(took); // most others never reach the slow part
+      if (code !== 'off-paper') times.push(took); // which is nothing to do
     }
   }
   times.sort((a, b) => a - b);
@@ -168,6 +168,14 @@ for (const strokes of [16, 25]) test(`a dot dragged on a frilly Expert flake of 
   await app.tool('line');
   await app.drag([polar(92, 9), polar(74, 15)]);
   await app.drag([polar(74, 15), polar(89, 21)]);
+  await keepsUp(app, t, `${strokes} strokes`, (await app.dots())[1].at);
+});
+
+for (const strokes of [16, 25]) test(`a Line that stops short of every edge keeps up on a frilly Expert flake of ${strokes} strokes, on a processor 4 times slower`, async (t) => {
+  const app = closed(t, await expert({ more: strokes - 12 }));
+  // Every step looks for the shortest way on to an edge that can be cut, from both ends.
+  await app.tool('line');
+  await app.drag([polar(80, 12), polar(84, 17)]);
   await keepsUp(app, t, `${strokes} strokes`, (await app.dots())[1].at);
 });
 

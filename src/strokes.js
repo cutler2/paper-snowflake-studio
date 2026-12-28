@@ -1,11 +1,12 @@
 // Drawing on the open flake or the folded paper: brings a stroke onto the wedge and makes it one real cut.
 import { flatten, toPieces } from './bends.js';
-import { LIMITS, LOOP, ON_SCREEN } from './config.js';
+import { JOIN, LIMITS, LOOP, ON_SCREEN } from './config.js';
 import { VALLEY, dist, distToLine, inPolygon, lerp, nearestOnOutline, stretchesOnPaper } from './geometry.js';
-import { isDeep, removedBy, tryCut } from './rules.js';
+import { joinEnds } from './joining.js';
+import { isDeep, message, removedBy, tryCut } from './rules.js';
 
 const DEG = Math.PI / 180;
-const lengthOf = (line) => line.slice(1).reduce((sum, p, i) => sum + dist(p, line[i]), 0);
+export const lengthOf = (line) => line.slice(1).reduce((sum, p, i) => sum + dist(p, line[i]), 0);
 
 /** What a finger's size means on paper, in mm, when the flake is drawn at `scale` points for each mm. */
 export const onPaper = (scale) => Object.fromEntries(Object.entries(ON_SCREEN)
@@ -90,7 +91,7 @@ function stretches(line, outline, closed) {
 const longestOf = (runs) => runs.reduce((a, b) => (lengthOf(b.line) > lengthOf(a.line) ? b : a));
 
 /** Whether a stroke left a line from edge to edge, so that it can wait for Cut or for its dots to put it right. */
-export const canWait = ({ cut, code }) => Boolean(cut) && code !== 'no-edge' && code !== 'crosses';
+export const canWait = ({ cut, code }) => Boolean(cut) && code !== 'crosses';
 
 /**
  * One stroke on the open flake is one cut, which the folds repeat. `scale` is how many screen points
@@ -148,18 +149,31 @@ function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   const attempt = (points, quick) => tryCut(design, { type: 'free', points }, { ...sizes, quick, falls });
   const folded = flat ? line.map((p) => ({ p, panel: 0 })) : foldStroke(line);
   const all = stretches(places(folded), outline, closed);
-  if (!all.length) return { ...attempt(places(folded)), panel: folded[0].panel };
+  if (!all.length) {
+    const result = attempt(places(folded));
+    return { ...(result.code === 'no-edge' ? refusal('off-paper', result) : result), panel: folded[0].panel };
+  }
   // A hand that only wanders along an edge has not made a cut there.
   const deep = all.filter((run) => isDeep(run, outline));
   const runs = deep.length ? deep : all;
   const longest = longestOf(runs);
   const panelAt = ({ start, end }) => folded[Math.round((start + end) / 2)].panel;
+  let nowhere = null; // why a loop could not be cut at a fold
   const joins = (p, onEdge) => onEdge || nearestOnOutline(p, outline).dist <= sizes.reach;
 
   if (closed && !runs.some((run) => run.from || run.to)) {
     const slid = slideToFold(design, longest.line, attempt);
-    if (slid) return { ...slid.result, panel: panelAt(longest), notice: slid.by > other ? 'moved' : null };
+    if (slid.result?.ok) return { ...slid.result, panel: panelAt(longest), notice: slid.by > other ? 'moved' : null };
+    nowhere = slid.result;
   }
+
+  /** A cut that can be made of one stretch, with how it differs from the stroke. */
+  const made = (run, result) => {
+    const { points, via } = result.design.cuts.at(-1);
+    const line = flatten(toPieces(points, via));
+    const elsewhere = runs.some((r) => r !== run && r.line.some((p) => distToLine(p, line) > other));
+    return { ...result, panel: panelAt(run), notice: elsewhere ? (flat ? 'left-paper' : 'folded') : result.adjusted ? 'tidied' : null };
+  };
 
   let tried = runs
     .filter((run) => lengthOf(run.line) >= lengthOf(longest.line) / 2)
@@ -177,20 +191,31 @@ function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   for (const { run } of tried) {
     // Only the longest stretch needs its problem spot, which is slow to find.
     const result = attempt(run.line, run !== longest);
-    if (result.ok) {
-      const { points, via } = result.design.cuts.at(-1);
-      const made = flatten(toPieces(points, via));
-      const elsewhere = runs.some((r) => r !== run && r.line.some((p) => distToLine(p, made) > other));
-      return { ...result, panel: panelAt(run), notice: elsewhere ? (flat ? 'left-paper' : 'folded') : result.adjusted ? 'tidied' : null };
-    }
+    if (result.ok) return made(run, result);
     if (run === longest) refused = result;
   }
-  return { ...(refused ?? attempt(longest.line)), panel: panelAt(longest) };
+  refused = { ...(refused ?? attempt(longest.line)), panel: panelAt(longest) };
+  if (refused.code !== 'no-edge') return refused;
+
+  // Nothing it reaches an edge with can be cut. A loop is never joined, because it was meant as a whole shape.
+  if (closed) return { ...refusal(nowhere?.code ?? 'small', nowhere ?? refused), panel: panelAt(longest) };
+  if (runs.reduce((sum, run) => sum + lengthOf(run.line), 0) < JOIN.mark) return { ...refusal('small', refused), panel: refused.panel };
+  let shortest = null;
+  for (const run of [longest, ...runs.filter((r) => r !== longest && lengthOf(r.line) >= lengthOf(longest.line) / 2)]) {
+    // Quick, because a line that waits is judged again, with the place where it fails.
+    const { result } = joinEnds(run.line, outline, sizes.reach, (start, end) => attempt([start, ...run.line, end].filter(Boolean), true));
+    if (result.ok) return made(run, result);
+    shortest ??= { ...result, panel: panelAt(run) };
+  }
+  return shortest;
 }
+
+/** A refusal that leaves no line waiting, only the stroke where it was drawn. */
+const refusal = (code, { spot }) => ({ ok: false, code, message: message(code), spot, cut: null, removed: null, splits: false, falls: null });
 
 /**
  * Slide a loop that no scissors could reach straight to a fold, until its middle lies there, or as near
- * as is allowed: { result, by }, where `by` is how far it moved, or null if it fits on neither fold.
+ * as is allowed: { result, by }, where `by` is how far it moved. If it fits on neither fold, `result` is why not at the nearest.
  */
 function slideToFold(design, ring, attempt) {
   const folds = [
@@ -201,15 +226,19 @@ function slideToFold(design, ring, attempt) {
     return { out, width: to - from, middle: (from + to) / 2 };
   });
   if (folds[1].middle < folds[0].middle - 1e-6) folds.reverse();
+  let reason = null;
   const steps = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((n) => (n / 4) * LOOP.shift);
   for (const { out, width, middle } of folds) {
     for (const step of steps) {
       const by = middle + step * width;
       const moved = ring.map(([x, y]) => [x + out[0] * by, y + out[1] * by]);
       const runs = stretches(moved, design.outline, true);
-      const result = runs.length && attempt(longestOf(runs).line, true);
-      if (result?.ok) return { result, by: Math.abs(by) };
+      if (!runs.length) continue;
+      const { line } = longestOf(runs);
+      const result = attempt(line, true);
+      if (result.ok) return { result, by: Math.abs(by) };
+      if (result.code !== 'no-edge') reason ??= line;
     }
   }
-  return null;
+  return { result: reason && attempt(reason), by: 0 };
 }

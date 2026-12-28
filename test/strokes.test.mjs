@@ -200,23 +200,22 @@ test('6: a loop that cannot be cut at the middle of its crease is cut where it w
   assert.equal(fell, 5, `only ${fell} in ${tried}`);
 });
 
-test('6: a loop that does not fit on one fold tries the other, and one that fits nowhere is refused', () => {
+test('6: a loop that does not fit on one fold tries the other, and one that fits nowhere is refused with the reason there', () => {
   const taken = tryCut(newDesign(), { type: 'shape', shape: 'house', edge: 'point', at: 52, height: 18 }).design;
   const moved = cutStroke(taken, circle(polar(62, 14.9), 4), CLOSE);
   assert.deepEqual([moved.ok, moved.notice], [true, 'moved']);
   const onSideCrease = holes(moved.design).filter((loop) => loop.every((p) => gap(p, [[[0, 0], polar(100, 30)]]) < 6));
   assert.equal(onSideCrease.length, 1);
   const none = cutStroke(newDesign(), circle(polar(60, 14), 2), CLOSE);
-  assert.deepEqual([none.ok, none.code], [false, 'no-edge']);
+  assert.deepEqual([none.ok, none.code], [false, 'small']);
 });
 
-test('7: an end within reach of an edge joins it, and one further off is refused', () => {
+test('7: an end within reach of an edge joins it, and so does one further off', () => {
   for (const scale of [2.5, 3.4, 3.8]) {
     const short = (by) => through([46, by], [62, 16], [80, 0]);
     const { design } = cuts(short(14 / scale), scale);
     assert.equal(design.cuts[0].points.filter((p) => Math.abs(p[1]) < 1e-9).length, 2);
-    const refused = cutStroke(newDesign(), short(7), scale);
-    assert.deepEqual([refused.ok, refused.code], [false, 'no-edge']);
+    assert.ok(Math.abs(cuts(short(7), scale).design.cuts[0].points[0][1]) < 1e-9);
   }
 });
 
@@ -271,7 +270,6 @@ test('9, 19: strokes that are refused say why, name their panel, and change noth
   const design = newDesign();
   const before = JSON.stringify(design);
   const cases = {
-    'no-edge': through([50, 9], [70, 12]),
     centre: through([8, -1], [14, 5], [23, -1]),
     bridge: through([35, 0], [35, 19], [60, 19], [60, 0]),
     small: through([50, 0], [52, 5], [54, 0]),
@@ -287,7 +285,7 @@ test('9, 19: strokes that are refused say why, name their panel, and change noth
     }
   }
   assert.equal(JSON.stringify(design), before);
-  assert.equal(cutStroke(design, through([120, 0], [120, 30]), CLOSE).code, 'no-edge', 'off the paper');
+  assert.equal(cutStroke(design, through([120, 0], [120, 30]), CLOSE).code, 'off-paper');
   assert.equal(cutStroke(design, [[50, 5]], CLOSE).ok, false, 'a single place');
   assert.equal(cutStroke(design, [[50, 5], [50, 5]], CLOSE).ok, false);
 });
@@ -365,7 +363,7 @@ test('29: beside the folded paper there is nothing to cut, so a flat stroke cuts
   assert.ok(points.filter((p) => p[1] < 1e-6).every((p, i) => Math.abs(p[0] - on[i]) < 1.5));
   // Out over the fold and in again, one part is cut and the other is owned up to.
   assert.equal(flat(through([40, -4], [50, 13], [62, -5], [72, 9], [80, -4])).notice, 'left-paper');
-  assert.equal(flat(through([130, 10], [140, 40])).code, 'no-edge');
+  assert.equal(flat(through([130, 10], [140, 40])).code, 'off-paper');
 });
 
 test('29: flat, a loop inside the paper moves to a fold, one across a fold is cut where it is, and one round the tip makes a hole', () => {

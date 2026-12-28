@@ -14,7 +14,10 @@ export const COMPUTERS = [[1280, 720], [1024, 768], [1000, 600]];
 export const computer = ([width, height] = COMPUTERS[0], more) => ({ viewport: { width, height }, mouse: true, hasTouch: false, isMobile: false, ...more });
 
 /** Every message the line under the flake can hold. */
-export const CODES = ['no-edge', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'smallest', 'largest', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
+export const CODES = ['off-paper', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'smallest', 'largest', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
+
+/** A stroke in the corner beside the paper, in the close-up on any phone. */
+export const OFF_PAPER = [[98, -40], [90, -48]];
 
 /** Problems with the page as it stands. */
 export const faults = (page) => page.evaluate(() => {

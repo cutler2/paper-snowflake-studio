@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DIAMOND, open } from './browser.mjs';
 import { circle, polar, randomStroke, trace, wobbly } from './drawing.mjs';
 import { inside } from './fold-checker.mjs';
-import { PHONES, apart, covers, cutTinted, phone, refused, tinted } from './screen.mjs';
+import { OFF_PAPER, PHONES, apart, covers, cutTinted, phone, refused, tinted } from './screen.mjs';
 import { seeded } from './support.mjs';
 
 const MIDDLE = 'The blue part falls away. Flip it, or tap Cut';
@@ -240,7 +240,7 @@ test('C11: Freehand dots are never closer than 28 points, moving any of them cha
         await app.drag([at, inward], { onPage: true });
         // A middle dot at its limit can only stay, and an end dot taken inland is a new stroke, which may be refused. Both say so.
         const same = isDeepStrictEqual(await app.copies('main'), line);
-        if (same) assert.match(await app.message(), /^(That is as tight as scissors can turn|Scissors have to start and finish at an edge)/, name);
+        if (same) assert.match(await app.message(), /^(That is as tight as scissors can turn|That is too small|The line crosses itself)/, name);
         else await app.page.tap('#undo');
       }
       if (await app.ready()) {
@@ -392,7 +392,7 @@ test('a refused stroke leaves the waiting line as it was, and shows beside it', 
   const app = await open();
   await app.drag(DIAMOND);
   const old = [await app.copies('main'), await app.dots()];
-  await refused(app, 'Scissors have to start and finish at an edge. Take the line to an edge.', () => app.drag([[28, 6], [38, 10]]));
+  await refused(app, 'Draw on the paper.', () => app.drag(OFF_PAPER));
   assert.deepEqual([await app.copies('main'), await app.dots()], old);
   assert.equal((await app.copies('main', 'wrong')).length, 1);
   assert.ok(await app.ready());

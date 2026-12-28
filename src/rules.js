@@ -13,7 +13,7 @@ import {
 export const newDesign = () => ({ cuts: [], outline: freshOutline() });
 
 const MESSAGES = {
-  'no-edge': 'Scissors have to start and finish at an edge. Take the line to an edge.',
+  'off-paper': 'Draw on the paper.',
   centre: 'The center holds the flake together. Cut right across it to make a hole, or stay further out.',
   'tiny-middle': 'That would leave only a tiny middle. Flip the cut to make a hole.',
   'near-tip': 'That is too close to the center. Move the line further out.',
@@ -36,7 +36,8 @@ const MESSAGES = {
   folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.',
   'left-paper': 'Your line left the paper, so one part was cut. Move the dots or draw it again if it is not what you wanted.',
   moved: 'Scissors can only cut out a whole shape at a fold, so yours moved there.',
-  // Only a loaded design can meet these. By hand, lines are tidied and shapes stay within their sizes.
+  // Only a loaded design can meet these. By hand, lines are joined and tidied, and shapes stay within their sizes.
+  'no-edge': 'That cut stops short of an edge. Each cut runs from one edge to the next.',
   leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
   slit: 'That cut runs so close to an edge that it leaves a thin slit scissors cannot follow. Start or finish it where it turns away from the edge.',
   'too-many-lines': `That cut has too many corners. One cut can have up to ${LIMITS.maxLines} lines or bends.`,
@@ -113,13 +114,19 @@ function plainlyNoTip(edges, shrunk, half) {
   }));
 }
 
+/** A quick way to be sure that a new cut leaves too thin a strip, which spares many the slow one: another edge is nearer than a bridge. */
+const plainlyThin = (edges, line, bridge) => line.length > 1 && edges.some((edge) =>
+  distToLine(line[0], edge) > MERGE && distToLine(line.at(-1), edge) > MERGE
+    && [[line, edge], [edge, line]].some(([from, to]) => from.some((p) => distToLine(p, to) < bridge - 2 * LIMIT_SLACK)));
+
 /**
  * The bridge test. Returns null if the flake is strong enough, or the weak area on the wedge.
  * `quick` returns the new cut's own line instead of looking for that area.
  */
 function weakSpot(outline, bridge, near, quick) {
-  const paper = toInts([outline.map((v) => v.p)]);
   const edges = openEdges(outline);
+  if (quick && plainlyThin(edges, near, bridge)) return near;
+  const paper = toInts([outline.map((v) => v.p)]);
   const shrunk = real(without(paper, offset(toInts(edges), (bridge - LIMIT_SLACK) / 2, ClipperLib.EndType.etOpenRound)));
   const left = asOutline(shrunk);
   const strong = left && countLoops(left) === countLoops(outline) &&

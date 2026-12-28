@@ -7,7 +7,7 @@ No new dependency. The paper rules (`tryCut`), printed sheet and design format d
 ## How it fits together
 
 ### Joining (new `src/joining.js`)
-One function, `joinEnds(points, outline, reach, attempt)`. An end within `reach` stays as it is. Any other has up to three ways: the nearest place on each fold and on the nearest edge, if the way there stays on the paper. The pairs, nine at most, are sorted by added length, times three if they run from fold to fold. `attempt` is today's `tryCut`, and the first that passes is used. If none does, the shortest is returned with its reason.
+One function, `joinEnds(points, outline, reach, attempt)`. An end within `reach` stays as it is. Any other has up to three ways: the nearest place on each fold and on the nearest edge, if the way there stays on the paper. The pairs, nine at most, are sorted by added length, times three if they run from fold to fold. `attempt` is today's `tryCut`, and the first that passes is used. If none does, the shortest is returned with its reason, passing over a reason that only the way on gave, such as crossing the line.
 
 - **Freehand** calls it at the end of `cutFolded` in `strokes.js`, only for an open line that today's rules refused with `no-edge`: the longest part, then the others at least half as long.
 - **Line, Curve and a Freehand end dot** call it in `draft.judge`, with `reach` at nothing and only if today's check says `no-edge`. The dots do not change. The page draws the cut that `judge` returns instead of the bare line.
@@ -112,3 +112,6 @@ Each step is a commit with its own tests passing. Only the files named are run.
 1. **Criterion 12 is tested 30 mm out, straight across** (change lead). At 25 mm the line is only about 5 mm long, which the 6 mm rule refuses. The spec is corrected.
 2. **A Line with no room left for a join keeps today's message** (change lead). It can still be finished by dragging its end to an edge.
 3. **A slanted line that nearly crosses keeps the rule as it is** (change lead), and is looked at first in the trial.
+4. **An unfinished Line that cannot be cut shows its hint, and its reason when Cut is pressed** (built so). The hint table asks for "Drag on to add a corner" there, and today's page does the same. The one exception is a Line with no room left for a join, which says so at once.
+5. **A loop that fits on neither fold stays a refusal,** with the stroke shown where it was drawn. It does not wait at the fold.
+6. **The strip test gets a quick first look** (built so). `rules.js` was to stay as it is. Trying several ways took a Line drag to 61 ms on the slowest flake, over the 50 allowed. A new cut nearer than a bridge to another edge is now refused before the slow test. 7,040 random lines got the same answer as before, and the drag takes 37 to 48 ms.

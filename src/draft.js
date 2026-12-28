@@ -7,10 +7,11 @@
 // with Flip cut, or null. A draft keeps every version, also of lines drawn again, so that dots, flips
 // and new lines have their own undo steps.
 import { along, loosen, moveEnds } from './bends.js';
-import { LIMITS, MERGE, ON_EDGE } from './config.js';
+import { JOIN, LIMITS, MERGE, ON_EDGE } from './config.js';
 import { VALLEY, dist, distToLine, fromPanel, inPolygon, joinAt, lerp, nearestOnOutline, openEdges, toPanel } from './geometry.js';
+import { joinEnds } from './joining.js';
 import { message, tryCut } from './rules.js';
-import { foldPoint, panelOf } from './strokes.js';
+import { foldPoint, lengthOf, panelOf } from './strokes.js';
 
 const APART = 1; // mm between two dots placed one after the other
 
@@ -193,15 +194,35 @@ export const cutOf = ({ points, via }) => ({ type: 'free', points, ...(via.some(
 export const shapeOf = ({ points, via }) => [points[0], ...points.slice(1).flatMap((b, i) =>
   (via[i] ? Array.from({ length: 48 }, (_, k) => along({ a: points[i], b, via: via[i] }, (k + 1) / 48)) : [b]))];
 
+const no = (code, rest) => ({ ok: false, code, message: message(code), spot: null, removed: null, ...rest });
+
+/** What tryCut returns for a line whose loose ends go on to an edge, with `joined`, the line as it then is. Its dots stay where they are. */
+function tryJoined(design, line, options) {
+  const { outline } = design;
+  const { points, via } = line;
+  const loose = [points[0], points.at(-1)].filter((p) => !onEdge(p, outline)).length;
+  if (points.length - 1 + loose > LIMITS.maxLines) return no('most-lines');
+  if (lengthOf(shapeOf(line)) < JOIN.mark) return no('small');
+  const taken = (start, end) => ({
+    points: [start, ...points, end].filter(Boolean), via: [...(start ? [null] : []), ...via, ...(end ? [null] : [])],
+  });
+  const found = joinEnds(points, outline, MERGE, (start, end) => tryCut(design, cutOf(taken(start, end)), { ...options, quick: true }));
+  if (!found) return no('off-paper'); // a cut brought back by Redo can take the paper from under an end
+  const joined = taken(found.start, found.end);
+  // Only one line needs the place where it fails, which is slow to find.
+  return { ...(found.result.ok || options.quick ? found.result : tryCut(design, cutOf(joined), options)), joined };
+}
+
 /**
- * Whether a line can be cut: what tryCut returns, or { ok: false, code, message, waiting: true } if it
- * is only not finished yet, so a hint is better than a reason.
+ * Whether a line can be cut: what tryCut returns, with `joined` if it had to be taken on to an edge. With `waiting: true`
+ * more is still to come, so a hint is better than a reason.
  */
 export function judge(design, line, options) {
-  const no = (code, rest) => ({ ok: false, code, message: message(code), spot: null, removed: null, ...rest });
-  if (line.points.length < 2) return no('no-edge', { waiting: true });
-  if (!line.finished) return isFull(line) ? no('most-lines') : no('no-edge', { waiting: true });
-  const result = tryCut(design, cutOf(line), { ...options, exact: true, falls: line.falls });
+  if (line.points.length < 2) return no('no-cuts', { waiting: true });
+  const exactly = { ...options, exact: true, falls: line.falls };
+  let result = tryCut(design, cutOf(line), exactly);
+  if (result.code === 'no-edge') result = tryJoined(design, line, exactly);
+  if (!result.ok && isOpen(line) && result.code !== 'most-lines') return { ...result, waiting: true };
   // A corner dragged back to the crease its line stands on leaves nothing to cut, but the corner is what to move.
   if (result.code === 'small' && line.points.slice(1, -1).some((p) => onEdge(p, design.outline))) return no('meets');
   // Both ends on one crease is how every petal starts.
