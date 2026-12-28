@@ -1,5 +1,5 @@
 // The page: turns touch, mouse and keys into cuts, waiting lines and waiting shapes, and says what is going on.
-import { DOTS_APART, SHAPES } from './config.js';
+import { DOTS_APART, SETS, SHAPES } from './config.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
@@ -223,7 +223,7 @@ function drawControls() {
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
 }
 function drawShapes() {
-  drawChoice('shape', sheet?.shape, sheet?.shape ?? Object.keys(SHAPES)[0]); // with none, Tab goes to the first
+  drawChoice('shape', sheet?.shape, sheet?.shape ?? SETS[0].shapes[0]); // with none, Tab goes to the first
   enable('smaller', sheet?.cut && sizeFrom(-1) !== sheet.cut.height);
   enable('bigger', sheet?.cut && sizeFrom(1) !== sheet.cut.height);
   enable('cut-out', sheet?.shape && verdict.ok);
@@ -871,10 +871,10 @@ $('tool').addEventListener('click', () => openMenu(
   $('tool'), 'Drawing tool', Object.entries(TOOLS).map(([value, { label, icon: picture }]) => ({ value, label, icon: picture })), tool, chooseTool,
 ));
 
-$('shape').innerHTML = Object.entries(SHAPES).map(([value, { name }]) => {
+$('shape').innerHTML = SETS[0].shapes.map((value) => {
   const half = shapeLine({ shape: value, edge: 'point', at: 0, height: 20 }).map(([up, out]) => [out, 22 - up]);
   const whole = [...half, ...half.map(([out, y]) => [-out, y]).reverse()].map(([x, y]) => `${12 + x} ${y}`);
-  return `<button type="button" role="radio" value="${value}">${icon(`M${whole.join('L')}Z`)}${name}</button>`;
+  return `<button type="button" role="radio" value="${value}">${icon(`M${whole.join('L')}Z`)}${SHAPES[value].name}</button>`;
 }).join('');
 onNewPress('shapes', openSheet);
 onNewPress('close-shapes', closeScreen);

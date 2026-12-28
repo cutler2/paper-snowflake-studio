@@ -113,6 +113,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
   const page = await (await open()).context.newPage();
   const errors = [];
+  // Going back within a frame loads no page, so there is no end of it to wait for.
+  const back = () => page.goBack({ timeout: 1000 }).catch(() => {});
   page.on('pageerror', (error) => errors.push(String(error)));
   await page.setContent('<meta name="viewport" content="width=device-width"><body style="margin:0;height:100vh"><iframe sandbox="allow-scripts" style="border:0;width:100%;height:520px"></iframe>');
   await page.evaluate((text) => { document.querySelector('iframe').srcdoc = text; }, html);
@@ -152,7 +154,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   assert.deepEqual(fits, [true, 620]);
   await frame.click('#print');
   await frame.waitForFunction(() => /^The print window did not open/.test(document.getElementById('printed').textContent));
-  await page.goBack().catch(() => {});
+  await back();
   await frame.waitForSelector('#printing', { state: 'hidden' });
   await frame.waitForTimeout(350);
   await frame.click('#keep-designing');
@@ -162,7 +164,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
     await frame.waitForTimeout(350);
     await frame.click(`#${button}`);
     await frame.waitForSelector(`#${layer}`);
-    await page.goBack().catch(() => {});
+    await back();
     await frame.waitForSelector(`#${layer}`, { state: 'hidden' });
   }
   await frame.waitForTimeout(350);

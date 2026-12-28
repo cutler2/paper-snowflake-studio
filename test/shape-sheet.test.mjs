@@ -1,7 +1,7 @@
 // Criterion 28: the Shapes sheet, with real touches.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SHAPES } from '../src/config.js';
+import { SETS, SHAPES } from '../src/config.js';
 import { unfold } from '../src/geometry.js';
 import { dragTo, resize } from '../src/placing.js';
 import { firstFit, newDesign, tryCut } from '../src/rules.js';
@@ -54,7 +54,7 @@ for (const size of PHONES) {
         const app = await open(phone(size));
         if (i) await app.turn();
         if (whole) await app.page.tap('#small');
-        const name = Object.keys(SHAPES)[(i + Number(whole)) % 3];
+        const name = SETS[0].shapes[(i + Number(whole)) % 3];
         await app.shapes(name);
         let cut = firstFit(newDesign(), name, 24, edge);
         const crease = i ? 30 : 0;
@@ -83,8 +83,8 @@ for (const size of PHONES) {
 
 test('28: every shape, on both creases, in steps of 2 mm to its smallest and largest, gives the flake the engine makes, and Turn keeps it', async () => {
   for (const [i, edge] of EDGES.entries()) {
-    for (const [name, { sizes }] of Object.entries(SHAPES)) {
-      for (const [k, height] of sizes.entries()) {
+    for (const name of SETS[0].shapes) {
+      for (const [k, height] of SHAPES[name].sizes.entries()) {
         const app = await open();
         if (i) await app.turn();
         await app.shapes(name);

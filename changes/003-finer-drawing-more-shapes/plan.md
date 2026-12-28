@@ -58,7 +58,7 @@ Everyone asks **`view.shows`**, one of `close`, `center`, `whole`, `triangle`: t
 - **Dots outside the drawing area** in Center leave the Tab order and cannot be taken.
 
 ## Shapes
-- **Outlines** stay lists of points, because everything after them expects that. Round parts are made by the `curve` function that already draws the Heart. House, Tree and Heart are not touched.
+- **Outlines** stay lists of points, because everything after them expects that. Round parts are made by the `curve` function that already draws the Heart, and by a small `arc` beside it for parts of circles. The new ones are written in mm at a height of 24. House, Tree and Heart are not touched.
 - **Every outline runs from exactly 0 to 1 along the fold**, so a size is the shape's true height and `at + height / 2` is its true middle.
 - **Ranges** come from a script run on the final outlines, in whole mm. They are typed into `config.js`, and a test tries every half mm between the ends, because of the gaps found above. **No shape goes below 10 mm**, where the plainest ones (Circle, Diamond, Triangle, House) would still pass every limit but would be specks on the flake.
 - **Bends of an outline have a radius of at least 3 mm** at its smallest size, since the spec asks for "every paper limit". The Heart then goes down to 14. See decision 1.
@@ -112,7 +112,8 @@ Each step is a commit with `npm run check` passing.
 
 1. **Safety net.** `old-designs.json`, made before anything else.
 2. **Any size.** Ranges, version 4, `firstFit` with the quick check, `resize`, for the three shapes there are. Smaller and Bigger stay for now, in steps of 2 mm without sliding, so that the page works.
-3. **Outlines.** Nativity, Family and Skates first, then recognition of those three. Then the rest, in two batches with recognition after each. This step ends with 24 outlines that pass the paper tests and recognition. One that fails twice goes to the change lead.
+3. **Outlines.** Nativity, Family and Skates first, then the rest. **Changed by the change lead during the build:** all are drawn before recognition, which then judges all 24 at once. This step ends with 24 outlines that pass the paper tests and recognition. One that fails twice goes to the change lead.
+   - **Dog is a pair, sitting back to back.** From the front, every dog I drew with hanging ears looked like a shirt. Paper left between the parts of a shape draws details: the slit under a cuff, and the people and manger in the stable.
    - They join `SHAPES` as they pass. The page lists only `SETS`, which holds today's three until step 4.
    - A small script in `/tmp` makes the unnamed, shuffled pictures from the page's own drawing. **The change lead starts the checkers**, since I cannot vouch for my own drawings.
 4. **Sets.** Tabs and sheet, on a phone and a computer.
@@ -152,7 +153,7 @@ Each step is a commit with `npm run check` passing.
 - All shapes at all sizes take 0.24 s each. 24 shapes add 20 s to each of three files that run side by side, and 80 more random designs add about 10 s each.
 - Full products of shapes, sizes and views are tested without a browser. The browser gets one of each.
 - The test that presses every button (27 of spec 002) opens a page per button. It presses one tab and one shape per state, not all eleven. Otherwise it alone would grow by over a minute.
-- I expect 11 to 12 minutes and will report the time at steps 3, 5 and 8. Above 12, I split files or share a page between cases, and never prove less without asking.
+- I expect 11 to 12 minutes and will report the time at steps 3, 5 and 8. **After step 3: 11 min 58 s**, all 404 tests and the 9 of speed passing. That is after taking out 80 s of waiting in the test of a sandboxed frame, so later steps have to save time where they add any. Above 12, I split files or share a page between cases, and never prove less without asking.
 
 ## Risks
 - **Recognition**, above all on small silhouettes repeated at six angles. Hence the order of work. Simpler outlines, wider than high, look the most promising.

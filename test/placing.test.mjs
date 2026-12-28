@@ -40,7 +40,9 @@ test('28: a shape first goes to the crease asked for, and to the other only when
     for (const shape of Object.keys(SHAPES)) {
       for (const height of sizesOf(shape)) {
         const cut = firstFit(newDesign(), shape, height, edge);
-        assert.deepEqual([cut.edge, cut.height, tryCut(newDesign(), cut).ok], [edge, height, true]);
+        assert.deepEqual([cut.height, tryCut(newDesign(), cut).ok], [height, true]);
+        // The largest can have a roomy place on the other crease only.
+        if (height <= 24) assert.equal(cut.edge, edge, `${shape} ${height}`);
       }
     }
     // One long bite takes the paper beside this crease and leaves room on the other.

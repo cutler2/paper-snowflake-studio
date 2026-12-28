@@ -1,7 +1,7 @@
 // Criteria 29 and 30: Surprise, with real touches. Places are mm on the folded triangle, the right fold along x.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SHAPES } from '../src/config.js';
+import { SETS, SHAPES } from '../src/config.js';
 import { DIAMOND, open, pdfPages, renderPdf, run } from './browser.mjs';
 import { circle, polar, trace } from './drawing.mjs';
 import { parsePath } from './fold-checker.mjs';
@@ -245,7 +245,8 @@ test('29: the middle comes out as a hole, Flip cut changes which piece goes, and
 });
 
 test('29: all three shapes start on the right fold, go to the left one, and are cut as tinted', async () => {
-  for (const [name, { name: label }] of Object.entries(SHAPES)) {
+  for (const name of SETS[0].shapes) {
+    const label = SHAPES[name].name;
     const app = await surprise();
     await app.shapes(name);
     assert.equal(await app.hint(), 'Drag it along a fold line, then tap Cut it out');

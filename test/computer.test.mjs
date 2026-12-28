@@ -1,7 +1,7 @@
 // The computer screen, criteria 29, 36, 39 and what the plan adds to them, with a real mouse unless a test says otherwise.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SHAPES } from '../src/config.js';
+import { SETS } from '../src/config.js';
 import { message } from '../src/rules.js';
 import { DIAMOND, open, pdfPages, readPdf, run } from './browser.mjs';
 import { mirror, polar, turn } from './drawing.mjs';
@@ -74,7 +74,7 @@ for (const size of COMPUTERS) {
       }, label);
       await fine(`12 cuts, ${label}`);
     }
-    for (const name of Object.keys(SHAPES)) {
+    for (const name of SETS[0].shapes) {
       await app.shapes(name);
       await fine(name);
       assert.deepEqual(await shown(app, 'cancel', 'flip', 'cut', 'unfold', 'show-print'), [true, false, true, false, false]);
@@ -153,7 +153,7 @@ test('36: every tool, Flip cut and all three shapes cut just what is tinted, and
   const { at } = (await app.dots()).find(({ name }) => name === 'Middle dot');
   await app.drag([at, [at[0] - 25, at[1]]], { onPage: true });
   await cut();
-  for (const name of Object.keys(SHAPES)) {
+  for (const name of SETS[0].shapes) {
     const own = await open(computer());
     await own.shapes(name);
     const middle = await own.page.evaluate(() => { const b = document.querySelector('#main .line').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
