@@ -1,12 +1,13 @@
 // The built file itself: what it holds, asks for and keeps.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cp, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DIAMOND, open } from './browser.mjs';
+import { computer } from './screen.mjs';
 
 test('nothing is requested after loading, and nothing is stored', async () => {
   const app = await open();
@@ -40,6 +41,33 @@ test('the built file carries the licences of the code inside it, in full', async
     assert.ok(licence.length > 1000 && html.includes(licence.trimEnd()), file);
   }
   for (const holder of ['Angus Johnson 2010-2017', 'Copyright (c) 2003-2005  Tom Wu', 'Copyright (c) 2005-2009  Tom Wu']) assert.ok(html.includes(holder), holder);
+});
+
+test('40: nothing is left of the old screen, and no style, element or export is unused', async () => {
+  const folder = new URL('../src/', import.meta.url);
+  const src = Object.fromEntries(await Promise.all((await readdir(folder)).map(async (name) => [name, await readFile(new URL(name, folder), 'utf8')])));
+  for (const options of [{}, computer()]) {
+    const { page } = await open(options);
+    const text = await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join());
+    assert.doesNotMatch(text, /Start over|Difficulty|Free cut|Ideas|Keep the shape/i);
+    assert.equal(await page.locator('select, input, #labels button').count(), 0, 'nothing chooses a level');
+  }
+  const html = src['index.html'];
+  const code = Object.entries(src).filter(([name]) => name.endsWith('.js'));
+  const has = (text, word) => new RegExp(`(?<![\\w-])${word}(?![\\w-])`).test(text);
+  const used = (word, but) => code.some(([name, text]) => name !== but && has(text, word));
+  // Every id and class with a style is in the page or put there by the code, and every id in the page is styled or used.
+  const css = (src['style.css'] + src['print.css']).replace(/\/\*[^]*?\*\//g, '');
+  const names = new Set([...css.matchAll(/([^{}]*)\{/g)].flatMap(([, rule]) => (rule.trim().startsWith('@') ? [] : [...rule.matchAll(/[.#]([a-z][\w-]*)/g)].map((m) => m[1]))));
+  assert.ok(names.size > 50, `${names.size} names`);
+  assert.deepEqual([...names].filter((name) => !has(html, name) && !used(name)), [], 'styles for nothing');
+  const ids = [...html.matchAll(/ id="([\w-]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids.filter((id) => !has(css, id) && !used(id) && html.split(id).length < 3), [], 'elements nobody uses');
+  // Every export is used by another file, or by a test.
+  const tests = await Promise.all((await readdir(new URL('.', import.meta.url))).map((name) => readFile(new URL(name, import.meta.url), 'utf8')));
+  const unused = code.flatMap(([file, text]) => [...text.matchAll(/export (?:async )?(?:const|function|let) (\w+)/g)].map((m) => m[1])
+    .filter((name) => !used(name, file) && !tests.some((test) => has(test, name))).map((name) => `${name} in ${file}`));
+  assert.deepEqual(unused, []);
 });
 
 test('it builds from a folder with spaces in its name', async () => {

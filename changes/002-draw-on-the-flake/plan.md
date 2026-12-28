@@ -492,7 +492,7 @@ After **Keep designing** the flake is hidden again. **New flake** stays in Surpr
 - **Folds are the sides of the triangle**, so the paper's edge hides half of each dash. They are drawn twice as wide to look the same.
 
 ## The computer screen, and closing Stage 2
-Status: proposed, not built. Covers spec "Computer (Stage 2)", criteria 36, 37, 38, what a computer adds to 39, and 40. Rules, scale, design format and printed sheet do not change.
+Status: approved by change lead on 2026-12-28 and built. Covers spec "Computer (Stage 2)", criteria 36, 37, 38, what a computer adds to 39, and 40. Rules, scale, design format and printed sheet do not change.
 
 **When.** From 1000 by 600 pt upward, also with a finger, so a tablet on its side gets it. One media query decides, read by both the styles and the code. Everything smaller keeps the phone screen.
 
@@ -556,6 +556,41 @@ The layout's four level names are the scale. Its set names, "+", "Center" and "I
 1. **Cut it out sits in the bottom row** with Cancel, where Cut is for a line, not beside Smaller and Bigger as on the phone. I recommend this: the button that cuts is always in one place.
 2. **Tab goes to the mode switch, Undo and Redo first, then the flake, then the tools**, as on the phone, although the flake is on the left. I recommend this over moving elements when the size changes, which would lose the focus.
 3. **"?" on a computer.** The spec puts it where the small flake was, and a computer has none. I recommend keeping it in the corner, so that Surprise looks the same everywhere.
+
+**Decided by the change lead:** all three as recommended. The PM has been told about `docs/roadmap.md` and `docs/context.md`.
+
+### As built, and where it differs
+- **The media query is only in `ui.js`**, which puts the class `computer` on the page for the styles. So there is one copy of the limit, not two that must agree.
+- **Printing changes the size the browser reports**, so a page printed with a shape waiting would have switched screens behind the print window. The size is ignored while printing.
+- **`#cut` reads "Cut it out" while a shape waits.** There is no second button in the bottom row to keep in step.
+- **While a shape waits no drawing tool is marked as chosen**, so pressing the one used last also goes back to drawing.
+- **The key guide for a shape ends in "Escape drops it"**, because there is no sheet to close.
+- **The new row of tools answers at once after a cut**, without the wait against double taps, because nothing appears there.
+- **Two faults on a phone on its side**, both there before, which the new test of 37 found at 844 by 340. The longest messages ran over the tool buttons, so there the line under the flake now grows. The drawing area does not move. The tool menu ran off the bottom, so it now moves up as far as it must. Nothing else on the phone changed: 153 screenshots at nine sizes, before and after, differ only in that menu.
+- **The journeys (38) are in `journey.test.mjs`.** Each also checks that nothing is requested or stored.
+- **Speed on the computer screen**, at 1280 by 720 with the processor slowed 4 times and an Expert flake with ten cuts: 95% of frames within 7 ms, lifting at most 84 ms, cutting 21.
+
+### Criterion 40
+`page.test.mjs` checks the page for words and controls of the old screen, and `src/` for styles, elements and exports that nothing uses. It found none from the old screen. A search by hand of `src/`, `test/` and `build.mjs` found "difficulty" only where old designs are loaded and tested.
+
+### Spec 001's criteria that still apply
+
+| | Proof |
+|---|---|
+| 2 | `shapes.test.mjs`, and `shape-sheet.test.mjs` on the page |
+| 4 | `draw`, `lines`, `propose`, `shape-sheet`, `surprise`, `finish` |
+| 5 | `center.test.mjs`, `propose.test.mjs` (C1, C2) |
+| 6 | `history.test.mjs`; New flake in `finish.test.mjs` |
+| 7, 8, 9 | `designs-*`, `drawings-*`, `holes-*`, with `fold-checker.test.mjs` for the checker itself |
+| 10 | `finish.test.mjs` (34) |
+| 11, 12 | `print.test.mjs`, `sheet.test.mjs` |
+| 18, 19 | `journey.test.mjs`, on a phone and a computer |
+| 20, 21 | `access.test.mjs`, `scale.test.mjs` |
+| 25 | `page.test.mjs`, `journey.test.mjs` |
+| 26 | `finish.test.mjs` (31) |
+| 27 | `rules.test.mjs`, `bends.test.mjs`, `center.test.mjs` |
+| 13 to 16 | Unconfirmed: need paper |
+| 24 | Unconfirmed but for Chromium: Safari, Firefox and Edge, on phones and computers |
 
 ## Order of work: Stage 2, in outline
 Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page is gone. The rest is detailed when its turn comes.
