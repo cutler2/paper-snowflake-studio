@@ -19,7 +19,7 @@ export function openScreen(id, back, closed = () => {}, { beside = false } = {})
   under().inert = !beside;
   open.push({ id, back, closed, beside });
   $(id).hidden = false;
-  $(id).querySelector('h2, [aria-checked="true"]').focus({ preventScroll: true });
+  $(id).querySelector('h2[tabindex], [aria-checked="true"]').focus({ preventScroll: true });
   appeared();
   settle();
 }

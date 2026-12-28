@@ -170,6 +170,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   await frame.waitForTimeout(350);
   await frame.click('#shapes');
   await frame.waitForTimeout(350);
+  await frame.click('#sets [value=Home]');
   await frame.click('#shape [value=house]');
   const sheet = await frame.evaluate(() => [document.getElementById('shape-sheet').getBoundingClientRect().bottom, document.documentElement.scrollHeight]);
   assert.deepEqual(sheet, [620, 620]);

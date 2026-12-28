@@ -110,6 +110,8 @@ for (const [where, options] of Object.entries(PLACES)) {
       await press(page, 'Enter');
       await wait(page);
     }
+    await tabTo(page, 'Basics');
+    await press(page, ...times(4, 'ArrowRight'));
     await tabTo(page, 'House');
     await press(page, 'Space');
     assert.match(await said(page), /^House, 24 mm/);

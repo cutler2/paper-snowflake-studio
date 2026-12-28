@@ -173,12 +173,13 @@ for (const strokes of [16, 25]) test(`a shape finds its place, and then that the
   const times = [];
   for (let full = false; !full;) {
     await app.shapes();
+    if (!times.length) await app.press('#sets [value=Home]');
     times.push(await took('house'));
     full = /^There is no room/.test(await app.message());
     if (!full) await app.page.tap('#cut-out');
     assert.ok(times.length < 20);
   }
-  times.push(await took('tree'), await took('heart'));
+  times.push(await took('cat'), await took('heart'));
   t.diagnostic(`${strokes} strokes: ${times.map((ms) => ms.toFixed(0)).join(', ')} ms`);
   assert.ok(Math.max(...times) < 300, `${times} ms`);
 });

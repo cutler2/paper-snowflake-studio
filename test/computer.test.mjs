@@ -1,7 +1,6 @@
 // The computer screen, criteria 29, 36, 39 and what the plan adds to them, with a real mouse unless a test says otherwise.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SETS } from '../src/config.js';
 import { message } from '../src/rules.js';
 import { DIAMOND, open, pdfPages, readPdf, run } from './browser.mjs';
 import { mirror, polar, turn } from './drawing.mjs';
@@ -30,7 +29,7 @@ for (const size of COMPUTERS) {
     const start = await area();
     await fine('start');
     assert.deepEqual(await shown(app, 'turn', 'small', 'tools', 'close-shapes', 'cut-out', 'cancel'), Array(6).fill(false));
-    assert.deepEqual(await shown(app, 'stage', 'undo', 'redo', 'all-tools', 'shape', 'smaller', 'bigger', 'folded', 'unfold', 'show-print'), Array(10).fill(true));
+    assert.deepEqual(await shown(app, 'stage', 'undo', 'redo', 'all-tools', 'sets', 'shape', 'smaller', 'bigger', 'folded', 'unfold', 'show-print'), Array(11).fill(true));
     const scale = await scaleOf(app);
     assert.ok(scale >= { 1280: 3.1, 1024: 3.4, 1000: 2.5 }[size[0]], `${scale} points for each mm`);
     const inView = async (places, state) => {
@@ -74,7 +73,8 @@ for (const size of COMPUTERS) {
       }, label);
       await fine(`12 cuts, ${label}`);
     }
-    for (const name of SETS[0].shapes) {
+    assert.ok((await page.locator('#folded svg').boundingBox()).height >= 90, 'the folded picture is large enough');
+    for (const name of ['circle', 'skates', 'stockings', 'nativity', 'dog', 'bird']) { // one of each set
       await app.shapes(name);
       await fine(name);
       assert.deepEqual(await shown(app, 'cancel', 'flip', 'cut', 'unfold', 'show-print'), [true, false, true, false, false]);
@@ -153,7 +153,7 @@ test('36: every tool, Flip cut and all three shapes cut just what is tinted, and
   const { at } = (await app.dots()).find(({ name }) => name === 'Middle dot');
   await app.drag([at, [at[0] - 25, at[1]]], { onPage: true });
   await cut();
-  for (const name of SETS[0].shapes) {
+  for (const name of ['house', 'tree', 'heart']) {
     const own = await open(computer());
     await own.shapes(name);
     const middle = await own.page.evaluate(() => { const b = document.querySelector('#main .line').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
@@ -208,7 +208,7 @@ test('a shape needs no sheet: it takes the place of a line, and Cancel, Escape, 
   await wait(app);
   await page.focus('#shape button');
   await page.keyboard.press('ArrowLeft');
-  assert.deepEqual((await now()).slice(0, 2), ['heart', null]);
+  assert.deepEqual((await now()).slice(0, 2), ['dog', null]);
   await page.focus('#all-tools [value=free]');
   await page.keyboard.press('ArrowRight');
   assert.deepEqual((await now()).slice(0, 2), [null, 'line']);
@@ -465,9 +465,9 @@ test('the hints speak of a mouse or a finger, whichever was used last', async ()
   await tablet.lift();
   await tablet.settle();
   assert.equal(await tablet.hint(), 'Move the dots, draw it again, or tap Cut');
-  await tablet.page.mouse.click(1010, 330); // beside the triangle, where nothing is
+  await tablet.page.mouse.click(1010, 560); // beside the triangle, where nothing is
   assert.equal(await tablet.hint(), 'Move the dots, draw it again, or click Cut');
-  await tablet.page.touchscreen.tap(1010, 330);
+  await tablet.page.touchscreen.tap(1010, 560);
   assert.equal(await tablet.hint(), 'Move the dots, draw it again, or tap Cut');
 });
 

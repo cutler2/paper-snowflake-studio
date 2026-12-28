@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after } from 'node:test';
+import { SETS } from '../src/config.js';
 import { fromData } from '../src/design.js';
 import { sheetSvg } from '../src/sheet.js';
 import { LETTER, parsePath } from './fold-checker.mjs';
@@ -119,7 +120,10 @@ export async function open({ mouse = false, ...options } = {}) {
       }
       if (name) await this.shape(name);
     },
+    /** Choose a shape, after its set. */
     async shape(name) {
+      const [set] = Object.entries(SETS).find(([, shapes]) => shapes.includes(name));
+      if (await page.getAttribute(`#sets [value=${set}]`, 'aria-checked') !== 'true') await press(`#sets [value=${set}]`);
       await press(`#shape button[value=${name}]`);
       await settle();
     },

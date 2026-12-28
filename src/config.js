@@ -184,8 +184,15 @@ export const SHAPES = {
     ]),
   },
 };
-// The shapes the page offers.
-export const SETS = [{ name: 'Shapes', shapes: ['house', 'tree', 'heart'] }];
+// How the page offers them.
+export const SETS = {
+  Basics: ['circle', 'diamond', 'triangle', 'star', 'hexagon'],
+  Winter: ['snowman', 'mittens', 'skates'],
+  Holiday: ['tree', 'bell', 'stockings'],
+  Faith: ['nativity', 'angel', 'bethlehem', 'cross'],
+  Home: ['house', 'heart', 'family', 'cat', 'dog'],
+  Nature: ['flower', 'leaf', 'bird', 'deer'],
+};
 
 // Sizes that matter to a finger: points on the screen, held between two sizes on paper.
 export const ON_SCREEN = {

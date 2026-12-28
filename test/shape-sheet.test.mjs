@@ -1,13 +1,13 @@
 // Criterion 28: the Shapes sheet, with real touches.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SETS, SHAPES } from '../src/config.js';
+import { SHAPES } from '../src/config.js';
 import { unfold } from '../src/geometry.js';
 import { dragTo, resize } from '../src/placing.js';
 import { firstFit, newDesign, tryCut } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
-import { PHONES, apart, cutTinted, phone, refused, scaleOf } from './screen.mjs';
+import { PHONES, apart, computer, cutTinted, phone, refused, scaleOf } from './screen.mjs';
 
 const CHOOSE = 'Choose a shape';
 const DRAG = 'Drag it along a fold line, then tap Cut it out';
@@ -26,13 +26,90 @@ async function isFlake(app, cut, design = newDesign()) {
   return made.design;
 }
 
-test('28: the sheet lists House, Tree and Heart only, opens with nothing chosen, and Cut it out then says to choose', async () => {
+const OLD = ['house', 'tree', 'heart']; // whose size range is the widest
+// As the spec has them.
+const LISTED = {
+  Basics: ['Circle', 'Diamond', 'Triangle', 'Star', 'Hexagon'],
+  Winter: ['Snowman', 'Mittens', 'Skates'],
+  Holiday: ['Tree', 'Bell', 'Stockings'],
+  Faith: ['Nativity', 'Angel', 'Star of Bethlehem', 'Cross'],
+  Home: ['House', 'Heart', 'Family', 'Cat', 'Dog'],
+  Nature: ['Flower', 'Leaf', 'Bird', 'Deer'],
+};
+const tab = (app, name) => app.press(`#sets [value=${name}]`);
+const inSheet = (app) => app.page.evaluate(() => {
+  const own = document.getElementById('sets');
+  const strip = own.getBoundingClientRect();
+  const tabs = [...own.children].map((e) => { const { left, right } = e.getBoundingClientRect(); return { name: e.value, left, right, whole: left >= strip.left && right <= strip.right + 0.5, seen: right > strip.left + 4 && left < strip.right - 4 }; });
+  return { tabs, chosen: own.querySelector('[aria-checked=true]').value, at: own.scrollLeft, page: [scrollX, scrollY, document.getElementById('app').scrollLeft] };
+});
+
+test('8, 10: six sets hold the 24 shapes in order, it opens on Basics and later on the last one, and looking at a set leaves a waiting shape alone', async () => {
+  for (const options of [{}, computer()]) {
+    const app = await open(options);
+    const { page } = app;
+    const names = () => page.locator('#shape button').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')));
+    await app.shapes();
+    assert.equal((await inSheet(app)).chosen, 'Basics');
+    assert.deepEqual(await page.locator('#sets button').allTextContents(), Object.keys(LISTED));
+    for (const [set, shapes] of Object.entries(LISTED)) {
+      await tab(app, set);
+      assert.deepEqual(await names(), shapes);
+      assert.deepEqual(await page.locator('#shape button').evaluateAll((all) => all.map((e) => [e.title, e.textContent, e.querySelector('svg').getBoundingClientRect().height >= 30])), shapes.map((name) => [name, '', true]));
+      assert.equal(await page.locator('#shape [aria-checked=true]').count(), 0, 'choosing a set chooses no shape');
+    }
+    await app.shape('deer');
+    const before = await look(app);
+    await tab(app, 'Faith');
+    assert.deepEqual([await look(app), await page.locator('#shape [aria-checked=true]').count()], [before, 0]);
+    await tab(app, 'Nature');
+    assert.equal(await pressed(app, 'deer'), 'true');
+    await tab(app, 'Faith');
+    await page.keyboard.press('Escape');
+    await app.shapes();
+    assert.deepEqual([(await inSheet(app)).chosen, await names(), await app.ink()], ['Faith', LISTED.Faith, options.mouse ? 'start' : '']);
+    await page.reload();
+    await app.shapes();
+    assert.equal((await inSheet(app)).chosen, 'Basics');
+    assert.deepEqual(app.errors, []);
+  }
+});
+
+test('9: at every phone size the tabs slide under a finger, the chosen one comes wholly into view with part of another cut off, and Close and the page stay put', async () => {
+  for (const size of [...PHONES, [844, 340]]) {
+    const app = await open(phone(size));
+    const { page } = app;
+    await app.shapes();
+    const [sheet, close] = [await page.locator('#shape-sheet').boundingBox(), await page.locator('#close-shapes').boundingBox()];
+    assert.ok(sheet.height <= 158, `the sheet is ${sheet.height} tall`);
+    const check = async (state) => {
+      const { tabs, chosen, page: scrolled } = await inSheet(app);
+      assert.ok(tabs.find(({ name }) => name === chosen).whole, `${size}: ${state} is not in view`);
+      assert.ok(tabs.some(({ whole, seen }) => seen && !whole), `${size}: ${state}: nothing shows that there is more`);
+      assert.deepEqual([scrolled, await page.locator('#close-shapes').boundingBox()], [[0, 0, 0], close]);
+    };
+    await check('Basics');
+    for (const name of [...Object.keys(LISTED), 'Basics', 'Home', 'Winter']) {
+      await page.focus('#sets [aria-checked=true]');
+      await page.evaluate((value) => document.querySelector(`#sets [value=${value}]`).click(), name);
+      await check(name);
+    }
+    // A finger slides them, and nothing else, until the last is reached.
+    const strip = await page.locator('#sets').boundingBox();
+    const y = strip.y + strip.height / 2;
+    for (let i = 0; i < 3; i++) await app.drag([[strip.x + strip.width - 10, y], [strip.x + 10, y + 8]], { onPage: true });
+    const { tabs, at, chosen, page: scrolled } = await inSheet(app);
+    assert.deepEqual([at > 50, tabs.at(-1).whole, chosen, scrolled], [true, true, 'Winter', [0, 0, 0]], `${size}`);
+    await app.context.close();
+  }
+});
+
+test('28: the sheet opens with nothing chosen, and Cut it out then says to choose', async () => {
   const app = await open();
   const { page } = app;
   assert.equal(await page.textContent('#tools'), '\n    Draw\n    Shapes\n  ');
   await app.shapes();
-  assert.deepEqual(await page.locator('#shape-sheet button').allTextContents(), ['Close', 'House', 'Tree', 'Heart', 'Smaller', 'Bigger', 'Cut it out']);
-  assert.deepEqual(await page.locator('#shape-sheet [aria-checked=true]').count(), 0);
+  assert.deepEqual(await page.locator('#shape [aria-checked=true]').count(), 0);
   assert.deepEqual([await app.hint(), await app.ink(), await app.ready('smaller'), await app.ready('bigger'), await app.ready('cut-out')], [CHOOSE, '', false, false, false]);
   assert.ok(!(await page.isVisible('#tools')) && !(await page.isVisible('#actions')));
   await page.locator('#cut-out').tap({ force: true });
@@ -54,7 +131,7 @@ for (const size of PHONES) {
         const app = await open(phone(size));
         if (i) await app.turn();
         if (whole) await app.page.tap('#small');
-        const name = SETS[0].shapes[(i + Number(whole)) % 3];
+        const name = OLD[(i + Number(whole)) % 3];
         await app.shapes(name);
         let cut = firstFit(newDesign(), name, 24, edge);
         const crease = i ? 30 : 0;
@@ -83,7 +160,7 @@ for (const size of PHONES) {
 
 test('28: every shape, on both creases, in steps of 2 mm to its smallest and largest, gives the flake the engine makes, and Turn keeps it', async () => {
   for (const [i, edge] of EDGES.entries()) {
-    for (const name of SETS[0].shapes) {
+    for (const name of OLD) {
       for (const [k, height] of SHAPES[name].sizes.entries()) {
         const app = await open();
         if (i) await app.turn();
@@ -203,7 +280,7 @@ test('28: Close and Escape cut nothing, drop the shape, and leave the tool, the 
     await wait(app);
   }
   await app.shapes();
-  assert.equal(await pressed(app, 'tree'), 'false', 'it opens with nothing chosen again');
+  assert.equal(await app.page.locator('#shape [aria-checked=true]').count(), 0, 'it opens with nothing chosen again');
 });
 
 test('28: a waiting line stays until a shape is chosen, without its dots, and choosing drops it', async () => {
@@ -339,7 +416,7 @@ test('the second half of a double tap on Shapes or Cut it out does not press wha
     for (let i = 0; i < 2; i++) document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
   }, id);
   await twice('shapes');
-  assert.deepEqual([await isOpen(app), await app.page.locator('#shape-sheet [aria-checked=true]').count()], [true, 0]);
+  assert.deepEqual([await isOpen(app), await app.page.locator('#shape-sheet [aria-checked=true]').count()], [true, 1]);
   await wait(app);
   await app.shape('heart');
   await twice('cut-out');

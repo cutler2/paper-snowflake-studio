@@ -1,7 +1,7 @@
 // Criteria 29 and 30: Surprise, with real touches. Places are mm on the folded triangle, the right fold along x.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SETS, SHAPES } from '../src/config.js';
+import { SHAPES } from '../src/config.js';
 import { DIAMOND, open, pdfPages, renderPdf, run } from './browser.mjs';
 import { circle, polar, trace } from './drawing.mjs';
 import { parsePath } from './fold-checker.mjs';
@@ -22,7 +22,10 @@ const tree = async (app) => (await app.cdp.send('Accessibility.getFullAXTree')).
 /** Drawings that say nothing about a flake, because a page nobody has cut on has them too: icons, folds and the like. */
 const blank = await (async () => {
   const { page, context } = await open();
-  const all = await page.evaluate(() => [...document.querySelectorAll('path')].map((e) => e.getAttribute('d')));
+  const all = await page.evaluate(() => [...document.getElementById('sets').children].flatMap((tab) => {
+    tab.click(); // for the pictures of the shapes in it
+    return [...document.querySelectorAll('path')].map((e) => e.getAttribute('d'));
+  }));
   await context.close();
   return all;
 })();
@@ -244,8 +247,8 @@ test('29: the middle comes out as a hole, Flip cut changes which piece goes, and
   assert.equal((await app.flake()).filter((loop) => loop.length > 3).length, 2, 'one hole, all round');
 });
 
-test('29: all three shapes start on the right fold, go to the left one, and are cut as tinted', async () => {
-  for (const name of SETS[0].shapes) {
+test('29: shapes start on the right fold, go to the left one, and are cut as tinted', async () => {
+  for (const name of ['tree', 'angel', 'cat']) {
     const label = SHAPES[name].name;
     const app = await surprise();
     await app.shapes(name);
@@ -559,7 +562,7 @@ test('38: by keyboard alone: into Surprise, a Line with a corner, a dot that sto
   await press('Tab', 'Tab');
   assert.equal(await active(), 'shapes');
   await page.waitForTimeout(350);
-  await press('Enter', 'Tab', 'Tab', 'Space');
+  await press('Enter', ...times(4, 'ArrowRight'), 'Tab', 'Tab', 'Space');
   assert.match(await said(app), /^House, 24 mm, on the (right|left) fold line$/);
   await page.focus('#stage');
   await press('ArrowRight');

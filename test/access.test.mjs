@@ -221,14 +221,19 @@ test('26, 28: a shape by keyboard alone: chosen, slid, moved to the other crease
   const said = async () => { await page.waitForTimeout(80); return page.textContent('#said'); };
   await tabTo(page, 'shapes');
   await press(page, 'Enter');
-  assert.equal(await active(page), 'shapes-title');
-  assert.equal(await app.hint(), 'Choose a shape');
-  await tabTo(page, 'House');
+  // The tabs are one stop, and so are the shapes. Going through the tabs chooses no shape.
+  assert.equal(await active(page), 'Basics');
+  await press(page, 'ArrowLeft', 'ArrowLeft');
+  assert.deepEqual([await active(page), await app.hint(), await app.ink()], ['Home', 'Choose a shape', '']);
+  await press(page, 'Tab');
+  assert.equal(await active(page), 'close-shapes');
+  await press(page, 'Tab');
+  assert.equal(await active(page), 'House');
+  await press(page, 'ArrowLeft');
+  assert.deepEqual([await active(page), await said()], ['Dog', 'Dog, 24 mm, on a fold line to a point']);
   await press(page, 'ArrowRight');
-  assert.deepEqual([await active(page), await said()], ['Tree', 'Tree, 24 mm, on a fold line to a point']);
-  await press(page, 'ArrowLeft');
   assert.deepEqual([await active(page), await said()], ['House', 'House, 24 mm, on a fold line to a point']);
-  await press(page, 'ArrowLeft');
+  await press(page, 'ArrowRight');
   assert.deepEqual([await active(page), await said()], ['Heart', 'Heart, 24 mm, on a fold line to a point']);
   await tabTo(page, 'stage', 'Shift+Tab');
   assert.match(await page.textContent('#keys'), /^Up and Down slide it/);
@@ -315,8 +320,8 @@ test('26: the Shapes sheet, its choice and its buttons have names for screen rea
   await app.shapes('tree');
   const { nodes } = await app.cdp.send('Accessibility.getFullAXTree');
   const seen = nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
-  for (const name of ['dialog: Shapes', 'heading: Shapes', 'button: Close', 'radiogroup: Shape', 'radio: House', 'radio: Tree', 'radio: Heart', 'button: Smaller', 'button: Bigger', 'button: Cut it out', 'button: Undo', 'application: Your snowflake']) assert.ok(seen.includes(name), `${name} in ${seen}`);
-  assert.deepEqual(nodes.filter((n) => n.role?.value === 'radio' && n.properties.some((p) => p.name === 'checked' && p.value.value === 'true')).map((n) => n.name.value).sort(), ['Design', 'Tree']);
+  for (const name of ['dialog: Shapes', 'heading: Shapes', 'button: Close', 'radiogroup: Shape set', 'radio: Holiday', 'radiogroup: Shape', 'radio: Tree', 'radio: Bell', 'radio: Stockings', 'button: Smaller', 'button: Bigger', 'button: Cut it out', 'button: Undo', 'application: Your snowflake']) assert.ok(seen.includes(name), `${name} in ${seen}`);
+  assert.deepEqual(nodes.filter((n) => n.role?.value === 'radio' && n.properties.some((p) => p.name === 'checked' && p.value.value === 'true')).map((n) => n.name.value).sort(), ['Design', 'Holiday', 'Tree']);
 });
 
 const light = (rgb) => {
@@ -422,14 +427,14 @@ test('26, 39: on a computer too, text and controls stand out, and everything has
   await check('start');
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
   let names = await tree();
-  for (const name of ['radiogroup: Mode', 'radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape', 'radio: House', 'button: Smaller', 'button: Bigger', 'button: Unfold', 'button: Print', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
+  for (const name of ['radiogroup: Mode', 'radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape set', 'radio: Basics', 'radiogroup: Shape', 'radio: Circle', 'button: Smaller', 'button: Bigger', 'button: Unfold', 'button: Print', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
   assert.ok(!names.some((name) => /Turn|Show|Folded|Close|dialog|Cut it out/.test(name)), String(names));
   const order = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 11; i++) {
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['design', 'undo', 'redo', 'stage', 'Freehand', 'House', 'smaller', 'bigger', 'unfold', 'show-print']);
+  assert.deepEqual(order, ['design', 'undo', 'redo', 'stage', 'Freehand', 'Basics', 'Circle', 'smaller', 'bigger', 'unfold', 'show-print']);
   await app.drag(DIAMOND.slice(0, 2)); // refused
   await check('refused');
   await app.tool('line');
@@ -499,7 +504,7 @@ test('27: every button that can be pressed does something, and nothing names a l
       if (name === 'save') assert.ok(await saved, 'a picture is offered');
       else assert.notEqual(await look(), before, `${state}: ${name} does nothing`);
       const words = await own.page.evaluate(() => [...document.querySelectorAll('body, body *')].flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('title')]).join(' ') + document.body.innerText);
-      assert.doesNotMatch(words, /Ideas|Keep the shape|Start over|Center\b|Basics|Winter|Holiday|Faith|Nature|later/, `${state}: ${name}`);
+      assert.doesNotMatch(words, /Ideas|Keep the shape|Start over|Center\b|later/, `${state}: ${name}`);
       await own.context.close();
     }
   }

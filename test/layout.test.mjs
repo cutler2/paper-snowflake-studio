@@ -80,7 +80,7 @@ for (const size of PHONES) {
       }
       await app.turn();
     }
-    for (const name of ['house', 'tree', 'heart']) {
+    for (const name of ['circle', 'skates', 'stockings', 'nativity', 'dog', 'bird']) { // one of each set
       await app.shape(name);
       await fine(name);
       assert.deepEqual(await area(), above);

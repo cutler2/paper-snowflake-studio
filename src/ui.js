@@ -2,7 +2,7 @@
 import { DOTS_APART, SETS, SHAPES } from './config.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
-import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
+import { VALLEY, dist, fromPanel, joinAt, pathData, toPanel } from './geometry.js';
 import { openMenu } from './menu.js';
 import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
 import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
@@ -37,6 +37,7 @@ let panel = 0; // which panel the waiting line's dots are in
 // While the Shapes sheet is open: { shape, cut }, the name chosen and the shape waiting, if it fits anywhere. A computer
 // has the shapes in view all the time, so there it is only set while one is chosen.
 let sheet = null;
+let set = 'Basics'; // the shapes in view
 let wanted = 24; // mm, the size last set by hand, which the next shape starts at if it fits
 let verdict = null; // whether what is waiting can be cut, and what that would do
 let scored = score(state.design.outline); // how hard the flake is to cut as it is
@@ -223,7 +224,9 @@ function drawControls() {
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
 }
 function drawShapes() {
-  drawChoice('shape', sheet?.shape, sheet?.shape ?? SETS[0].shapes[0]); // with none, Tab goes to the first
+  const own = SETS[set];
+  drawChoice('sets', set, set);
+  drawChoice('shape', sheet?.shape, own.includes(sheet?.shape) ? sheet.shape : own[0]); // with none, Tab goes to the first
   enable('smaller', sheet?.cut && sizeFrom(-1) !== sheet.cut.height);
   enable('bigger', sheet?.cut && sizeFrom(1) !== sheet.cut.height);
   enable('cut-out', sheet?.shape && verdict.ok);
@@ -406,6 +409,7 @@ function openSheet() {
 }
 function showSheet() {
   openScreen('shape-sheet', $('shapes'), dropShape, { beside: true });
+  showTab();
   draw();
 }
 function dropShape() {
@@ -416,6 +420,33 @@ function dropShape() {
 }
 /** Drop the waiting shape and close the sheet, where there is one. */
 const closeSheet = () => (view.wide ? dropShape() : closeScreen());
+
+/** Look at the shapes of another set. What waits stays as it is. */
+function chooseSet(name) {
+  set = name;
+  showSet();
+  drawShapes();
+  showTab();
+}
+function showSet() {
+  $('shape').innerHTML = SETS[set].map((value) => {
+    const { name } = SHAPES[value];
+    return `<button type="button" role="radio" value="${value}" aria-label="${name}" title="${name}">${pictureOf(value)}</button>`;
+  }).join('');
+}
+/** Slide the tabs so that the one before the chosen one comes first. They end half way through a tab, to show that there are more. */
+function showTab() {
+  const tabs = [...$('sets').children];
+  const before = tabs[Math.max(0, tabs.findIndex((tab) => tab.value === set) - 1)];
+  $('sets').scrollLeft = before.offsetLeft - tabs[0].offsetLeft;
+}
+/** A shape as a picture 34 points high. */
+function pictureOf(shape) {
+  const half = shapeLine({ shape, edge: 'point', at: 0, height: 32 }).map(([up, out]) => [out, 33 - up]);
+  const whole = [...half, ...half.map(([out, y]) => [-out, y]).reverse()];
+  const wide = Math.max(...half.map(([out]) => out)) + 1;
+  return `<svg viewBox="${-wide} 0 ${2 * wide} 34" width="${2 * wide}" aria-hidden="true"><path d="${pathData([whole.map(([x, y]) => [x, -y])])}"/></svg>`;
+}
 
 /** Put the chosen shape at the first place it fits. */
 function findRoom() {
@@ -835,7 +866,7 @@ function onChoice(id, choose, press = onPress) {
     const all = [...$(id).children];
     const next = all.at((all.indexOf(event.target) + by) % all.length);
     choose(next.value);
-    next.focus();
+    next.focus({ preventScroll: true });
   });
 }
 
@@ -871,13 +902,11 @@ $('tool').addEventListener('click', () => openMenu(
   $('tool'), 'Drawing tool', Object.entries(TOOLS).map(([value, { label, icon: picture }]) => ({ value, label, icon: picture })), tool, chooseTool,
 ));
 
-$('shape').innerHTML = SETS[0].shapes.map((value) => {
-  const half = shapeLine({ shape: value, edge: 'point', at: 0, height: 20 }).map(([up, out]) => [out, 22 - up]);
-  const whole = [...half, ...half.map(([out, y]) => [-out, y]).reverse()].map(([x, y]) => `${12 + x} ${y}`);
-  return `<button type="button" role="radio" value="${value}">${icon(`M${whole.join('L')}Z`)}${SHAPES[value].name}</button>`;
-}).join('');
+$('sets').innerHTML = Object.keys(SETS).map((name) => `<button type="button" role="radio" value="${name}">${name}</button>`).join('');
+showSet();
 onNewPress('shapes', openSheet);
 onNewPress('close-shapes', closeScreen);
+onChoice('sets', chooseSet, onNewPress);
 onChoice('shape', chooseShape, onNewPress);
 onNewPress('smaller', () => changeSize(-1));
 onNewPress('bigger', () => changeSize(1));
