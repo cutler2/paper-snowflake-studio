@@ -104,6 +104,33 @@ for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) te
   assert.ok(cuts > 0 && lifting <= 300 && cutting <= 300, `${lifting} and ${cutting} ms`);
 });
 
+test('9: the opening keeps up, with the snow behind it and a processor 4 times slower', async (t) => {
+  const app = closed(t, await open({ title: true }));
+  await app.page.waitForSelector('#snow svg', { state: 'attached' });
+  await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await app.page.waitForTimeout(500);
+  const times = [];
+  for (let i = 0; i < 3; i++) {
+    times.push(...await app.page.evaluate(() => new Promise((done) => {
+      const all = [];
+      let last = 0;
+      const next = (now) => {
+        if (last) all.push(now - last);
+        last = now;
+        if (all.length && document.querySelector('.sways')) done(all);
+        else requestAnimationFrame(next);
+      };
+      document.getElementById('hero').click();
+      requestAnimationFrame(next);
+    })));
+    await app.page.waitForTimeout(400);
+  }
+  times.sort((a, b) => a - b);
+  const usual = times[Math.floor(times.length * 0.95)];
+  t.diagnostic(`${times.length} frames: 95% within ${usual.toFixed(0)} ms, worst ${times.at(-1).toFixed(0)}`);
+  assert.ok(times.length > 150 && usual <= 50, `${usual} ms, ${times.length} frames`);
+});
+
 /** Drag from a place on the page up and down, on a processor 4 times slower, and hold every step to 50 ms. */
 async function keepsUp(app, t, what, from) {
   await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

@@ -25,12 +25,12 @@ export const faults = (page) => page.evaluate(() => {
   const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
   const covered = !document.getElementById('over').hidden;
   const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
-  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : '#app h2, #count, #labels span, #app button, #area, #message, #hint, #keys, #folded > *')].filter(shown);
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, h3, p, button, #flake, li > svg, #hearts)` : covered ? '#over button, #over h2, #over p' : '#app h2, #count, #labels span, #app button, #area, #message, #hint, #keys, #folded > *')].filter(shown);
   const boxes = all.map((e) => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();
     range.selectNodeContents(e);
-    return { e, name: e.id || e.textContent.trim() || e.value, b: (e.matches('p') ? range : e).getBoundingClientRect() };
+    return { e, name: e.id || e.textContent.trim() || e.value || e.tagName, b: (e.matches('p') ? range : e).getBoundingClientRect() };
   }).filter(({ b }) => b.width);
   // The tabs slide in a strip that cuts them off.
   const strip = document.getElementById('sets').getBoundingClientRect();
@@ -56,6 +56,15 @@ export const faults = (page) => page.evaluate(() => {
 });
 /** Whether the key guide fits its place. */
 export const hasRoom = (page) => page.evaluate(() => { const [k, n] = ['keys', 'notes'].map((id) => document.getElementById(id)); return k.scrollHeight <= n.clientHeight && k.scrollWidth <= k.clientWidth; });
+
+/** What can be used, 'title' or 'designer', and whether the title is hidden. */
+export const where = (page) => page.evaluate(() => [document.getElementById('app').inert ? 'title' : 'designer', document.getElementById('title').hidden]);
+export const DESIGN = ['designer', true];
+export const isTitle = async (page) => (await where(page)).join() === 'title,false';
+export const back = async (page) => {
+  await page.evaluate(() => history.back());
+  await page.waitForTimeout(350);
+};
 
 /** What has the focus. */
 export const active = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent);

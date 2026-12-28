@@ -62,15 +62,16 @@ for (const [where, options] of Object.entries(PLACES)) {
     assert.ok(await app.ready(cutOut.slice(1)), await app.message());
     await app.press(cutOut);
     assert.equal(await app.count(), 2);
-    // Surprise, with a cut there and one look.
-    await app.mode('surprise');
+    // Another cut, on a phone in Folded, and one look.
+    const folds = where === 'a phone';
+    if (folds) await app.press('#fold');
     await app.tool('free');
     await app.cut([polar(30, -5), polar(36, 13), polar(42, -5)]);
     assert.equal(await app.count(), 3, await app.message());
     await app.unfold();
     assert.equal(await page.textContent('#judged'), await page.textContent('#scale-words'));
     await app.press('#keep-designing');
-    await app.mode('design');
+    if (folds) await app.press('#fold');
     const drawn = await app.drawn();
     await app.unfold();
     assert.equal(await page.getAttribute('#flake .paper', 'd'), drawn);
@@ -122,12 +123,16 @@ for (const [where, options] of Object.entries(PLACES)) {
     assert.ok(await app.ready(wide ? 'cut' : 'cut-out'), await app.message());
     await press(page, 'Enter');
     assert.deepEqual([await app.count(), await active(page)], [2, 'stage']);
-    // Surprise, with a cut there and one look.
-    await tabTo(page, 'design', 'Shift+Tab');
-    await press(page, 'ArrowRight');
-    assert.equal(await active(page), 'surprise');
-    await tabTo(page, 'stage');
-    await press(page, ...times(4, 'Shift+ArrowUp'), ...times(2, 'Shift+ArrowRight'), 'Enter', ...times(2, 'Shift+ArrowLeft'), 'Enter', ...times(4, 'Shift+ArrowUp'), 'Enter');
+    // Another cut, on a phone in Folded, and one look. The scissors point is 70 from the center.
+    if (!wide) {
+      await tabTo(page, 'fold');
+      await press(page, 'Enter');
+      await tabTo(page, 'stage', 'Shift+Tab');
+    }
+    await press(page, ...times(7, 'Shift+ArrowDown'));
+    // A tooth on the point crease, with its corner 5 mm beside it.
+    if (wide) await press(page, 'Enter', 'Shift+ArrowRight', 'Shift+ArrowUp', 'Enter', 'Shift+ArrowLeft', 'Shift+ArrowUp', 'Enter');
+    else await press(page, ...times(3, 'Shift+ArrowRight'), 'Enter', 'Shift+ArrowLeft', 'Shift+ArrowUp', 'Enter', ...times(3, 'Shift+ArrowRight'), 'Shift+ArrowUp', 'Enter');
     assert.ok(await app.ready(), `${(await app.dots()).map((d) => d.name)} ${await app.message()}`);
     await press(page, 'Enter');
     assert.equal(await app.count(), 3, await app.message());
@@ -139,8 +144,10 @@ for (const [where, options] of Object.entries(PLACES)) {
     await tabTo(page, 'keep-designing');
     await press(page, 'Enter');
     assert.equal(await active(page), 'unfold');
-    await tabTo(page, 'surprise', 'Shift+Tab');
-    await press(page, 'ArrowLeft');
+    if (!wide) {
+      await tabTo(page, 'fold', 'Shift+Tab');
+      await press(page, 'Enter');
+    }
     const drawn = await app.drawn();
     // Print without the steps: on a computer, straight from the drawing.
     await wait(page);

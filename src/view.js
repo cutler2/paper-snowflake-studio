@@ -6,8 +6,8 @@
 // changes, and the ink over it, which follows the finger.
 //
 // Center is the close-up at twice the size, with the middle of the flake raised off the bottom. Folded, the large picture
-// is the triangle that is really cut. In Surprise it is too, and the small one is empty, so that nothing on the page
-// gives the flake away. The triangle lies in panel 0, where places on the flake and on the wedge are the same.
+// is the triangle that is really cut, and the small one is hidden, because folded paper does not show the
+// flake. The triangle lies in panel 0, where places on the flake and on the wedge are the same.
 //
 // On a computer there is room for the whole flake, upright, and the small picture is not shown.
 import { LIMITS } from './config.js';
@@ -80,8 +80,11 @@ const facets = Array.from({ length: PANELS / 2 }, (_, k) => {
 const copies = (name) => Array.from({ length: PANELS }, (_, n) => `<path class="${name}" transform="${panelTransform(n)}"/>`).join('');
 
 const UNCUT = pathData([freshOutline().map(({ p }) => p)]);
-/** The folded triangle: `uncut` is all of it, and lies under what is left. */
-const triangleLayers = '<path class="uncut"/><path class="paper"/><path class="outline"/>';
+/** Draw the folded triangle in an SVG, pointing up. Dots along the uncut triangle lie under what is left. */
+export function drawTriangle(svg, outline) {
+  const wedge = pathData([outline.map(({ p }) => p)]);
+  svg.innerHTML = `<g class="wedge" transform="rotate(${-UPRIGHT})"><path class="uncut" d="${UNCUT}"/><path class="paper" d="${wedge}"/><path class="outline" d="${wedge}"/></g>`;
+}
 
 /** The open flake: `paper`, `clip` and `outline` get its path. Each needs an `id` of its own for the clip. */
 export const flakeLayers = (id) => `<clipPath id="${id}"><path class="clip" clip-rule="evenodd"/></clipPath>
@@ -139,15 +142,13 @@ function makePicture(root) {
 export function createView(area, triangle) {
   const main = makePicture(area.querySelector('#main'));
   const small = makePicture(area.querySelector('#small'));
-  triangle.innerHTML = `<g transform="rotate(${-UPRIGHT})">${triangleLayers}</g>`;
-  let secret = false; // Surprise is on, and nothing on the page may show the flake
   let wide = false; // a computer
-  // What a phone shows in Design, which is kept for it meanwhile: 'close', 'center', 'whole' or 'folded'. `back` is where
-  // that goes back to, 'close' or 'whole'.
+  // What a phone shows, which is kept for it meanwhile: 'close', 'center', 'whole' or 'folded'. `back` is where that goes
+  // back to, 'close' or 'whole'.
   let phone = { shows: 'close', back: 'close' };
   let turned = false; // which counts only in the close-up and Center
   let [design, at, still] = [];
-  const shows = () => (secret ? 'triangle' : wide ? 'whole' : phone.shows === 'folded' ? 'triangle' : phone.shows);
+  const shows = () => (wide ? 'whole' : phone.shows === 'folded' ? 'triangle' : phone.shows);
   const isTurned = () => turned && ['close', 'center'].includes(shows());
 
   /** How far the flake is turned anticlockwise from its point crease lying to the right. */
@@ -159,11 +160,11 @@ export function createView(area, triangle) {
     const both = arrange(...size, now === 'whole');
     at = now === 'triangle' ? arrangeFolded(...size) : wide ? arrangeWide(...size) : now === 'center' ? arrangeCenter(...size) : both.main;
     main.place(at, degrees(), now === 'close');
-    if (!wide) small.place(both.small, now === 'triangle' ? (turned ? 60 : 90) : degrees(), now === 'whole');
+    if (!wide) small.place(both.small, degrees(), now === 'whole');
     area.classList.toggle('triangle', now === 'triangle');
   }
 
-  /** Change what is shown. The paper is drawn anew, because it may be folded now, or open, or secret. */
+  /** Change what is shown. The paper is drawn anew, because it may be folded now, or open. */
   function show(change) {
     view.drawInk({}); // in every panel, before most of them may be left alone
     change();
@@ -184,7 +185,6 @@ export function createView(area, triangle) {
     place,
     /** What the large picture shows: the 'close' up of two panels, the 'center', the 'whole' flake, or the folded 'triangle'. */
     get shows() { return shows(); },
-    get secret() { return secret; },
     get wide() { return wide; },
     get turned() { return isTurned(); },
     /** Points on the screen for each mm. */
@@ -200,9 +200,9 @@ export function createView(area, triangle) {
       move();
       place();
     },
-    /** What the small flake does: swap the close-up and the whole flake, or open the folded paper again. */
+    /** What the small flake does: swap the close-up and the whole flake. */
     swap() {
-      show(() => { phone = { ...phone, shows: { close: 'whole', center: 'whole', whole: 'close', folded: phone.back }[phone.shows] }; });
+      show(() => { phone = { ...phone, shows: phone.shows === 'whole' ? 'close' : 'whole' }; });
     },
     /** Fold the paper, or open it again as it was. */
     fold() {
@@ -214,10 +214,6 @@ export function createView(area, triangle) {
     /** Take the shape for a computer, or for a phone. */
     widen(yes) {
       show(() => { wide = yes; if (yes) leave(); });
-    },
-    /** Show only the folded triangle, or the flake again as it was left. */
-    hide(yes) {
-      show(() => { secret = yes; leave(); });
     },
     /** The nearest place where a dot can be. Beside the folded triangle there is no paper to fold onto it. */
     hold: (p) => (shows() === 'triangle' ? betweenFolds(p) : p),
@@ -243,15 +239,13 @@ export function createView(area, triangle) {
       const { outline } = design;
       const folded = shows() === 'triangle';
       const wedge = pathData([outline.map((v) => v.p)]);
-      const open = secret ? '' : pathData(unfold(outline));
+      const open = pathData(unfold(outline));
       const centre = hasHole(outline) ? 0 : LIMITS.centre;
       // A tint on the folded paper looked like a part cut away.
       if (folded) main.paper(wedge, 0, UNCUT);
       else main.paper(open, centre);
       small.paper(open, centre);
-      for (const [name, path] of [['uncut', UNCUT], ['paper', wedge], ['outline', wedge]]) {
-        triangle.querySelector(`.${name}`).setAttribute('d', secret ? '' : path);
-      }
+      drawTriangle(triangle, outline);
     },
     /**
      * Draw what is not cut yet. `line` is on the wedge or the flake, `fall` is the paper that would fall
@@ -265,7 +259,7 @@ export function createView(area, triangle) {
         wrong: wrong ? pathData([wrong], 0, false) : '',
       };
       main.ink(ink, shows() === 'triangle' ? 1 : PANELS);
-      if (!secret) small.ink(ink, PANELS);
+      small.ink(ink, PANELS);
       area.dataset.ink = kind;
     },
     /** The frame round a waiting shape, tied to its handle by a short line, or null. */

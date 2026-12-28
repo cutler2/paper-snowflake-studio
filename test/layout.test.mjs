@@ -162,20 +162,19 @@ for (const size of PHONES) {
 }
 
 for (const size of PHONES) {
-  test(`29, 39: at ${size.join(' by ')} Surprise fits, in every state`, async () => {
+  test(`29, 39: at ${size.join(' by ')} Folded fits, in every state, and the triangle is all in view`, async () => {
     const app = await open(phone(size));
     const { page } = app;
     const fine = async (state) => assert.deepEqual(await faults(page), [], state);
     const start = await page.locator('#area').boundingBox();
     const inView = async (state) => {
-      const [area, mystery] = await Promise.all(['#area', '#mystery'].map((id) => page.locator(id).boundingBox()));
+      const area = await page.locator('#area').boundingBox();
       for (const p of [[0, 0], [100, 0], [75, 43.3]]) {
         const [x, y] = await app.place(p);
         assert.ok(x > 15 && x < size[0] - 15 && y > area.y && y < area.y + area.height, `${state}: ${p} is at ${x}, ${y}`);
-        assert.ok(x > mystery.x + mystery.width || y < mystery.y, 'the question mark covers paper');
       }
     };
-    await app.mode('surprise');
+    await page.tap('#fold');
     assert.deepEqual(await page.locator('#area').boundingBox(), start, 'the drawing area never moved');
     assert.ok(await scaleOf(app) >= (size[1] === 664 ? 3.8 : 2.6), `${await scaleOf(app)} points for each mm`);
     await fine('start');
@@ -241,8 +240,8 @@ for (const size of [[768, 1024], [844, 340]]) {
     await fine('the tool menu');
     await page.keyboard.press('Escape');
     await page.tap('#cancel');
-    for (const mode of ['design', 'surprise']) {
-      await app.mode(mode);
+    for (const mode of ['the close-up', 'Folded']) {
+      if (mode === 'Folded') await page.tap('#fold');
       await fine(mode);
       await app.shapes();
       await fine(`the Shapes sheet in ${mode}`);
@@ -278,13 +277,13 @@ test('it uses the whole screen when that changes, and a phone on its side keeps 
   }
   await app.drag([[60, 12], [80, 0]]);
   await app.page.tap('#cut');
-  await app.mode('surprise');
+  await app.page.tap('#fold');
   for (const [width, height] of [[844, 340], [768, 1024]]) {
     await app.page.setViewportSize({ width, height });
     await app.settle();
-    assert.deepEqual(await faults(app.page), [], `Surprise, ${width} by ${height}`);
+    assert.deepEqual(await faults(app.page), [], `Folded, ${width} by ${height}`);
   }
-  await app.mode('design');
+  await app.page.tap('#fold');
   await app.shapes('heart');
   for (const [width, height] of [[844, 340], [768, 1024]]) {
     await app.page.setViewportSize({ width, height });

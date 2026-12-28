@@ -86,18 +86,6 @@ for (const size of COMPUTERS) {
     await app.press('#cancel');
     assert.deepEqual(await area(), start, 'the drawing area never moved');
 
-    await app.mode('surprise');
-    await fine('Surprise');
-    assert.deepEqual(await shown(app, 'mystery', 'turn', 'small', 'folded', 'unfold', 'show-print'), [true, false, false, false, true, false]);
-    await inView([[0, 0], [100, 0], [75, 43.3]], 'the triangle');
-    await app.drag([polar(30, -4), polar(30, 34)]);
-    await fine('three buttons in Surprise');
-    await app.press('#cancel');
-    await app.shapes('tree');
-    await fine('a shape in Surprise');
-    assert.deepEqual(await area(), start);
-    await app.mode('design');
-
     await app.unfold();
     await fine('your snowflake');
     await say('saved', 'not-saved');
@@ -162,17 +150,12 @@ test('36: every tool, Flip cut and all three shapes cut just what is tinted, and
     assert.ok(await cutTinted(own) > 100, await own.message());
     await own.context.close();
   }
-  // It is the triangle of the flake: the same path is what Surprise shows.
-  await app.mode('surprise');
-  assert.deepEqual([await app.drawn(), await triangle()], [seen.at(-1), '']);
-  await app.mode('design');
-  assert.equal(await triangle(), seen.at(-1));
   await app.press('#undo');
   assert.equal(await triangle(), seen.at(-2));
   assert.deepEqual(app.errors, []);
 });
 
-test('a shape needs no sheet: it takes the place of a line, and Cancel, Escape, a tool, a mode or a cut ends it, with no step for Back', async () => {
+test('a shape needs no sheet: it takes the place of a line, and Cancel, Escape, a tool or a cut ends it, with no step for Back', async () => {
   const app = await open(computer());
   const { page } = app;
   const steps = () => page.evaluate(() => history.length);
@@ -191,10 +174,6 @@ test('a shape needs no sheet: it takes the place of a line, and Cancel, Escape, 
   await app.shapes('tree');
   await app.tool('free'); // the one there was before
   assert.deepEqual((await now()).slice(0, 2), [null, 'free']);
-  await app.shapes('tree');
-  await app.mode('surprise');
-  assert.deepEqual((await now()).slice(0, 3), [null, 'free', 1], 'only the starting line');
-  await app.mode('design');
   await app.shapes('heart');
   // Out where it cannot be cut, the button only says why.
   await app.drag([[60, 0], [99, 0]]);
@@ -228,7 +207,7 @@ test('Print opens from the drawing, for the flake as it is, and Close, Escape an
     await wait(app);
     await close();
     await page.waitForSelector('#printing', { state: 'hidden' });
-    assert.deepEqual([await active(app), await app.drawn(), await page.locator('#pages image[href]').count()], ['show-print', drawn, 0]);
+    assert.deepEqual([await active(app), await app.drawn()], ['show-print', drawn]);
   }
   // Both versions, folded and cut, also after another cut, and where the browser does not say that it prints.
   await app.cut([[24, -15], [24, 15]]);
@@ -278,10 +257,9 @@ test('changing size keeps a waiting line, the design, and the view and Turn of t
   await app.tool('curve');
   await resize(app, PHONE);
   assert.deepEqual([await page.textContent('#tool'), await active(app)], ['Curve', 'stage']);
-  // In Surprise, and with a screen open, it is the same.
-  await app.mode('surprise');
+  // With a screen open, it is the same.
   await resize(app, COMPUTER);
-  assert.deepEqual([await app.count(), await page.isVisible('#show-print'), await page.getAttribute('#folded .paper', 'd')], [1, false, '']);
+  assert.equal(await app.count(), 1);
   await app.unfold();
   await resize(app, PHONE);
   assert.ok(await page.isVisible('#finish'));
@@ -396,9 +374,11 @@ test('nothing but the sheet is printed, on a phone, on its side and on a compute
       await check('the tool menu');
       await page.keyboard.press('Escape');
     }
-    await app.mode('surprise');
-    await check('Surprise');
-    await app.mode('design');
+    if (!wide) {
+      await app.press('#fold');
+      await check('Folded');
+      await app.press('#fold');
+    }
     await app.unfold();
     await check('Your snowflake');
     await app.printScreen();
@@ -511,6 +491,37 @@ test('the second half of a double click on Cut or Cut it out does not press Unfo
         else await app.drag(DIAMOND);
       }
     }
+    await app.context.close();
+  }
+});
+
+test('a stroke begun where the last one ended counts at once after Enter or Escape, which have no second half', async () => {
+  for (const [key, cuts] of [['Enter', 1], ['Escape', 0]]) {
+    const app = await open(computer());
+    const { page } = app;
+    await app.drag(DIAMOND);
+    const next = await Promise.all([[84, 6], [90, 0]].map(app.place));
+    await page.keyboard.press(key);
+    await page.mouse.down(); // the mouse is still where the stroke ended
+    for (const at of next) await page.mouse.move(...at, { steps: 4 });
+    await page.mouse.up();
+    await app.settle();
+    assert.deepEqual([await app.count(), await page.isVisible('#cancel')], [cuts, true], `${key}: ${await app.message()}`);
+    await app.context.close();
+  }
+});
+
+test('a press where the last one was counts at once after Escape or Back closed a screen', async () => {
+  for (const close of [(page) => page.keyboard.press('Escape'), (page) => page.evaluate(() => new Promise((done) => { addEventListener('popstate', done, { once: true }); history.back(); }))]) {
+    const app = await open(computer(undefined, still));
+    const { page } = app;
+    await app.cut(DIAMOND);
+    await app.unfold();
+    await close(page);
+    assert.deepEqual(await shown(app, 'finish'), [false]);
+    await page.mouse.down(); // the mouse is still on Unfold
+    await page.mouse.up();
+    assert.deepEqual(await shown(app, 'finish'), [true], String(close));
     await app.context.close();
   }
 });

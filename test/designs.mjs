@@ -79,7 +79,7 @@ const runsAcross = (line) => {
   return Math.abs(Math.abs(a - b) - 30) < 0.01;
 };
 
-function proveWithinLimits(design, name) {
+export function proveWithinLimits(design, name) {
   let folded = newDesign();
   for (const cut of design.cuts) {
     const line = cut.type === 'shape' ? shapeLine(cut) : [cut.points[0], ...drawCut(cut).map(([, b]) => b)];
@@ -110,7 +110,7 @@ function proveWithinLimits(design, name) {
   assert.deepEqual(bridgeFaults(unfold(design.outline), LIMITS.bridge, MAX_SLIVER), [], name);
 }
 
-function proveReloads(design, name) {
+export function proveReloads(design, name) {
   const again = fromData(JSON.parse(JSON.stringify(toData(design))));
   assert.ok(again.ok, `${name}: refused on loading, ${again.message}`);
   const [a, b] = [design, again.design].map((d) => unfold(d.outline).flat());

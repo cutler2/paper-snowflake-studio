@@ -72,6 +72,7 @@ for (const cuts of [[ACROSS, DIAMOND], [DIAMOND]]) test(`31: the opening is the 
   assert.ok(views.at(-1).wrong < 250, `just before the end, ${views.at(-1).wrong} of 10,000 places differ`);
   await page.clock.runFor(500); // less than 2 seconds in all
   assert.equal(await page.getAttribute('#flake .paper', 'd'), drawn);
+  assert.equal(await page.getAttribute('#finish-clip path', 'd'), drawn, 'with its folds and grain all over');
   assert.ok(await page.isVisible('#opened') && await page.isVisible('#to-print'));
   assert.equal(await page.locator('#opening path').count(), 0);
   assert.deepEqual(app.errors, []);
@@ -491,10 +492,10 @@ test('41: Back closes Print, then Unfold, and keeps the design, however they wer
   // By button first, which must leave no step behind.
   await app.unfold();
   await app.printScreen();
-  assert.equal(await steps(), 2);
+  assert.equal(await steps(), 3);
   await page.evaluate(() => { document.getElementById('close').click(); document.getElementById('keep-designing').click(); });
   await page.waitForTimeout(200);
-  assert.deepEqual([await shown(app), await steps()], ['', 0]);
+  assert.deepEqual([await shown(app), await steps()], ['', 1]);
   for (let round = 0; round < 2; round++) {
     await app.unfold();
     await app.printScreen();
@@ -503,14 +504,14 @@ test('41: Back closes Print, then Unfold, and keeps the design, however they wer
     await app.printScreen();
     await page.tap('#close');
     await page.waitForTimeout(150);
-    assert.deepEqual([await shown(app), await steps()], ['finish', 1]);
+    assert.deepEqual([await shown(app), await steps()], ['finish', 2]);
     await back();
-    assert.deepEqual([await shown(app), await steps(), await app.design()], ['', 0, design]);
+    assert.deepEqual([await shown(app), await steps(), await app.design()], ['', 1, design]);
   }
   // Forward opens nothing, and does not use up the next Back.
   await page.evaluate(() => history.forward());
   await page.waitForTimeout(200);
-  assert.deepEqual([await shown(app), await steps()], ['', 0]);
+  assert.deepEqual([await shown(app), await steps()], ['', 1]);
   // Two steps at once.
   await app.unfold();
   await app.printScreen();
@@ -535,34 +536,34 @@ test('41: Back closes the Shapes sheet and the tool menu, also after each was cl
   const focused = () => page.evaluate(() => document.activeElement.id);
   for (let round = 0; round < 2; round++) {
     await page.tap('#tool');
-    assert.deepEqual([await showing(), await steps()], ['over', 1]);
+    assert.deepEqual([await showing(), await steps()], ['over', 2]);
     await back();
-    assert.deepEqual([await showing(), await steps(), await focused(), await page.getAttribute('#tool', 'aria-expanded')], ['', 0, 'tool', 'false']);
+    assert.deepEqual([await showing(), await steps(), await focused(), await page.getAttribute('#tool', 'aria-expanded')], ['', 1, 'tool', 'false']);
     await app.tool(round ? 'free' : 'line');
     await page.waitForTimeout(350);
-    assert.deepEqual([await showing(), await steps()], ['', 0]);
+    assert.deepEqual([await showing(), await steps()], ['', 1]);
     await app.shapes('tree');
-    assert.deepEqual([await showing(), await steps()], ['shape-sheet', 1]);
+    assert.deepEqual([await showing(), await steps()], ['shape-sheet', 2]);
     await back();
-    assert.deepEqual([await showing(), await steps(), await app.design(), await app.ink(), await focused()], ['', 0, design, '', 'shapes']);
+    assert.deepEqual([await showing(), await steps(), await app.design(), await app.ink(), await focused()], ['', 1, design, '', 'shapes']);
     await app.shapes('tree');
     await page.tap('#close-shapes');
     await page.waitForTimeout(350);
-    assert.deepEqual([await showing(), await steps()], ['', 0]);
+    assert.deepEqual([await showing(), await steps()], ['', 1]);
     // The next screen still has its own step.
     await app.unfold();
-    assert.deepEqual([await showing(), await steps()], ['finish', 1]);
+    assert.deepEqual([await showing(), await steps()], ['finish', 2]);
     await back();
-    assert.deepEqual([await showing(), await steps(), await app.design()], ['', 0, design]);
+    assert.deepEqual([await showing(), await steps(), await app.design()], ['', 1, design]);
   }
   // Closing one and opening the next at once leaves one step.
   await page.evaluate(() => { for (const id of ['tool', 'over', 'shapes']) document.getElementById(id).click(); });
   await page.waitForTimeout(350);
-  assert.deepEqual([await showing(), await steps()], ['shape-sheet', 1]);
+  assert.deepEqual([await showing(), await steps()], ['shape-sheet', 2]);
   await app.shape('tree');
   await page.tap('#cut-out');
   await page.waitForTimeout(350);
-  assert.deepEqual([await showing(), await steps(), await app.count(), app.errors], ['', 0, 2, []]);
+  assert.deepEqual([await showing(), await steps(), await app.count(), app.errors], ['', 1, 2, []]);
 });
 
 test('41: where history throws or does nothing, the buttons still open and close every screen', async () => {
@@ -597,7 +598,7 @@ test('41: where only going back does nothing, Back still closes the screens open
   await app.unfold();
   await app.printScreen();
   await page.waitForTimeout(1000);
-  assert.equal(await page.evaluate(() => history.state.screens), 2);
+  assert.equal(await page.evaluate(() => history.state.screens), 3);
   for (const left of ['finish', '']) {
     await page.evaluate(() => history.back());
     await page.waitForTimeout(350);
@@ -613,10 +614,44 @@ test('41: after a reload with a screen open, the page starts at the drawing and 
   await app.cut(DIAMOND);
   await app.unfold();
   await page.reload();
-  assert.deepEqual([await shown(app), await page.evaluate(() => history.state)], ['', null]);
+  assert.deepEqual([await shown(app), await page.evaluate(() => history.state.screens)], ['', 1]);
   await app.cut(DIAMOND);
   await app.unfold();
   await page.evaluate(() => history.back());
   await page.waitForTimeout(200);
   assert.deepEqual([await shown(app), await app.count()], ['', 1]);
+});
+
+test('arrow keys on a choice leave the browser its shortcuts', async () => {
+  const app = await open(still);
+  const { page } = app;
+  /** Whether the page left the key to the browser. */
+  const press = (selector, more) => page.evaluate(([one, rest]) => document.querySelector(one).dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true, ...rest })), [selector, more]);
+  const chosen = (group) => page.evaluate((one) => document.querySelector(`${one} [aria-checked=true]`)?.id || document.querySelector(`${one} [aria-checked=true]`)?.value, group);
+  await app.cut(DIAMOND);
+  const choices = {
+    '#shape': () => app.shapes('house'),
+    '#pages': async () => { await page.tap('#close-shapes'); await app.unfold(); await app.printScreen(); },
+  };
+  for (const [group, show] of Object.entries(choices)) {
+    await show();
+    const [now, was] = [`${group} [aria-checked=true]`, await chosen(group)];
+    for (const key of ['altKey', 'ctrlKey', 'metaKey']) {
+      assert.equal(await press(now, { [key]: true }), true, `${group}, ${key}`);
+      assert.equal(await chosen(group), was, `${group}, ${key}`);
+    }
+    assert.equal(await press(now, {}), false, group);
+    assert.notEqual(await chosen(group), was, group);
+  }
+  await page.tap('#close');
+  await page.waitForTimeout(350);
+  await page.tap('#keep-designing');
+  await page.tap('#tool');
+  const focused = () => page.evaluate(() => document.activeElement.value);
+  const was = await focused();
+  assert.equal(await press('#over [aria-checked=true]', { key: 'ArrowDown', altKey: true }), true);
+  assert.equal(await focused(), was);
+  assert.equal(await press('#over [aria-checked=true]', { key: 'ArrowDown' }), false);
+  assert.notEqual(await focused(), was);
 });

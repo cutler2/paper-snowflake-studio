@@ -3,6 +3,8 @@ import { pathData, turn } from './geometry.js';
 
 const FLAKE_TURN = 90; // a point of the flake at the top
 const UNFOLD_MS = 1500;
+/** How far the folded paper is turned from the wedge, where the opening starts. */
+export const CONE_TURN = 210;
 
 /** Squash across a fold line through the centre: 1 is flat, -1 is folded right over. */
 function across(degrees, open) {
@@ -14,9 +16,10 @@ const times = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m
 /**
  * Open the wedge the way the real paper opens: fold C first, then fold B, then fold A. The flake
  * lies here as it lies on the printed sheet, so the cone starts at the bottom left. The layers are drawn
- * in `stage`, an SVG group. Returns a function that stops the animation.
+ * in `stage`, an SVG group. `from` is how far the cone starts from there, and it slides into place as it opens. Returns a
+ * function that stops the animation.
  */
-export function openPaper(outline, stage, done) {
+export function openPaper(outline, stage, done, from = [0, 0]) {
   let frame = 0;
   const own = outline.map((v) => v.p);
   const layers = [];
@@ -49,6 +52,8 @@ export function openPaper(outline, stage, done) {
       const [a, b, c, d] = folds(open);
       paths[i].setAttribute('transform', `matrix(${a} ${-c} ${-b} ${d} 0 0)`);
     });
+    const left = (1 + Math.cos((Math.PI * t) / 3)) / 2; // of the way to slide
+    stage.setAttribute('transform', `translate(${from.map((v) => v * left).join(' ')})`);
     frame = requestAnimationFrame(step);
   };
   step(began);

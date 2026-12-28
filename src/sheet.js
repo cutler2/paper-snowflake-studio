@@ -80,16 +80,20 @@ function pattern(loops) {
 // They are drawn the way the paper lies in the hand, right after the step before. Grey hatching
 // means "falls away", as on the flake. A part that moves has no fill, only its fold line and arrow.
 
-const [W, H] = [215.9 / 2, 279.4 / 2];
+export const [W, H] = [215.9 / 2, 279.4 / 2];
 const C = [0, 0];
 const mirror = (p, degrees) => rotate([rotate(p, -degrees)[0], -rotate(p, -degrees)[1]], degrees);
 // In the bottom left quarter, line A is at 180 degrees, the lines C at 210 and 240, and line B at 270.
-const shallow = [-W, -W * Math.tan(Math.PI / 6)]; // where the lines C meet the paper's edge
-const steep = [-H * Math.tan(Math.PI / 6), -H];
+export const shallow = [-W, -W * Math.tan(Math.PI / 6)]; // where the lines C meet the paper's edge
+export const steep = [-H * Math.tan(Math.PI / 6), -H];
 const topThird = [C, shallow, mirror([-W, 0], 210)]; // as it lies after folding over
 const rightThird = [C, steep, mirror([0, -H], 240)];
 const middleThird = [C, shallow, [-W, -H], steep];
 const UP = 45; // turns the cone's point to the top
+/** The three layers of the cone with its point at the top, the lowest first. */
+export const CONE = [middleThird, topThird, rightThird].map((points) => points.map((p) => rotate(p, UP)));
+/** How far the folded flake is turned to lie in that cone. */
+export const IN_CONE = -105;
 // The cone's outline. The right third's edge, on top, crosses the sheet's side at `notch`.
 const side = rightThird[2];
 const notch = [-W, side[1] + ((-W - side[0]) * (steep[1] - side[1])) / (steep[0] - side[0])];
@@ -138,7 +142,7 @@ function linesBetween(outline, from, to) {
 function steps(outline, loops) {
   // The cone as the person holds it: the wedge between the lines C, with its point at the top.
   // In front lies the part of the page beside line B, so the point edge is on the left.
-  const cone = (points) => points.map((p) => rotate(p, -105));
+  const cone = (points) => points.map((p) => rotate(p, IN_CONE));
   const lines = openEdges(outline).map(cone);
   const chop = lines.find((l) => l[0][0] < 0 && l.at(-1)[0] > 0); // the one line right across
   const chopped = [C, ...chop];
@@ -168,7 +172,7 @@ function steps(outline, loops) {
         + dot + label([steep[0] - 3, -H - 15], 'C', 0.15) + arrow([-12, -112], [-88, -88], -0.3, 0.15))))
     + step(4, 'cone front', title(5, -107, 4, 'Chop')
       + caption(5, -113, ['First read step 5, on', 'the back. Then cut off', 'the wide end along the', 'outer solid line.'])
-      + art([45, -86], 0.18, stage('cone', 0, [middleThird, topThird, rightThird].map((f) => paper(f.map((p) => rotate(p, UP)))).join('')
+      + art([45, -86], 0.18, stage('cone', 0, CONE.map(paper).join('')
         + waste([coneOutline, chopped], 6) + `<path d="${path(coneOutline)}" fill="none" class="line"/>`
         + printed(lines, 'dark') + `<path d="${path(chop, false)}" class="line heavy"/>` + dot + scissors(-22, -95.5, -15, 0.18))))
     + step(5, 'cone back', title(58, -72, 5, 'Cut')

@@ -9,9 +9,10 @@ import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
 import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
 import { drawScale } from './scale.js';
 import { score } from './score.js';
-import { SECOND_TAP, appeared, closeScreen, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
+import { SECOND_TAP, appeared, closeScreen, inDesigner, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
+import { createTitle } from './title.js';
 import { createView } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,6 +42,7 @@ let sheet = null;
 let set = 'Basics'; // the shapes in view
 let wanted = 24; // mm, the size last set by hand, which the next shape starts at if it fits
 let verdict = null; // whether what is waiting can be cut, and what that would do
+let unfolded = null; // the design that Unfold was last pressed on, which the title shows open
 let scored = score(state.design.outline); // how hard the flake is to cut as it is
 let atLimit = null; // the message about a bend or a size that has just been stopped at its limit
 let handle = null; // which copy of the waiting shape has the handle, and at which corner. It stays while a finger is down
@@ -102,7 +104,6 @@ function hint() {
   if (active?.stroke) return 'Lift your finger to see the cut';
   if (now && isAway(now)) return 'Tap Back to see your line';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
-  if (!now && view.secret) return 'No peeking until you unfold';
   if (!now && view.shows === 'triangle' && state.design.cuts.length) return 'Dotted lines show the paper you cut away';
   if (tool === 'free') return now ? 'Move the dots, draw it again, or tap Cut' : 'Draw from one fold line to the next';
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
@@ -214,7 +215,7 @@ const lie = () => ({ toArea: view.toArea, size: [$('area').clientWidth, $('area'
 /** The round buttons over the drawing area. */
 function covers() {
   const { left, top } = $('area').getBoundingClientRect();
-  return ['small', 'mystery', 'center', 'turn'].map((id) => $(id).getBoundingClientRect()).filter(({ width }) => width)
+  return ['small', 'center', 'turn'].map((id) => $(id).getBoundingClientRect()).filter(({ width }) => width)
     .map((box) => ({ place: [box.left + box.width / 2 - left, box.top + box.height / 2 - top], r: box.width / 2 }));
 }
 
@@ -246,11 +247,11 @@ const showScale = () => drawScale(scored, verdict?.ok && !active?.stroke ? score
 const announceScale = () => announce($('scale-words').textContent);
 
 function drawControls() {
-  const { wide, secret, shows } = view;
+  const { wide, shows } = view;
   $('tools').hidden = wide || Boolean(sheet);
   $('actions').hidden = !wide && Boolean(sheet);
   $('all-tools').hidden = !wide;
-  $('folded').hidden = !wide || secret;
+  $('folded').hidden = !wide;
   drawShapes();
   drawChoice('all-tools', sheet ? null : tool, tool);
   $('tool').textContent = TOOLS[tool].button;
@@ -262,7 +263,7 @@ function drawControls() {
   // A button that goes away gives its focus back to the flake.
   const splits = Boolean(waiting.line && verdict?.splits);
   const waits = Boolean(waiting.line || (wide && sheet));
-  const showing = { unfold: !waits, 'show-print': !waits && wide && !secret, cancel: waits, flip: splits, cut: waits };
+  const showing = { unfold: !waits, 'show-print': !waits && wide, cancel: waits, flip: splits, cut: waits };
   if (showing.unfold && $('unfold').hidden && !sheet) appeared();
   for (const [id, yes] of Object.entries(showing)) {
     if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
@@ -272,16 +273,14 @@ function drawControls() {
   const falls = splits ? verdict.falls : null;
   if (falls && falls !== fell) announce(falls === 'center' ? 'The middle falls away.' : 'The outside falls away.');
   fell = falls;
-  $('mystery').hidden = !secret;
-  $('small').hidden = secret || wide;
-  $('small').setAttribute('aria-label', { whole: 'Show close-up', triangle: 'Show open flake' }[shows] ?? 'Show whole flake');
+  $('small').hidden = wide || shows === 'triangle';
+  $('small').setAttribute('aria-label', shows === 'whole' ? 'Show close-up' : 'Show whole flake');
   const near = ['close', 'center'].includes(shows);
   $('turn').hidden = !near;
   $('center').hidden = !near || Boolean(sheet);
   $('center').classList.toggle('main', shows === 'center');
   $('center').firstChild.textContent = shows === 'center' ? 'Back' : 'Center';
   $('center').setAttribute('aria-label', shows === 'center' ? 'Back to the close-up' : 'Center, closer view');
-  $('fold').hidden = secret;
   $('fold').classList.toggle('main', shows === 'triangle');
   $('fold').setAttribute('aria-pressed', String(shows === 'triangle'));
   $('stage').setAttribute('aria-label', shows === 'triangle' ? 'Folded triangle' : 'Your snowflake');
@@ -352,6 +351,7 @@ function commit({ design }) {
   change(history.go(state, design));
   $('stage').focus({ preventScroll: true });
   draw();
+  appeared({ byPress: true }); // Unfold is where Cut was
   announceScale();
   done = { key: 'Enter', at: performance.now() };
 }
@@ -400,6 +400,7 @@ function cancel() {
   sheet = null;
   if ($('stage').contains(document.activeElement) || document.activeElement === $('cancel')) $('stage').focus({ preventScroll: true });
   draw();
+  appeared({ byPress: true });
 }
 
 /** Take the other piece away instead. */
@@ -441,26 +442,6 @@ function chooseTool(name) {
   sheet = null;
   tool = name;
   draw();
-}
-
-// ---- Surprise ----
-
-/** Change between Design and Surprise. What waits is dropped, and what is cut stays. */
-function chooseMode(secret) {
-  if (secret === view.secret) return;
-  stop();
-  if (sheet) closeSheet();
-  dropLine();
-  view.hide(secret);
-  finish.prepare();
-  point = asSeen([60, 0]);
-  for (const [id, chosen] of [['design', !secret], ['surprise', secret]]) {
-    $(id).setAttribute('aria-checked', String(chosen));
-    $(id).tabIndex = chosen ? 0 : -1;
-    if (chosen) $(id).focus({ preventScroll: true });
-  }
-  draw();
-  announce(secret ? 'Surprise. The flake stays hidden until you unfold it.' : 'Design. The flake is in view again.');
 }
 
 // ---- Shapes ----
@@ -990,20 +971,10 @@ onPress('undo', undo);
 onPress('redo', redo);
 onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
 onPress('center', () => lookAgain(view.center, () => (view.shows === 'center' ? 'Center, closer view.' : 'Close-up.')));
-onPress('small', () => {
-  const folded = view.shows === 'triangle';
-  lookAgain(view.swap, () => (folded ? 'Open flake.' : view.shows === 'whole' ? 'Whole flake.' : 'Close-up.'));
-});
+onPress('small', () => lookAgain(view.swap, () => (view.shows === 'whole' ? 'Whole flake.' : 'Close-up.')));
 onPress('fold', () => lookAgain(view.fold, () => (view.shows === 'triangle' ? 'Folded triangle.' : 'Open flake.')));
 onPress('cancel', cancel);
 onPress('flip', flip);
-onPress('design', () => chooseMode(false));
-onPress('surprise', () => chooseMode(true));
-$('mode').addEventListener('keydown', (event) => {
-  if (!isArrow(event)) return;
-  event.preventDefault();
-  if (!event.repeat) chooseMode(!view.secret); // held down, it would flicker between the two
-});
 $('cut').addEventListener('click', () => (sheet ? cutOut() : cutLine())); // even when it cannot cut, to repeat why
 $('all-tools').innerHTML = Object.entries(TOOLS).map(([value, { label }]) => `<button type="button" role="radio" value="${value}">${label}</button>`).join('');
 onChoice('all-tools', chooseTool);
@@ -1019,19 +990,22 @@ onChoice('sets', chooseSet, onNewPress);
 onChoice('shape', chooseShape, onNewPress);
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
-const finish = createFinish({
-  design: () => state.design,
-  isSecret: () => view.secret,
-  restart() {
-    dropLine(); // a line taken back may still be waiting in Redo
-    change(history.go(state, newDesign()));
-    draw();
-    $('stage').focus({ preventScroll: true });
-    announce('New flake.');
-    announceScale();
-  },
-});
-for (const [id, open] of [['unfold', finish.unfold], ['show-print', () => finish.print($('show-print'))]]) {
+/** Put an uncut flake in place of this one. */
+function restart() {
+  dropLine(); // a line taken back may still be waiting in Redo
+  sheet = null;
+  change(history.go(state, newDesign()));
+  draw();
+  $('stage').focus({ preventScroll: true });
+  announce('New flake.');
+  announceScale();
+}
+const finish = createFinish({ design: () => state.design, restart });
+function unfold() {
+  unfolded = state.design;
+  finish.unfold();
+}
+for (const [id, open] of [['unfold', unfold], ['show-print', () => finish.print($('show-print'))]]) {
   onNewPress(id, () => {
     if (state.design.cuts.length) {
       open();
@@ -1042,12 +1016,38 @@ for (const [id, open] of [['unfold', finish.unfold], ['show-print', () => finish
   });
 }
 
+// ---- The title ----
+
+/** Open the designer as it was left. */
+function openDesigner() {
+  openScreen('app', $('name'), () => {
+    interrupted();
+    const { cuts, outline } = state.design;
+    title.show(cuts.length ? { outline, folded: view.shows === 'triangle' && state.design !== unfolded } : null);
+  });
+  title.leave();
+  fitWindow();
+}
+const title = createTitle(announce, openDesigner);
+onNewPress('play-design', openDesigner);
+onNewPress('keep-going', openDesigner);
+onNewPress('start-over', () => {
+  restart();
+  title.next();
+  $('name').focus({ preventScroll: true });
+});
+onNewPress('home', () => {
+  if (screenOpen()) closeScreen(); // the Shapes sheet
+  closeScreen();
+});
+
 // ---- A phone or a computer ----
 
 /** Take the shape that fits the window. What waits stays, with or without a sheet. */
 function fitWindow() {
-  // A page being printed has the size of the paper, not of the window. When that ends, this is called again.
-  if (COMPUTER.matches === view.wide || PRINTING.matches) return;
+  // A page being printed has the size of the paper, not of the window. When that ends, this is called again. So it is when
+  // the designer opens, because on the title a waiting shape could not open its sheet.
+  if (COMPUTER.matches === view.wide || PRINTING.matches || !inDesigner()) return;
   stop();
   const focused = document.activeElement;
   const kept = sheet?.shape ? sheet : null;
@@ -1100,4 +1100,4 @@ function paperGrain() {
 paperGrain();
 view.drawPaper(state.design);
 draw();
-fitWindow();
+title.play();

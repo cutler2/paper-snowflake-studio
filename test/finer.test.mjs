@@ -298,12 +298,6 @@ test('4, 5: every way out of Center, and where its button is not', async () => {
   assert.deepEqual(await look(app), close, 'the small flake');
 
   await page.tap('#center');
-  await app.mode('surprise');
-  assert.equal(await button(), false);
-  await app.mode('design');
-  assert.deepEqual(await look(app), close, 'Surprise');
-
-  await page.tap('#center');
   await page.tap('#fold');
   assert.equal(await button(), false);
   await page.tap('#fold');
