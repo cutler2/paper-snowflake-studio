@@ -1,0 +1,114 @@
+# Plan: Make the first snowflake effortless
+
+Status: approved by change lead, 2026-12-28
+
+No new dependency. The paper rules (`tryCut`), printed sheet and design format do not change. Points marked **(tried)** come from a throwaway copy, run in Node and not in the page.
+
+## How it fits together
+
+### Joining (new `src/joining.js`)
+One function, `joinEnds(points, outline, reach, attempt)`. An end within `reach` stays as it is. Any other has up to three ways: the nearest place on each fold and on the nearest edge, if the way there stays on the paper. The pairs, nine at most, are sorted by added length, times three if they run from fold to fold. `attempt` is today's `tryCut`, and the first that passes is used. If none does, the shortest is returned with its reason.
+
+- **Freehand** calls it at the end of `cutFolded` in `strokes.js`, only for an open line that today's rules refused with `no-edge`: the longest part, then the others at least half as long.
+- **Line, Curve and a Freehand end dot** call it in `draft.judge`, with `reach` at nothing and only if today's check says `no-edge`. The dots do not change. The page draws the cut that `judge` returns instead of the bare line.
+- **Loops are never joined.** Today one that fits on neither fold ends as `no-edge`, so `slideToFold` will hand back its reason at the nearest fold.
+- `no-edge` stays for loaded designs, with new words. A stroke off the paper gets a code of its own.
+
+**(tried)** The factor stays at three:
+
+| | Result |
+|---|---|
+| The four drawings, 12 panels, 6 scales | All become cuts, none from fold to fold. With a factor of 2 the zigzag runs across |
+| 1,318 random strokes that today's rules cut, or refuse for another reason | All the same as before |
+| 800 refused open strokes, uncut flake, open and folded | 793 become cuts. The rest: strip too thin 4, center 2, too near the tip 1. None for not reaching an edge |
+| The same on 16 cut flakes | 765 of 800. Strip too thin 28, others 7 |
+| 800 Lines and Curves with both ends 8 mm inland, uncut flake | All can be cut |
+| Fold checker, limits and reload, on 146 joined Freehand cuts and over 200 Lines and Curves | All pass |
+| Freehand, time per stroke | Half within 2 to 5 ms, 95% within 12 to 24, worst 167 |
+| Line, time to judge it once, as each frame of a drag does, 18 flakes of 10 or more cuts | Half within 3.5 ms, 95% within 14, worst 47 |
+
+### The demo cut is an ordinary waiting line
+- It is `draft.propose` of the three points, put in `waiting` with no past. Cut, Undo, Cancel, dots, tools and Shapes then work with no code of their own. It is untouched while its points are still those three, so it needs no mark.
+- **`quiet`** is one variable, shown as a class on `#app`. The class sets `visibility: hidden`, which keeps the space and hides from Tab and screen readers. The first `commit`, or Skip, ends it.
+- **The trace** is a CSS animation on the line, blue part and one circle, in the large picture only. While it runs `dotsNow` is empty. It ends in the bubbling phase of `pointerdown`, after the drawing area has looked for a dot, so that touch cannot take one.
+- **Seen** is one entry in `localStorage`, written when the designer first opens, with every access in one `try`.
+
+### The step back
+Only the picture moves. `view.js` places the large picture as in the whole view and back, with a CSS transition, while its own scale and place stay those of the close-up. A stroke therefore lands in the close-up with no further code. Any press or key removes the class.
+
+### Replay swaps one object
+There is one designer. `take()` returns `{ state, waiting, panel, tool, sheet, set, wanted, point, quiet, view }`, and `put(saved)` sets them and draws. Designs and lines are never changed in place, so nothing is copied.
+- Play the demo: `kept = underWay() ? take() : null`, then `put` a fresh one. Skip, Back to my flake, and closing the designer: `put(kept)`.
+- `view` gives what a phone shows and Turn, not whether it is a computer. If the window changed size meanwhile, `put` opens or drops the Shapes sheet as `fitWindow` does.
+- The warning on reload looks at `kept ?? state`.
+
+### Buttons
+- `drawControls` stays the one place that decides which action shows. Back to my flake is one new button in that row.
+- Folded moves into `#area`, with Turn and Center above it. **(tried by arithmetic)** It clears the two panels, the whole flake and the triangle at every phone size, also on its side. The tightest is 5 pt, from the whole flake at 360 by 560.
+
+### Existing tests stay off the demo
+`start` in `test/browser.mjs` writes the seen entry before each page loads. `open({ demo: true })` does not. This is one line, and covers reloads and tests that begin at the title. The sandboxed frame has no storage, so it will meet the demo, which proves that case. **(tried: the entry can be written for a page opened from disk)**
+
+## Files that change
+| File | Stage 1 | Stage 2 |
+|---|---|---|
+| `src/joining.js` | New | |
+| `src/strokes.js`, `src/draft.js`, `src/rules.js` | Joining, new words | |
+| `src/ui.js` | Demo cut, quiet screen, Skip, hints, one dark button | `take`, `put`, Back to my flake |
+| `src/view.js` | Trace, step back, no dotted example | Its part of `take` and `put` |
+| `src/title.js` | | Play the demo |
+| `src/finish.js` | | No switch |
+| `src/index.html`, `src/style.css` | Skip, Folded, chosen things outlined | How it works, Print |
+| `README.md` | What is stored | |
+
+**Tests**
+- **New:** `joining`, `demo`, `replay`.
+- **Change what they expect:**
+  - a cut instead of a refusal: `strokes`, `draft`, `draw`, `lines`, `propose`, `folded`, `scale`
+  - no dotted example, new hints and words: `draw`, `lines`, `finer`, `scale`, `computer`, `shape-sheet`, `title-back`, `finish`, `folded`
+  - no Unfold or Print before a cut: `finish`, `folded`, `computer`, `layout`, `access`
+  - Folded's place: `layout`, `finer`, `folded`
+  - one stored entry instead of none: `page`, `journey`
+  - no switch: `access`, `finish`, `journey` (stage 2)
+- **Helpers:** the list of codes in `screen.mjs`, and the code that `speed` leaves out.
+- **Stay as they are:** `rules` and `bends`, because `tryCut` does not change.
+
+## Order of work
+Each step is a commit with its own tests passing. Only the files named are run.
+
+**Stage 1**
+1. Joining. *Run:* `joining`, `strokes`, `draft`, `rules`, `draw`, `lines`, `propose`, `scale`, `speed`.
+2. Folded's place, one dark button, hints and messages, no dotted example. *Run:* `layout`, `finer`, `folded`, `computer`, `access`, `finish`, `shape-sheet`.
+3. Demo cut, quiet screen, Skip, seen. *Run:* `demo`, `page`, `journey`, `title`, `title-back`, `history`.
+4. Trace and step back. *Run:* `demo`, `center`, `view`, `speed`.
+5. Every browser test file, then the stage 1 demo.
+
+**Stage 2**
+1. Replay. *Run:* `replay`, `title-back`, `computer`.
+2. Print without the switch. *Run:* `finish`, `print`, `access`, `journey`.
+3. `npm run check`, once for both stages, then screenshots.
+
+## Risks
+- **A slanted line that nearly crosses the wedge joins back to the fold it came from.** From the point fold to 8 mm short of the other, 30 mm out: within about 3 mm of straight across it makes a hole, and 6 mm off it takes a small notch **(tried)**. It is shown before Cut. Look at this first in the trial.
+- **Drag speed.** Today an unfinished Line costs nothing per frame, and now it is judged. 14 ms is about 55 on a processor four times slower (estimated), just over the 50 that `speed` allows. `speed` gets a case for this. If it fails, a drag tries fewer ways and lifting tries all. Three ways saves about a fifth, so judging every other frame comes next.
+- **The preview can jump** between ways as a dot moves: 18 times in 305 frames **(tried)**.
+- **Safari is not tested here:** the trace, the step back, and storage for a file opened from disk.
+- **`ui.js` is already 1,100 lines.** A variable left out of `take` would leak between the two flakes. `replay` compares everything that can be seen, and every Undo and Redo step.
+
+## How it is proven (tests and checks)
+| Criteria | Proof |
+|---|---|
+| 1 to 8, 18, 22 | `demo`: every size, set times after Cut, storage that is empty, full, missing or throws, and pairs of screenshots |
+| 9 to 12, 15, 16 | `joining`: the four drawings, seeded random strokes against results recorded from the version before this change, the fold checker. Lifting in `speed` |
+| 13, 14 | `joining` for the rule. `lines`, `center` and `folded` for the page |
+| 17, 19, 20 | `layout` and `demo`: each state's filled button by its computed color, each hint and message, Folded's box in each view |
+| 21 | `access` |
+| 24 to 28 | `replay` |
+| 29 | `finish`, `print` |
+| 31 | A search of `src/` for what is removed, then `npm run check` |
+| 23, 30 | People. Not proven here |
+
+## Decisions
+1. **Criterion 12 is tested 30 mm out, straight across** (change lead). At 25 mm the line is only about 5 mm long, which the 6 mm rule refuses. The spec is corrected.
+2. **A Line with no room left for a join keeps today's message** (change lead). It can still be finished by dragging its end to an edge.
+3. **A slanted line that nearly crosses keeps the rule as it is** (change lead), and is looked at first in the trial.
