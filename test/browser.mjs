@@ -29,7 +29,7 @@ export async function openSheet(cuts, { steps = true, ...options } = {}) {
   await app.cut(DIAMOND);
   await app.unfold();
   await app.printScreen();
-  const { ok, design, message } = fromData({ version: 3, cuts });
+  const { ok, design, message } = fromData({ version: 4, cuts });
   if (!ok) throw new Error(message);
   const put = (svg) => app.page.evaluate((text) => { document.getElementById('paper').innerHTML = text; }, svg);
   await put(sheetSvg(design.outline, { steps }));

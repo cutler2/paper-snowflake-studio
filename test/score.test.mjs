@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { between, flatten, tightest } from '../src/bends.js';
-import { LIMITS } from '../src/config.js';
+import { SHAPES } from '../src/config.js';
 import { fromMiddle } from '../src/geometry.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { placeOf, score } from '../src/score.js';
@@ -37,8 +37,10 @@ test('S1: points before tightness for a straight cut, a petal, a diamond and the
     t.diagnostic(`${name}: ${made.before} points before tightness, ${made.points} in all, ${made.label}`);
     assert.deepEqual([made.before, made.cuts], [points, 1], name);
   }
-  const hearts = LIMITS.heights.map((height) => judge(shape('heart', height)));
-  t.diagnostic(`Heart at ${LIMITS.heights}: ${hearts.map(({ before, points, label }) => `${before}, ${points}, ${label}`).join('; ')}`);
+  const [smallest, largest] = SHAPES.heart.sizes;
+  const sizes = Array.from({ length: largest - smallest + 1 }, (_, i) => smallest + i);
+  const hearts = sizes.map((height) => judge(shape('heart', height)));
+  t.diagnostic(`Heart at ${sizes}: ${hearts.map(({ before, points, label }) => `${before}, ${points}, ${label}`).join('; ')}`);
   for (const { before, lines } of hearts) assert.deepEqual([before, lines], [hearts[0].before, 0]);
   assert.deepEqual(score(newDesign().outline), { points: 0, label: null, fill: 0, cuts: 0, before: 0, lines: 0, corners: 0 });
 });

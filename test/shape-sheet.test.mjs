@@ -1,9 +1,9 @@
 // Criterion 28: the Shapes sheet, with real touches.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LIMITS, SHAPES } from '../src/config.js';
+import { SHAPES } from '../src/config.js';
 import { unfold } from '../src/geometry.js';
-import { dragTo, resize, resizeToFit } from '../src/placing.js';
+import { dragTo, resize } from '../src/placing.js';
 import { firstFit, newDesign, tryCut } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
@@ -68,7 +68,7 @@ for (const size of PHONES) {
         cut = dragTo(cut, over);
         assert.notEqual(cut.edge, edge);
         await app.page.tap('#bigger');
-        cut = resize(cut, 30);
+        cut = resize(cut, 26);
         assert.ok(await app.ready('cut-out'), await app.message());
         await app.page.tap('#cut-out');
         await app.settle();
@@ -81,24 +81,27 @@ for (const size of PHONES) {
   });
 }
 
-test('28: every shape, on both creases and at every height, gives the flake the engine makes, and Turn keeps it', async () => {
+test('28: every shape, on both creases, in steps of 2 mm to its smallest and largest, gives the flake the engine makes, and Turn keeps it', async () => {
   for (const [i, edge] of EDGES.entries()) {
-    for (const name of Object.keys(SHAPES)) {
-      for (const [k, height] of LIMITS.heights.entries()) {
+    for (const [name, { sizes }] of Object.entries(SHAPES)) {
+      for (const [k, height] of sizes.entries()) {
         const app = await open();
         if (i) await app.turn();
         await app.shapes(name);
-        if (k !== 1) await app.page.tap(k ? '#bigger' : '#smaller');
-        assert.deepEqual([await app.ready('smaller'), await app.ready('bigger')], [k > 0, k < 2]);
-        const cut = resizeToFit(newDesign(), firstFit(newDesign(), name, 24, edge), height);
         // Inwards, where even the largest has room round it.
         const crease = i ? 30 : 0;
-        await app.drag([polar(cut.at + height / 2, crease), polar(52, crease)]);
+        const { at } = firstFit(newDesign(), name, 24, edge);
+        await app.drag([polar(at + 12, crease), polar(52, crease)]);
+        for (let n = 0; n < Math.ceil(Math.abs(height - 24) / 2); n++) {
+          assert.deepEqual([await app.ready('smaller'), await app.ready('bigger')], [true, true]);
+          await app.page.tap(k ? '#bigger' : '#smaller');
+        }
+        assert.deepEqual([await app.ready('smaller'), await app.ready('bigger')], [k > 0, k < 1]);
         await app.turn();
         assert.ok(await app.ready('cut-out'), `${name} ${height} ${edge}: ${await app.message()}`);
         await app.page.tap('#cut-out');
         await app.settle();
-        await isFlake(app, { ...cut, at: 52 - height / 2 });
+        await isFlake(app, { type: 'shape', shape: name, edge, at: 52 - height / 2, height });
         await app.context.close();
       }
     }
@@ -245,80 +248,75 @@ test('19, 28: every reason a shape cannot be cut is shown and said again by Cut 
   assert.deepEqual([await app.message(), await app.ink()], ['', 'live']);
 });
 
-test('28: when a shape fits nowhere the page says so, and Smaller, Undo or another size look again', async () => {
+test('19: a shape gets the largest size that fits, then none, and Undo brings it in again', async () => {
   const app = await open();
-  const NONE = 'There is no room left for this shape. Try a smaller one, or undo a cut.';
-  const NONE_SMALLER = 'There is no room left for this shape. Undo a cut to make room.';
-  // This cut leaves room on the crease for a small house only, once the large ones are in.
-  await app.cut([[60, 0], [66, 8], [72, 0]]);
-  await app.shapes('house');
-  await app.page.tap('#bigger');
-  await app.page.tap('#close-shapes');
-  await app.shapes('house');
-  while (await app.message() !== NONE) {
+  const NONE = 'There is no room left for this shape. Undo a cut to make room.';
+  const said = async () => { await app.page.waitForTimeout(80); return app.page.textContent('#said'); };
+  const sizes = [];
+  for (let n = 0; n < 30; n++) {
+    await app.shapes('heart');
+    if (await app.message()) break;
+    sizes.push(Number(/^Heart, (\d+) mm/.exec(await said())[1]));
     await app.page.tap('#cut-out');
-    await app.shapes('house');
   }
+  assert.deepEqual([sizes[0], sizes.at(-1)], [24, 14]);
   const count = await app.count();
-  assert.ok(count > 1);
-  assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out'), await app.ready('smaller'), await pressed(app, 'house')], [NONE, '', false, true, 'true']);
+  assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out'), await app.ready('smaller'), await app.ready('bigger'), await pressed(app, 'heart')], [NONE, '', false, false, false, 'true']);
   assert.deepEqual(await app.copies('main'), []);
   await refused(app, NONE, () => app.page.locator('#cut-out').tap({ force: true }));
   await app.drag([polar(60, 0), polar(40, 0)]); // there is nothing to drag
   assert.equal(await app.message(), NONE);
+  // When Undo makes room, the shape that appears is said, as when it is chosen.
   await app.page.tap('#undo');
   assert.deepEqual([await app.message(), await app.ink()], ['', 'live']);
+  assert.match(await said(), /Heart, 14 mm, on a fold line (to a point|between two points)$/);
   await app.page.tap('#redo');
   await app.page.locator('#cut-out').tap({ force: true });
   assert.equal(await app.count(), count, 'back on the cut it would repeat');
+  // The size wanted is still the 24 mm of the first shape, not the last one that fitted.
+  for (let n = 0; n < count; n++) await app.page.tap('#undo');
   await app.page.tap('#close-shapes');
   await app.shapes('house');
-  await app.page.tap('#smaller');
-  assert.deepEqual([await app.message(), await app.ready('smaller')], [NONE, true]);
-  await app.page.tap('#smaller');
-  assert.deepEqual([await app.message(), await app.ink(), await app.ready('smaller')], ['', 'live', false]);
-  await app.page.tap('#cut-out');
-  assert.equal(await app.count(), count + 1);
-  // At the smallest size there is no smaller one to try.
-  for (let n = 0; n < 12; n++) {
-    await app.shapes('house');
-    if (await app.message()) break;
-    await app.page.tap('#cut-out');
-  }
-  assert.deepEqual([await app.message(), await app.ready('smaller')], [NONE_SMALLER, false]);
-  // When Undo makes room, the shape that appears is said, as when it is chosen.
-  await app.page.tap('#undo');
-  assert.equal(await app.ink(), 'live');
-  await app.page.waitForTimeout(80);
-  assert.match(await app.page.textContent('#said'), /House, 18 mm, on a fold line (to a point|between two points)$/);
+  assert.match(await said(), /^House, 24 mm/);
 });
 
-test('28: a first shape is Easy, and Bigger straight after choosing keeps it so and cuttable, on both creases', async () => {
-  for (const [i, edge] of EDGES.entries()) {
-    for (const name of Object.keys(SHAPES)) {
+test('28: a first shape is Easy, on both creases', async () => {
+  for (const i of [0, 1]) {
+    for (const name of ['house', 'tree', 'heart']) {
       const app = await open();
       if (i) await app.turn();
       await app.shapes(name);
-      assert.match((await app.scale()).words, /make it Easy\.$/, `${name} ${edge}`);
-      await app.page.tap('#bigger');
-      assert.match((await app.scale()).words, /make it Easy\.$/, `bigger ${name} ${edge}`);
-      assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out')], ['', 'live', true], `${name} ${edge}`);
-      await app.page.tap('#cut-out');
-      await app.settle();
-      await isFlake(app, resizeToFit(newDesign(), firstFit(newDesign(), name, 24, edge), 30));
+      assert.match((await app.scale()).words, /make it Easy\.$/, `${name} ${EDGES[i]}`);
       await app.context.close();
     }
   }
 });
 
-test('28: the last height is used again, and the shape goes to the other crease when the centered one is full', async () => {
+test('16, 17: growing into a cut or past the outside turns a shape dashed with the reason, never slides it, and shrinking brings it back', async () => {
+  const app = await open();
+  await app.shapes('house');
+  const ends = async () => { const y = (await app.copies('main')).flat().map((p) => p[1]); return [Math.min(...y), Math.max(...y)]; };
+  const middle = async () => { const b = await app.page.evaluate(() => { const r = document.querySelector('#main .line').getBoundingClientRect(); return [r.top, r.bottom]; }); return (b[0] + b[1]) / 2; };
+  assert.equal(await app.ink(), 'live');
+  const [start, before] = [await middle(), await ends()];
+  let steps = 0;
+  while (await app.ready('cut-out')) {
+    await app.page.tap('#bigger');
+    assert.ok(Math.abs(await middle() - start) < 0.5, 'the middle has moved');
+    assert.ok(++steps < 9);
+  }
+  assert.deepEqual([await app.message(), await app.ink()], ['That leaves a strip too thin to survive. Leave more paper here.', 'waiting']);
+  assert.ok((await ends())[0] < before[0]);
+  for (; steps; steps--) await app.page.tap('#smaller');
+  assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out')], ['', 'live', true]);
+  assert.ok(Math.abs(await middle() - start) < 0.5);
+});
+
+test('28: the last size set is used again, and the shape goes to the other crease when the centered one is full', async () => {
   const app = await open();
   await app.shapes('tree');
-  await app.page.tap('#smaller');
+  for (let n = 0; n < 3; n++) await app.page.tap('#smaller');
   await app.page.tap('#cut-out');
-  await app.shapes('house');
-  assert.deepEqual([await app.ready('smaller'), await app.ready('bigger')], [false, true]);
-  await app.page.tap('#close-shapes');
   await wait(app);
   let design = tryCut(newDesign(), resize(firstFit(newDesign(), 'tree', 24), 18)).design;
   for (let n = 0; n < 8; n++) {

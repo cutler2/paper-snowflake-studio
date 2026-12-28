@@ -277,11 +277,12 @@ test('a shape is offered at the first place it fits, or nowhere', () => {
 });
 
 test('a loaded design that breaks a limit is refused, naming the cut and the reason', () => {
-  const data = (...cuts) => ({ version: 3, cuts });
+  const data = (...cuts) => ({ version: 4, cuts });
   const good = shape('house', 'point', 50, 24);
   const cases = [
     [data(good, box(25, 29, 12)), 2, 'small'],
-    [data(shape('tree', 'point', 40, 20)), 1, 'wrong-height'],
+    [data(shape('tree', 'point', 40, 10.9)), 1, 'wrong-height'],
+    [data(good, shape('heart', 'valley', 30, 40.1)), 2, 'wrong-height'],
     [data(good, shape('tree', 'point', 26, 24)), 2, 'bridge'],
     [data(shape('heart', 'point', 9, 18)), 1, 'shape-centre'],
     [data(shape('tree', 'point', 80, 24)), 1, 'shape-off'],
@@ -320,7 +321,7 @@ test('loading never makes a cut other than the one written', () => {
 
 test('loading checks types strictly, keeps only known fields and never throws', () => {
   const good = shape('house', 'point', 40, 24);
-  const data = (...cuts) => ({ version: 3, cuts });
+  const data = (...cuts) => ({ version: 4, cuts });
   const line = [[45, 0], [45, 12], [60, 12], [60, 0]];
   const holed = [...line];
   delete holed[1];
@@ -331,7 +332,7 @@ test('loading checks types strictly, keeps only known fields and never throws', 
   };
   const trap = { type: 'free', get points() { throw new Error('trap'); } };
   const bad = {
-    'version as text': { ...data(good), version: '3' },
+    'version as text': { ...data(good), version: '4' },
     'a list with a hole': data({ type: 'free', points: holed }),
     'a point with holes': data({ type: 'free', points: [new Array(2), ...line] }),
     'an empty slot for a cut': data(...new Array(1)),
@@ -359,7 +360,7 @@ test('loading checks types strictly, keeps only known fields and never throws', 
 
 test('unreadable designs are refused without throwing', () => {
   const bad = [
-    null, 7, {}, { version: 2 }, { version: 0, cuts: [] }, { version: 4, cuts: [] }, { version: 3 },
+    null, 7, {}, { version: 2 }, { version: 0, cuts: [] }, { version: 5, cuts: [] }, { version: 4 },
     ...[null, {}, { type: 'free', points: [[1, 2]] }, { type: 'free', points: [[1, NaN], [2, 3]] },
       shape('boat', 'point', 40, 24), shape('constructor', 'point', 40, 24), shape('house', 'trim', 40, 24), shape('house', 'point', '40', 24),
     ].map((cut) => ({ version: 1, cuts: [cut] })),
@@ -369,20 +370,20 @@ test('unreadable designs are refused without throwing', () => {
 
 test('plain data keeps the order and kind of every cut, and names no difficulty', () => {
   const { design } = accepts(shape('heart', 'valley', 40, 18));
-  assert.deepEqual(toData(design), { version: 3, cuts: [shape('heart', 'valley', 40, 18)] });
+  assert.deepEqual(toData(design), { version: 4, cuts: [shape('heart', 'valley', 40, 18)] });
 });
 
-test('18: designs of version 1 and 2 load whatever difficulty they name, and can then be cut up to the one set of limits', () => {
+test('18, 27: designs of version 1 to 3 load whatever difficulty they name, and can then be cut up to the one set of limits', () => {
   const cuts = [shape('house', 'point', 40, 24), free([80, 0], [90, 17])];
-  const { design } = fromData({ version: 3, cuts });
+  const { design } = fromData({ version: 4, cuts });
   assert.equal(design.cuts.length, 2);
-  for (const version of [1, 2]) {
+  for (const version of [1, 2, 3]) {
     for (const difficulty of ['easy', 'medium', 'hard', 'unheard of', undefined]) {
       const old = fromData({ version, difficulty, cuts });
       assert.deepEqual(old, { ok: true, design }, `${version} ${difficulty}`);
     }
     // An opening of 5.5, which Easy refused.
     const { design: more } = accepts(box(20, 25.5, 6), fromData({ version, difficulty: 'easy', cuts }).design);
-    assert.deepEqual(toData(more), { version: 3, cuts: more.cuts });
+    assert.deepEqual(toData(more), { version: 4, cuts: more.cuts });
   }
 });

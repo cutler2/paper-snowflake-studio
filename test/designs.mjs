@@ -11,7 +11,7 @@ import { sheetSvg } from '../src/sheet.js';
 import { bendFaults, bendAt, drawCut, followFaults, measure } from './bend-checker.mjs';
 import { compare, compareWedge, foldAndCut, inside, readSvg } from './fold-checker.mjs';
 import { GRID_ERROR, bridgeFaults, largestCircle } from './raster.mjs';
-import { flakeOnSheet, randomDesign, randomDrawing, randomFrill, randomHole, wedgeCuts } from './support.mjs';
+import { flakeOnSheet, randomDesign, randomDrawing, randomFrill, randomHole, sizesOf, wedgeCuts } from './support.mjs';
 
 // Each kind of proof is split into three parts, each with seeds of its own, so that they can run side by side.
 const PARTS = 3;
@@ -87,7 +87,7 @@ function proveWithinLimits(design, name) {
     if (cut.type === 'free') {
       assert.ok(cut.points.length - 1 <= LIMITS.maxLines, `${name}: too many lines`);
       assert.deepEqual(bendFaults(cut, LIMITS.minRadius), [], name);
-    } else assert.ok(LIMITS.heights.includes(cut.height), `${name}: height`);
+    } else assert.ok(cut.height >= SHAPES[cut.shape].sizes[0] && cut.height <= SHAPES[cut.shape].sizes[1], `${name}: height`);
     const next = tryCut(folded, cut, { strict: true });
     assert.ok(next.ok, `${name}: ${next.message}`);
     // Snipping the middle off crosses the whole cone, so it only has to keep clear of the very tip.
@@ -123,12 +123,13 @@ function proveReloads(design, name) {
 const SHAPED = mostly(120);
 
 export function proveDesigns(part) {
-  if (part === 1) test(`every shape, height and edge matches paper, within limits`, () => {
-    for (const shape of Object.keys(SHAPES)) {
-      for (const height of LIMITS.heights) {
+  const own = Object.keys(SHAPES).filter((_, i) => i % PARTS === part - 1);
+  test(`11: ${own.join(', ')}: at the smallest size, 24 mm and the largest, on both edges, match paper, within limits`, () => {
+    for (const shape of own) {
+      for (const height of sizesOf(shape)) {
         for (const edge of ['point', 'valley']) {
           const fits = [];
-          for (let at = LIMITS.centre; at < 80; at += 2) {
+          for (let at = 0; at < 90; at += 1) {
             const made = tryCut(newDesign(), { type: 'shape', shape, edge, at, height });
             if (made.ok) fits.push(made.design);
           }

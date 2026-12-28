@@ -115,7 +115,7 @@ for (const [where, options] of Object.entries(PLACES)) {
     assert.match(await said(page), /^House, 24 mm/);
     await tabTo(page, 'stage', 'Shift+Tab');
     await press(page, 'ArrowRight', 'ArrowDown', '-', '+');
-    assert.match(await said(page), /^House, 24 mm, on a fold line /);
+    assert.match(await said(page), /House, 24 mm, on a fold line (to a point|between two points)$/);
     await tabTo(page, wide ? 'cut' : 'cut-out');
     assert.ok(await app.ready(wide ? 'cut' : 'cut-out'), await app.message());
     await press(page, 'Enter');

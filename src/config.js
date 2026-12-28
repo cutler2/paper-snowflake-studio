@@ -10,7 +10,7 @@ export const AS_WRITTEN = 0.5; // a loaded cut may differ this much from how it 
 // `minCircle` the largest circle that fits in the piece that falls away. `centre` is how near the centre a cut may
 // come if the centre stays, and `tip` if it is snipped off. `maxLines` is for one cut, and there may be any number.
 export const LIMITS = {
-  maxLines: 8, minOpening: 5, minCircle: 3, minRadius: 3, bridge: 4, centre: 10, tip: 5, heights: [18, 24, 30],
+  maxLines: 8, minOpening: 5, minCircle: 3, minRadius: 3, bridge: 4, centre: 10, tip: 5,
 };
 
 // How hard a finished flake is to cut, in points. `curve` is for each half turn begun.
@@ -38,16 +38,19 @@ const curve = (a, b, c, d, steps = 6) =>
     return [0, 1].map((k) => s ** 3 * a[k] + 3 * s * s * t * b[k] + 3 * s * t * t * c[k] + t ** 3 * d[k]);
   });
 
-// Half silhouettes for a height of 1: [distance along the fold, distance out from the fold].
-// The first and last points lie on the fold.
+// `half` is half a silhouette for a height of 1: [distance along the fold, distance out from the fold]. It runs from
+// 0 to 1 along the fold, and its first and last points lie on it. `sizes` are the smallest and largest height in mm
+// at which it can be cut from an uncut flake, on either kind of crease. So can every height between them.
 export const SHAPES = {
-  house: { name: 'House', half: [[0, 0], [0, 0.4], [0.55, 0.4], [1, 0]] },
+  house: { name: 'House', sizes: [10, 40], half: [[0, 0], [0, 0.4], [0.55, 0.4], [1, 0]] },
   tree: {
     name: 'Tree',
+    sizes: [11, 40],
     half: [[0, 0], [0, 0.1], [0.15, 0.1], [0.15, 0.4], [0.55, 0.18], [0.55, 0.3], [1, 0]],
   },
   heart: {
     name: 'Heart',
+    sizes: [14, 40],
     half: [
       [0, 0],
       ...curve([0, 0], [0.25, 0.22], [0.5, 0.5], [0.74, 0.5]),

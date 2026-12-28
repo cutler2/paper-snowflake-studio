@@ -241,8 +241,8 @@ test('26, 28: a shape by keyboard alone: chosen, slid, moved to the other crease
   await press(page, 'ArrowRight');
   assert.equal(await said(), 'Heart, 24 mm, on a fold line between two points');
   await press(page, '-');
-  assert.equal(await said(), 'Heart, 18 mm, on a fold line between two points');
-  await press(page, '+', '+', '+');
+  assert.equal(await said(), 'Heart, 22 mm, on a fold line between two points');
+  await press(page, '+', '+', '+', '+');
   await said();
   await press(page, 'ArrowLeft');
   assert.equal(await said(), 'Heart, 30 mm, on a fold line to a point');

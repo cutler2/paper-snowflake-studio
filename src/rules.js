@@ -23,8 +23,7 @@ const MESSAGES = {
   crosses: 'The line crosses itself. Try a simpler one.',
   'shape-off': 'A shape needs uncut fold behind it. Slide it along.',
   'shape-centre': 'The center holds the flake together. Slide the shape away from it.',
-  'shape-none': 'There is no room left for this shape. Try a smaller one, or undo a cut.',
-  'shape-none-small': 'There is no room left for this shape. Undo a cut to make room.',
+  'shape-none': 'There is no room left for this shape. Undo a cut to make room.',
   'no-cuts': 'Make a cut first.',
   'unfold-first': 'Unfold your snowflake first, then print it.',
   'not-saved': 'The picture could not be saved. Try again.',
@@ -36,13 +35,13 @@ const MESSAGES = {
   folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.',
   'left-paper': 'Your line left the paper, so one part was cut. Move the dots or draw it again if it is not what you wanted.',
   moved: 'Scissors can only cut out a whole shape at a fold, so yours moved there.',
-  // Only a loaded design can meet these. By hand, lines are tidied and heights are offered.
+  // Only a loaded design can meet these. By hand, lines are tidied and shapes stay within their sizes.
   leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
   slit: 'That cut runs so close to an edge that it leaves a thin slit scissors cannot follow. Start or finish it where it turns away from the edge.',
   'too-many-lines': `That cut has too many corners. One cut can have up to ${LIMITS.maxLines} lines or bends.`,
   'too-tight': `That bend is too tight for scissors. A bend needs a radius of ${LIMITS.minRadius} mm or more.`,
   'not-across': 'That cut does not run from one fold to the other, so the center cannot fall away.',
-  'wrong-height': `That shape is not a size on offer. Shapes are ${LIMITS.heights.join(', ')} mm high.`,
+  'wrong-height': 'That shape is smaller or larger than scissors and paper allow.',
 };
 export const message = (code) => MESSAGES[code];
 
@@ -148,6 +147,23 @@ export function shapeLine({ shape, edge, at, height }) {
   const out = edge === 'point' ? [0, 1] : [VALLEY[1], -VALLEY[0]];
   return SHAPES[shape].half.map(([u, v]) =>
     [0, 1].map((k) => (at + u * height) * along[k] + v * height * out[k]));
+}
+
+/** The size nearest to `height` that a shape can have. */
+export function hold(shape, height) {
+  const [smallest, largest] = SHAPES[shape].sizes;
+  return Math.max(smallest, Math.min(largest, height));
+}
+
+/** Whether the fold is whole all the way behind a shape. */
+function onUncutFold(outline, { shape, edge, at, height }) {
+  const { half } = SHAPES[shape];
+  const [from, to] = [half[0], half.at(-1)].map(([u]) => at + u * height);
+  const outAt = ({ p }) => Math.hypot(...p);
+  return outline.some((v, i) => {
+    const [a, b] = [outAt(v), outAt(outline[(i + 1) % outline.length])];
+    return v.edge === edge && Math.min(a, b) <= from + ON_EDGE && to <= Math.max(a, b) + ON_EDGE;
+  });
 }
 
 const lengthOf = (line) => line.slice(1).reduce((sum, p, i) => sum + dist(p, line[i]), 0);
@@ -334,16 +350,10 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
   let adjusted = false;
   let made = cut;
   if (cut.type === 'shape') {
-    if (!LIMITS.heights.includes(cut.height)) return refuse('wrong-height');
+    if (cut.height !== hold(cut.shape, cut.height)) return refuse('wrong-height');
     line = shapeLine(cut);
-    const far = cut.at + cut.height * SHAPES[cut.shape].half.at(-1)[0];
-    const outAt = ({ p }) => Math.hypot(...p);
-    const onFold = outline.some((v, i) => {
-      const [a, b] = [outAt(v), outAt(outline[(i + 1) % outline.length])];
-      return v.edge === cut.edge && Math.min(a, b) <= cut.at + ON_EDGE && far <= Math.max(a, b) + ON_EDGE;
-    });
     const [run] = stretchesOnPaper(line, outline);
-    if (!onFold || !run || lengthOf(run.line) < lengthOf(line) - 1e-4) return refuse('shape-off', line);
+    if (!onUncutFold(outline, cut) || !run || lengthOf(run.line) < lengthOf(line) - 1e-4) return refuse('shape-off', line);
   } else {
     if (!strict && !exact) {
       const drawn = tidy(cut.points, outline, { wobble, reach, tidied });
@@ -435,9 +445,8 @@ function closestToCentre(a, b) {
   return [a[0] + t * d[0], a[1] + t * d[1]];
 }
 
-/** Whether a shape has so much paper on every side that it adds no tightness to the scale. It may still not be a cut. */
-export function isRoomy(outline, cut) {
-  const [{ strip }] = SCORE.tightness;
+/** Whether a shape has at least `strip` mm of paper on every side, to each edge and to its own mirror image. It may still not be a cut. */
+function hasRoom(outline, cut, strip) {
   const line = shapeLine(cut);
   const far = (from, to) => from.every((p) => distToLine(p, to) >= strip - LIMIT_SLACK);
   // Across the other fold it meets its own mirror image.
@@ -445,8 +454,11 @@ export function isRoomy(outline, cut) {
     && openEdges(outline).every((edge) => far(line, edge) && far(edge, line));
 }
 
+/** Whether a shape has so much paper on every side that it adds no tightness to the scale. */
+export const isRoomy = (outline, cut) => hasRoom(outline, cut, SCORE.tightness[0].strip);
+
 /** The first of these cuts that fits and is roomy, or else the first that fits, or null. */
-export function bestOf(design, cuts) {
+function bestOf(design, cuts) {
   let tight = null;
   for (const cut of cuts) {
     // Whether it is roomy is quick to see, and whether it fits is not.
@@ -458,14 +470,24 @@ export function bestOf(design, cuts) {
   return tight;
 }
 
+const SMALLER = 2; // mm between the sizes tried
+
 /**
- * Where a shape first goes, or null: the first roomy place, or else the first where it fits, trying the
- * fold `first` before the other. Working inwards from the outside leaves the most room for further shapes.
+ * Where a shape first goes, or null: at the size wanted, or else at the largest smaller size that fits anywhere. At
+ * that size it is the first roomy place, or else the first where it fits, trying the fold `first` before the other.
+ * Working inwards from the outside leaves the most room for further shapes.
  */
-export function firstFit(design, shape, height, first = 'point') {
-  const places = [];
-  for (const edge of first === 'point' ? ['point', 'valley'] : ['valley', 'point']) {
-    for (let at = RADIUS - Math.ceil(height * 0.7); at >= LIMITS.centre; at -= 0.5) places.push({ type: 'shape', shape, edge, at, height });
+export function firstFit(design, shape, wanted, first = 'point') {
+  const { outline } = design;
+  const [smallest] = SHAPES[shape].sizes;
+  const folds = first === 'point' ? ['point', 'valley'] : ['valley', 'point'];
+  for (let height = hold(shape, wanted); ; height = Math.max(smallest, height - SMALLER)) {
+    const places = [];
+    for (const edge of folds) {
+      for (let at = RADIUS - Math.ceil(height * 0.7); at >= LIMITS.centre; at -= 0.5) places.push({ type: 'shape', shape, edge, at, height });
+    }
+    // Whether a cut fits is slow to see, so what plainly cannot is left out first: a strip under the limit never holds.
+    const best = bestOf(design, places.filter((cut) => onUncutFold(outline, cut) && hasRoom(outline, cut, LIMITS.bridge - LIMIT_SLACK)));
+    if (best || height === smallest) return best;
   }
-  return bestOf(design, places);
 }

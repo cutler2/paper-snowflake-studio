@@ -81,7 +81,7 @@ test('the format holds bends, and still reads version 1', () => {
   const cut = free([[45, 0], [47, 12], [62, 0]], [null, [56, 9]]);
   const { ok, design, message: why } = load(cut);
   assert.ok(ok, why);
-  assert.deepEqual(toData(design), { version: 3, cuts: [cut] });
+  assert.deepEqual(toData(design), { version: 4, cuts: [cut] });
   const old = [[45, 0], [45, 12], [60, 12], [60, 0]];
   const first = fromData({ version: 1, cuts: [{ type: 'free', points: old }] });
   assert.deepEqual(first.design, load(free(old)).design);

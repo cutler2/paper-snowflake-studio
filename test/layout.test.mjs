@@ -85,7 +85,7 @@ for (const size of PHONES) {
       await fine(name);
       assert.deepEqual(await area(), above);
     }
-    for (const code of ['bridge', 'small', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small']) {
+    for (const code of ['bridge', 'small', 'shape-off', 'shape-centre', 'shape-none']) {
       await page.evaluate((text) => { document.getElementById('hint').hidden = true; document.getElementById('message').textContent = text; }, message(code));
       await fine(`the sheet and ${code}`);
     }

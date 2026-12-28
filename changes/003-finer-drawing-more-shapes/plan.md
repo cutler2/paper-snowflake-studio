@@ -60,7 +60,7 @@ Everyone asks **`view.shows`**, one of `close`, `center`, `whole`, `triangle`: t
 ## Shapes
 - **Outlines** stay lists of points, because everything after them expects that. Round parts are made by the `curve` function that already draws the Heart. House, Tree and Heart are not touched.
 - **Every outline runs from exactly 0 to 1 along the fold**, so a size is the shape's true height and `at + height / 2` is its true middle.
-- **Ranges** come from a script run on the final outlines, in whole mm. They are typed into `config.js`, and a test tries every half mm between the ends, because of the gaps found above.
+- **Ranges** come from a script run on the final outlines, in whole mm. They are typed into `config.js`, and a test tries every half mm between the ends, because of the gaps found above. **No shape goes below 10 mm**, where the plainest ones (Circle, Diamond, Triangle, House) would still pass every limit but would be specks on the flake.
 - **Bends of an outline have a radius of at least 3 mm** at its smallest size, since the spec asks for "every paper limit". The Heart then goes down to 14. See decision 1.
 
 ### Saved designs

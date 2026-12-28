@@ -4,8 +4,8 @@ import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
 import { openMenu } from './menu.js';
-import { dragTo, grip, heightFrom, otherCrease, resizeToFit, slide } from './placing.js';
-import { firstFit, message, newDesign, shapeLine, tryCut } from './rules.js';
+import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
+import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
 import { drawScale } from './scale.js';
 import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
@@ -37,7 +37,7 @@ let panel = 0; // which panel the waiting line's dots are in
 // While the Shapes sheet is open: { shape, cut }, the name chosen and the shape waiting, if it fits anywhere. A computer
 // has the shapes in view all the time, so there it is only set while one is chosen.
 let sheet = null;
-let height = 24; // mm, of the last shape
+let wanted = 24; // mm, the size last set by hand, which the next shape starts at if it fits
 let verdict = null; // whether what is waiting can be cut, and what that would do
 let scored = score(state.design.outline); // how hard the flake is to cut as it is
 let atLimit = false; // a bend has just been stopped at its tightest
@@ -224,8 +224,8 @@ function drawControls() {
 }
 function drawShapes() {
   drawChoice('shape', sheet?.shape, sheet?.shape ?? Object.keys(SHAPES)[0]); // with none, Tab goes to the first
-  enable('smaller', sheet?.shape && heightFrom(height, -1));
-  enable('bigger', sheet?.shape && heightFrom(height, 1));
+  enable('smaller', sheet?.cut && sizeFrom(-1) !== sheet.cut.height);
+  enable('bigger', sheet?.cut && sizeFrom(1) !== sheet.cut.height);
   enable('cut-out', sheet?.shape && verdict.ok);
 }
 /** One choice of several buttons: which is chosen, and which Tab goes to. */
@@ -263,7 +263,7 @@ function drawSoon() {
 function judge(options) {
   const now = line();
   if (sheet?.cut) verdict = tryCut(state.design, sheet.cut, options);
-  else if (sheet?.shape) verdict = { ok: false, message: message(heightFrom(height, -1) ? 'shape-none' : 'shape-none-small') };
+  else if (sheet?.shape) verdict = { ok: false, message: message('shape-none') };
   else verdict = now ? draft.judge(state.design, now, options) : null;
 }
 
@@ -419,7 +419,7 @@ const closeSheet = () => (view.wide ? dropShape() : closeScreen());
 
 /** Put the chosen shape at the first place it fits. */
 function findRoom() {
-  sheet.cut = firstFit(state.design, sheet.shape, height, view.turned ? 'valley' : 'point');
+  sheet.cut = firstFit(state.design, sheet.shape, wanted, view.turned ? 'valley' : 'point');
 }
 
 /** Change the waiting shape, or put one there, and say which it is now. */
@@ -435,7 +435,7 @@ const announceShape = () => {
   if (!cut) return;
   const isPoint = cut.edge === 'point';
   const where = view.folded ? `the ${isPoint ? 'right' : 'left'} fold line` : `a fold line ${isPoint ? 'to a point' : 'between two points'}`;
-  announce(`${SHAPES[shape].name}, ${height} mm, on ${where}`);
+  announce(`${SHAPES[shape].name}, ${Math.round(cut.height)} mm, on ${where}`);
 };
 
 function chooseShape(name) {
@@ -447,14 +447,15 @@ function chooseShape(name) {
   });
 }
 
-function changeHeight(by) {
-  const next = heightFrom(height, by);
-  if (!sheet?.shape || !next) return;
-  place(() => {
-    height = next;
-    if (sheet.cut) sheet.cut = resizeToFit(state.design, sheet.cut, height);
-    else findRoom();
-  });
+const STEP = 2; // mm that a key changes the size by
+const sizeFrom = (steps) => hold(sheet.shape, sheet.cut.height + steps * STEP);
+
+function changeSize(steps) {
+  if (!sheet?.cut) return;
+  const size = sizeFrom(steps);
+  if (size === sheet.cut.height) return;
+  wanted = size;
+  place(() => { sheet.cut = resize(sheet.cut, size); });
 }
 
 function cutOut() {
@@ -749,7 +750,7 @@ const isEcho = ({ key, repeat, timeStamp }) => repeat || (key === done.key && ti
 function shapeKey(key, by) {
   const size = { '+': 1, '=': 1, '-': -1 }[key];
   if (key === 'Enter') cutOut();
-  else if (size) changeHeight(size);
+  else if (size) changeSize(size);
   else if (!by) return false;
   else if (sheet.cut && by[0]) place(() => { sheet.cut = otherCrease(sheet.cut); });
   else if (sheet.cut) {
@@ -878,8 +879,8 @@ $('shape').innerHTML = Object.entries(SHAPES).map(([value, { name }]) => {
 onNewPress('shapes', openSheet);
 onNewPress('close-shapes', closeScreen);
 onChoice('shape', chooseShape, onNewPress);
-onNewPress('smaller', () => changeHeight(-1));
-onNewPress('bigger', () => changeHeight(1));
+onNewPress('smaller', () => changeSize(-1));
+onNewPress('bigger', () => changeSize(1));
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
 const finish = createFinish({

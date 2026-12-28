@@ -340,7 +340,7 @@ test('29, 19: every reason a shape cannot be cut is given in Surprise too, and U
     text = await app.message();
     if (!text) await app.page.tap('#cut-out');
   }
-  assert.equal(text, 'There is no room left for this shape. Try a smaller one, or undo a cut.');
+  assert.equal(text, 'There is no room left for this shape. Undo a cut to make room.');
 });
 
 test('30: the same cuts give the same flake, scale and count in either mode', async () => {

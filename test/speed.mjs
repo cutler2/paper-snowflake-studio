@@ -151,7 +151,7 @@ test('a shape dragged on a frilly Expert flake keeps up with the scale, on a pro
   };
   const app = closed(t, await expert({ more: 10, cuts: 7, spared }));
   await app.shapes('house');
-  await app.page.tap('#smaller');
+  for (let n = 0; n < 3; n++) await app.page.tap('#smaller'); // to 18 mm
   await app.tap(polar(47, 30));
   assert.ok(await app.ready('cut-out'), await app.message());
   await keepsUp(app, t, 'a shape', await app.place(polar(47, 30)));
