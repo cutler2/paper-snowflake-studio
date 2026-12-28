@@ -91,6 +91,11 @@ export async function open(options = {}) {
       await page.touchscreen.tap(...(await place(p)));
       await settle();
     },
+    /** Change to 'surprise' or 'design'. */
+    async mode(name) {
+      await page.tap(`#${name}`);
+      await settle();
+    },
     async tool(name) {
       await page.tap('#tool');
       await page.tap(`#over button[value=${name}]`);

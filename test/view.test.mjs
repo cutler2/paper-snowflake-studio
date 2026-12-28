@@ -1,7 +1,7 @@
 // Turn, the small flake, and where things are at every size.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { arrange } from '../src/view.js';
+import { arrange, arrangeFolded } from '../src/view.js';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { apart, scaleOf } from './screen.mjs';
@@ -76,6 +76,21 @@ test('16: the small flake swaps the views, and comes back to the same turn', asy
   assert.deepEqual([await scaleOf(app), await app.place([50, 0])], close);
   assert.equal(await app.design(), before);
   assert.ok(await app.page.isVisible('#turn'));
+});
+
+test('the folded triangle is upright, as large as fits, and clear of the question mark', () => {
+  for (const [w, h] of [[390, 402], [375, 286], [360, 242], [544, 340], [200, 600]]) {
+    const { x, y, scale } = arrangeFolded(w, h);
+    const corners = [[0, 0], polar(100, 75), polar(86.6, 105)].map((p) => [x + p[0] * scale, y - p[1] * scale]);
+    const [xs, ys] = [0, 1].map((k) => corners.map((p) => p[k]));
+    const [left, right, top, bottom] = [Math.min(...xs), w - Math.max(...xs), Math.min(...ys), h - Math.max(...ys)];
+    assert.ok(Math.abs(left - right) < 0.01 && left >= 15.99 && top >= 11.99 && Math.abs(bottom - 12) < 0.01, `${w} by ${h}`);
+    assert.ok(Math.min(left - 16, top - 12) < 0.01, 'it could not be larger');
+    // The left fold, where it passes nearest the middle of the 92 wide circle.
+    const [cx, cy] = [52, h - 52];
+    const off = (x - cx) * Math.cos(Math.PI / 12) - (y - cy) * Math.sin(Math.PI / 12);
+    if (w > 200) assert.ok(off >= 46, `${w} by ${h}: ${off}`);
+  }
 });
 
 test('the small picture and Turn never cover the close-up panels, nor the small picture the whole flake', () => {

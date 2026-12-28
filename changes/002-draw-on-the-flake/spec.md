@@ -26,7 +26,7 @@ Nothing merges to `main` between the stages. The Stage 1 page shows only what wo
 ## Behaviour and visual direction
 
 ### Phone screen
-- Top to bottom: mode switch (Stage 2) with Undo and Redo; the scale and "1 cut"; the drawing area; a message line; the tool row; the action row. Everything fits the visible part of the screen without scrolling. The message line always has room for two lines and the action row keeps its space when empty, so the flake never jumps.
+- Top to bottom: mode switch (Stage 2) with Undo and Redo; the scale and "1 cut"; the drawing area; a message line; the tool row; the action row. Everything fits the visible part of the screen without scrolling. The message line always has room for two lines and the action row keeps its space when empty, so the flake never jumps. The page's title is not shown. It is the heading for screen readers and the name of the tab.
 - The close-up shows two whole panels, with the flake's center at the bottom and neighboring panels fainter. Its scale is the largest that fits both Turn positions with 16 pt clear at the sides, and is the same in both. That is at least 3.4 pt per mm in a visible area of 390 by 664, and at least 2.5 in 375 by 548.
 - Until the center is cut, the area around it that a cut may not nibble at is lightly tinted. Once there is a hole, the tint goes.
 - The dashed starting line shows only while the flake is uncut and nothing is being drawn. It goes at the first touch.
@@ -197,18 +197,21 @@ Hints and messages share the line under the flake. A message replaces the hint, 
 | Middle dot at its limit | "That is as tight as scissors can turn through 12 layers." |
 | Proposed, but more than 1 mm and 5 pt from the stretch drawn. Joining an end to an edge does not count | "Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted." |
 | Proposed, but another part of the stroke, once folded, was more than 3 mm and 8 pt from it | "Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted." |
+| The same in Surprise, where a stroke can only leave the paper and come back | "Your line left the paper, so one part was cut. Move the dots or draw it again if it is not what you wanted." |
 | Loop slid more than 3 mm and 8 pt to a crease | "Scissors can only cut out a whole shape at a fold, so yours moved there." |
 | Shape is off the paper or fold | "A shape needs uncut fold behind it. Slide it along." |
 | Shape is too near the center | "The center holds the flake together. Slide the shape away from it." |
 | Shape fits nowhere | "There is no room left for this shape. Try a smaller one, or undo a cut." |
 | The same, at the smallest size | "There is no room left for this shape. Undo a cut to make room." |
 | Unfold or Print with no cuts | "Make a cut first." |
+| Printed by the browser's own Print in Surprise, in place of the pattern | "Unfold your snowflake first, then print it." |
 | Picture could not be saved | "The picture could not be saved. Try again." |
 
 If several apply to a cut that was made, only the lowest one in the table shows. While a splitting line is ready, its hint shows instead of the "Tidied" and "crossed a fold" messages, because which piece falls away matters more.
 
 | Hint | When |
 |---|---|
+| "No peeking until you unfold" | Surprise, ready, with any of the three tools |
 | "Draw from one fold line to the next" | Freehand, ready |
 | "Lift your finger to see the cut" | Freehand, drawing |
 | "Drag from a fold line to start" | Line or Curve, ready |
@@ -227,9 +230,11 @@ If several apply to a cut that was made, only the lowest one in the table shows.
 - Cut it out makes the cut, closes the sheet and returns to the drawing tool. Close and Escape cut nothing. Shape rules are those of spec 001, and every flake offers all three heights. The scale shows what a previewed shape would add, as for a waiting line.
 
 ### Surprise (Stage 2)
-- The folded triangle fills the drawing area, center at the bottom. All tools and shapes work on it. There is no Turn and no small flake: a "?" sits there, and is not a button. The hint is "No peeking until you unfold".
-- Until Unfold, nothing on the page shows or describes the flake, and Print is not offered. The scale is the same as in Design, because it tells how hard the cutting is, not how the flake looks.
-- Switching mode either way keeps cuts, scale and Undo. Switching to Design shows the flake.
+- The folded triangle fills the drawing area, center at the bottom. All tools and shapes work on it. There is no Turn and no small flake: a "?" sits there, and is not a button. The hint is "No peeking until you unfold" while a tool is ready. Once something is being drawn or waits, the usual hints show.
+- Only what is drawn on the triangle counts. Paper beside it is not folded in, dots and shapes stop at its two folds, and a loop across a fold is cut where it is, not centered.
+- Until Unfold, nothing on the page shows or describes the flake, and Print is not offered. The browser's own Print gives only the line in the messages table. After Keep designing the flake is hidden again. The scale is the same as in Design, because it tells how hard the cutting is, not how the flake looks.
+- Switching mode either way keeps cuts, scale and Undo. Switching to Design shows the flake, in the view and Turn position it was left in. The change is instant, focus stays on the switch, and it is announced: "Surprise. The flake stays hidden until you unfold it." or "Design. The flake is in view again."
+- A screen reader calls the drawing area "Folded triangle", and says of a shape that it is "on the right fold line" or "on the left fold line".
 
 ### Unfold, Print and Save (Stage 2)
 - **Unfold** opens "Your snowflake": the existing animation, at most 2 seconds, or none with reduced motion. One quiet line of text gives the label and cuts, such as "Medium, 3 cuts", with no bar. **Keep designing** and Escape return to the mode, view and tool the person left. **New flake** returns to an uncut flake in the same mode. One Undo brings the old one back. It replaces Start over.

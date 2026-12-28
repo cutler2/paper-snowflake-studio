@@ -420,7 +420,7 @@ Status: approved by change lead on 2026-12-27 and built. Covers spec "Shapes (St
 - **A shape prefers a roomy place** (`isRoomy` and `bestOf` in `rules.js`), because a first House went as far out as the limits allow, left a 4 mm strip, and was rated Medium. Only the paper round the shape counts, so this also works on a flake that is already tight elsewhere. What can be cut has not changed. The search is slowest when nothing fits, which takes as long as before.
 
 ## Surprise on the phone screen
-Status: draft, for the change lead. Covers spec "Surprise (Stage 2)", the mode switch in the top row, criteria 29 and 30, and what Surprise touches in 27, 28, 31 and 36 to 41. Rules, scale, design format and printed sheet do not change.
+Status: approved by change lead on 2026-12-28 and built. Covers spec "Surprise (Stage 2)", the mode switch in the top row, criteria 29 and 30, and what Surprise touches in 27, 28, 31 and 36 to 41. Rules, scale, design format and printed sheet do not change.
 
 **Mode switch.** Design and Surprise are one choice of two, like the Print versions: arrow keys move it, and each half is at least 44 pt high. At 360 wide, Undo and Redo leave about 236 pt, not enough for the switch and the title. So the title is no longer shown. It stays as the page's heading for screen readers and as the tab's name. Pressing the mode already chosen does nothing.
 
@@ -475,6 +475,17 @@ After **Keep designing** the flake is hidden again. **New flake** stays in Surpr
 2. **The line for the browser's Print is not in the spec.** I recommend it over a blank page.
 3. **"Your line crossed a fold, so one part was cut…" is untrue on the triangle**, where a stroke can only leave the paper and come back. I propose "Your line left the paper, so one part was cut. Move the dots or draw it again if it is not what you wanted." It needs a row in the spec's table.
 4. **The hint replaces "Drag from a fold line to start"** for Line and Curve too. The starting line still shows how to begin on an uncut triangle. I read the spec this way.
+
+**Decided by the change lead:** all four as recommended. The wording is in the spec.
+
+### As built, and where it differs
+- **The mode is kept in `view.js`** (`view.folded`) and nowhere else. `ui.js` and `finish.js` ask it.
+- **Places are held by `view.hold`**, which uses `betweenFolds` in `geometry.js` and leaves them alone in Design. It holds them a hair inside the fold, not on it, so that they are always in panel 0. A line there still counts as meeting the fold.
+- **Each picture of the flake has its own clip.** They shared one, so in Surprise the finished flake lost most of its folds and grain. A screenshot showed it, and `surprise.test.mjs` now checks it.
+- **`#paper` is filled on every change**, in Design too: on switching mode, on opening and on closing Your snowflake. One function does all of it.
+- **The scissors point starts on the right fold after switching**, 60 mm out, because the middle of the triangle is not on an edge. Back in Design it starts on the crease to a point.
+- **Switching to Design is announced too**: "Design. The flake is in view again."
+- **Folds are the sides of the triangle**, so the paper's edge hides half of each dash. They are drawn twice as wide to look the same.
 
 ## Order of work: Stage 2, in outline
 Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page is gone. The rest is detailed when its turn comes.

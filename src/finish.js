@@ -8,7 +8,7 @@ import { score } from './score.js';
 import { appeared, closeScreen, onPress, openScreen } from './screens.js';
 import { sheetSvg } from './sheet.js';
 import { openPaper } from './unfold.js';
-import { FLAKE } from './view.js';
+import { flakeLayers } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const AGAIN = 600; // ms after a print or a save is done in which another press is the same one, as in a double tap
@@ -32,15 +32,19 @@ function single(action) {
   };
 }
 
-/** `design` gives the design as it is now, and `restart` puts an uncut one in its place. Returns what Unfold does. */
-export function createFinish({ design, restart }) {
+/**
+ * `design` gives the design as it is now, `isSecret` says whether the flake may not be seen until Unfold, and `restart`
+ * puts an uncut design in place. Returns what Unfold does, and `prepare`, to call when `isSecret` changes. Closed
+ * screens keep no picture of the flake.
+ */
+export function createFinish({ design, isSecret, restart }) {
   const say = (id, code) => { $(id).textContent = code ? message(code) : ''; };
 
   // ---- Your snowflake ----
 
   let stop = () => {};
   $('flake').innerHTML = `<circle class="ring" r="106"/><g id="opening"></g>
-    <g id="opened"><path class="shade" transform="translate(0 1) rotate(-90)" fill-rule="evenodd"/><g transform="rotate(-90)">${FLAKE}</g></g>`;
+    <g id="opened"><path class="shade" transform="translate(0 1) rotate(-90)" fill-rule="evenodd"/><g transform="rotate(-90)">${flakeLayers('finish-clip')}</g></g>`;
 
   /** Whether the paper is still opening. The buttons come when it lies flat. */
   function opening(on) {
@@ -51,10 +55,13 @@ export function createFinish({ design, restart }) {
     appeared();
   }
 
+  function drawFlake(d) {
+    for (const name of ['shade', 'paper', 'clip', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', d);
+  }
+
   function unfoldIt() {
     const { outline } = design();
-    const d = pathData(unfold(outline));
-    for (const name of ['shade', 'paper', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', d);
+    drawFlake(pathData(unfold(outline)));
     $('judged').textContent = inWords(score(outline));
     say('saved');
     showSaving(false);
@@ -62,7 +69,12 @@ export function createFinish({ design, restart }) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     opening(!still);
     if (!still) stop = openPaper(outline, $('opening'), () => opening(false));
-    openScreen('finish', $('unfold'), () => opening(false));
+    openScreen('finish', $('unfold'), () => {
+      opening(false);
+      drawFlake('');
+      prepare();
+    });
+    prepare();
   }
 
   function showSaving(on) {
@@ -89,24 +101,26 @@ export function createFinish({ design, restart }) {
   });
   onPress('save', save.press);
   onPress('to-print', () => {
-    prepare();
     for (const steps of [true, false]) {
       $(steps ? 'with-steps' : 'pattern-only').querySelector('image')
         .setAttribute('href', `data:image/svg+xml,${encodeURIComponent(sheetSvg(design().outline, { steps }))}`);
     }
     say('printed');
     printIt.renew();
-    openScreen('printing', $('to-print'));
+    openScreen('printing', $('to-print'), () => {
+      for (const image of $('pages').querySelectorAll('image')) image.removeAttribute('href');
+    });
   });
 
   // ---- Print ----
 
   let steps = true;
   let ready = {}; // what #paper holds
+  /** Any way of printing prints #paper. Not every browser says when it is about to, so it is kept free of secrets. */
   function prepare() {
-    const { outline } = design();
+    const outline = isSecret() && $('finish').hidden ? null : design().outline;
     if (ready.outline === outline && ready.steps === steps) return;
-    $('paper').innerHTML = sheetSvg(outline, { steps });
+    $('paper').innerHTML = outline ? sheetSvg(outline, { steps }) : `<p>${message('unfold-first')}</p>`;
     ready = { outline, steps };
   }
 
@@ -142,5 +156,5 @@ export function createFinish({ design, restart }) {
     say('printed'); // it did open, only late
   });
 
-  return unfoldIt;
+  return { unfold: unfoldIt, prepare };
 }

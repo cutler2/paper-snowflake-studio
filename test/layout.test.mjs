@@ -6,7 +6,7 @@ import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { PHONES, phone, scaleOf } from './screen.mjs';
 
-const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small', 'as-tight', 'no-cuts', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
+const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
 
 /** Problems with the page as it stands. */
 const faults = (page) => page.evaluate(() => {
@@ -17,7 +17,7 @@ const faults = (page) => page.evaluate(() => {
   const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
   const covered = !document.getElementById('over').hidden;
   const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
-  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : 'h1, #app h2, #count, #labels span, #app button, #area, #message, #hint, #keys')].filter(shown);
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : '#app h2, #count, #labels span, #app button, #area, #message, #hint, #keys')].filter(shown);
   const boxes = all.map((e) => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();
@@ -177,6 +177,38 @@ for (const size of PHONES) {
   });
 }
 
+for (const size of PHONES) {
+  test(`29, 39: at ${size.join(' by ')} Surprise fits, in every state`, async () => {
+    const app = await open(phone(size));
+    const { page } = app;
+    const fine = async (state) => assert.deepEqual(await faults(page), [], state);
+    const start = await page.locator('#area').boundingBox();
+    const inView = async (state) => {
+      const [area, mystery] = await Promise.all(['#area', '#mystery'].map((id) => page.locator(id).boundingBox()));
+      for (const p of [[0, 0], [100, 0], [75, 43.3]]) {
+        const [x, y] = await app.place(p);
+        assert.ok(x > 15 && x < size[0] - 15 && y > area.y && y < area.y + area.height, `${state}: ${p} is at ${x}, ${y}`);
+        assert.ok(x > mystery.x + mystery.width || y < mystery.y, 'the question mark covers paper');
+      }
+    };
+    await app.mode('surprise');
+    assert.deepEqual(await page.locator('#area').boundingBox(), start, 'the drawing area never moved');
+    assert.ok(await scaleOf(app) >= (size[1] === 664 ? 3.8 : 2.6), `${await scaleOf(app)} points for each mm`);
+    await fine('start');
+    await inView('start');
+    await app.drag([polar(30, -4), polar(30, 34)]);
+    assert.ok(await page.isVisible('#flip'));
+    await fine('three buttons');
+    await page.tap('#cut');
+    await page.focus('#stage');
+    await page.keyboard.press('ArrowUp');
+    await fine('the key guide');
+    await app.shapes('house');
+    await fine('the Shapes sheet');
+    await inView('the Shapes sheet');
+  });
+}
+
 test('it uses the whole screen when that changes, and a phone on its side keeps the drawing beside the controls', async () => {
   const app = await open();
   await app.tool('line');
@@ -195,6 +227,13 @@ test('it uses the whole screen when that changes, and a phone on its side keeps 
   }
   await app.drag([[60, 12], [80, 0]]);
   await app.page.tap('#cut');
+  await app.mode('surprise');
+  for (const [width, height] of [[844, 340], [768, 1024], [1280, 720]]) {
+    await app.page.setViewportSize({ width, height });
+    await app.settle();
+    assert.deepEqual(await faults(app.page), [], `Surprise, ${width} by ${height}`);
+  }
+  await app.mode('design');
   await app.shapes('heart');
   for (const [width, height] of [[844, 340], [768, 1024], [1280, 720]]) {
     await app.page.setViewportSize({ width, height });

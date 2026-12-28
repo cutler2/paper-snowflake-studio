@@ -25,7 +25,11 @@ h1, h2, p { margin: 0; }
   display: flex; flex-direction: column; gap: 5px; height: min(100%, 100dvh); max-width: 600px; margin: 0 auto; padding: 4px 0 6px;
 }
 .row { display: flex; align-items: center; gap: 8px; padding: 0 10px; flex: none; }
-h1 { flex: 1; font-size: 1.1rem; font-weight: 600; letter-spacing: -.01em; }
+#mode { flex: 1; display: grid; grid-template-columns: 1fr 1fr; max-width: 260px; margin-right: auto; }
+#mode button { padding: 0; }
+#design { border-radius: 9px 0 0 9px; border-right: 0; }
+#surprise { border-radius: 0 9px 9px 0; }
+:is(#mode, #shape) [aria-checked="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
 
 /* How hard the flake is to cut. Solid is the flake as it is, striped what the waiting cut adds, and hollow what it takes away. */
 #scale { position: relative; gap: 12px; user-select: none; -webkit-user-select: none; }
@@ -71,11 +75,12 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 }
 #stage:focus { outline: none; }
 #stage.keyed:focus { outline: 3px solid var(--focus); outline-offset: -3px; }
+#small, #mystery { position: absolute; left: 6px; bottom: 6px; width: 92px; height: 92px; border-radius: 50%; }
 #small {
-  position: absolute; left: 6px; bottom: 6px; width: 92px; height: 92px; padding: 0; overflow: hidden;
-  background: var(--ice); border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line);
+  padding: 0; overflow: hidden; background: var(--ice); border: 0; box-shadow: inset 0 0 0 1.5px var(--line);
 }
 #small::after { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--line); border-radius: 50%; }
+#mystery { display: grid; place-items: center; border: 1.5px dashed var(--line); font-size: 1.7rem; pointer-events: none; }
 #turn { position: absolute; right: 8px; bottom: 8px; width: 60px; height: 60px; align-content: center; font-size: .8rem; line-height: 1.1; }
 
 .spin { transform-origin: 0 0; }
@@ -95,6 +100,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .creases { stroke: #5a7286; stroke-width: 1.4; stroke-dasharray: 4 5; }
 .outline { stroke: var(--line); stroke-width: 1.6; }
 #small .outline { stroke-width: 1; }
+/* The folds are the sides of the triangle, so the paper's edge hides half of each. */
+.folded .creases { stroke-width: 2.8; }
 #small .creases { stroke-width: .7; stroke-dasharray: 2 3; }
 #small .keep { stroke: none; }
 .veil { fill: var(--ice); fill-opacity: .55; }
@@ -140,7 +147,6 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #shape-sheet h2 { font-size: 1.1rem; font-weight: 600; line-height: 44px; }
 #shape { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #shape button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 6px; }
-#shape [aria-checked="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
 #sizes { display: flex; gap: 8px; }
 #sizes button { flex: 1; min-height: 46px; padding: 0 6px; }
 #sizes .main { flex: 1.4; }

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
+import { polar } from './drawing.mjs';
 
 const active = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent);
 /** Focus must always be visible, wherever it is. */
@@ -338,7 +339,7 @@ test('26: the Shapes sheet, its choice and its buttons have names for screen rea
   const { nodes } = await app.cdp.send('Accessibility.getFullAXTree');
   const seen = nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
   for (const name of ['dialog: Shapes', 'heading: Shapes', 'button: Close', 'radiogroup: Shape', 'radio: House', 'radio: Tree', 'radio: Heart', 'button: Smaller', 'button: Bigger', 'button: Cut it out', 'button: Undo', 'application: Your snowflake']) assert.ok(seen.includes(name), `${name} in ${seen}`);
-  assert.deepEqual(nodes.filter((n) => n.role?.value === 'radio' && n.properties.some((p) => p.name === 'checked' && p.value.value === 'true')).map((n) => n.name.value), ['Tree']);
+  assert.deepEqual(nodes.filter((n) => n.role?.value === 'radio' && n.properties.some((p) => p.name === 'checked' && p.value.value === 'true')).map((n) => n.name.value).sort(), ['Design', 'Tree']);
 });
 
 const light = (rgb) => {
@@ -374,11 +375,14 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
     const { text, borders, strokes, dots } = await measure();
     for (const [what, a, b] of text) assert.ok(contrast(rgb(a), rgb(b)) >= 4.5, `${state}: "${what}" is ${contrast(rgb(a), rgb(b)).toFixed(2)}`);
     for (const [what, a, b] of borders) assert.ok(contrast(rgb(a), rgb(b)) >= 3, `${state}: the edge of ${what}`);
-    // Creases lie only on paper.
-    for (const [what, a] of strokes) for (const b of what === '.creases' ? surfaces.slice(0, 1) : surfaces) assert.ok(contrast(rgb(a), b) >= 3, `${state}: ${what} is ${contrast(rgb(a), b).toFixed(2)}`);
+    // Creases lie only on paper, but folded they are its sides.
+    for (const [what, a] of strokes) for (const b of what === '.creases' && state !== 'Surprise' ? surfaces.slice(0, 1) : surfaces) assert.ok(contrast(rgb(a), b) >= 3, `${state}: ${what} is ${contrast(rgb(a), b).toFixed(2)}`);
     for (const a of dots) for (const b of surfaces) assert.ok(contrast(rgb(a), b) >= 3);
   };
   await check('start');
+  await app.mode('surprise');
+  await check('Surprise');
+  await app.mode('design');
   await app.drag([[50, 9], [70, 12]]);
   await app.message();
   await check('refused');
@@ -451,6 +455,8 @@ test('27: every button that can be pressed does something, and nothing names a l
     print: async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.printScreen(); },
     'Shapes sheet': async (app) => { await app.cut(DIAMOND); await app.shapes(); },
     'a waiting shape': async (app) => { await app.cut(DIAMOND); await app.shapes('tree'); },
+    Surprise: async (app) => { await app.mode('surprise'); await app.cut(DIAMOND); },
+    'a waiting line in Surprise': async (app) => { await app.mode('surprise'); await app.drag([polar(24, -5), polar(24, 35)]); },
   };
   const usable = () => [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility === 'visible' && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')
     && !b.matches('[role=radio][aria-checked=true]')); // the choice already made
@@ -473,7 +479,7 @@ test('27: every button that can be pressed does something, and nothing names a l
       if (name === 'save') assert.ok(await saved, 'a picture is offered');
       else assert.notEqual(await look(), before, `${state}: ${name} does nothing`);
       const words = await own.page.evaluate(() => [...document.querySelectorAll('body, body *')].flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('title')]).join(' ') + document.body.innerText);
-      assert.doesNotMatch(words, /Surprise|Ideas|Keep the shape|Start over|Center\b|Basics|Winter|Holiday|Faith|Nature|later/, `${state}: ${name}`);
+      assert.doesNotMatch(words, /Ideas|Keep the shape|Start over|Center\b|Basics|Winter|Holiday|Faith|Nature|later/, `${state}: ${name}`);
       await own.context.close();
     }
   }

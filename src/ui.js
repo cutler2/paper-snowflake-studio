@@ -50,6 +50,8 @@ const view = createView($('area'));
 
 const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach });
 const line = () => active?.line ?? waiting.line;
+/** The place on the paper at a place in the drawing area. */
+const paperAt = (at) => view.hold(view.toFlake(at));
 
 // ---- Words ----
 
@@ -85,6 +87,7 @@ function hint() {
   const now = line();
   if (active?.stroke) return 'Lift your finger to see the cut';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
+  if (!now && view.folded) return 'No peeking until you unfold';
   if (tool === 'free') return now ? 'Move the dots, draw it again, or tap Cut' : 'Draw from one fold line to the next';
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
   if (tool === 'curve') return 'Pull the middle dot to bend it';
@@ -196,8 +199,10 @@ function drawControls() {
   const falls = splits ? verdict.falls : null;
   if (falls && falls !== fell) announce(falls === 'center' ? 'The middle falls away.' : 'The outside falls away.');
   fell = falls;
+  $('mystery').hidden = !view.folded;
+  $('small').hidden = view.folded;
   $('small').setAttribute('aria-label', view.whole ? 'Show close-up' : 'Show whole flake');
-  $('turn').hidden = view.whole;
+  $('turn').hidden = view.whole || view.folded;
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
 }
 function drawSheet() {
@@ -348,6 +353,27 @@ function chooseTool(name) {
   draw();
 }
 
+// ---- Surprise ----
+
+/** Change between Design and Surprise. What waits is dropped, and what is cut stays. */
+function chooseMode(folded) {
+  if (folded === view.folded) return;
+  stop();
+  if (sheet) closeScreen();
+  dropLine();
+  view.fold(folded, state.design);
+  finish.prepare();
+  point = asSeen([60, 0]);
+  $('stage').setAttribute('aria-label', folded ? 'Folded triangle' : 'Your snowflake');
+  for (const [id, chosen] of [['design', !folded], ['surprise', folded]]) {
+    $(id).setAttribute('aria-checked', String(chosen));
+    $(id).tabIndex = chosen ? 0 : -1;
+    if (chosen) $(id).focus({ preventScroll: true });
+  }
+  draw();
+  announce(folded ? 'Surprise. The flake stays hidden until you unfold it.' : 'Design. The flake is in view again.');
+}
+
 // ---- Shapes ----
 
 function openSheet() {
@@ -377,7 +403,10 @@ function place(change) {
 }
 const announceShape = () => {
   const { shape, cut } = sheet;
-  if (cut) announce(`${SHAPES[shape].name}, ${height} mm, on a fold line ${cut.edge === 'point' ? 'to a point' : 'between two points'}`);
+  if (!cut) return;
+  const isPoint = cut.edge === 'point';
+  const where = view.folded ? `the ${isPoint ? 'right' : 'left'} fold line` : `a fold line ${isPoint ? 'to a point' : 'between two points'}`;
+  announce(`${SHAPES[shape].name}, ${height} mm, on ${where}`);
 };
 
 function chooseShape(name) {
@@ -444,25 +473,25 @@ function stop() {
 
 /** Bring the waiting shape to the finger, or keep the finger's place on it. */
 function dragShape(at) {
-  const p = view.toFlake(at);
-  sheet.cut = dragTo(sheet.cut, [0, 1].map((k) => p[k] + active.grip[k]));
+  const p = paperAt(at);
+  sheet.cut = dragTo(sheet.cut, view.hold([0, 1].map((k) => p[k] + active.grip[k])));
 }
 
 function follow(at) {
   const { from, dot, again } = active;
-  const p = view.toFlake(at);
+  const p = paperAt(at);
   const old = again ? null : waiting.line;
   let next = old;
   atLimit = false;
   if (!old) {
-    const start = view.toFlake(from);
+    const start = paperAt(from);
     panel = draft.panelFor(start, p, on().reach);
     active.making = true;
     const first = draft.begin(tool, fromPanel(start, panel), on());
     next = draft.extend(first, fromPanel(p, panel), on()) ?? first;
   } else {
     // A dot keeps its distance from the finger, so that it can be held from beside and seen.
-    const target = dot ? view.toFlake([0, 1].map((k) => dot.at[k] + at[k] - from[k])) : p;
+    const target = dot ? paperAt([0, 1].map((k) => dot.at[k] + at[k] - from[k])) : p;
     if (dot?.kind === 'middle') panel = draft.bendSide(old, panel, fromPanel(target, panel));
     const held = fromPanel(target, panel);
     if (draft.isOpen(old) && (!dot || dot.kind === 'end' || old.points.length < 2)) {
@@ -480,7 +509,7 @@ function follow(at) {
 function redraw(at) {
   const { dot, from, path } = active;
   if (!path) return;
-  const target = view.toFlake([0, 1].map((k) => dot.at[k] + at[k] - from[k]));
+  const target = paperAt([0, 1].map((k) => dot.at[k] + at[k] - from[k]));
   if (draft.inland(dot.p, active.panel, target, state.design.outline) <= onPaper(view.scale).leave) return;
   ({ panel } = active);
   atLimit = false;
@@ -496,7 +525,7 @@ $('stage').addEventListener('pointerdown', (event) => {
   if (sheet) {
     if (!sheet.cut) return;
     $('stage').setPointerCapture(event.pointerId);
-    active = { id: event.pointerId, from, last: from, moved: false, panel, shape: sheet.cut, grip: grip(sheet.cut, view.toFlake(from), on().reach) };
+    active = { id: event.pointerId, from, last: from, moved: false, panel, shape: sheet.cut, grip: grip(sheet.cut, paperAt(from), on().reach) };
     draw();
     return;
   }
@@ -544,7 +573,7 @@ $('stage').addEventListener('pointerup', (event) => {
     active = null;
     if (moved) {
       stroke.push(view.toFlake(at));
-      const result = cutStroke(state.design, stroke, view.scale);
+      const result = cutStroke(state.design, stroke, view.scale, { flat: view.folded });
       if (canWait(result)) {
         const next = draft.propose(result.cut, result.asked);
         ({ panel } = result);
@@ -607,7 +636,7 @@ const ARROWS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowR
 /** Where the scissors point is on the flake. It stays put on the screen when the view turns. */
 function scissors() {
   const [x, y] = view.toArea([0, 0]);
-  return view.toFlake([x + point[0] * view.scale, y - point[1] * view.scale]);
+  return paperAt([x + point[0] * view.scale, y - point[1] * view.scale]);
 }
 
 function moveScissors(by) {
@@ -618,6 +647,13 @@ function moveScissors(by) {
     hold(point[0] + by[0], -x / view.scale, (clientWidth - x) / view.scale),
     hold(point[1] + by[1], (y - clientHeight) / view.scale, y / view.scale),
   ];
+  point = asSeen(scissors()); // which the folds may have stopped
+}
+
+/** Where a place on the flake is, in mm right of its center and up. */
+function asSeen(p) {
+  const [[x, y], [cx, cy]] = [view.toArea(p), view.toArea([0, 0])];
+  return [(x - cx) / view.scale, (cy - y) / view.scale];
 }
 
 /** Move the dot that has focus. It is moved from where the keys last took it, so that small steps can leave an edge. */
@@ -625,7 +661,7 @@ function moveDot(id, by) {
   const dot = dotsNow().find((one) => one.id === id);
   const followsOn = nudged?.id === id;
   const [x, y] = view.toArea(toPanel(followsOn ? nudged.p : dot.p, panel));
-  const target = view.toFlake([x + by[0] * view.scale, y - by[1] * view.scale]);
+  const target = paperAt([x + by[0] * view.scale, y - by[1] * view.scale]);
   if (dot.kind === 'middle') panel = draft.bendSide(waiting.line, panel, fromPanel(target, panel));
   const wanted = draft.hold(fromPanel(target, panel), on());
   const result = draft.move(waiting.line, dot, wanted, on());
@@ -766,6 +802,13 @@ onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
 onPress('small', () => lookAgain(view.toggleWhole, () => (view.whole ? 'Whole flake.' : 'Close-up.')));
 onPress('cancel', cancel);
 onPress('flip', flip);
+onPress('design', () => chooseMode(false));
+onPress('surprise', () => chooseMode(true));
+$('mode').addEventListener('keydown', (event) => {
+  if (!event.key.startsWith('Arrow')) return;
+  event.preventDefault();
+  chooseMode(!view.folded);
+});
 $('cut').addEventListener('click', cutLine); // even when it cannot cut, to repeat why
 $('tool').addEventListener('click', () => openMenu(
   $('tool'), 'Drawing tool', Object.entries(TOOLS).map(([value, { label, icon: picture }]) => ({ value, label, icon: picture })), tool, chooseTool,
@@ -795,8 +838,9 @@ onNewPress('smaller', () => changeHeight(-1));
 onNewPress('bigger', () => changeHeight(1));
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
-const unfold = createFinish({
+const finish = createFinish({
   design: () => state.design,
+  isSecret: () => view.folded,
   restart() {
     dropLine(); // a line taken back may still be waiting in Redo
     change(history.go(state, newDesign()));
@@ -808,7 +852,7 @@ const unfold = createFinish({
 });
 onNewPress('unfold', () => {
   if (state.design.cuts.length) {
-    unfold();
+    finish.unfold();
     return;
   }
   say('no-cuts');
