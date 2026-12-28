@@ -35,7 +35,7 @@ const LISTED = {
   Home: ['House', 'Heart', 'Family', 'Cat', 'Dog'],
   Nature: ['Flower', 'Leaf', 'Bird', 'Deer'],
 };
-const tab = (app, name) => app.press(`#sets [value=${name}]`);
+const tab = async (app, name) => { await wait(app); await app.press(`#sets [value=${name}]`); };
 const inSheet = (app) => app.page.evaluate(() => {
   const own = document.getElementById('sets');
   const strip = own.getBoundingClientRect();
@@ -479,4 +479,39 @@ test('the second half of a double tap on Shapes or Cut it out does not press wha
   await app.shapes();
   await twice('close-shapes');
   assert.ok(!(await isOpen(app)));
+});
+
+test('10: two quick taps on a tab choose that tab, though the tabs slide under the finger, and a quick tap somewhere else counts', async () => {
+  const app = await open();
+  const { page } = app;
+  /** Tap the middle of what can be seen of each of these in turn, each as soon as the page has answered the one before. */
+  const quickly = (...taps) => page.evaluate((all) => {
+    let at;
+    for (const selector of all) {
+      if (selector) {
+        const { left, right, top, height } = document.querySelector(selector).getBoundingClientRect();
+        const strip = selector.startsWith('#sets') ? document.getElementById('sets').getBoundingClientRect() : { left: 0, right: innerWidth };
+        at = { clientX: (Math.max(left, strip.left) + Math.min(right, strip.right)) / 2, clientY: top + height / 2 };
+      }
+      document.elementFromPoint(at.clientX, at.clientY).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, ...at }));
+    }
+  }, taps);
+  const again = null; // at the same place
+  const chosen = async () => (await inSheet(app)).chosen;
+
+  await quickly('#shapes', '#sets [value=Faith]');
+  assert.equal(await chosen(), 'Faith', 'a tab tapped as soon as the sheet opens');
+  for (const [from, to] of [['Basics', 'Holiday'], ['Basics', 'Faith'], ['Holiday', 'Winter'], ['Holiday', 'Home'], ['Nature', 'Holiday']]) {
+    await page.evaluate((name) => document.querySelector(`#sets [value=${name}]`).click(), from);
+    await wait(app);
+    await quickly(`#sets [value=${to}]`, again);
+    assert.equal(await chosen(), to, `${to} twice, from ${from}`);
+    await wait(app);
+  }
+  await quickly('#sets [value=Winter]', '#shape [value=skates]');
+  assert.deepEqual([await chosen(), await pressed(app, 'skates')], ['Winter', 'true'], 'a tab, then a shape of its set');
+  await wait(app);
+  await quickly('#sets [value=Holiday]', '#shape [value=bell]', '#sets [value=Faith]');
+  assert.equal(await chosen(), 'Faith', 'the next tab, now where the last one was, after a shape');
+  assert.deepEqual(app.errors, []);
 });

@@ -159,6 +159,8 @@ Each step is a commit with `npm run check` passing.
 - **A short line ties the handle to the corner of its frame.** Standing 14 pt away on its own, it did not read as the corner that the hint speaks of.
 - **On the slider itself, a key step is not announced a second time.** A screen reader says the new value of a slider that has the focus, "House, 26 mm". With the focus on the flake, the page announces it.
 - **The strip of tabs starts at the tab before the chosen one**, which gives the same stops.
+- **The rule against double taps knows where the first tap was**, in the Shapes sheet. It used to ignore every press on a tab in the 0.3 seconds after the sheet opened, wherever it fell, so a quick tap on Faith was lost. It also did not cover the tabs themselves: after one tap the strip slides, so the second half of a double tap chose another set. Now only the very next press, and only within 30 pt, is ignored, and the tabs are covered. Other screens keep the plain rule.
+- **The test that a flake scores the same walked either way** allows for one whose thinnest strip is right at a step of the scale. The new Cat made one: 6.006 mm one way and 5.997 the other, where the step is 6.
 - **Criterion 14, measured** on ten cuts and a processor four times slower, from a movement until its frame is laid out: 95% within 30 ms, worst 41, for Deer, Bird and House. The gate passes, so judging does not wait.
 - **The tinted center is twice as dark on the triangle.** Over plain white it came out the color of the page behind, as if the tip had been cut off.
 - **In Center, keys stop a dot at the edge of the view**, so that a dot with the focus cannot go where Tab may not follow.

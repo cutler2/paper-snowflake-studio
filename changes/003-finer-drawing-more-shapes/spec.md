@@ -54,12 +54,13 @@ In Folded, in Surprise and in the computer's side panel:
 - The tabs scroll sideways like any native strip, with one finger, and the page does not move. Close stays put beside them. The chosen tab is always scrolled fully into view, and at every phone size part of another tab is cut off at the strip's edge, to show there is more.
 - **Computer:** the tabs are two rows of three with nothing to scroll, then the shapes. The folded picture below stays at least 90 pt tall at 1000 by 600.
 - The first opening shows Basics. After that the last set is remembered until the page closes. No shape is chosen on opening.
+- Two quick taps on a tab choose that tab, although the strip slides under the finger. A quick tap elsewhere counts, also right after the sheet opens.
 - Looking at another set changes nothing that waits. Choosing another shape replaces the one waiting.
 - Shape buttons are pictures at least 30 pt high, with the name for screen readers, and as a tooltip with a mouse.
 
 **Outlines**
 - One closed silhouette, the same on both sides of the fold, with no inner holes. Simple enough to know at a glance and to follow with scissors: at most 16 lines and bends on the folded half. At its smallest size, nothing in the whole shape is narrower than 2 mm, except where it tapers to a tip.
-- Mittens, skates, stockings and dogs are pairs joined at the fold. The dogs sit back to back. The deer faces forward. The bird spreads its wings. Cat and dog must differ in outline, not only in ears of a slightly different size.
+- Mittens, skates and stockings are pairs joined at the fold. The cat, dog and deer are faces seen from the front. The bird spreads its wings. Cat and dog must differ in outline, not only in ears of a slightly different size: the cat has pointed ears and whiskers, the dog long hanging ears and a muzzle. The nativity is a stable, a star, and a child in a manger.
 - The sketches show the subject, not the final line. Skates must be redrawn simpler. When detail and recognition pull apart, drop detail.
 - House, Tree and Heart keep exactly today's outlines.
 

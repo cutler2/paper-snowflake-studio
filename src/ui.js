@@ -478,6 +478,7 @@ function chooseSet(name) {
   showSet();
   drawShapes();
   showTab();
+  appeared({ byPress: true }); // other tabs and shapes are now where these were
 }
 function showSet() {
   $('shape').innerHTML = SETS[set].map((value) => {
