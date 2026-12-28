@@ -117,3 +117,4 @@ Each step is a commit with its own tests passing. Only the files named are run.
 5. **A loop that fits on neither fold stays a refusal,** with the stroke shown where it was drawn. It does not wait at the fold.
 6. **The strip test gets a quick first look** (built so). `rules.js` was to stay as it is. Trying several ways took a Line drag to 61 ms on the slowest flake, over the 50 allowed. A new cut nearer than a bridge to another edge is now refused before the slow test. 7,040 random lines got the same answer as before, and the drag takes 37 to 48 ms.
 7. **The dot of the trace is a round dash on a copy of the line,** not a circle (built so). It then follows any line at any size with the same few styles as the line.
+8. **The slanted line, tried on the page** (stage 1 demo). With its end 8 mm from the far fold, it makes a hole at 0 and 3 mm off straight across and a small notch at 6. Both are shown in blue before Cut. The rule is as decided in 3.
