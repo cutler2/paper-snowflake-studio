@@ -4,11 +4,11 @@ import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { VALLEY, dist, fromPanel, joinAt, toPanel } from './geometry.js';
 import { openMenu } from './menu.js';
-import { dragTo, grip, heightFrom, otherCrease, resize, slide } from './placing.js';
+import { dragTo, grip, heightFrom, otherCrease, resizeToFit, slide } from './placing.js';
 import { firstFit, message, newDesign, shapeLine, tryCut } from './rules.js';
 import { drawScale } from './scale.js';
 import { score } from './score.js';
-import { appeared, closeScreen, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
+import { SECOND_TAP, appeared, closeScreen, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
 import { createView } from './view.js';
@@ -44,6 +44,7 @@ let fell = null; // which piece a screen reader was last told would fall away
 // { id, p, stored }: which dot the arrow keys are moving, where they have taken it before it joins an edge, and
 // whether that is an undo step yet.
 let nudged = null;
+let done = {}; // { key, at }: the key that would do more than was meant if pressed again so soon after a cut, or after closing a sheet
 
 const view = createView($('area'));
 
@@ -75,7 +76,7 @@ function announce(text) {
 
 const KEYS = {
   line: 'Arrows move, Shift for 5 mm. Enter places a dot, or cuts. Tab goes to a dot. Escape drops the line.',
-  shape: 'Up and Down slide it, Shift for 5 mm. Left and Right change fold line. + and - resize. Enter cuts. Escape closes.',
+  shape: 'Up and Down slide it, Shift for 5 mm. Left and Right change fold line. +\u00a0and\u00a0- resize. Enter cuts. Escape closes.',
 };
 const CHOOSE = 'Choose a shape';
 
@@ -237,7 +238,7 @@ function drawSoon() {
 function judge(options) {
   const now = line();
   if (sheet?.cut) verdict = tryCut(state.design, sheet.cut, options);
-  else if (sheet?.shape) verdict = { ok: false, message: message('shape-none') };
+  else if (sheet?.shape) verdict = { ok: false, message: message(heightFrom(height, -1) ? 'shape-none' : 'shape-none-small') };
   else verdict = now ? draft.judge(state.design, now, options) : null;
 }
 
@@ -259,6 +260,7 @@ function commit({ design }) {
   $('stage').focus({ preventScroll: true });
   draw();
   announceScale();
+  done = { key: 'Enter', at: performance.now() };
 }
 
 /** Show the waiting line in another panel. That is no change to the line, so it is no step either. */
@@ -319,6 +321,7 @@ function stepTo(own, whole) {
   nudged = null;
   atLimit = false;
   const [next, design] = [own(waiting), whole(state)];
+  const hadShape = sheet?.cut;
   const lineSteps = next.past.length !== waiting.past.length;
   const cutSteps = !lineSteps && design.past.length !== state.past.length;
   if (lineSteps) {
@@ -332,6 +335,7 @@ function stepTo(own, whole) {
   }
   draw();
   if (lineSteps || cutSteps) announceScale();
+  if (sheet?.cut && !hadShape) announceShape(); // there is room for it now
 }
 const undo = () => stepTo(draft.back, history.undo);
 const redo = () => stepTo(draft.forward, history.redo);
@@ -390,7 +394,7 @@ function changeHeight(by) {
   if (!sheet.shape || !next) return;
   place(() => {
     height = next;
-    if (sheet.cut) sheet.cut = resize(sheet.cut, height);
+    if (sheet.cut) sheet.cut = resizeToFit(state.design, sheet.cut, height);
     else findRoom();
   });
 }
@@ -665,6 +669,9 @@ function enter() {
   if (tool === 'curve' && waiting.line.points.length > 1) dots.get('middle0').focus({ preventScroll: true });
 }
 
+/** Whether a key is only held down, or pressed twice like a double tap. Another key in between shows that it is meant. */
+const isEcho = ({ key, repeat, timeStamp }) => repeat || (key === done.key && timeStamp - done.at < SECOND_TAP);
+
 /** Keys for the waiting shape. Returns whether this was one. */
 function shapeKey(key, by) {
   const size = { '+': 1, '=': 1, '-': -1 }[key];
@@ -682,6 +689,10 @@ function shapeKey(key, by) {
 
 $('stage').addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || active) return;
+  if (event.key === 'Enter' && isEcho(event)) {
+    event.preventDefault();
+    return;
+  }
   const by = ARROWS[event.key]?.map((v) => v * (event.shiftKey ? 5 : 1));
   const [id] = [...dots].find(([, dot]) => dot === event.target) ?? [];
   $('stage').classList.add('keyed');
@@ -709,14 +720,20 @@ $('stage').addEventListener('focusout', () => {
   drawWords();
 });
 
-document.addEventListener('keydown', forget, true);
+document.addEventListener('keydown', (event) => {
+  if (event.key !== done.key) done = {};
+  if (event.key !== 'Enter' || !event.repeat) forget();
+}, true);
 document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
-  if (key === 'escape' && screenOpen()) closeScreen();
-  else if (isCovered()) return;
+  if (key === 'escape' && event.repeat) return;
+  if (key === 'escape' && screenOpen()) {
+    closeScreen();
+    done = { key: event.key, at: performance.now() };
+  } else if (isCovered()) return;
   else if (key === 'escape') {
     interrupted();
-    if (waiting.line) cancel();
+    if (waiting.line && !isEcho(event)) cancel();
   } else if ((event.ctrlKey || event.metaKey) && !event.altKey && (key === 'z' || (key === 'y' && !event.shiftKey))) {
     event.preventDefault();
     if (key === 'y' || event.shiftKey) redo();

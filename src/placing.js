@@ -1,7 +1,7 @@
 // The waiting shape, as plain data: a cut in the design format that slides along either kind of crease.
 import { LIMITS, RADIUS } from './config.js';
 import { VALLEY, distToLine, inPolygon, offFold, toPanel } from './geometry.js';
-import { shapeLine } from './rules.js';
+import { shapeLine, tryCut } from './rules.js';
 import { foldPoint, panelOf } from './strokes.js';
 
 const CLOSER = 2; // mm nearer another crease has to be before a dragged shape goes there, so that it does not flicker
@@ -39,3 +39,19 @@ export const otherCrease = (cut) => put(cut, { edge: other(cut.edge) });
 export const heightFrom = (height, by) => LIMITS.heights[LIMITS.heights.indexOf(height) + by];
 /** Another height, with the middle in the same place. */
 export const resize = (cut, height) => put(cut, { height, at: cut.at + (cut.height - height) / 2 });
+
+const STEP = 0.5; // mm between the places tried
+/** The same, but one that could be cut slides to the nearest place where it still can, if there is any. */
+export function resizeToFit(design, cut, height) {
+  const fits = (one) => tryCut(design, one, { quick: true }).ok;
+  const next = resize(cut, height);
+  if (fits(next) || !fits(cut)) return next;
+  for (let by = STEP; by < RADIUS; by += STEP) {
+    for (const way of [by, -by]) {
+      const moved = slide(next, way);
+      // Past either end of the crease it would only stay at the end.
+      if (Math.abs(moved.at - next.at) > by - STEP && fits(moved)) return moved;
+    }
+  }
+  return next;
+}

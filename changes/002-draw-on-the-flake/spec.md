@@ -199,7 +199,9 @@ Hints and messages share the line under the flake. A message replaces the hint, 
 | Proposed, but another part of the stroke, once folded, was more than 3 mm and 8 pt from it | "Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted." |
 | Loop slid more than 3 mm and 8 pt to a crease | "Scissors can only cut out a whole shape at a fold, so yours moved there." |
 | Shape is off the paper or fold | "A shape needs uncut fold behind it. Slide it along." |
+| Shape is too near the center | "The center holds the flake together. Slide the shape away from it." |
 | Shape fits nowhere | "There is no room left for this shape. Try a smaller one, or undo a cut." |
+| The same, at the smallest size | "There is no room left for this shape. Undo a cut to make room." |
 | Unfold or Print with no cuts | "Make a cut first." |
 | Picture could not be saved | "The picture could not be saved. Try again." |
 
@@ -221,6 +223,7 @@ If several apply to a cut that was made, only the lowest one in the table shows.
 ### Shapes (Stage 2)
 - One **Shapes** button opens a sheet from the bottom with House, Tree, Heart, Smaller, Bigger, **Cut it out** and Close. There are no categories or empty boxes. The close-up shrinks to stay wholly visible above it, and Turn still works.
 - Choosing a shape previews it in every panel at the first place it fits, trying the centered crease first. Drag it along either kind of crease. Where it cannot be cut, it is dashed, the reason shows and Cut it out is unavailable.
+- Smaller and Bigger keep the shape's middle in place. If a shape that could be cut no longer could be there, it slides to the nearest place on the same crease where it can. If there is none, it stays and is dashed, with the reason.
 - Cut it out makes the cut, closes the sheet and returns to the drawing tool. Close and Escape cut nothing. Shape rules are those of spec 001, and every flake offers all three heights. The scale shows what a previewed shape would add, as for a waiting line.
 
 ### Surprise (Stage 2)
@@ -251,6 +254,7 @@ All controls are reached by Tab in reading order. Menus and sheets take focus wh
 | Ctrl or Cmd+Z, and with Shift | Undo, Redo, anywhere on the page. Ctrl+Y also redoes |
 
 - Freehand needs a finger or mouse. Pressing Enter on the flake with Freehand chosen switches to Line, says so, and places the first dot.
+- Holding Enter counts as one press, and so does a second Enter within 0.3 seconds of a cut. Holding Escape, or pressing it twice that fast, closes the sheet but keeps a waiting line.
 - For Curve, placing the second end moves focus to the middle dot.
 - Shapes keep the keys of spec 001: Up and Down slide, Left and Right change crease, + and - resize, Enter cuts.
 - A key guide shows while the flake has keyboard focus. It takes the place of the hint, and a message covers it. While a shape waits it gives the keys for shapes.
@@ -297,7 +301,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 
 **Comfort and access**
 
-21. At all phone sizes everything is visible with no page scrolling, overlap or clipped text, and the scale is at least that given under "Phone screen". Every control and dot has a 44 by 44 pt touch area.
+21. At all phone sizes everything is visible with no page scrolling, overlap or clipped text, and the scale is at least that given under "Phone screen", except while the Shapes sheet is open (see 39). Every control and dot has a 44 by 44 pt touch area.
 22. **[Phone]** Twenty strokes in every direction, including fast ones, double taps and ones that start outside the paper, never scroll, bounce, refresh, zoom or select anything. On Android with gesture navigation, a stroke begun on the two main panels does not trigger Back.
 23. **[Phone]** The line keeps up with the finger on an Expert flake with ten cuts, and the proposal shows within 0.3 seconds of lifting.
 24. **[Phone]** Someone who has not used it makes a flake they meant to make, without help. The CEO says whether drawing on the close-up feels right. Stage 2 starts after that.
@@ -357,7 +361,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 36. At 1280 by 720 and 1024 by 768 the whole flake and all controls are visible without scrolling, with no Turn button. Drawing in any of the twelve panels gives the same flake within 0.5 mm.
 37. At 768 by 1024, and on a phone on its side (844 by 340), nothing overlaps or is cut off, and drawing never scrolls the page.
 38. The full journey, from first cut through shape, Surprise, Unfold, Print and Save, works by keyboard alone, by mouse alone and by touch alone.
-39. Criteria 21, 26 and 27 hold for every Stage 2 screen and sheet.
+39. Criteria 21, 26 and 27 hold for every Stage 2 screen and sheet. One exception: while the Shapes sheet is open, the close-up may shrink to about 2 pt per mm on the shortest phones.
 40. The old screen is gone: no side-by-side triangle and flake, no row of four tools, no Start over, no difficulty selector, and none of its code, styles or tests remain. `npm run check` passes.
 41. On a phone, the Back button or gesture closes an open sheet, Print or Unfold screen first, and keeps the design. Tested in Chromium, and **[Phone]** by hand.
 

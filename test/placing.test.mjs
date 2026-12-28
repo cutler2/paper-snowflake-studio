@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LIMITS, SHAPES } from '../src/config.js';
 import { VALLEY, dist } from '../src/geometry.js';
-import { dragTo, grip, heightFrom, otherCrease, resize, slide } from '../src/placing.js';
+import { dragTo, grip, heightFrom, otherCrease, resize, resizeToFit, slide } from '../src/placing.js';
 import { firstFit, newDesign, tryCut } from '../src/rules.js';
 import { polar } from './drawing.mjs';
 
@@ -96,4 +96,29 @@ test('heights go one step at a time and stop at both ends, and resizing keeps th
   assert.deepEqual([18, 24, 30].map((h) => [heightFrom(h, -1), heightFrom(h, 1)]), [[undefined, 24], [18, 30], [24, undefined]]);
   assert.deepEqual(resize(house('point', 40), 30), house('point', 37, 30));
   assert.deepEqual(resize(house('valley', 40), 18), house('valley', 43, 18));
+});
+
+test('28: a new height slides a shape that could be cut to the nearest place where it still can, and no other', () => {
+  const fits = (cut, design = newDesign()) => tryCut(design, cut).ok;
+  for (const edge of EDGES) {
+    for (const shape of Object.keys(SHAPES)) {
+      for (const [from, to] of [[18, 24], [24, 30], [30, 24], [24, 18]]) {
+        const cut = firstFit(newDesign(), shape, from, edge);
+        const [plain, next] = [resize(cut, to), resizeToFit(newDesign(), cut, to)];
+        assert.ok(fits(next), `${shape} ${edge} ${from} to ${to}`);
+        assert.deepEqual([next.edge, next.height], [edge, to]);
+        const by = Math.abs(next.at - plain.at);
+        if (fits(plain)) assert.equal(by, 0);
+        for (let d = 0; d < by - 1e-9; d += 0.5) assert.ok(!fits(slide(plain, d)) && !fits(slide(plain, -d)), 'nothing is nearer');
+      }
+    }
+  }
+  // One that could not be cut stays where it was put, and so does one with nowhere to go.
+  assert.deepEqual(resizeToFit(newDesign(), house('point', 5), 30), house('point', 2, 30));
+  // This cut leaves room on its crease for a small house only, once the large ones are in.
+  const { design } = tryCut(newDesign(), { type: 'free', points: [[60, 0], [66, 8], [72, 0]] });
+  const full = fill('valley', 30, fill('point', 30, design));
+  const last = firstFit(full, 'house', 18);
+  assert.ok(last);
+  assert.deepEqual(resizeToFit(full, last, 30), resize(last, 30));
 });

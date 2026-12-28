@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LIMITS, SHAPES } from '../src/config.js';
 import { unfold } from '../src/geometry.js';
-import { dragTo, resize } from '../src/placing.js';
+import { dragTo, resize, resizeToFit } from '../src/placing.js';
 import { firstFit, newDesign, tryCut } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
@@ -90,7 +90,7 @@ test('28: every shape, on both creases and at every height, gives the flake the 
         await app.shapes(name);
         if (k !== 1) await app.page.tap(k ? '#bigger' : '#smaller');
         assert.deepEqual([await app.ready('smaller'), await app.ready('bigger')], [k > 0, k < 2]);
-        const cut = resize(firstFit(newDesign(), name, 24, edge), height);
+        const cut = resizeToFit(newDesign(), firstFit(newDesign(), name, 24, edge), height);
         // Inwards, where even the largest has room round it.
         const crease = i ? 30 : 0;
         await app.drag([polar(cut.at + height / 2, crease), polar(52, crease)]);
@@ -226,7 +226,7 @@ test('19, 28: every reason a shape cannot be cut is shown and said again by Cut 
   const cases = [
     [polar(62, 0), 'A shape needs uncut fold behind it. Slide it along.'],
     [polar(72, 30), 'That leaves a strip too thin to survive. Leave more paper here.'],
-    [polar(21, 30), 'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.'],
+    [polar(21, 30), 'The center holds the flake together. Slide the shape away from it.'],
   ];
   await app.shapes('heart');
   await app.page.evaluate(() => {
@@ -248,6 +248,7 @@ test('19, 28: every reason a shape cannot be cut is shown and said again by Cut 
 test('28: when a shape fits nowhere the page says so, and Smaller, Undo or another size look again', async () => {
   const app = await open();
   const NONE = 'There is no room left for this shape. Try a smaller one, or undo a cut.';
+  const NONE_SMALLER = 'There is no room left for this shape. Undo a cut to make room.';
   // This cut leaves room on the crease for a small house only, once the large ones are in.
   await app.cut([[60, 0], [66, 8], [72, 0]]);
   await app.shapes('house');
@@ -278,6 +279,34 @@ test('28: when a shape fits nowhere the page says so, and Smaller, Undo or anoth
   assert.deepEqual([await app.message(), await app.ink(), await app.ready('smaller')], ['', 'live', false]);
   await app.page.tap('#cut-out');
   assert.equal(await app.count(), count + 1);
+  // At the smallest size there is no smaller one to try.
+  for (let n = 0; n < 12; n++) {
+    await app.shapes('house');
+    if (await app.message()) break;
+    await app.page.tap('#cut-out');
+  }
+  assert.deepEqual([await app.message(), await app.ready('smaller')], [NONE_SMALLER, false]);
+  // When Undo makes room, the shape that appears is said, as when it is chosen.
+  await app.page.tap('#undo');
+  assert.equal(await app.ink(), 'live');
+  await app.page.waitForTimeout(80);
+  assert.match(await app.page.textContent('#said'), /House, 18 mm, on a fold line (to a point|between two points)$/);
+});
+
+test('28: Bigger straight after choosing keeps every shape cuttable, on both creases', async () => {
+  for (const [i, edge] of EDGES.entries()) {
+    for (const name of Object.keys(SHAPES)) {
+      const app = await open();
+      if (i) await app.turn();
+      await app.shapes(name);
+      await app.page.tap('#bigger');
+      assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out')], ['', 'live', true], `${name} ${edge}`);
+      await app.page.tap('#cut-out');
+      await app.settle();
+      await isFlake(app, resizeToFit(newDesign(), firstFit(newDesign(), name, 24, edge), 30));
+      await app.context.close();
+    }
+  }
 });
 
 test('28: the last height is used again, and the shape goes to the other crease when the centered one is full', async () => {

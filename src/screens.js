@@ -1,7 +1,7 @@
 // What opens over the drawing or beside it, such as a screen, a menu or a sheet: what is out of reach meanwhile, where
 // focus goes, and the Back button.
 const $ = (id) => document.getElementById(id);
-const SECOND_TAP = 300; // ms
+export const SECOND_TAP = 300; // ms
 const LOST = 1000; // ms to wait for the browser to go back, before taking it that it will not
 
 const open = []; // the lowest first: { id, back, closed, beside }

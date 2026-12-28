@@ -409,6 +409,13 @@ Status: approved by change lead on 2026-12-27 and built. Covers spec "Shapes (St
 - **Tests.** The dragging speed is measured on an Expert flake with one place spared for the shape, because on the other Expert flakes none fits.
 - **Speed**, on a processor slowed 4 times: 95% of steps while dragging took under 29 ms, 36 at worst. Choosing a shape took 102 ms at worst, also when nothing fits.
 
+### After QA and review
+- **A new height may slide the shape** (`resizeToFit` in `placing.js`), because growing a freshly placed one took it into the strip at the outside. It tries places 0.5 mm apart, nearest first.
+- **Accepted: `firstFit` and `resizeToFit` miss gaps narrower than their 0.5 mm steps.** The page may then say there is no room, or leave the shape dashed, although it fits in one exact place. Finer steps would make choosing slower for very little.
+- **Enter and Escape do not repeat.** Held down, each counts once. A second Enter within 0.3 seconds of a cut, or Escape within 0.3 seconds of closing a screen, is taken as a double tap unless another key came between.
+- **A shape too near the center has a code of its own, `shape-centre`**, also for a loaded design. What can be cut has not changed.
+- **When Undo makes room, the shape that appears is announced** after the scale.
+
 ## Order of work: Stage 2, in outline
 Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page is gone. The rest is detailed when its turn comes.
 1. Shapes sheet: see "Shapes on the phone screen".

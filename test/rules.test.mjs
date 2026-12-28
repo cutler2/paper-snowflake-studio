@@ -283,7 +283,7 @@ test('a loaded design that breaks a limit is refused, naming the cut and the rea
     [data(good, box(25, 29, 12)), 2, 'small'],
     [data(shape('tree', 'point', 40, 20)), 1, 'wrong-height'],
     [data(good, shape('tree', 'point', 26, 24)), 2, 'bridge'],
-    [data(shape('heart', 'point', 9, 18)), 1, 'centre'],
+    [data(shape('heart', 'point', 9, 18)), 1, 'shape-centre'],
     [data(shape('tree', 'point', 80, 24)), 1, 'shape-off'],
     [data(free([40, 0], ...Array.from({ length: 8 }, (_, i) => [42 + 2 * i, i % 2 ? 9 : 12]), [60, 0])), 1, 'too-many-lines'],
     [data(free([50, 0], [50, 12])), 1, 'no-edge'],

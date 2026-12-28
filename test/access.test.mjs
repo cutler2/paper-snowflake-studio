@@ -287,6 +287,51 @@ test('26, 28: a shape by keyboard alone: chosen, slid, moved to the other crease
   assert.deepEqual(app.errors, []);
 });
 
+test('25, 28: Enter held down or pressed twice cuts once and starts no line, however the cut is made', async () => {
+  const held = async (page) => { for (let i = 0; i < 4; i++) await page.keyboard.down('Enter'); await page.keyboard.up('Enter'); };
+  const twice = async (page) => { await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); };
+  const ways = {
+    'a shape': async (app) => { await app.shapes('house'); await app.page.focus('#stage'); },
+    'Cut it out': async (app) => { await app.shapes('house'); await app.page.focus('#cut-out'); },
+    'a waiting line': async (app) => { await app.drag(DIAMOND); await app.page.focus('#stage'); },
+    Cut: async (app) => { await app.drag(DIAMOND); await app.page.focus('#cut'); },
+  };
+  for (const [name, ready] of Object.entries(ways)) {
+    for (const enter of [held, twice]) {
+      const app = await open();
+      await ready(app);
+      await enter(app.page);
+      const now = async () => [await app.count(), await app.page.textContent('#tool'), (await app.dots()).length, await app.message()];
+      assert.deepEqual(await now(), [1, 'Draw', 0, ''], `${name}, ${enter.name}`);
+      // After a moment, Enter starts a line as ever, and holding it places one dot and leaves the words up.
+      await app.page.waitForTimeout(350);
+      await held(app.page);
+      const [count, tool, dots, message] = await now();
+      assert.deepEqual([count, tool, dots], [1, 'Line', 1]);
+      assert.match(message, /this is now a Line/);
+      await app.context.close();
+    }
+  }
+});
+
+test('28: Escape held down or pressed twice closes the sheet and keeps the waiting line', async () => {
+  const app = await open();
+  const { page } = app;
+  await app.drag(DIAMOND);
+  const dots = await app.dots();
+  const held = async () => { for (let i = 0; i < 4; i++) await page.keyboard.down('Escape'); await page.keyboard.up('Escape'); };
+  const twice = async () => { await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); };
+  for (const escape of [held, twice]) {
+    await app.shapes();
+    await escape();
+    await app.settle();
+    assert.deepEqual([await page.isVisible('#shape-sheet'), await app.dots()], [false, dots], escape.name);
+  }
+  await page.waitForTimeout(350);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await app.dots(), [], 'and later it drops the line');
+});
+
 test('26: the Shapes sheet, its choice and its buttons have names for screen readers, and the drawing stays in reach', async () => {
   const app = await open();
   await app.shapes('tree');

@@ -21,7 +21,9 @@ const MESSAGES = {
   small: 'That is too small to cut through 12 layers. Make it bigger.',
   crosses: 'The line crosses itself. Try a simpler one.',
   'shape-off': 'A shape needs uncut fold behind it. Slide it along.',
+  'shape-centre': 'The center holds the flake together. Slide the shape away from it.',
   'shape-none': 'There is no room left for this shape. Try a smaller one, or undo a cut.',
+  'shape-none-small': 'There is no room left for this shape. Undo a cut to make room.',
   'no-cuts': 'Make a cut first.',
   'not-saved': 'The picture could not be saved. Try again.',
   'not-printed': 'The print window did not open. Try Print in your browser\u2019s own menu.',
@@ -368,6 +370,7 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
   // Once the centre is gone there is nothing left to nibble at, but a middle that stays has to be worth keeping.
   if (!snips && near < LIMITS.centre && (parts.splits || !hasHole(outline))) {
     const nearest = line.slice(1).map((p, i) => closestToCentre(line[i], p)).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+    if (cut.type === 'shape') return refuse('shape-centre', circle(nearest));
     // A loaded design has nothing to flip.
     return refuse(parts.splits && !strict ? 'tiny-middle' : 'centre', circle(nearest));
   }

@@ -6,7 +6,7 @@ import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { PHONES, phone, scaleOf } from './screen.mjs';
 
-const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-none', 'as-tight', 'no-cuts', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
+const CODES = ['no-edge', 'centre', 'tiny-middle', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small', 'as-tight', 'no-cuts', 'tidied', 'folded', 'moved', 'too-many-lines', 'too-tight'];
 
 /** Problems with the page as it stands. */
 const faults = (page) => page.evaluate(() => {
@@ -117,7 +117,7 @@ for (const size of PHONES) {
       await fine(name);
       assert.deepEqual(await area(), above);
     }
-    for (const code of ['centre', 'bridge', 'small', 'shape-off', 'shape-none']) {
+    for (const code of ['bridge', 'small', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small']) {
       await page.evaluate((text) => { document.getElementById('hint').hidden = true; document.getElementById('message').textContent = text; }, message(code));
       await fine(`the sheet and ${code}`);
     }
@@ -138,6 +138,21 @@ for (const size of PHONES) {
     await page.evaluate(() => { document.getElementById('message').textContent = ''; document.getElementById('hint').hidden = true; document.getElementById('keys').hidden = false; });
     await fine('the key guide for a shape');
     assert.ok(await guide(), 'the key guide for a shape has room');
+    // At any width, the minus stays on the line of its "and".
+    const parted = await page.evaluate(() => {
+      const keys = document.getElementById('keys');
+      const text = keys.firstChild;
+      const from = text.data.indexOf('+');
+      const top = (i) => { const range = document.createRange(); range.setStart(text, i); range.setEnd(text, i + 1); return range.getBoundingClientRect().top; };
+      const found = [];
+      for (let width = 200; width <= 420; width++) {
+        keys.style.width = `${width}px`;
+        if (top(from) !== top(text.data.indexOf('-', from))) found.push(width);
+      }
+      keys.style.width = '';
+      return found;
+    });
+    assert.deepEqual(parted, [], 'the key guide breaks before the minus');
     await page.tap('#close-shapes');
     assert.deepEqual(await area(), start);
 
