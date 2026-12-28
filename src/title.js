@@ -2,18 +2,16 @@
 import { fromData } from './design.js';
 import { FLAKES } from './flakes.js';
 import { pathData, unfold } from './geometry.js';
-import { appeared, onPress } from './screens.js';
+import { BLADE, drawOpen, drawSteps } from './pictures.js';
+import { appeared, closeScreen, onPress, openScreen } from './screens.js';
 import { CONE_TURN, openPaper } from './unfold.js';
-import { drawTriangle, flakeLayers } from './view.js';
+import { drawTriangle } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const FROM = [43.3, -37.5]; // mm from where the unfolding has the cone to the middle of the picture
 const SNIPS = [860, 1260]; // ms after the start. The scissors in `style.css` close then
 const UNFOLD = 1500;
 
-/** One blade with its handle, pointing left from the pivot. The other is its mirror image. */
-const BLADE = `<path class="steel" d="M-47 .4C-33 -4.6 -14 -6.4 3 -4.2L6 1.5C-12 1.5 -30 1.2 -47 .4Z"/>
-  <path class="grip" d="M-3 -3.6C6 -4 13 1.5 20 5.5"/><ellipse class="grip" cx="31" cy="10.5" rx="12.5" ry="7.5" transform="rotate(14 31 10.5)"/>`;
 /** Half of the scissors. One half lies behind the paper and the other in front. */
 const half = (name) => `<g class="scissors"><g class="${name}">${BLADE}</g></g>`;
 const FOLDED = `<g id="unfolding"></g>${half('under')}<path id="cone" transform="translate(${FROM.join(' ')})"/><g id="falling" transform="translate(${FROM.join(' ')})"></g>
@@ -27,18 +25,12 @@ function outlineOf(n, count = FLAKES[n].length) {
   return outlines.get(key);
 }
 
-/** Draw an open flake in an SVG. `id` is for its clip. */
-function drawOpen(svg, outline, id) {
-  svg.innerHTML = `<g transform="rotate(-90)">${flakeLayers(id)}</g>`;
-  const d = pathData(unfold(outline));
-  for (const name of ['paper', 'clip', 'outline']) svg.querySelector(`.${name}`).setAttribute('d', d);
-}
-
 /**
  * `announce` says something to a screen reader. Returns `play`, `next`, which plays another flake, `show`, for coming back,
  * and `leave`. `show` is given the person's own flake, if there is one: its `outline`, and whether it is `folded`.
+ * `start` is what Start designing does, on a page over the title, and `goOn` what it does once there is a flake.
  */
-export function createTitle(announce) {
+export function createTitle(announce, { start, goOn }) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const picture = $('picture');
   let now = 0; // which flake it is
@@ -95,6 +87,7 @@ export function createTitle(announce) {
   function arrange(mine) {
     for (const id of ['hero', 'what', 'play-design', 'play-surprise']) $(id).toggleAttribute('hidden', Boolean(mine));
     for (const id of ['yours', 'keep-going', 'start-over']) $(id).toggleAttribute('hidden', !mine);
+    $('start').textContent = mine ? 'Keep going' : 'Start designing';
   }
 
   /** Come back, with no opening. */
@@ -125,6 +118,25 @@ export function createTitle(announce) {
     play();
     appeared({ byPress: true });
   }
+
+  // ---- How it works and About ----
+
+  for (const [id, link, close, draw] of [
+    ['how', 'to-how', 'close-how', () => drawSteps($('how').querySelectorAll('li > svg'), outlineOf(2))],
+    ['about', 'to-about', 'close-about', () => drawOpen($('hearts'), outlineOf(3), 'about-clip')],
+  ]) {
+    onPress(link, () => {
+      draw();
+      if (!$('hero').hidden) settle(); // the opening is over
+      openScreen(id, $(link));
+    });
+    onPress(close, closeScreen);
+  }
+  onPress('start', () => {
+    const more = !$('yours').hasAttribute('hidden');
+    closeScreen();
+    (more ? goOn : start)();
+  });
 
   onPress('hero', () => {
     next();

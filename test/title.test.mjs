@@ -33,7 +33,7 @@ test('1: the page opens on the title with these words and no others, and at ever
     if (wide < 200) found.push(`the flake is ${wide} across`);
     return { words: title.innerText.split(/\n+/).filter(Boolean), found };
   });
-  assert.deepEqual(words, ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'Surprise'], String(size));
+  assert.deepEqual(words, ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'Surprise', 'How it works', 'About'], String(size));
   assert.deepEqual([found, errors], [[], []], String(size));
 })));
 
@@ -291,7 +291,7 @@ test('10: words have a contrast of 4.5 and more, wherever the snow is, and the e
   const ratio = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   const css = await page.evaluate(() => Object.fromEntries(['name', 'play-design', 'play-surprise'].map((id) => { const { color, backgroundColor, borderTopColor } = getComputedStyle(document.getElementById(id)); return [id, { color, backgroundColor, borderTopColor }]; })));
   const darkest = 'rgb(169 201 224)'; // of the background, behind the middle of the flake
-  assert.ok(ratio(css.name.color, darkest) >= 4.5, 'and snow is lighter still');
+  assert.ok(ratio(css.name.color, darkest) >= 4.5, 'and snow is lighter still. The sentence, the links and the two pages have the same color');
   for (const id of ['play-design', 'play-surprise']) assert.ok(ratio(css[id].color, css[id].backgroundColor) >= 4.5);
   assert.ok(ratio(css['play-surprise'].borderTopColor, 'rgb(223 234 243)') >= 3);
   assert.ok(ratio(css['play-design'].backgroundColor, 'rgb(223 234 243)') >= 3);

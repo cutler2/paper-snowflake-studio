@@ -1049,7 +1049,6 @@ for (const [id, open] of [['unfold', unfold], ['show-print', () => finish.print(
 
 // ---- The title ----
 
-const title = createTitle(announce);
 /** Open the designer as it was left. */
 function openDesigner() {
   openScreen('app', $('name'), () => {
@@ -1060,12 +1059,13 @@ function openDesigner() {
   title.leave();
   fitWindow();
 }
-for (const [id, secret] of [['play-design', false], ['play-surprise', true]]) {
-  onNewPress(id, () => {
-    chooseMode(secret);
-    openDesigner();
-  });
+function start(secret) {
+  chooseMode(secret);
+  openDesigner();
 }
+const title = createTitle(announce, { start: () => start(false), goOn: openDesigner });
+onNewPress('play-design', () => start(false));
+onNewPress('play-surprise', () => start(true));
 onNewPress('keep-going', openDesigner);
 onNewPress('start-over', () => {
   restart();

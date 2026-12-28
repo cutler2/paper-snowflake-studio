@@ -1,13 +1,14 @@
-// Coming back to the title: your flake on it, Keep going, New flake and the home button.
+// Coming back to the title: your flake on it, Keep going, New flake and the home button. And its two pages, How it works and About.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { COMPUTERS, DESIGN, PHONES, SURPRISE, active, back, computer, faults, isTitle, phone, press, tabTo, where } from './screen.mjs';
 
 const calm = { reducedMotion: 'reduce' };
 const SIZES = [...[...PHONES, [844, 340]].map((size) => [size, phone(size, calm)]), ...COMPUTERS.map((size) => [size, computer(size, calm)])];
-const ORDINARY = ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'Surprise'];
-const YOURS = ['Paper Snowflake Studio', 'Keep going', 'New flake'];
+const ORDINARY = ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'Surprise', 'How it works', 'About'];
+const YOURS = ['Paper Snowflake Studio', 'Keep going', 'New flake', 'How it works', 'About'];
 
 const pause = (page) => page.waitForTimeout(350); // a press this soon after another counts as a double tap
 /** Press a button that may just have appeared, and wait until the next can be pressed. */
@@ -273,4 +274,149 @@ test('23: by keyboard alone, home, Keep going and New flake, with focus where it
   assert.deepEqual([await active(page), await words(page)], ['name', ORDINARY]);
   await page.keyboard.press('Tab');
   assert.equal(await active(page), 'play-design');
+});
+
+// ---- How it works and About ----
+
+const at = (options) => open({ ...calm, title: true, ...options });
+const wordsOf = (page, id) => page.evaluate((name) => document.getElementById(name).innerText.split(/\n+/).filter(Boolean), id);
+const HOW = ['How it works', 'Close', 'Design', 'Print', 'Fold', 'The steps are on the printed page.', 'Cut', 'Unfold', 'You need a printer, paper and scissors.'];
+const STORY = (await readFile(new URL('../changes/004-splash-screen/intent.md', import.meta.url), 'utf8')).match(/^> .+$/gm).map((line) => line.slice(2));
+
+test('14: How it works and About have these words and no others, fit at every size, and at twice the text size all can be reached', () => Promise.all(SIZES.map(async ([size]) => {
+  const app = await at(size[0] >= 1000 ? computer(size) : phone(size));
+  const { page } = app;
+  assert.equal(STORY.length, 4);
+  for (const [id, wanted] of [['how', [...HOW, 'Start designing']], ['about', ['About', 'Close', ...STORY]]]) {
+    await go(app, `to-${id}`);
+    const fits = () => page.evaluate((name) => { const e = document.getElementById(name); return [e.scrollHeight <= e.clientHeight, e.scrollWidth <= e.clientWidth]; }, id);
+    assert.deepEqual([await wordsOf(page, id), await faults(page), await fits()], [wanted, [], [true, true]], `${size} ${id}`);
+    await go(app, `close-${id}`);
+  }
+  // Twice the size, as a phone set to larger text makes it.
+  await page.evaluate(() => {
+    const all = [...document.querySelectorAll('.screen :is(h1, h2, h3, p, button)')].map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]);
+    for (const [e, px] of all) e.style.fontSize = `${2 * px}px`;
+  });
+  for (const id of ['title', 'how', 'about']) {
+    if (id !== 'title') await go(app, `to-${id}`);
+    const lost = await page.evaluate((name) => {
+      const root = document.getElementById(name);
+      const boxes = [...root.querySelectorAll('h1, h2, h3, p, button:not(#hero)')].filter((e) => e.getClientRects().length).map((e) => {
+        e.scrollIntoView();
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        return { name: e.textContent, left, right, top: top + root.scrollTop, bottom: bottom + root.scrollTop };
+      });
+      return boxes.flatMap((b, i) => [
+        ...(b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > root.scrollHeight + 1 ? [`${b.name} is cut off`] : []),
+        ...boxes.slice(i + 1).filter((o) => Math.min(b.right, o.right) - Math.max(b.left, o.left) > 1 && Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) > 1).map((o) => `${b.name} overlaps ${o.name}`),
+      ]);
+    }, id);
+    assert.deepEqual(lost, [], `${size} ${id}, twice the size`);
+    if (id !== 'title') await go(app, `close-${id}`);
+  }
+  assert.deepEqual(app.errors, []);
+})));
+
+test('14: a screen reader hears five numbered steps and nothing about the pictures', async () => {
+  const app = await at();
+  await go(app, 'to-how');
+  const nodes = (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored).map((n) => `${n.role?.value}: ${n.name?.value ?? ''}`);
+  assert.equal(nodes.filter((n) => n.startsWith('listitem')).length, 5);
+  assert.ok(nodes.includes('dialog: How it works') && nodes.some((n) => n.startsWith('list:')), String(nodes));
+  assert.ok(!nodes.some((n) => /^(image|img|graphics)/i.test(n)), String(nodes));
+});
+
+test('20: Back leads from both pages to the title, and after Start designing or Keep going from the designer to the title', async () => {
+  const app = await at();
+  const { page } = app;
+  const steps = () => page.evaluate(() => history.state?.screens ?? 0);
+  for (const id of ['how', 'about']) {
+    await go(app, `to-${id}`);
+    assert.deepEqual([await page.isVisible(`#${id}`), await page.isVisible('#title'), await active(page), await steps()], [true, false, `${id}-title`, 1]);
+    await back(page);
+    assert.deepEqual([await page.isVisible(`#${id}`), await isTitle(page), await active(page), await steps()], [false, true, `to-${id}`, 0]);
+  }
+  await go(app, 'to-how');
+  await go(app, 'start');
+  assert.deepEqual([await where(page), await active(page), await steps(), await page.isVisible('#how')], [DESIGN, 'design', 1, false]);
+  await go(app, 'surprise');
+  await app.cut(DIAMOND);
+  await pause(page);
+  await back(page);
+  assert.ok(await isTitle(page));
+  await go(app, 'to-how');
+  assert.deepEqual(await wordsOf(page, 'how'), [...HOW, 'Keep going']);
+  await go(app, 'start');
+  assert.deepEqual([await where(page), await app.count()], [SURPRISE, 1], 'the same mode');
+  await back(page);
+  assert.ok(await isTitle(page));
+  await go(app, 'start-over');
+  await go(app, 'to-how');
+  assert.deepEqual(await wordsOf(page, 'how'), [...HOW, 'Start designing']);
+  assert.deepEqual(app.errors, []);
+});
+
+test('20, 21: a page opened during the opening ends it, and where history fails its buttons still work', async () => {
+  for (const broken of [null, '() => { throw new Error("not here"); }', '() => {}']) {
+    const app = await at({ reducedMotion: 'no-preference' });
+    const { page } = app;
+    if (broken) await page.evaluate(`for (const name of ['pushState', 'replaceState', 'go', 'back']) history[name] = ${broken}`);
+    await page.tap('#to-about');
+    assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'nothing moves out of sight');
+    await pause(page);
+    await go(app, 'close-about');
+    assert.deepEqual([await isTitle(page), await page.locator('#picture .outline').count(), await page.locator('.scissors').count()], [true, 1, 0]);
+    await go(app, 'to-how');
+    await go(app, 'start');
+    assert.deepEqual([await where(page), app.errors], [DESIGN, []]);
+    await go(app, 'home');
+    assert.ok(await isTitle(page));
+  }
+});
+
+test('22: a double tap on either link, Close or Start designing does the same as one tap', async () => {
+  for (const [size, options] of [...SIZES.slice(0, 3), SIZES[5]]) {
+    const app = await at(options);
+    const { page } = app;
+    const twice = async (id) => {
+      const { x, y, width, height } = await page.locator(`#${id}`).boundingBox();
+      for (let i = 0; i < 2; i++) await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await page.waitForTimeout(400);
+    };
+    const drawn = await page.getAttribute('#picture .outline', 'd');
+    for (const id of ['how', 'about']) {
+      await twice(`to-${id}`);
+      assert.ok(await page.isVisible(`#${id}`), `${size} ${id}`);
+      await twice(`close-${id}`);
+      assert.deepEqual([await isTitle(page), await page.getAttribute('#picture .outline', 'd')], [true, drawn], `${size} ${id}`);
+    }
+    await twice('to-how');
+    await twice('start');
+    assert.deepEqual([await where(page), await app.ink(), await page.isVisible('#over'), await page.isVisible('#shape-sheet'), await app.message()], [DESIGN, 'start', false, false, ''], String(size));
+  }
+});
+
+test('23: by keyboard alone, both pages open, close with Escape or Close, and give the focus back to their link', async () => {
+  const app = await at();
+  const { page } = app;
+  for (const id of ['how', 'about']) {
+    for (const close of ['Escape', 'Close']) {
+      await tabTo(page, `to-${id}`);
+      await page.keyboard.press('Enter');
+      assert.equal(await active(page), `${id}-title`);
+      await press(page, 'Tab');
+      assert.equal(await active(page), `close-${id}`);
+      await page.keyboard.press(close === 'Escape' ? 'Escape' : 'Enter');
+      assert.deepEqual([await isTitle(page), await active(page)], [true, `to-${id}`]);
+    }
+  }
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await press(page, 'Tab', 'Tab');
+  assert.equal(await active(page), 'start');
+  await page.keyboard.press('Enter');
+  assert.deepEqual([await where(page), await active(page)], [DESIGN, 'design']);
 });

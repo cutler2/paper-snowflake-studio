@@ -85,6 +85,32 @@
     <button type="button" id="play-design" class="main">Design</button>
     <button type="button" id="play-surprise">Surprise</button>
   </div>
+  <div id="more">
+    <button type="button" id="to-how">How it works</button>
+    <button type="button" id="to-about">About</button>
+  </div>
+</section>
+<section id="how" class="screen" role="dialog" aria-modal="true" aria-labelledby="how-title" hidden>
+  <div class="top"><h2 id="how-title" tabindex="-1">How it works</h2><button type="button" id="close-how">Close</button></div>
+  <ol role="list">
+    <li><svg class="white" viewBox="0 0 150 100" aria-hidden="true"></svg><div><h3>Design</h3></div></li>
+    <li><svg class="white" viewBox="0 0 150 100" aria-hidden="true"></svg><div><h3>Print</h3></div></li>
+    <li><svg class="white" viewBox="0 0 150 100" aria-hidden="true"></svg><div><h3>Fold</h3><p>The steps are on the printed page.</p></div></li>
+    <li><svg class="white" viewBox="0 0 150 100" aria-hidden="true"></svg><div><h3>Cut</h3></div></li>
+    <li><svg class="white" viewBox="0 0 150 100" aria-hidden="true"></svg><div><h3>Unfold</h3></div></li>
+  </ol>
+  <p>You need a printer, paper and scissors.</p>
+  <button type="button" id="start" class="main">Start designing</button>
+</section>
+<section id="about" class="screen" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
+  <div class="top"><h2 id="about-title" tabindex="-1">About</h2><button type="button" id="close-about">Close</button></div>
+  <svg id="hearts" class="white" viewBox="-104 -104 208 208" aria-hidden="true"></svg>
+  <div id="story">
+    <p>Every Christmas, my dad made paper snowflakes for our family. He worked something from that year into each design, or something special about one of us.</p>
+    <p>They were intricate and full of meaning, but hard to learn and hard to teach. I made this app so you can make your own.</p>
+    <p>My favorite part is the big reveal, because you never really know how all your cuts will turn out until you unfold the paper.</p>
+    <p>No sign-in, and we collect nothing about you.</p>
+  </div>
 </section>
 <p id="said" class="unseen" role="status"></p>
 <div id="over" hidden></div>

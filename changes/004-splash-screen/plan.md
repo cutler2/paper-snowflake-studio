@@ -45,12 +45,21 @@ One script in `start` of `test/browser.mjs` presses Design as each page loads, a
 - **The name takes one size down on narrow phones,** so that it keeps to two lines and the flake gets the room.
 - **`from` moves the cone in `openPaper`** for both screens. The finish screen leaves it at nothing.
 
+### Settled while building stage 2
+- **The five pictures are in a file of their own,** `src/pictures.js`, with the scissors that the opening uses. `title.js` was getting long.
+- **The folded paper in them is the printed page's own.** `sheet.js` now exports its sheet and cone, so the pictures cannot drift from the printed steps.
+- **The title is hidden under How it works and About too,** which stops everything on it. An opening under way ends there.
+- **On the shortest phones** the name, buttons and gaps are smaller, and on a phone on its side the buttons are 50 pt high, so that the links fit and the flake stays large.
+- **About** fades from the title's blue into a warm white under the story, and shows the hearts.
+- **New flake drops a waiting shape** inside `restart` itself, so both New flake buttons share it.
+
 ## Files that change
 | File | Stage 1 | Stage 2 |
 |---|---|---|
 | `src/screens.js` | Title at the bottom, guard | Focus for the new pages |
 | `src/title.js`, `src/flakes.js` | New | Your flake, Keep going, New flake, the two pages |
 | `src/unfold.js` | The offset | |
+| `src/pictures.js`, `src/sheet.js` | | The five pictures, and the folded sheet they share with the printed page |
 | `src/view.js` | | The folded triangle as a function that the title shares |
 | `src/ui.js` | Design, Surprise, later fitting | Home, New flake |
 | `src/index.html`, `src/style.css` | Title | Two pages, home button, top row |
