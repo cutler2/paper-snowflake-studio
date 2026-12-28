@@ -1,27 +1,45 @@
 // A design as plain data, so that something other than a hand can make one.
 //
-// { version: 1, difficulty: 'easy' | 'medium' | 'hard', cuts: [...] } where a cut is
-//   { type: 'free', points: [[x, y], ...] }  or
+// { version: 3, cuts: [...] } where a cut is
+//   { type: 'free', points: [[x, y], ...], via: [null, [x, y], ...], falls: 'center' }  or
 //   { type: 'shape', shape: 'house' | 'tree' | 'heart', edge: 'point' | 'valley', at, height }
 // in mm, with the centre at [0, 0], the point edge along x and the valley edge at 30 degrees.
-import { DIFFICULTIES, SHAPES } from './config.js';
+//
+// `via` has one entry for each piece between two points. It is null for a straight line, or the place
+// a smooth bend passes through half way along: a quadratic Bezier at t = 0.5. It may be left out if
+// every piece is straight.
+//
+// `falls` is there only if a line from fold to fold takes the center away and leaves a hole. Without
+// it, the center stays.
+//
+// Versions 1 and 2 also load. They named a difficulty, which is not read, and version 1 has no `via` or `falls`.
+import { SHAPES } from './config.js';
 import { newDesign, tryCut } from './rules.js';
 
-const VERSION = 1;
+const VERSION = 3;
 
-export const toData = ({ difficulty, cuts }) => structuredClone({ version: VERSION, difficulty, cuts });
+export const toData = ({ cuts }) => structuredClone({ version: VERSION, cuts });
 
 const FAR = 1000; // nothing on a sheet of paper is this many mm away
 const isLength = (v) => Number.isFinite(v) && Math.abs(v) <= FAR;
+const isPlace = (p) => Array.isArray(p) && p.length === 2 && isLength(p[0]) && isLength(p[1]);
 const isKey = (key, object) => typeof key === 'string' && Object.hasOwn(object, key);
 
 /** Copy a cut using only the fields this format names, or return null if one is missing or wrong. */
-function readCut(cut) {
+function readCut(cut, version) {
   if (cut?.type === 'free') {
     if (!Array.isArray(cut.points) || cut.points.length < 2) return null;
     // Array.from, because an array with holes hides them from most other ways of looking.
-    const points = Array.from(cut.points, (p) => (Array.isArray(p) && p.length === 2 ? [p[0], p[1]] : []));
-    return points.every(([x, y]) => isLength(x) && isLength(y)) ? { type: 'free', points } : null;
+    const copy = (list) => Array.from(list, (p) => (isPlace(p) ? [p[0], p[1]] : p));
+    const points = copy(cut.points);
+    if (!points.every(isPlace)) return null;
+    if (version === 1) return { type: 'free', points };
+    if (cut.falls !== undefined && cut.falls !== 'center') return null;
+    const falls = cut.falls && { falls: cut.falls };
+    if (cut.via === undefined) return { type: 'free', points, ...falls };
+    const via = Array.isArray(cut.via) ? copy(cut.via) : [];
+    if (via.length !== points.length - 1 || !via.every((p) => p === null || isPlace(p))) return null;
+    return { type: 'free', points, ...(via.some(Boolean) && { via }), ...falls };
   }
   if (cut?.type !== 'shape') return null;
   const { shape, edge, at, height } = cut;
@@ -45,16 +63,15 @@ const attempt = (read) => {
  */
 export function fromData(data) {
   const unreadable = (cut, message) => ({ ok: false, cut, code: 'unreadable', message });
-  const { version, difficulty, cuts, count } = attempt(() => {
-    const own = { version: data.version, difficulty: data.difficulty, cuts: data.cuts };
+  const { version, cuts, count } = attempt(() => {
+    const own = { version: data.version, cuts: data.cuts };
     return { ...own, count: Array.isArray(own.cuts) ? own.cuts.length : null };
   }) ?? {};
-  if (version !== VERSION) return unreadable(null, 'This design was made for a different version.');
-  if (!isKey(difficulty, DIFFICULTIES)) return unreadable(null, 'This design has no known difficulty.');
+  if (![1, 2, VERSION].includes(version)) return unreadable(null, 'This design was made for a different version.');
   if (count === null) return unreadable(null, 'This design has no list of cuts.');
-  let design = newDesign(difficulty);
+  let design = newDesign();
   for (let i = 0; i < count; i++) {
-    const cut = attempt(() => readCut(cuts[i]));
+    const cut = attempt(() => readCut(cuts[i], version));
     if (!cut) return unreadable(i + 1, `Cut ${i + 1} is not a free line or a known shape.`);
     const result = tryCut(design, cut, { strict: true });
     if (!result.ok) return { ok: false, cut: i + 1, code: result.code, message: result.message };

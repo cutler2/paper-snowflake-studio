@@ -3,130 +3,240 @@
   --line: #3d5c74;
   --edge: #5b7a91;
   --blue: #1b5a87;
+  --live: #0b5cad;
   --ice: #dbe8f2;
   --alarm: #a8321f;
+  --focus: #0a4bb5;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { height: 100%; background: #dfeaf3; }
+/* The page is exactly as tall as the part that can be seen, inside a frame or not, and never scrolls. */
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body {
-  margin: 0; min-height: 100%; color: var(--ink);
-  background: linear-gradient(#edf4f9, #dfeaf3) fixed;
-  font: 16px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  color: var(--ink); background: linear-gradient(#edf4f9, #dfeaf3);
+  font: 16px/1.3 "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
 }
-.defs, .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.defs, .unseen { position: absolute; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .defs { clip-path: none; }
+h1, h2, p { margin: 0; }
+
+#app {
+  display: flex; flex-direction: column; gap: 5px; height: min(100%, 100dvh); max-width: 600px; margin: 0 auto; padding: 4px 0 6px;
+}
+.row { display: flex; align-items: center; gap: 8px; padding: 0 10px; flex: none; }
+#mode { flex: 1; display: grid; grid-template-columns: 1fr 1fr; max-width: 260px; margin-right: auto; }
+#mode button { padding: 0; }
+#design { border-radius: 9px 0 0 9px; border-right: 0; }
+#surprise { border-radius: 0 9px 9px 0; }
+:is(#mode, #shape, #all-tools) [aria-checked="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* How hard the flake is to cut. Solid is the flake as it is, striped what the waiting cut adds, and hollow what it takes away. */
+#scale { position: relative; gap: 12px; user-select: none; -webkit-user-select: none; }
+#meter { flex: 1; min-width: 0; }
+#bar { position: relative; height: 14px; overflow: hidden; background: #fff; border: 1.5px solid var(--edge); border-radius: 7px; }
+#bar i { position: absolute; top: 0; bottom: 0; left: 0; }
+#bar::after { /* where one label ends and the next begins */
+  content: ""; position: absolute; inset: 0;
+  background: 25% 0 / 1.5px 100% no-repeat linear-gradient(var(--edge) 0 0), 50% 0 / 1.5px 100% no-repeat linear-gradient(var(--edge) 0 0),
+    75% 0 / 1.5px 100% no-repeat linear-gradient(var(--edge) 0 0);
+}
+#full { background: var(--ink); }
+#change.adds { border: 1.5px solid var(--live); background: repeating-linear-gradient(135deg, var(--live) 0 2px, #fff 2px 5px); }
+#change.goes { border: 1.5px dashed var(--ink); }
+#labels { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 2px; font-size: 13px; line-height: 17px; text-align: center; }
+#labels span { justify-self: center; padding: 0 7px; border-radius: 9px; }
+#labels .now { background: var(--ink); color: #fff; font-weight: 600; }
+/* Wide enough for "12 cuts", so that the bar keeps its width. */
+#count { min-width: 4em; text-align: right; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+button {
+  min-height: 44px; min-width: 44px; padding: 0 14px; font: inherit; font-weight: 500; color: var(--ink);
+  background: #fff; border: 1.5px solid var(--edge); border-radius: 9px; cursor: pointer; touch-action: manipulation;
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+button.main { background: var(--blue); border-color: var(--blue); color: #fff; }
+button[aria-disabled="true"] { background: #edf2f6; border: 1.5px dashed var(--edge); color: #526a7c; cursor: not-allowed; }
+@media (hover: hover) {
+  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #small):hover { background: #e9f2f8; }
+  button.main:not([aria-disabled="true"]):hover { background: #164a70; }
+}
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+button svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.round { display: grid; place-items: center; padding: 0; border-radius: 50%; }
+.opens::after { content: ""; display: inline-block; margin: 0 0 3px 8px; border: solid currentColor; border-width: 0 2px 2px 0; padding: 3px; transform: rotate(45deg); }
+
+/* ---- The drawing area ---- */
+#area { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--ice); }
+#main, #stage { position: absolute; inset: 0; }
+#main svg, #small svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 0; fill: none; }
+#stage {
+  cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+#stage:focus { outline: none; }
+#stage.keyed:focus { outline: 3px solid var(--focus); outline-offset: -3px; }
+#folded p { font-size: 14px; }
+#folded svg { display: block; fill: none; stroke-width: 0; }
+#small, #mystery { position: absolute; left: 6px; bottom: 6px; width: 92px; height: 92px; border-radius: 50%; }
+#small {
+  padding: 0; overflow: hidden; background: var(--ice); border: 0; box-shadow: inset 0 0 0 1.5px var(--line);
+}
+#small::after { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--line); border-radius: 50%; }
+#mystery { display: grid; place-items: center; border: 1.5px dashed var(--line); font-size: 1.7rem; pointer-events: none; }
+#turn { position: absolute; right: 8px; bottom: 8px; width: 60px; height: 60px; align-content: center; font-size: .8rem; line-height: 1.1; }
+
+.spin { transform-origin: 0 0; }
+.turning .spin { transition: transform .22s ease-in-out; }
+.turning .dot { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .turning .spin { transition: none; }
+  .turning .dot { opacity: 1; }
+}
+#area path, #area circle, #flake path, #folded path { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.low { transform: translateY(2.5px); }
+.shade { fill: #1b3143; fill-opacity: .16; }
+.paper { fill: #fff; }
+.grain { fill: url(#texture); }
+.facets { fill: #1b5a87; fill-opacity: .045; }
+.keep { fill: #1b5a87; fill-opacity: .13; stroke: var(--edge); stroke-width: 1; stroke-dasharray: 2 4; }
+.creases { stroke: #5a7286; stroke-width: 1.4; stroke-dasharray: 4 5; }
+.outline { stroke: var(--line); stroke-width: 1.6; }
+#small .outline { stroke-width: 1; }
+/* The folds are the sides of the triangle, so the paper's edge hides half of each. */
+:is(.folded, #folded) .creases { stroke-width: 2.8; }
+#small .creases { stroke-width: .7; stroke-dasharray: 2 3; }
+#small .keep { stroke: none; }
+.veil { fill: var(--ice); fill-opacity: .55; }
+
+/* What is not cut yet. Dashes say that it cannot be cut as it is. */
+.line { stroke: var(--live); stroke-width: 3; }
+#small .line { stroke-width: 1.8; }
+.fall { fill: var(--live); fill-opacity: .2; }
+[data-ink="start"] .line, [data-ink="unfinished"] .line { stroke-dasharray: 6 7; }
+[data-ink="start"] #small .line, [data-ink="unfinished"] #small .line { stroke-dasharray: 2 3; stroke-width: 1.2; }
+[data-ink="waiting"] .line, .wrong { stroke: var(--alarm); stroke-dasharray: 7 7; }
+[data-ink="waiting"] #small .line, #small .wrong { stroke-dasharray: 3 3; }
+.wrong { stroke-width: 3; }
+#small .wrong { stroke-width: 1.8; }
+.spot { fill: var(--alarm); fill-opacity: .14; stroke: var(--alarm); stroke-width: 2; stroke-dasharray: 3 4; }
+.point { stroke: var(--focus); stroke-width: 2.2; }
+.dot { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; pointer-events: none; }
+.dot::before { content: ""; position: absolute; inset: 15px; background: #fff; border: 3px solid var(--live); border-radius: 50%; }
+/* A Freehand line has more dots, and a new stroke has to be able to start beside them. */
+.dot.free { left: -16px; top: -16px; width: 32px; height: 32px; }
+.dot.free::before { inset: 9px; }
+.dot:focus-visible { outline: none; }
+.dot:focus-visible::before { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* ---- Under it ---- */
+#notes { flex: none; display: grid; align-items: center; height: 60px; padding: 0 12px; font-size: 15px; line-height: 1.28; text-align: center; }
+#notes p { grid-area: 1 / 1; text-wrap: balance; }
+.message:not(:empty)::before {
+  content: "!"; display: inline-block; width: 17px; height: 17px; margin-right: 6px; border-radius: 50%;
+  background: var(--alarm); color: #fff; line-height: 17px; font-size: 12px; font-weight: 700;
+}
+.fine #message:not(:empty)::before { content: "i"; background: var(--blue); }
+#tool { min-width: 110px; }
+#keys { font-size: 14px; }
+#actions button { flex: 1; padding: 0 8px; min-height: 46px; }
+#flip[hidden] + #cut { flex: 2; }
+
+/* The Shapes sheet takes the place of the two rows of buttons, and the drawing area gives up the rest of its height. */
+#shape-sheet {
+  flex: none; display: grid; gap: 6px; margin-bottom: -6px; padding: 2px 10px 6px;
+  background: #fff; border-top: 1.5px solid var(--edge); border-radius: 14px 14px 0 0;
+}
+#shape-sheet h2 { font-size: 1.1rem; font-weight: 600; line-height: 44px; }
+#shape { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#shape button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 6px; }
+#sizes { display: flex; gap: 8px; }
+#sizes button { flex: 1; min-height: 46px; padding: 0 6px; }
+#sizes .main { flex: 1.4; }
+
+/* ---- Over it ---- */
+#over { position: fixed; inset: 0; z-index: 1; }
+.menu {
+  position: absolute; display: grid; gap: 4px; min-width: 150px; padding: 5px;
+  background: #fff; border: 1.5px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgb(27 49 67 / .25);
+}
+.menu button { display: flex; align-items: center; gap: 10px; border-color: transparent; text-align: left; }
+.menu [aria-checked="true"] { background: var(--blue); color: #fff; }
+.menu [aria-checked="true"]:hover { background: #164a70; }
+
+/* ---- The screens after the drawing. They cover it, and it stays as it was underneath. ---- */
+.screen {
+  position: fixed; inset: 0; bottom: auto; height: min(100%, 100dvh); display: flex; flex-direction: column; gap: 8px;
+  padding: 6px max(10px, calc(50vw - 290px)) 6px; background: linear-gradient(#edf4f9, #dfeaf3);
+}
+.screen h2 { font-size: 1.35rem; font-weight: 600; line-height: 44px; }
+#finish h2 { text-align: center; line-height: 36px; }
+#judged { margin: -8px 0; }
+.picture { flex: 1; min-height: 0; width: 100%; }
+.screen .message { min-height: 40px; display: grid; align-content: center; }
+.screen .message:not(:empty) { display: block; }
+.screen p { font-size: 15px; line-height: 1.28; text-align: center; text-wrap: balance; }
+.choices { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choices button { min-height: 48px; padding: 0 8px; }
+.opening .choices, .opening #opened { visibility: hidden; }
+.ring { fill: var(--ice); }
+#flake { fill: none; stroke-width: 0; }
+#flake path { stroke-linejoin: round; stroke-linecap: round; }
+#opening path { fill: #fff; stroke: #5b7a91; stroke-width: 1; }
+
+.top { flex: none; display: flex; justify-content: space-between; }
+#pages { flex: 0 1 auto; display: grid; grid-template: minmax(0, 1fr) / 1fr 1fr; gap: 10px; margin: auto 0; }
+#pages button { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px 6px 8px; background: none; border: 3px solid transparent; }
+#pages svg { flex: 0 1 auto; min-height: 0; width: 100%; height: auto; aspect-ratio: 218 / 281.4; }
+#pages rect { fill: #fff; stroke: var(--edge); stroke-width: 1.5; }
+#pages [aria-checked="true"] { border-color: var(--blue); background: #fff; }
+#printing .choices { grid-template-columns: 1fr; }
+#steps { display: flex; justify-content: space-between; align-items: center; padding: 0 14px; }
+#steps::after {
+  content: ""; width: 48px; height: 28px; border-radius: 14px; border: 2px solid var(--edge);
+  background: radial-gradient(circle at 12px 50%, var(--edge) 9px, #fff 10px);
+}
+#steps[aria-checked="true"]::after { border-color: var(--blue); background: radial-gradient(circle at 32px 50%, #fff 9px, var(--blue) 10px); }
+.said { display: grid; align-items: center; min-height: 44px; }
+.said p { grid-area: 1 / 1; }
+.said .message:not(:empty) + p { visibility: hidden; }
+
+/* The printed sheet, which print.css shows. */
 #paper { display: none; }
 
-#app { display: flex; flex-direction: column; max-width: 1500px; margin: 0 auto; padding: 12px 20px 16px; gap: 10px; }
-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; }
-h1 { margin: 0; font-size: 1.45rem; font-weight: 600; letter-spacing: -.01em; }
-p { margin: 0; }
-
-main { display: grid; gap: 16px; }
-.card {
-  display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px;
-  background: #f8fbfd; border: 1px solid #c3d5e3; border-radius: 12px;
-}
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.spread { justify-content: space-between; }
-#count { font-weight: 600; font-variant-numeric: tabular-nums; }
-
-button, .segments label {
-  min-height: 44px; min-width: 44px; padding: 0 14px; font: inherit; font-weight: 500; color: var(--ink);
-  background: #fff; border: 1.5px solid var(--edge); border-radius: 9px; cursor: pointer;
-}
-button:hover, .segments label:hover { background: #e9f2f8; }
-button.main, button[aria-pressed="true"], .segments label:has(:checked) { background: var(--blue); border-color: var(--blue); color: #fff; }
-button.main:hover { background: #164a70; }
-button[aria-disabled="true"], button[aria-disabled="true"]:hover {
-  background: #edf2f6; border: 1.5px dashed var(--edge); color: #526a7c; cursor: not-allowed;
-}
-:focus-visible { outline: 3px solid #0a4bb5; outline-offset: 2px; }
-
-.segments { display: flex; margin: 0; padding: 0; border: 0; }
-.segments label { position: relative; display: grid; place-items: center; border-radius: 0; margin-left: -1.5px; }
-.segments label:first-of-type { border-radius: 9px 0 0 9px; margin-left: 0; }
-.segments label:last-of-type { border-radius: 0 9px 9px 0; }
-.segments input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.segments label:has(:focus-visible) { outline: 3px solid #0a4bb5; outline-offset: 2px; z-index: 1; }
-
-.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.tools button { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 6px; white-space: nowrap; }
-.tools svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-
-.bench { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; flex: 1; min-height: 0; }
-.side { display: flex; flex-direction: column; gap: 8px; }
-.side button { padding: 0 6px; }
-#shape-controls, #cancel-line { margin-top: 10px; }
-.stage { display: block; width: 100%; height: 100%; min-height: 0; border-radius: 10px; background: var(--ice); }
-#wedge { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
-#wedge.placing { cursor: grab; }
-
-.notes { display: grid; align-content: start; min-height: 86px; font-size: .95rem; line-height: 1.35; }
-#message:not(:empty) { font-weight: 600; padding-left: 28px; position: relative; }
-#message:not(:empty)::before {
-  content: "!"; position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--alarm); color: #fff; text-align: center; line-height: 20px; font-size: 14px;
-}
-#message.fine:not(:empty)::before { content: "i"; background: var(--blue); }
-#message:not(:empty) + #hint { display: none; }
-#keys { display: none; font-size: .85rem; color: #3a5468; }
-#wedge:focus { outline: 3px solid #0a4bb5; outline-offset: 2px; }
-#cutting:has(#wedge:focus) #keys { display: block; }
-
-#first { font-size: .95rem; }
-
-/* Paper */
-.paper { fill: #fff; stroke: #7f9cb1; stroke-width: .35; stroke-linejoin: round; }
-.paper-shadow { filter: drop-shadow(0 1.2px 1.6px rgb(27 49 67 / .35)); }
-#wedge .paper { stroke: var(--line); stroke-width: .7; }
-.grain { fill: url(#texture); pointer-events: none; }
-.keep { fill: url(#keep); stroke: var(--line); stroke-width: .5; stroke-dasharray: 1.6 1.2; }
-.keep-label, .fold-label { font-size: 3.7px; fill: var(--ink); }
-.preview { fill: #8fb9d8; fill-opacity: .75; stroke: #0f4a73; stroke-width: .8; stroke-dasharray: 2.2 1.2; stroke-linejoin: round; }
-#flake-preview { stroke-width: .7; }
-.preview.bad { fill: #f3d9d4; stroke: var(--alarm); stroke-width: 1; stroke-dasharray: .1 1.8; stroke-linecap: round; }
-.drawn { fill: none; stroke: #0f4a73; stroke-width: 1; stroke-linejoin: round; stroke-linecap: round; }
-.drawn-dot { fill: #fff; stroke: #0f4a73; stroke-width: .8; }
-.spot { fill: rgb(168 50 31 / .16); stroke: var(--alarm); stroke-width: 1; stroke-dasharray: 2.4 1.4; }
-.point { fill: none; stroke: #0a4bb5; stroke-width: .8; display: none; }
-#wedge.keyed:focus .point { display: block; }
-#opening path { fill: #fff; stroke: #7f9cb1; stroke-width: .35; stroke-linejoin: round; }
-
-/* Unfold view */
-.unfolded #cutting { display: none; }
-.unfolded #flake-card { grid-column: 1 / -1; }
-.unfolded .actions { justify-content: center; }
-
-@media (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
-  #app { height: 100vh; height: 100dvh; }
-  main { flex: 1; min-height: 0; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); }
-  #flake { flex: 1; }
-}
-@media not all and (orientation: landscape) and (min-width: 900px) and (min-height: 600px) {
-  #wedge { height: max(34vh, 322px); }
-  #flake { height: auto; aspect-ratio: 1; max-height: max(31vh, 310px); }
-  .unfolded #flake { max-height: 78vh; }
-}
-@media (max-width: 480px) {
-  #app { padding: 10px; }
-  .card { padding: 8px; }
-  .bench { grid-template-columns: 92px minmax(0, 1fr); }
-  .segments label { padding: 0 10px; }
-  .tools { grid-template-columns: 1fr 1fr; }
+/* A phone on its side: the drawing area beside the controls. Only the controls may scroll. */
+@media (orientation: landscape) and (max-height: 480px) {
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) min(300px, 45%); grid-auto-rows: min-content; column-gap: 0; max-width: none; padding: 0; overflow: hidden auto; }
+  #area { grid-area: 1 / 1 / span 6; position: sticky; top: 0; height: 100vh; height: 100dvh; }
+  #app > :not(#area) { grid-column: 2; }
+  .row:first-child { padding-top: 4px; }
+  #notes { height: auto; min-height: 60px; } /* the longest messages need four lines here, and the drawing area does not move */
+  .screen { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) min(300px, 45%); padding: 6px 10px; column-gap: 16px; }
+  .screen .picture { grid-area: 1 / 1 / span 3; height: 100%; margin: 0; }
+  #pages svg { flex: 1; }
+  .screen > :not(.picture) { grid-column: 2; }
+  .choices { grid-row: 3; }
 }
 
-/* The page margin is part of the sheet, because a page margin makes browsers print a header. */
-/* Portrait keeps whatever paper is chosen in the dialog, and turns a dialog left on landscape. */
-@page { size: portrait; margin: 0; }
-@media print {
-  #app, .defs { display: none; }
-  html, body { height: auto; min-height: 0; background: none; }
-  /* Centred on the first page, whatever its size. A page too short for the pattern, which is a browser
-     that prints landscape all the same, gets a smaller one. Nothing is ever hidden: if a browser does not
-     know the size of its page, the pattern keeps its own size and runs on. */
-  #paper { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: safe center; position: absolute; inset: 0; }
-  /* 25, not the full margin of 26, because browsers round the size of an A4 page. */
-  #sheet { display: block; max-width: calc(100% - 25mm); max-height: calc(100% - 25mm); }
+/* A computer: the whole flake, and beside it a panel 280 wide with everything in view. `ui.js` says when. */
+#app.computer {
+  display: grid; grid-template: repeat(5, auto) minmax(0, 1fr) auto / minmax(0, 1fr) 184px 44px 44px;
+  gap: 10px 4px; max-width: none; padding: 0 12px 0 0;
 }
+.computer > :is(header, #scale) { display: contents; }
+.computer :is(#mode, #meter, #all-tools, #shape-sheet, #folded, #actions) { grid-column: 2 / -1; }
+.computer #area { grid-area: 1 / 1 / span 6; margin-right: 8px; }
+.computer #notes { grid-area: 7 / 1; height: 54px; }
+.computer #mode { grid-row: 1; max-width: none; margin: 8px 0 0; }
+.computer #meter { grid-row: 2; }
+.computer #count { grid-area: 3 / 2; align-self: center; text-align: left; }
+.computer :is(#undo, #redo) { grid-row: 3; }
+.computer #all-tools { grid-row: 4; padding: 0; gap: 0; }
+#all-tools button { flex: 1 1 0; padding: 0; border-radius: 0; }
+#all-tools button:first-child { border-radius: 9px 0 0 9px; }
+#all-tools button:last-child { border-radius: 0 9px 9px 0; }
+#all-tools button + button { border-left: 0; }
+.computer #shape-sheet { grid-row: 5; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; }
+.computer #shape-sheet h2 { font-size: 1rem; line-height: 22px; }
+.computer #folded { grid-row: 6; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; }
+.computer #folded svg { width: 100%; height: 100%; }
+.computer #actions { grid-row: 7; align-self: center; padding: 0; }

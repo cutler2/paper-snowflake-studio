@@ -1,0 +1,154 @@
+// What the browser tests share about flakes on the screen.
+import assert from 'node:assert/strict';
+import { newDesign } from '../src/rules.js';
+import { score } from '../src/score.js';
+import { cutStroke } from '../src/strokes.js';
+import { open } from './browser.mjs';
+import { mirror, smallStroke, turn } from './drawing.mjs';
+import { inside, nearest, sidesOf, worstGap } from './fold-checker.mjs';
+import { seeded } from './support.mjs';
+
+export const PHONES = [[390, 664], [375, 548], [360, 560], [360, 640], [412, 750]];
+export const phone = ([width, height], more) => ({ viewport: { width, height }, ...more });
+export const COMPUTERS = [[1280, 720], [1024, 768], [1000, 600]];
+export const computer = ([width, height] = COMPUTERS[0], more) => ({ viewport: { width, height }, mouse: true, hasTouch: false, isMobile: false, ...more });
+
+/** Every message the line under the flake can hold. */
+export const CODES = ['no-edge', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'shape-none-small', 'as-tight', 'no-cuts', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
+
+/** Problems with the page as it stands. */
+export const faults = (page) => page.evaluate(() => {
+  const found = [];
+  const root = document.documentElement;
+  if (root.scrollWidth > innerWidth || root.scrollHeight > innerHeight) found.push('the page scrolls');
+  if (document.getElementById('app').getBoundingClientRect().height !== innerHeight) found.push('the page is not as tall as the screen');
+  const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
+  const covered = !document.getElementById('over').hidden;
+  const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, p, button, #flake)` : covered ? '#over button, #over h2, #over p' : '#app h2, #count, #labels span, #app button, #area, #message, #hint, #keys, #folded > *')].filter(shown);
+  const boxes = all.map((e) => {
+    // Words are as large as their letters, not the box they are in.
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    return { e, name: e.id || e.textContent.trim(), b: (e.matches('p') ? range : e).getBoundingClientRect() };
+  }).filter(({ b }) => b.width);
+  boxes.forEach(({ e, name, b }, i) => {
+    if (b.left < 0 || b.top < 0 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5) found.push(`${name} is off the screen`);
+    if (e.matches('button') && (b.width < 44 || b.height < 44)) found.push(`${name} is ${b.width} by ${b.height}`);
+    if (e.matches('button') && e.scrollWidth > e.clientWidth + 1 && e.id !== 'small') found.push(`${name} is clipped`);
+    for (const other of boxes.slice(i + 1)) {
+      if (e.id === 'area' && document.getElementById('area').contains(other.e)) continue;
+      const o = other.b;
+      if (Math.min(b.right, o.right) - Math.max(b.left, o.left) > 0.5 && Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) > 0.5) found.push(`${name} overlaps ${other.name}`);
+    }
+  });
+  return found;
+});
+/** Whether the key guide fits its place. */
+export const hasRoom = (page) => page.evaluate(() => { const [k, n] = ['keys', 'notes'].map((id) => document.getElementById(id)); return k.scrollHeight <= n.clientHeight && k.scrollWidth <= k.clientWidth; });
+
+/** What has the focus. */
+export const active = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent);
+/** Focus must always be visible, wherever it is. */
+async function seen(page) {
+  const ok = await page.evaluate(() => {
+    const e = document.activeElement;
+    if (e === document.body) return true;
+    const { outlineStyle, outlineWidth } = getComputedStyle(e, e.matches('.dot') ? '::before' : null);
+    return outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2 && e.getBoundingClientRect().width > 0;
+  });
+  assert.ok(ok, `no focus ring on ${await active(page)}`);
+}
+export async function press(page, ...keys) {
+  for (const key of keys) {
+    await page.keyboard.press(key);
+    await seen(page);
+  }
+}
+export async function tabTo(page, name, key = 'Tab') {
+  for (let i = 0; i < 20; i++) {
+    if ((await active(page)).startsWith(name)) return;
+    await press(page, key);
+  }
+  assert.fail(`${key} never reached ${name}`);
+}
+
+/** The furthest two flakes are apart, in mm. */
+export function apart(a, b) {
+  const [p, q] = [a, b].map((loops) => loops.flatMap((loop) => sidesOf(loop)));
+  return Math.max(worstGap(p, q), worstGap(q, p));
+}
+
+/** Points on the page for each mm. */
+export async function scaleOf(app) {
+  const [a, b] = await Promise.all([[0, 0], [100, 0]].map(app.place));
+  return Math.hypot(a[0] - b[0], a[1] - b[1]) / 100;
+}
+
+/** The tinted paper in every panel, as loops on the flake. */
+export async function tinted(app) {
+  const falls = await app.copies('main', 'fall');
+  const m = await app.page.evaluate(() => { const { a, b, c, d, e, f } = document.querySelector('#main .paper').getScreenCTM().inverse(); return [a, b, c, d, e, f]; });
+  return falls.map((loop) => loop.map(([x, y]) => [m[0] * x + m[2] * y + m[4], -(m[1] * x + m[3] * y + m[5])]));
+}
+export const covers = (loops, p) => loops.some((loop) => inside(p, [loop]));
+
+/** Tap Cut, or another button that cuts, and hold the paper that goes to the tint, place by place. Returns how many places went. */
+export async function cutTinted(app, button = 'cut') {
+  const [old, tint, count] = [await app.flake(), await tinted(app), await app.count()];
+  const near = nearest(tint.flatMap((loop) => sidesOf(loop)));
+  await app.press(`#${button}`);
+  assert.equal(await app.count(), count + 1, await app.message());
+  const flake = await app.flake();
+  let gone = 0;
+  for (let x = -98; x < 98; x += 1.7) {
+    for (let y = -98; y < 98; y += 1.7) {
+      if (near([x, y]) < 0.1 || !inside([x, y], old)) continue;
+      const cut = !inside([x, y], flake);
+      gone += cut;
+      assert.equal(cut, covers(tint, [x, y]), `at ${x}, ${y}`);
+    }
+  }
+  return gone;
+}
+
+/** Do something that must be refused with these words, and leave everything as it was. */
+export async function refused(app, text, act) {
+  const before = await app.design();
+  await act();
+  assert.equal(await app.message(), text);
+  assert.equal(await app.design(), before, text);
+}
+
+/** A tooth with two points, 6.5 mm wide, on the first crease or, turned over, on the next. Twelve fit without touching. */
+const tooth = (from, i) => {
+  const line = [[from, 0], [from + 1.5, 5], [from + 3.2, 3.6], [from + 5, 5.5], [from + 6.5, 0]];
+  return i % 2 ? turn(mirror(line), 30) : line;
+};
+
+/** An Expert flake, drawn by touch: `teeth` separate cuts, then `more` strokes anywhere that leave at least `cuts`, so that edges turn frilly. None goes to a place that is `spared`. */
+export async function expert({ teeth = 12, more = 0, cuts = 10, spared = () => false, ...options } = {}) {
+  const app = await open(options);
+  const scale = await scaleOf(app);
+  const drawn = Array.from({ length: teeth }, (_, i) => tooth(24 + 5.3 * i, i)).filter((stroke) => !stroke.some(spared));
+  let design = drawn.reduce((d, stroke) => cutStroke(d, stroke, scale).design, newDesign());
+  const random = seeded(4);
+  const strokes = drawn.length + more;
+  while (drawn.length < strokes) {
+    const stroke = smallStroke(random);
+    // Only the two panels of the close-up can be drawn on.
+    if (stroke.some(([x, y]) => Math.abs(Math.atan2(y, x)) > 0.6 || spared([x, y]))) continue;
+    const result = cutStroke(design, stroke, scale);
+    if (!result.ok || score(result.design.outline).cuts < cuts) continue;
+    design = result.design;
+    drawn.push(stroke);
+  }
+  for (const stroke of drawn) {
+    await app.cut(stroke, { steps: 2 });
+    assert.deepEqual([await app.message(), await app.page.isVisible('#over')], ['', false]);
+  }
+  const { cuts: count, label } = score(design.outline);
+  assert.deepEqual([await app.count(), (await app.scale()).label], [count, label]);
+  assert.equal(label, 'Expert');
+  return app;
+}

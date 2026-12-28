@@ -2,8 +2,9 @@
 // Coordinates are mm, y up, centre of the flake at the origin. The point edge lies along
 // angle 0 and the valley edge along 30 degrees.
 //
-// An outline is an array of { p: [x, y], edge } running anticlockwise from the centre, where
-// `edge` labels the side from this corner to the next: 'point', 'valley', 'trim' or 'cut'.
+// An outline is an array of { p: [x, y], edge } running anticlockwise, where `edge` labels the side
+// from this corner to the next: 'point', 'valley', 'trim' or 'cut'. It starts at the centre or, once
+// that is cut away, where the centre hole meets the point edge. The hole's own sides then come last.
 import { MERGE, ON_EDGE, RADIUS } from './config.js';
 
 const DEG = Math.PI / 180;
@@ -11,7 +12,7 @@ export const VALLEY = [Math.cos(30 * DEG), Math.sin(30 * DEG)];
 const isFold = (edge) => edge === 'point' || edge === 'valley';
 
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 
@@ -45,6 +46,16 @@ export function nearestOnOutline(p, outline) {
   return best;
 }
 
+/** Where a cut that ends near `p` joins the outline: { p, index, t, dist }, with any corner within MERGE taking it. */
+export function joinAt(p, outline) {
+  const near = nearestOnOutline(p, outline);
+  const next = (near.index + 1) % outline.length;
+  for (const index of [near.index, next]) {
+    if (dist(near.point, outline[index].p) < MERGE) return { index, t: 0, p: outline[index].p, dist: near.dist };
+  }
+  return { index: near.index, t: near.t, p: near.point, dist: near.dist };
+}
+
 /** How far a line can go on straight, from its first point away from its second, before an edge: that place, or null. */
 export function straightToEdge([from, next], outline) {
   const away = sub(from, next);
@@ -59,7 +70,7 @@ export const distToLine = (p, line) => {
   return best;
 };
 
-function inPolygon(p, pts) {
+export function inPolygon(p, pts) {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
     const [a, b] = [pts[i], pts[j]];
@@ -82,9 +93,17 @@ function meet(a, b, c, d) {
   return t >= -slack && t <= 1 + slack && u >= -slack && u <= 1 + slack ? Math.min(1, Math.max(0, t)) : null;
 }
 
-/** Where a line first crosses itself, or null. */
+/** Whether a line from a to b goes back along itself to c, which would cut nothing but a slit with no width. */
+function turnsBack(a, b, c) {
+  const back = (a[0] - b[0]) * (c[0] - b[0]) + (a[1] - b[1]) * (c[1] - b[1]) > 0;
+  if (!back || Math.min(dist(a, b), dist(b, c)) < MERGE) return false;
+  return Math.min(nearestOnSegment(c, a, b).dist, nearestOnSegment(a, b, c).dist) < MERGE;
+}
+
+/** Where a line first crosses itself or turns back along itself, or null. */
 export function selfCrossing(line) {
   for (let i = 0; i + 1 < line.length; i++) {
+    if (i + 2 < line.length && turnsBack(line[i], line[i + 1], line[i + 2])) return line[i + 1];
     for (let j = i + 2; j + 1 < line.length; j++) {
       const t = meet(line[i], line[i + 1], line[j], line[j + 1]);
       if (t !== null) return lerp(line[i], line[i + 1], t);
@@ -104,7 +123,8 @@ export const mergeClose = (line) => {
 
 /**
  * The stretches of a line that lie on the paper, split wherever the line meets an edge.
- * Each is { line, from, to }: `from` and `to` say whether that end lies on an edge.
+ * Each is { line, from, to, start, end }: `from` and `to` say whether that end lies on an edge, and
+ * `start` and `end` where it is on the line, counted in corners, such as 2.5.
  */
 export function stretchesOnPaper(line, outline) {
   const poly = outline.map((v) => v.p);
@@ -129,8 +149,9 @@ export function stretchesOnPaper(line, outline) {
       if ((end - at) * len > ON_EDGE) {
         const inside = inPolygon(lerp(a, b, (at + end) / 2), poly);
         if (inside) {
-          run ??= { line: [lerp(a, b, at)], from: at > 0 || stops[0] === 0 };
+          run ??= { line: [lerp(a, b, at)], from: at > 0 || stops[0] === 0, start: i + at };
           run.line.push(lerp(a, b, end));
+          run.end = i + end;
         } else close(true);
       }
       if (t !== null) {
@@ -157,58 +178,31 @@ export function simplify(line, tolerance) {
   return [...simplify(line.slice(0, index + 1), tolerance).slice(0, -1), ...simplify(line.slice(index), tolerance)];
 }
 
-/**
- * Simplify to at most `max` straight lines, choosing the corners that keep the line closest to the
- * one drawn. `tolerance` is how much wobble to ignore first.
- */
-export function simplifyTo(line, max, tolerance) {
-  const loose = tolerance ? simplify(line, tolerance) : line;
-  if (loose.length - 1 <= max) return loose;
+/** Whether a piece has some of both folds, so that it opens into one that goes all the way round. */
+export const goesRound = (outline) => ['point', 'valley'].every((side) => outline.some(({ edge }) => edge === side));
 
-  let pts = line;
-  for (let t = 0.1; pts.length > 60; t *= 1.3) pts = simplify(line, t);
-  const last = pts.length - 1;
-  const stray = pts.map((a, i) =>
-    pts.map((b, j) => (j > i ? Math.max(0, ...pts.slice(i + 1, j).map((p) => distToLine(p, [a, b]))) : Infinity)));
-  // best[j] is the least stray of any path to corner j with the lines used so far.
-  let best = stray[0];
-  const from = [];
-  for (let lines = 2; lines <= max; lines++) {
-    const step = pts.map((_, j) => {
-      let choice = { stray: best[j], i: null };
-      for (let i = 1; i < j; i++) {
-        const s = Math.max(best[i], stray[i][j]);
-        if (s < choice.stray) choice = { stray: s, i };
-      }
-      return choice;
-    });
-    from.push(step.map((c) => c.i));
-    best = step.map((c) => c.stray);
-  }
-  const corners = [pts[last]];
-  let j = last;
-  for (const step of from.reverse()) {
-    if (step[j] === null) continue;
-    j = step[j];
-    corners.unshift(pts[j]);
-  }
-  return [pts[0], ...corners];
+/** Whether the centre has been cut away. */
+export const hasHole = (outline) => outline.at(-1).edge !== 'valley';
+
+/** Turn an outline that goes round so that it starts in the middle: the one place where the point fold follows the valley. */
+export function fromMiddle(outline) {
+  const foldBefore = (i) => {
+    let k = i;
+    do k = (k + outline.length - 1) % outline.length; while (!isFold(outline[k].edge));
+    return outline[k].edge;
+  };
+  const start = outline.findIndex(({ edge }, i) => edge === 'point' && foldBefore(i) === 'valley');
+  return [...outline.slice(start), ...outline.slice(0, start)];
 }
 
 /**
- * Cut the outline along a line whose two ends lie on it.
- * Returns { kept, removed }: `kept` is an outline that still starts at the centre.
+ * Cut the outline along a line whose two ends lie on it. Returns the two pieces, each { p, whole }:
+ * `p` has its corners, and `whole` is it as an outline, or null if it does not go round and so cannot
+ * be a flake. If both go round, the first is the middle one.
  */
 export function split(outline, line) {
-  const place = (p) => {
-    const near = nearestOnOutline(p, outline);
-    const next = (near.index + 1) % outline.length;
-    if (dist(near.point, outline[near.index].p) < MERGE) return { index: near.index, t: 0, p: outline[near.index].p };
-    if (dist(near.point, outline[next].p) < MERGE) return { index: next, t: 0, p: outline[next].p };
-    return { index: near.index, t: near.t, p: near.point };
-  };
-  let a = place(line[0]);
-  let b = place(line[line.length - 1]);
+  let a = joinAt(line[0], outline);
+  let b = joinAt(line[line.length - 1], outline);
   let middle = line.slice(1, -1);
   if (a.index > b.index || (a.index === b.index && a.t > b.t)) {
     [a, b] = [b, a];
@@ -217,10 +211,11 @@ export function split(outline, line) {
   const corner = (p, edge) => ({ p, edge });
   const cutForward = [a.p, ...middle].map((p) => corner(p, 'cut'));
   const cutBack = [b.p, ...[...middle].reverse()].map((p) => corner(p, 'cut'));
-  // The outline from the centre to a, along the cut to b, and on round to the centre.
-  const kept = [...outline.slice(0, a.index + 1), ...cutForward, corner(b.p, outline[b.index].edge), ...outline.slice(b.index + 1)];
-  const removed = [corner(a.p, outline[a.index].edge), ...outline.slice(a.index + 1, b.index + 1), ...cutBack];
-  return { kept: dropEmptySides(kept), removed: dropEmptySides(removed).map((v) => v.p) };
+  // One piece goes from the start of the outline to a, along the cut to b, and on round. The other is the rest.
+  return [
+    [...outline.slice(0, a.index + 1), ...cutForward, corner(b.p, outline[b.index].edge), ...outline.slice(b.index + 1)],
+    [corner(a.p, outline[a.index].edge), ...outline.slice(a.index + 1, b.index + 1), ...cutBack],
+  ].map(dropEmptySides).map((piece) => ({ p: piece.map((v) => v.p), whole: goesRound(piece) ? fromMiddle(piece) : null }));
 }
 
 const dropEmptySides = (outline) =>
@@ -242,8 +237,20 @@ export function openEdges(outline) {
   return chains.map(({ line }) => line);
 }
 
-const offFold = (p, side) => Math.abs(side === 'point' ? p[1] : cross(p, VALLEY));
-const sideOf = (p) => (offFold(p, 'point') < offFold(p, 'valley') ? 'point' : 'valley');
+export const offFold = (p, side) => Math.abs(side === 'point' ? p[1] : cross(p, VALLEY));
+export const sideOf = (p) => (offFold(p, 'point') < offFold(p, 'valley') ? 'point' : 'valley');
+
+const INSIDE = 1e-10; // mm. So near a fold that a line there still meets it
+/** A place between the two folds: where it is, or the nearest place just inside them. */
+export function betweenFolds(p) {
+  // The valley is the point fold mirrored, so both sides are measured as if along x.
+  const swap = ([x, y]) => [x * VALLEY[0] + y * VALLEY[1], x * VALLEY[1] - y * VALLEY[0]];
+  const mirrored = swap(p);
+  if (Math.min(p[1], mirrored[1]) >= INSIDE) return p;
+  const inside = ([x]) => [Math.max(x, 4 * INSIDE), INSIDE]; // at the center too, it has to be between them
+  const [point, valley] = [inside(p), swap(inside(mirrored))];
+  return dist(p, point) <= dist(p, valley) ? point : valley;
+}
 
 /** A place where the paper touches a fold at a single point, which would hold by nothing. */
 export function pinch(outline) {
@@ -261,6 +268,18 @@ export const turn = ([x, y], sixths, flip) => {
   const yy = flip ? -y : y;
   return [x * c - yy * s, x * s + yy * c];
 };
+
+/** The open flake's 12 panels are counted anticlockwise from the point crease. Odd ones are mirrored. */
+const sixthOf = (panel) => Math.ceil(panel / 2);
+
+/** Where a place on the folded wedge lies in one panel of the open flake. */
+export const toPanel = (p, panel) => turn(p, sixthOf(panel), panel % 2 === 1);
+
+/** The way back, for a place on that panel. A place beside the panel lands beside the wedge. */
+export function fromPanel(p, panel) {
+  const [x, y] = turn(p, -sixthOf(panel), false);
+  return [x, panel % 2 ? -y : y];
+}
 
 /**
  * Unfold: copy every open edge into the 12 sections and join them where they meet on a fold.

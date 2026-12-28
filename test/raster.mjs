@@ -1,4 +1,4 @@
-// A second opinion on the difficulty limits, by counting squares on a 0.25 mm grid. It shares no
+// A second opinion on the limits, by counting squares on a 0.25 mm grid. It shares no
 // method with src/rules.js. The grid is good to about 0.35 mm, so exact limits are tested elsewhere.
 const CELL = 0.25;
 export const GRID_ERROR = 0.35;
@@ -65,30 +65,35 @@ function distances({ w, h }, target) {
 /** Mark everything joined to `start` where `open` is true. */
 function flood({ w, h }, open, start, seen) {
   const stack = [start];
+  const visit = (n) => {
+    if (seen[n] || !open(n)) return;
+    seen[n] = 1;
+    stack.push(n);
+  };
   seen[start] = 1;
   while (stack.length) {
     const c = stack.pop();
     const x = c % w;
-    for (const [n, ok] of [[c - 1, x > 0], [c + 1, x < w - 1], [c - w, c >= w], [c + w, c < w * (h - 1)]]) {
-      if (ok && !seen[n] && open(n)) {
-        seen[n] = 1;
-        stack.push(n);
-      }
-    }
+    if (x > 0) visit(c - 1);
+    if (x < w - 1) visit(c + 1);
+    if (c >= w) visit(c - w);
+    if (c < w * (h - 1)) visit(c + w);
   }
 }
 
-/** Reasons the flake breaks the bridge test, if any. `loops[0]` is the outside. */
+/** Reasons the flake breaks the bridge test, if any. `loops[0]` is the outside. The flake may have a hole round its middle. */
 export function bridgeFaults(loops, bridge, maxSliver) {
   const grid = fill(loops, [-102, -102, 102, 102]);
   const { cells, w, h } = grid;
   const depth = distances(grid, (c) => !cells[c]);
   const thin = bridge / 2 - GRID_ERROR;
   const centre = Math.floor(h / 2) * w + Math.floor(w / 2);
+  // With no paper in the middle, start where the paper is widest. All that is strong has to be joined to it.
+  const start = cells[centre] ? centre : depth.reduce((best, d, c) => (d > depth[best] ? c : best), 0);
   const faults = [];
   const joined = new Uint8Array(w * h);
-  if (depth[centre] < thin) return ['nothing left at the centre'];
-  flood(grid, (c) => depth[c] >= thin, centre, joined);
+  if (depth[start] < thin) return ['nothing left at the centre'];
+  flood(grid, (c) => depth[c] >= thin, start, joined);
   if (depth.some((d, c) => d > bridge / 2 + GRID_ERROR && !joined[c])) faults.push('a strong part hangs by a thin strip');
 
   const gone = new Uint8Array(w * h);

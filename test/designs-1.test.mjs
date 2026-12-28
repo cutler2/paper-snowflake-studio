@@ -1,3 +1,3 @@
 import { proveDesigns } from './designs.mjs';
 
-proveDesigns('easy');
+proveDesigns(1);

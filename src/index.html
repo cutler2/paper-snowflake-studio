@@ -13,65 +13,93 @@
 <svg class="defs" aria-hidden="true" width="0" height="0">
   <defs>
     <pattern id="texture" patternUnits="userSpaceOnUse" width="48" height="48"><image id="grain" width="48" height="48"/></pattern>
-    <pattern id="keep" patternUnits="userSpaceOnUse" width="2.4" height="2.4" patternTransform="rotate(45)"><path d="M0 0V2.4" stroke="#5b7a91" stroke-width=".5"/></pattern>
   </defs>
 </svg>
-<div id="app">
-  <header>
-    <h1>Paper Snowflake Studio</h1>
-    <p>Cut the folded paper. Watch it unfold.</p>
+<main id="app">
+  <header class="row">
+    <h1 class="unseen">Paper Snowflake Studio</h1>
+    <div id="mode" role="radiogroup" aria-label="Mode">
+      <button type="button" id="design" role="radio" aria-checked="true" tabindex="0">Design</button>
+      <button type="button" id="surprise" role="radio" aria-checked="false" tabindex="-1">Surprise</button>
+    </div>
+    <button type="button" id="undo" class="round" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-4"/></svg></button>
+    <button type="button" id="redo" class="round" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l5 5-5 5M20 10H10a5 5 0 0 0 0 10h4"/></svg></button>
   </header>
-  <main id="main">
-    <section id="cutting" class="card" aria-label="Cutting">
-      <div class="row spread">
-        <fieldset id="levels" class="segments">
-          <legend class="unseen">Difficulty</legend>
-        </fieldset>
-        <p id="count" role="status"></p>
-      </div>
-      <div id="tools" class="tools" role="group" aria-label="Cutting tools"></div>
-      <div class="bench">
-        <div class="side">
-          <button type="button" id="undo">Undo</button>
-          <button type="button" id="over">Start over</button>
-          <div id="shape-controls" class="side" role="group" aria-label="Shape" hidden>
-            <button type="button" id="smaller">Smaller</button>
-            <button type="button" id="bigger">Bigger</button>
-            <button type="button" id="cut" class="main">Cut it out</button>
-            <button type="button" id="cancel">Cancel</button>
-          </div>
-          <button type="button" id="cancel-line" hidden>Cancel line</button>
-        </div>
-        <svg id="wedge" class="stage" viewBox="-42 -105 84 110" tabindex="0" role="application" aria-label="Folded paper wedge" aria-describedby="keys">
-          <g id="wedge-paper"></g>
-          <g id="wedge-marks"></g>
-        </svg>
-      </div>
-      <div class="notes">
-        <p id="message" role="status"></p>
-        <p id="hint"></p>
-        <p id="keys"></p>
-      </div>
-    </section>
-    <section id="flake-card" class="card" aria-label="Unfolded flake">
-      <svg id="flake" class="stage" viewBox="-106 -106 212 212" role="img" aria-label="The unfolded snowflake">
-        <clipPath id="flake-clip"><path id="flake-clip-path" clip-rule="evenodd"/></clipPath>
-        <g id="opening"></g>
-        <g id="open">
-          <g class="paper-shadow"><path id="flake-path" class="paper" fill-rule="evenodd"/></g>
-          <g id="facets" clip-path="url(#flake-clip)"></g>
-          <path id="flake-preview" class="preview"/>
-        </g>
-      </svg>
-      <div class="row actions">
-        <button type="button" id="unfold" class="main">Unfold</button>
-        <button type="button" id="print">Print</button>
-        <button type="button" id="save">Save picture</button>
-        <p id="first">Make a cut first</p>
-      </div>
-    </section>
-  </main>
-</div>
+  <div class="row" id="scale">
+    <div id="meter" aria-hidden="true">
+      <div id="bar"><i id="full"></i><i id="change" hidden></i></div>
+      <div id="labels"></div>
+    </div>
+    <p id="count" aria-hidden="true"></p>
+    <p id="scale-words" class="unseen"></p>
+  </div>
+  <div id="area" role="group" aria-label="Drawing area">
+    <div id="main"></div>
+    <div id="stage" tabindex="0" role="application" aria-label="Your snowflake" aria-describedby="keys"></div>
+    <div id="mystery" aria-hidden="true" hidden>?</div>
+    <button type="button" id="small"></button>
+    <button type="button" id="turn" class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4v5h-5M17.5 9a7 7 0 1 0 1 6"/></svg><span>Turn</span></button>
+  </div>
+  <div id="notes">
+    <p id="message" class="message" role="status"></p>
+    <p id="hint"></p>
+    <p id="keys" hidden></p>
+  </div>
+  <div class="row" id="tools">
+    <button type="button" id="tool" class="opens main" aria-haspopup="menu" aria-expanded="false"></button>
+    <button type="button" id="shapes" aria-haspopup="dialog">Shapes</button>
+  </div>
+  <div class="row" id="all-tools" role="radiogroup" aria-label="Drawing tool" hidden></div>
+  <section id="shape-sheet" role="dialog" aria-labelledby="shapes-title" hidden>
+    <div class="top"><h2 id="shapes-title" tabindex="-1">Shapes</h2><button type="button" id="close-shapes">Close</button></div>
+    <div id="shape" role="radiogroup" aria-label="Shape"></div>
+    <div id="sizes">
+      <button type="button" id="smaller">Smaller</button>
+      <button type="button" id="bigger">Bigger</button>
+      <button type="button" id="cut-out" class="main">Cut it out</button>
+    </div>
+  </section>
+  <div id="folded" aria-hidden="true" hidden>
+    <p>Folded, it looks like this</p>
+    <svg viewBox="-27 -98 54 100"></svg>
+  </div>
+  <div class="row" id="actions">
+    <button type="button" id="unfold" class="main">Unfold</button>
+    <button type="button" id="show-print" hidden>Print</button>
+    <button type="button" id="cancel" hidden>Cancel</button>
+    <button type="button" id="flip" hidden>Flip cut</button>
+    <button type="button" id="cut" class="main" hidden>Cut</button>
+  </div>
+</main>
+<p id="said" class="unseen" role="status"></p>
+<div id="over" hidden></div>
+<section id="finish" class="screen" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>
+  <h2 id="finish-title" tabindex="-1">Your snowflake</h2>
+  <svg id="flake" class="picture" viewBox="-108 -108 216 216" role="img" aria-label="The finished flake, unfolded"></svg>
+  <p id="judged"></p>
+  <p id="saved" class="message" role="status"></p>
+  <div class="choices">
+    <button type="button" id="to-print" class="main">Print</button>
+    <button type="button" id="save">Save picture</button>
+    <button type="button" id="keep-designing">Keep designing</button>
+    <button type="button" id="new-flake">New flake</button>
+  </div>
+</section>
+<section id="printing" class="screen" role="dialog" aria-modal="true" aria-labelledby="print-title" hidden>
+  <div class="top"><h2 id="print-title" tabindex="-1">Print</h2><button type="button" id="close">Close</button></div>
+  <div id="pages" class="picture" role="radiogroup" aria-label="What to print">
+    <button type="button" id="with-steps" role="radio" aria-checked="true" tabindex="0"><svg viewBox="-1 -1 218 281.4" aria-hidden="true"><rect width="216" height="279.4"/><image x="16" y="13.2" width="184" height="253"/></svg>With steps</button>
+    <button type="button" id="pattern-only" role="radio" aria-checked="false" tabindex="-1"><svg viewBox="-1 -1 218 281.4" aria-hidden="true"><rect width="216" height="279.4"/><image x="16" y="13.2" width="184" height="253"/></svg>Pattern only</button>
+  </div>
+  <div class="choices">
+    <button type="button" id="steps" role="switch" aria-checked="true">Include folding steps</button>
+    <div class="said">
+      <p id="printed" class="message" role="status"></p>
+      <p>One page, on Letter or A4 paper</p>
+    </div>
+    <button type="button" id="print" class="main">Print</button>
+  </div>
+</section>
 <div id="paper" aria-hidden="true"></div>
 <script>
 /* SCRIPT */

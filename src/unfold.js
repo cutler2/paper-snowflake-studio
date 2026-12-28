@@ -1,0 +1,56 @@
+// The opening of the folded paper, as an animation.
+import { pathData, turn } from './geometry.js';
+
+const FLAKE_TURN = 90; // a point of the flake at the top
+const UNFOLD_MS = 1500;
+
+/** Squash across a fold line through the centre: 1 is flat, -1 is folded right over. */
+function across(degrees, open) {
+  const [c, s] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  return [c * c + open * s * s, (1 - open) * c * s, (1 - open) * c * s, s * s + open * c * c];
+}
+const times = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m[2] * n[0] + m[3] * n[2], m[2] * n[1] + m[3] * n[3]];
+
+/**
+ * Open the wedge the way the real paper opens: fold C first, then fold B, then fold A. The flake
+ * lies here as it lies on the printed sheet, so the cone starts at the bottom left. The layers are drawn
+ * in `stage`, an SVG group. Returns a function that stops the animation.
+ */
+export function openPaper(outline, stage, done) {
+  let frame = 0;
+  const own = outline.map((v) => v.p);
+  const layers = [];
+  for (let k = 0; k < 6; k++) {
+    for (const flip of [false, true]) {
+      let at = (FLAKE_TURN + 60 * k + (flip ? -15 : 15) + 360) % 360; // the middle of this section
+      const folds = []; // [direction, which of the three folds], as the sheet was folded
+      if (at < 180) [at] = [360 - at, folds.push([0, 2])];
+      if (at > 270) [at] = [540 - at, folds.push([90, 1])];
+      if (at < 210) folds.push([30, 0]);
+      if (at > 240) folds.push([60, 0]);
+      layers.push({
+        d: pathData([own.map((p) => turn(p, k, flip))], FLAKE_TURN),
+        folds: (open) => folds.reduce((m, [degrees, i]) => times(across(degrees, open[i]), m), [1, 0, 0, 1]),
+      });
+    }
+  }
+  stage.innerHTML = layers.map(({ d }) => `<path d="${d}"/>`).join('');
+  const paths = [...stage.children];
+  const began = performance.now();
+  const ease = (t) => (t <= 0 ? -1 : t >= 1 ? 1 : -Math.cos(Math.PI * t));
+  const step = (now) => {
+    const t = Math.max(0, (now - began) / UNFOLD_MS) * 3;
+    if (t >= 3) {
+      done();
+      return;
+    }
+    const open = [ease(t), ease(t - 1), ease(t - 2)];
+    layers.forEach(({ folds }, i) => {
+      const [a, b, c, d] = folds(open);
+      paths[i].setAttribute('transform', `matrix(${a} ${-c} ${-b} ${d} 0 0)`);
+    });
+    frame = requestAnimationFrame(step);
+  };
+  step(began);
+  return () => cancelAnimationFrame(frame);
+}

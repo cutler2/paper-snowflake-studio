@@ -1,20 +1,32 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { openPrint } from '../src/print.js';
 import { sheetSvg } from '../src/sheet.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { unfold } from '../src/geometry.js';
-import { open, pdfPages, readPdf, renderPdf, run } from './browser.mjs';
+import { openSheet, pdfPages, readPdf, renderPdf, run } from './browser.mjs';
 import { A4, LETTER, compare, compareWedge, flatStage, fold, foldAndCut, inside, matchDrawing, readDrawings, readSvg } from './fold-checker.mjs';
-import { LEVELS, flakeOnSheet, randomDesign, wedgeCuts } from './support.mjs';
+import { flakeOnSheet, randomDesign, randomHole, wedgeCuts } from './support.mjs';
 
 const PAPERS = { Letter: [215.9, 279.4], A4: [210, 297] };
 const SHEETS = { Letter: LETTER, A4 };
 
+const SHAPE = (shape) => ({ type: 'shape', shape, edge: 'point', at: 50, height: 24 });
+
 /** The captions differ when the chop is the only cut there is. */
 const TO_CUT = {
-  'with a shape to cut': async (app) => { await app.tool('house'); await app.page.click('#cut'); },
-  'with nothing left after the chop': (app) => app.drag([60, -2], [51, 36]),
+  'with a shape to cut': SHAPE('house'),
+  'with a hole to cut': { type: 'free', points: [[24, 0], [24, 13.8564]], falls: 'center' },
+  'with nothing left after the chop': { type: 'free', points: [[60, 0], [52, 30.0222]] },
 };
+
+/** A design with a center hole and at least one more cut. */
+function holed() {
+  for (let seed = 1; ; seed++) {
+    const design = randomHole(seed);
+    if (design.cuts.length > 1 && design.cuts.some((cut) => cut.falls)) return design;
+  }
+}
 
 /** What is printed around the flake: titles, captions, drawings and fold letters, as boxes in mm, y up. */
 const stepBoxes = (page) => page.evaluate(() => {
@@ -44,12 +56,8 @@ const stepBoxes = (page) => page.evaluate(() => {
   return found.map((f) => ({ points: corners(f.box), ...f }));
 });
 
-test('the page prints as one page on Letter and A4, flake 200 and centred, 13 clear of the edge, in greys', async () => {
-  const app = await open();
-  await app.tool('heart');
-  await app.page.click('#cut');
-  await app.page.click('#print');
-  assert.equal(await app.page.evaluate(() => window.printed), 1);
+for (const steps of [true, false]) test(`32: the page prints as one page on Letter and A4, flake 200 and centred, 13 clear of the edge, in greys, ${steps ? 'with steps' : 'pattern only'}`, async () => {
+  const app = await openSheet([SHAPE('heart')], { steps });
 
   for (const [format, [width, height]] of Object.entries(PAPERS)) {
     // Browsers add a header unless the page leaves no margin for it, so ask for one.
@@ -83,9 +91,7 @@ test('the page prints as one page on Letter and A4, flake 200 and centred, 13 cl
 });
 
 test('a dialog set to landscape never loses part of the pattern', async () => {
-  const app = await open();
-  await app.tool('heart');
-  await app.page.click('#cut');
+  const app = await openSheet([SHAPE('heart')]);
   const size = (file) => String(run('pdfinfo', file)).match(/Page size:\s+([\d.]+) x ([\d.]+)/).slice(1).map((v) => (v * 25.4) / 72);
   const words = (file) => String(run('pdftotext', file, '-')).split(/\s+/).filter(Boolean).sort().join(' ');
   for (const format of ['Letter', 'A4']) {
@@ -117,9 +123,7 @@ test('a dialog set to landscape never loses part of the pattern', async () => {
 });
 
 test('if a browser does not know how tall the page is, the pattern runs on instead of being cut off', async () => {
-  const app = await open();
-  await app.tool('heart');
-  await app.page.click('#cut');
+  const app = await openSheet([SHAPE('heart')]);
   await app.page.addStyleTag({ content: '@page { size: auto; } @media print { #paper { height: auto !important; inset: auto !important; } }' });
   const file = await app.pdf({ format: 'Letter', landscape: true });
   const words = String(run('pdftotext', file, '-'));
@@ -129,50 +133,37 @@ test('if a browser does not know how tall the page is, the pattern runs on inste
 test('step 4 sends people to step 5 before it is cut off, and step 5 says how to finish', async () => {
   const captions = (design) => [...sheetSvg(design.outline).matchAll(/<g data-role="step"[^>]*>(.*?)<g transform/g)]
     .map(([, g]) => g.replace(/<\/tspan><tspan[^>]*>/g, ' ').replace(/<[^>]*>/g, ''));
-  const house = tryCut(newDesign('easy'), { type: 'shape', shape: 'house', edge: 'point', at: 50, height: 24 }).design;
-  const across = tryCut(newDesign('easy'), { type: 'free', points: [[60, 0], [52, 30.02]] }).design;
-  for (const design of [house, across]) {
+  const house = tryCut(newDesign(), { type: 'shape', shape: 'house', edge: 'point', at: 50, height: 24 }).design;
+  const across = tryCut(newDesign(), { type: 'free', points: [[60, 0], [52, 30.02]] }).design;
+  const hole = tryCut(newDesign(), TO_CUT['with a hole to cut'], { strict: true }).design;
+  for (const design of [house, across, hole]) {
     const [, , , four, five] = captions(design);
     assert.match(four, /First read step 5, on the back\. Then cut off/);
     assert.match(five, /[Uu]nfold gently.*blank side is the good side/);
   }
-  assert.match(captions(house)[4], /Cut the other solid lines/);
+  for (const design of [house, hole]) assert.match(captions(design)[4], /Cut the other solid lines\. Shaded parts fall away/);
   // Here the chop is the only cut there is.
   assert.doesNotMatch(captions(across)[4], /other solid lines|shaded/);
   assert.match(captions(across)[4], /No more lines to cut/);
 });
 
 test('the printed file itself folds and cuts into the flake on screen', async () => {
-  const app = await open();
-  for (const level of LEVELS) {
-    for (const seed of [3, 11, 20]) {
-      const design = randomDesign(level, seed);
-      await app.page.evaluate((svg) => { document.getElementById('paper').innerHTML = svg; }, sheetSvg(design.outline));
-      const format = seed === 11 ? 'A4' : 'Letter';
-      const sheet = readPdf(await app.pdf({ format }), SHEETS[format]);
-      assert.equal(sheet.folds.length, 6);
-      const paper = foldAndCut(sheet);
-      const gaps = [compare(paper, flakeOnSheet(design)), compareWedge(paper, wedgeCuts(design))];
-      assert.ok(Math.max(...gaps) <= 0.5, `${level} seed ${seed}: ${gaps}`);
-    }
+  const app = await openSheet([]);
+  for (const seed of [3, 11, 20, 28, 35, 42, 49, 56, 63, 'hole']) {
+    const design = seed === 'hole' ? holed() : randomDesign(seed);
+    // Some of them without the steps.
+    await app.put(sheetSvg(design.outline, { steps: seed % 20 !== 0 && seed !== 49 }));
+    const format = seed === 11 || seed === 49 ? 'A4' : 'Letter';
+    const sheet = readPdf(await app.pdf({ format }), SHEETS[format]);
+    assert.equal(sheet.folds.length, 6);
+    const paper = foldAndCut(sheet);
+    const gaps = [compare(paper, flakeOnSheet(design)), compareWedge(paper, wedgeCuts(design))];
+    assert.ok(Math.max(...gaps) <= 0.5, `seed ${seed}: ${gaps}`);
   }
 });
 
-test('the sheet the page prints matches the flake the page shows', async () => {
-  const app = await open();
-  await app.page.click('text=Hard');
-  await app.tool('tree');
-  await app.page.click('#cut');
-  await app.drag([52, 40], [47, 18], [30, 25]);
-  await app.drag([60, -8], [40, 10], [44, -6]);
-  assert.equal(await app.count(), 3, await app.message());
-  assert.ok(compare(foldAndCut(await app.sheet()), await app.flakeOnSheet()) <= 0.5);
-});
-
 test('all six steps have a drawing and a caption of at least 9 point, with the three notes', async () => {
-  const app = await open();
-  await app.tool('house');
-  await app.page.click('#cut');
+  const app = await openSheet([SHAPE('house')]);
   await app.page.emulateMedia({ media: 'print' });
   const { steps, sizes, all } = await app.page.evaluate(() => ({
     steps: [...document.querySelectorAll('#sheet [data-role=step]')].map((g) => ({
@@ -192,12 +183,10 @@ test('all six steps have a drawing and a caption of at least 9 point, with the t
 });
 
 for (const [what, cut] of Object.entries(TO_CUT)) test(`nothing around the flake touches anything else, and none of it is on the flake, ${what}`, async () => {
-  const app = await open();
-  await cut(app);
-  assert.equal(await app.count(), 1);
+  const app = await openSheet([cut]);
   await app.page.emulateMedia({ media: 'print' });
   const boxes = await stepBoxes(app.page);
-  const flake = await app.flakeOnSheet();
+  const flake = flakeOnSheet(app.design);
   for (const [i, { name, box, points }] of boxes.entries()) {
     const [x0, y0, x1, y1] = box;
     for (const p of points) assert.ok(!inside(p, [flake[0]]), `${name} is on the flake`);
@@ -211,9 +200,7 @@ for (const [what, cut] of Object.entries(TO_CUT)) test(`nothing around the flake
 });
 
 for (const [what, cut] of Object.entries(TO_CUT)) test(`every step still faces the person, upright and unfolded, when it is needed, ${what}`, async () => {
-  const app = await open();
-  await cut(app);
-  assert.equal(await app.count(), 1);
+  const app = await openSheet([cut]);
   await app.page.emulateMedia({ media: 'print' });
   const boxes = await stepBoxes(app.page);
   const needed = { 2: ['half', 'front'], 3: ['quarter', 'front'], 4: ['cone', 'front'], 5: ['cone', 'back'] };
@@ -238,54 +225,81 @@ for (const [what, cut] of Object.entries(TO_CUT)) test(`every step still faces t
 });
 
 test('fold letters sit only where the paper is chopped off, whatever is cut', () => {
-  for (const level of LEVELS) {
-    for (let seed = 1; seed < 15; seed++) {
-      const { letters, outer } = readSvg(sheetSvg(randomDesign(level, seed).outline));
-      assert.equal(letters.length, 12);
-      for (const { p } of letters) {
-        for (let a = 0; a < 6.28; a += 0.4) {
-          assert.ok(!inside([p[0] + 2.4 * Math.cos(a), p[1] + 1.35 + 2.4 * Math.sin(a)], [outer]), `letter at ${p}`);
-        }
+  for (let seed = 1; seed < 40; seed++) {
+    const { letters, outer } = readSvg(sheetSvg(randomDesign(seed).outline));
+    assert.equal(letters.length, 12);
+    for (const { p } of letters) {
+      for (let a = 0; a < 6.28; a += 0.4) {
+        assert.ok(!inside([p[0] + 2.4 * Math.cos(a), p[1] + 1.35 + 2.4 * Math.sin(a)], [outer]), `letter at ${p}`);
       }
     }
   }
 });
 
 test('hatching stays on the flake, so the steps are printed on clean paper', () => {
-  for (const level of LEVELS) {
-    const { waste } = readSvg(sheetSvg(randomDesign(level, 3).outline));
-    for (const [x, y] of waste.flat()) assert.ok(Math.abs(x) * 0.5 + Math.abs(y) * Math.sqrt(0.75) < 86.61 && Math.abs(x) < 86.61, `${x}, ${y}`);
-  }
+  const { waste } = readSvg(sheetSvg(randomDesign(3).outline));
+  for (const [x, y] of waste.flat()) assert.ok(Math.abs(x) * 0.5 + Math.abs(y) * Math.sqrt(0.75) < 86.61 && Math.abs(x) < 86.61, `${x}, ${y}`);
 });
 
 test('the uncut wedge prints as a plain hexagon', () => {
-  const design = newDesign('easy');
+  const design = newDesign();
   assert.ok(compare(foldAndCut(readSvg(sheetSvg(design.outline))), flakeOnSheet(design)) < 0.01);
   assert.equal(unfold(design.outline).length, 1);
   assert.ok(!tryCut(design, { type: 'free', points: [[100, 0], [75, 43.3]] }).ok, 'the trim cannot be cut again');
 });
 
 test('every step drawing shows the real sheet at that stage, turned but never distorted', () => {
-  for (const level of LEVELS) {
-    for (const seed of [3, 11, 20]) {
-      const svg = sheetSvg(randomDesign(level, seed).outline);
-      // The drawings are of Letter, so on A4 only the paper's own edges may differ, by half of 297 less 279.4.
-      for (const [name, paper, edge] of [['Letter', LETTER, 0.5], ['A4', A4, 9.4]]) {
-        const sheet = readSvg(svg, paper);
-        const stages = { flat: flatStage(sheet) };
-        fold(sheet, stages);
-        const drawings = readDrawings(svg);
-        assert.deepEqual(drawings.map((d) => d.stage), ['flat', 'half', 'quarter', 'top third over', 'cone', 'chopped, from the back', 'flat']);
-        // Each fold is shown where the line with its letter is.
-        assert.deepEqual(drawings.map((d) => [...new Set(d.creases.map((c) => c.n))].join('')), ['A', 'B', 'C', 'C', '', '', '']);
-        drawings.forEach((drawn, i) => {
-          assert.ok(drawn.printed.length, `drawing ${i + 1} shows no pattern`);
-          const turn = matchDrawing(drawn, stages[drawn.stage], edge);
-          assert.notEqual(turn, null, `${name}, ${level} seed ${seed}: drawing ${i + 1} is not the sheet`);
-          // Until it is a cone, the paper lies in the hand just as it is drawn.
-          if (i < 4) assert.equal(turn, 0, `drawing ${i + 1} is turned`);
-        });
-      }
+  for (const seed of [3, 11, 20, 28, 35, 'hole']) {
+    const svg = sheetSvg((seed === 'hole' ? holed() : randomDesign(seed)).outline);
+    // The drawings are of Letter, so on A4 only the paper's own edges may differ, by half of 297 less 279.4.
+    for (const [name, paper, edge] of [['Letter', LETTER, 0.5], ['A4', A4, 9.4]]) {
+      const sheet = readSvg(svg, paper);
+      const stages = { flat: flatStage(sheet) };
+      fold(sheet, stages);
+      const drawings = readDrawings(svg);
+      assert.deepEqual(drawings.map((d) => d.stage), ['flat', 'half', 'quarter', 'top third over', 'cone', 'chopped, from the back', 'flat']);
+      // Each fold is shown where the line with its letter is.
+      assert.deepEqual(drawings.map((d) => [...new Set(d.creases.map((c) => c.n))].join('')), ['A', 'B', 'C', 'C', '', '', '']);
+      drawings.forEach((drawn, i) => {
+        assert.ok(drawn.printed.length, `drawing ${i + 1} shows no pattern`);
+        const turn = matchDrawing(drawn, stages[drawn.stage], edge);
+        assert.notEqual(turn, null, `${name}, seed ${seed}: drawing ${i + 1} is not the sheet`);
+        // Until it is a cone, the paper lies in the hand just as it is drawn.
+        if (i < 4) assert.equal(turn, 0, `drawing ${i + 1} is turned`);
+      });
     }
   }
+});
+
+test('asking to print leaves no listener or timer behind, whatever comes of it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const page = { listeners: new Set(), timers: new Set() };
+  const { setTimeout: set, clearTimeout: clear } = globalThis;
+  const fakes = {
+    addEventListener: (type, heard) => page.listeners.add(heard),
+    removeEventListener: (type, heard) => page.listeners.delete(heard),
+    setTimeout: (act, ms) => {
+      const id = set(() => { page.timers.delete(id); act(); }, ms);
+      page.timers.add(id);
+      return id;
+    },
+    clearTimeout: (id) => { page.timers.delete(id); clear(id); },
+  };
+  const before = Object.fromEntries([...Object.keys(fakes), 'print'].map((name) => [name, globalThis[name]]));
+  t.after(() => Object.assign(globalThis, before));
+  Object.assign(globalThis, fakes);
+  const left = () => [page.listeners.size, page.timers.size];
+
+  globalThis.print = () => { for (const heard of [...page.listeners]) heard(); };
+  assert.equal(await openPrint(), true);
+  assert.deepEqual(left(), [0, 0], 'it opened');
+  globalThis.print = () => {};
+  const asked = openPrint();
+  assert.deepEqual(left(), [1, 1]);
+  t.mock.timers.tick(1500);
+  assert.equal(await asked, false);
+  assert.deepEqual(left(), [0, 0], 'nothing happened');
+  globalThis.print = () => { throw new Error('blocked'); };
+  assert.equal(await openPrint().catch(() => false), false);
+  assert.deepEqual(left(), [0, 0], 'it was refused');
 });

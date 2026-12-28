@@ -38,19 +38,61 @@ const turnTo = (d) => {
 };
 
 export function gap(p, segments) {
+  // Most of the proof's time goes here, so it is written out in plain numbers.
+  const [x, y] = p;
   let best = Infinity;
-  for (const [a, b] of segments) {
-    const d = minus(b, a);
-    const t = Math.max(0, Math.min(1, dot(minus(p, a), d) / (dot(d, d) || 1)));
-    const g = size(minus(p, add(a, times(d, t))));
-    if (g < best) best = g;
+  for (const [[ax, ay], [bx, by]] of segments) {
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    const [ex, ey] = [x - ax - t * dx, y - ay - t * dy];
+    best = Math.min(best, ex * ex + ey * ey);
   }
-  return best;
+  return Math.sqrt(best);
 }
-const sidesOf = (loop, closed = true) =>
+
+const CELL = 4;
+/**
+ * The same answer as `gap` for many points against one set of segments. Each segment is filed under
+ * every square its box touches, and squares are searched outwards until nothing nearer can be left.
+ */
+export function nearest(segments) {
+  const filed = new Map();
+  const at = (v) => Math.floor(v / CELL);
+  const key = (i, j) => `${i},${j}`;
+  let reach = 0;
+  for (const s of segments) {
+    const [xs, ys] = [0, 1].map((k) => [at(Math.min(s[0][k], s[1][k])), at(Math.max(s[0][k], s[1][k]))]);
+    reach = Math.max(reach, ...[...xs, ...ys].map(Math.abs));
+    for (let i = xs[0]; i <= xs[1]; i++) {
+      for (let j = ys[0]; j <= ys[1]; j++) {
+        if (!filed.has(key(i, j))) filed.set(key(i, j), []);
+        filed.get(key(i, j)).push(s);
+      }
+    }
+  }
+  return (p) => {
+    const [x, y] = p.map(at);
+    const last = reach + Math.max(Math.abs(x), Math.abs(y));
+    let best = Infinity;
+    // What is not filed within `ring` squares is more than `ring` squares away.
+    for (let ring = 0; ring <= last; ring++) {
+      for (let i = x - ring; i <= x + ring; i++) {
+        const step = Math.abs(i - x) === ring ? 1 : 2 * ring;
+        for (let j = y - ring; j <= y + ring; j += step) {
+          const here = filed.get(key(i, j));
+          if (here) best = Math.min(best, gap(p, here));
+        }
+      }
+      if (best <= ring * CELL) break;
+    }
+    return best;
+  };
+}
+
+export const sidesOf = (loop, closed = true) =>
   loop.slice(0, closed ? undefined : -1).map((p, i) => [p, loop[(i + 1) % loop.length]]);
 
-const walk = (segments) =>
+export const walk = (segments) =>
   segments.flatMap(([a, b]) => {
     const n = Math.max(1, Math.ceil(size(minus(b, a)) / STEP));
     return Array.from({ length: n + 1 }, (_, i) => add(a, times(minus(b, a), i / n)));
@@ -68,9 +110,10 @@ export function inside(p, loops) {
 }
 
 /** Largest distance from any point of one set of lines to the other set. */
-function worstGap(from, to) {
+export function worstGap(from, to) {
+  const near = nearest(to);
   let worst = 0;
-  for (const p of walk(from)) worst = Math.max(worst, gap(p, to));
+  for (const p of walk(from)) worst = Math.max(worst, near(p));
   return worst;
 }
 
@@ -275,7 +318,14 @@ export function foldAndCut(sheet) {
   }
   const drift = apart(edges, guide);
   if (drift > TOLERANCE) fail(`the hatching stops ${drift.toFixed(2)} mm from the cut lines`);
-  if (hatched(apply(top.map, times(add(back[0], add(back[1], back[2])), 0.001)))) fail('the centre is hatched');
+  // Unfolded, what stays is one flake only if some of it lies along each side of the cone. A hole in the
+  // middle is cut on a line right across the cone, so hatching there with no such line fails above.
+  const sides = top.poly.filter((p) => size(p) > 1).map(unit);
+  const middle = unit(sides.reduce(add));
+  for (const d of sides) {
+    const along = Array.from({ length: 199 }, (_, i) => add(times(d, (i + 1) / 2), times(minus(middle, d), 0.05)));
+    if (along.every(hatched)) fail('nothing is left along one side of the cone');
+  }
 
   return {
     top: { cuts: guide, span: top.poly.filter((p) => size(p) > 1).map((p) => unit(p)), b: rayOnTop(sheet, top) },
@@ -311,10 +361,11 @@ export function compare(paper, loops) {
   const screen = loops.flatMap((loop) => sidesOf(loop));
   const g = apart(paper.outline, screen);
   if (g > TOLERANCE) return g;
+  const near = nearest(screen);
   // The outlines agree. Check that the same side of them is paper, at points off the fold lines.
   for (let x = -99; x <= 99; x += 5.3) {
     for (let y = -99.37; y <= 99; y += 5.17) {
-      if (gap([x, y], screen) > TOLERANCE && inside([x, y], loops) !== paper.keeps([x, y])) return Infinity;
+      if (near([x, y]) > TOLERANCE && inside([x, y], loops) !== paper.keeps([x, y])) return Infinity;
     }
   }
   return g;

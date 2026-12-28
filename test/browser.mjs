@@ -6,8 +6,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after } from 'node:test';
-import { LETTER, parsePath, readSvg } from './fold-checker.mjs';
-import { turned } from './support.mjs';
+import { fromData } from '../src/design.js';
+import { sheetSvg } from '../src/sheet.js';
+import { LETTER, parsePath } from './fold-checker.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const PAGE = new URL('../dist/paper-snowflake-studio.html', import.meta.url).href;
@@ -19,53 +20,168 @@ after(async () => {
   rmSync(scratch, { recursive: true });
 });
 
-export async function open(options = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...options });
+/**
+ * The real page at its Print screen, holding the sheet of these cuts, which are as in the design format. The page has
+ * no way to load a design, so its own sheet is swapped for this one. `finish.test.mjs` prints what the page itself makes.
+ */
+export async function openSheet(cuts, { steps = true, ...options } = {}) {
+  const app = await open({ reducedMotion: 'reduce', ...options });
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await app.printScreen();
+  const { ok, design, message } = fromData({ version: 3, cuts });
+  if (!ok) throw new Error(message);
+  const put = (svg) => app.page.evaluate((text) => { document.getElementById('paper').innerHTML = text; }, svg);
+  await put(sheetSvg(design.outline, { steps }));
+  return { ...app, design, put };
+}
+
+async function start(options) {
+  const context = await browser.newContext(options);
   const page = await context.newPage();
   const errors = [];
   const requests = [];
   page.on('pageerror', (error) => errors.push(String(error)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('request', (r) => requests.push(r.url()));
-  await page.addInitScript(() => { window.print = () => { window.printed = (window.printed ?? 0) + 1; }; });
   await page.goto(PAGE);
+  return { page, context, errors, requests };
+}
 
-  /** Page position of a point on the paper: mm, point edge along x, valley edge at 30 degrees. */
+/** The first cut to try, on the centered crease: criterion 3 of the spec. */
+export const DIAMOND = [[46, 0], [62, 13], [80, 0]];
+
+/** The page, on a phone and by touch unless told otherwise. Places are mm on the open flake, the point crease along x and y up. */
+export async function open({ mouse = false, ...options } = {}) {
+  const app = await start({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, ...options });
+  const { page, context } = app;
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+
+  /** Where a place on the flake is on the page. */
   const place = ([x, y]) => page.evaluate(([px, py]) => {
-    const p = new DOMPoint(px, -py).matrixTransform(document.getElementById('wedge').getScreenCTM());
+    const p = new DOMPoint(px, -py).matrixTransform(document.querySelector('#main .paper').getScreenCTM());
     return [p.x, p.y];
-  }, turned([[[x, y]]], 75)[0][0]);
-
-  const app = {
-    page, context, errors, requests, place,
-    async drag(...points) {
-      const at = await Promise.all(points.map(place));
-      await page.mouse.move(...at[0]);
-      await page.mouse.down();
-      for (const p of at.slice(1)) await page.mouse.move(...p, { steps: 12 });
-      await page.mouse.up();
+  }, [x, y]);
+  /** The finger, or the mouse. */
+  const hand = mouse ? {
+    down: async (at) => { await page.mouse.move(...at); await page.mouse.down(); },
+    move: (at) => page.mouse.move(...at),
+    up: () => page.mouse.up(),
+  } : { down: (at) => touch('touchStart', at), move: (at) => touch('touchMove', at), up: () => touch('touchEnd') };
+  const press = (selector, how) => (mouse ? page.click(selector, how) : page.tap(selector, how));
+  /** Whether the tools and shapes stay in view, as on a computer. */
+  const isWide = () => page.isVisible('#all-tools');
+  /** Put a finger down and move it, in steps of a few points, without lifting it. */
+  const slide = async (places, { onPage = false, steps = 8 } = {}) => {
+    const at = onPage ? places : await Promise.all(places.map(place));
+    await hand.down(at[0]);
+    for (let i = 1; i < at.length; i++) {
+      for (let t = 1; t <= steps; t++) await hand.move([0, 1].map((k) => at[i - 1][k] + ((at[i][k] - at[i - 1][k]) * t) / steps));
+    }
+    return at.at(-1);
+  };
+  const lift = () => hand.up();
+  const settle = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  return {
+    ...app, cdp, touch, press, place, slide, lift, settle,
+    async drag(places, how) {
+      await slide(places, how);
+      await lift();
+      await settle();
     },
-    async tap(...points) {
-      for (const p of points) await page.mouse.click(...(await place(p)));
+    /** Draw a stroke and, if it left a line waiting, tap Cut. */
+    async cut(places, how) {
+      await this.drag(places, how);
+      if (await page.isVisible('#cut')) await press('#cut', { force: true });
+      await settle();
     },
-    tool: (name) => page.click(`#tools button[value=${name}]`),
-    count: async () => Number((await page.textContent('#count')).match(/Cuts used: (\d+) of/)[1]),
-    message: async () => {
-      await page.waitForTimeout(80); // messages are set after a short gap
-      return page.textContent('#message');
+    async tap(p) {
+      await page.touchscreen.tap(...(await place(p)));
+      await settle();
     },
-    /** Everything that a refused cut must leave alone. */
-    design: () => page.evaluate(() => ['wedge-path', 'flake-path'].map((id) => document.getElementById(id).getAttribute('d')).join()),
-    /** The flake on screen as loops, y up, turned to lie as the sheet prints it. */
-    flakeOnSheet: async () => turned(parsePath(await page.getAttribute('#flake-path', 'd')), 0),
-    sheet: async () => readSvg(await page.innerHTML('#paper')),
-    pdf: async (options) => {
+    /** Change to 'surprise' or 'design'. */
+    async mode(name) {
+      await press(`#${name}`);
+      await settle();
+    },
+    async tool(name) {
+      if (await isWide()) return press(`#all-tools [value=${name}]`);
+      await press('#tool');
+      return press(`#over button[value=${name}]`);
+    },
+    /** Open the Shapes sheet, where there is one, and if a shape is named, choose it. A press soon after another counts as a double tap. */
+    async shapes(name) {
+      await page.waitForTimeout(350);
+      if (!(await isWide())) {
+        await press('#shapes');
+        await page.waitForTimeout(350);
+      }
+      if (name) await this.shape(name);
+    },
+    async shape(name) {
+      await press(`#shape button[value=${name}]`);
+      await settle();
+    },
+    /** Press Unfold and wait until the paper lies flat. A press this soon after another counts as a double tap. */
+    async unfold() {
+      await page.waitForTimeout(350);
+      await press('#unfold');
+      await page.waitForSelector('#finish:not(.opening)');
+      await page.waitForTimeout(350);
+    },
+    async printScreen() {
+      await press('#to-print');
+      await page.waitForTimeout(350);
+    },
+    async pdf(paper) {
       const file = join(scratch, `${Math.random()}.pdf`);
-      writeFileSync(file, await page.pdf(options));
+      writeFileSync(file, await page.pdf(paper));
       return file;
     },
+    async turn() {
+      await press('#turn');
+      await page.waitForFunction(() => !document.querySelector('.turning'));
+    },
+    count: async () => Number((await page.textContent('#count')).match(/^(\d+) cuts?$/)[1]),
+    message: async () => {
+      await page.waitForTimeout(60); // the same message again comes after a short gap
+      return page.textContent('#message');
+    },
+    hint: () => page.evaluate(() => { const e = document.getElementById('hint'); return e.hidden ? null : e.textContent; }),
+    /** The scale: its label, how much is solid, and what a waiting cut would change, both as parts of the whole. */
+    scale: () => page.evaluate(() => {
+      const wide = (id) => { const e = document.getElementById(id); return e.hidden ? 0 : parseFloat(e.style.width) / 100; };
+      const change = document.getElementById('change');
+      return {
+        label: document.querySelector('#labels .now')?.textContent ?? null, full: wide('full'), change: wide('change') && change.className,
+        by: wide('change'), words: document.getElementById('scale-words').textContent,
+      };
+    }),
+    ready: async (id = 'cut') => (await page.getAttribute(`#${id}`, 'aria-disabled')) !== 'true',
+    /** The flake on screen as loops, y up, and as text to compare. */
+    flake: async () => parsePath(await page.getAttribute('#main .paper', 'd')),
+    drawn: () => page.getAttribute('#main .paper', 'd'),
+    /** Everything a refusal or a waiting line must leave alone. */
+    design: () => page.evaluate(() => [document.querySelector('#main .paper').getAttribute('d'), document.getElementById('count').textContent,
+      ...['undo', 'redo'].map((id) => document.getElementById(id).getAttribute('aria-disabled'))].join()),
+    /** The middle of each dot, on the page. */
+    dots: () => page.evaluate(() => [...document.querySelectorAll('.dot')].map((e) => {
+      const { x, y, width, height } = e.getBoundingClientRect();
+      return { name: e.getAttribute('aria-label'), at: [x + width / 2, y + height / 2], width, height };
+    })),
+    /** A copy of the live line in each panel, in points on the page, from 'main' or 'small'. */
+    copies: (picture, name = 'line') => page.evaluate(([id, kind]) => [...document.querySelectorAll(`#${id} .${kind}`)].flatMap((path) => {
+      const d = path.getAttribute('d');
+      if (!d) return [];
+      const m = path.getScreenCTM();
+      return [d.replace(/[MZ]/g, '').split('L').map((pair) => {
+        const p = new DOMPoint(...pair.split(' ').map(Number)).matrixTransform(m);
+        return [p.x, p.y];
+      })];
+    }), [picture, name]),
+    ink: () => page.getAttribute('#area', 'data-ink'),
   };
-  return app;
 }
 
 export const run = (command, ...args) => execFileSync(command, args, { maxBuffer: 1e9 });

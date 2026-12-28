@@ -1,0 +1,184 @@
+// How fast the page answers. `npm run check` runs this file last and by itself, because other tests beside it would slow it down.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { newDesign } from '../src/rules.js';
+import { cutStroke } from '../src/strokes.js';
+import { open } from './browser.mjs';
+import { circle, polar, randomStroke } from './drawing.mjs';
+import { computer, expert } from './screen.mjs';
+import { seeded } from './support.mjs';
+
+/** Close the page when its test is over. While it is open, a slowed processor stays busy and slows the next test. */
+const closed = (t, app) => {
+  t.after(() => app.context.close());
+  return app;
+};
+
+const CLOSE = 3.4; // screen points for each mm in the close-up of a 390 by 664 screen
+
+test('15: Turn takes at most a quarter of a second', async (t) => {
+  const app = closed(t, await open());
+  const times = await app.page.evaluate(() => new Promise((resolve) => {
+    const began = performance.now();
+    document.getElementById('turn').click();
+    const moving = document.querySelector('#main .spin').getAnimations({ subtree: true }).concat(document.getAnimations());
+    const look = () => (document.getAnimations().length ? requestAnimationFrame(look) : resolve([moving.length, performance.now() - began]));
+    look();
+  }));
+  assert.ok(times[0] > 0, 'it moves');
+  assert.ok(times[1] <= 290, `${times[1]} ms, with a frame or two to notice`);
+});
+
+test('a stroke on a flake with seven cuts is quick, whether it is cut, moved or refused', (t) => {
+  const random = seeded(7);
+  const flakes = [];
+  while (flakes.length < 15) {
+    let design = newDesign();
+    for (let i = 0; i < 150 && design.cuts.length < 7; i++) design = cutStroke(design, randomStroke(random), CLOSE).design ?? design;
+    if (design.cuts.length === 7) flakes.push(design);
+  }
+  const times = [];
+  for (const design of flakes) {
+    for (let i = 0; i < 80; i++) {
+      // Circles inside a panel are the slow case: each may be tried in 18 places.
+      const stroke = i % 4 ? randomStroke(random)
+        : circle(polar(35 + random() * 55, 30 * Math.floor(random() * 12) + 11 + random() * 8), 3.5 + random() * 3, random());
+      const began = performance.now();
+      const { code } = cutStroke(design, stroke, CLOSE);
+      const took = performance.now() - began;
+      if (code !== 'no-edge' || i % 4 === 0) times.push(took); // most others never reach the slow part
+    }
+  }
+  times.sort((a, b) => a - b);
+  const [usual, worst] = [times[Math.floor(times.length * 0.95)], times.at(-1)];
+  t.diagnostic(`${times.length} strokes: 95% within ${usual.toFixed(0)} ms, worst ${worst.toFixed(0)} ms`);
+  assert.ok(usual <= 75 && worst <= 200, `${usual} ms, worst ${worst} ms`);
+});
+
+for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) test(`the live line keeps to one frame and the proposal and the cut to 300 ms each, on an Expert flake with ten cuts and a processor 4 times slower, on ${where}`, async (t) => {
+  const app = closed(t, await expert(options));
+  const [x, y] = await app.place([60, 0]); // the middle of the strokes
+  await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  // Time the page's own work: handling a move with its drawing, and lifting.
+  const { drawing, lifting, cutting, cuts } = await app.page.evaluate(async ([left, top]) => {
+    const stage = document.getElementById('stage');
+    stage.setPointerCapture = () => {};
+    const send = (type, x, y) => stage.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 9, clientX: left + x, clientY: top + y }));
+    const real = window.requestAnimationFrame;
+    const times = [];
+    window.requestAnimationFrame = (f) => real((now) => {
+      const began = performance.now();
+      f(now);
+      document.querySelector('#main .line').getBoundingClientRect();
+      times.push(performance.now() - began);
+    });
+    send('pointerdown', 0, -15);
+    for (let i = 0; i < 120; i++) {
+      send('pointermove', 60 * Math.sin(i / 38), i - 15);
+      await new Promise((done) => { real(done); });
+    }
+    send('pointerup', 0, 105);
+    // The time to lift, and to cut, for arches all over both panels. Most are refused by the strength test, which is the slow part.
+    const time = (act) => {
+      const began = performance.now();
+      act();
+      document.querySelector('#main .paper').getBoundingClientRect();
+      return performance.now() - began;
+    };
+    const [lifting, cutting] = [[], []];
+    for (let i = 0; i < 40; i++) {
+      const [x, y, wide] = [15 * (i % 10) - 75, 45 * Math.floor(i / 10) - 65, (i % 2 ? 1 : -1) * 45];
+      send('pointerdown', x, y);
+      for (let k = 1; k <= 30; k++) send('pointermove', x + wide * Math.sin(k / 9.5), y + 3 * k);
+      lifting.push(time(() => send('pointerup', x, y + 90)));
+      if (document.getElementById('cut').getAttribute('aria-disabled') === 'true') continue;
+      cutting.push(time(() => document.getElementById('cut').click()));
+      document.getElementById('undo').click();
+    }
+    return { drawing: times.sort((a, b) => a - b), lifting: Math.max(...lifting), cutting: Math.max(...cutting), cuts: cutting.length };
+  }, [x, y]);
+  const usual = drawing[Math.floor(drawing.length * 0.95)];
+  t.diagnostic(`${drawing.length} frames: 95% within ${usual.toFixed(1)} ms; lifting took at most ${lifting.toFixed(0)} ms, and Cut ${cutting.toFixed(0)} ms, ${cuts} times`);
+  assert.ok(drawing.length > 50 && usual <= 16, `${usual} ms`);
+  assert.ok(cuts > 0 && lifting <= 300 && cutting <= 300, `${lifting} and ${cutting} ms`);
+});
+
+/** Drag from a place on the page up and down, on a processor 4 times slower, and hold every step to 50 ms. */
+async function keepsUp(app, t, what, from) {
+  await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const { times, ready } = await app.page.evaluate(async ([x, y]) => {
+    const stage = document.getElementById('stage');
+    stage.setPointerCapture = () => {};
+    const send = (type, dy) => stage.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 9, clientX: x, clientY: y + dy }));
+    const real = window.requestAnimationFrame;
+    const took = [];
+    let could = 0;
+    window.requestAnimationFrame = (f) => real((now) => {
+      const began = performance.now();
+      f(now);
+      document.getElementById('bar').getBoundingClientRect();
+      took.push(performance.now() - began);
+      if (document.getElementById('scale-words').textContent.includes('This cut')) could++;
+    });
+    send('pointerdown', 0);
+    for (let i = 0; i < 120; i++) {
+      send('pointermove', 25 * Math.sin(i / 20));
+      await new Promise((done) => { real(done); });
+    }
+    send('pointerup', 0);
+    return { times: took.sort((a, b) => a - b), ready: could };
+  }, from);
+  const usual = times[Math.floor(times.length * 0.95)];
+  t.diagnostic(`${what}, ${await app.count()} cuts, ${times.length} steps, ${ready} of them a cut that can be made: half within ${times[times.length >> 1].toFixed(1)} ms, 95% within ${usual.toFixed(1)}, worst ${times.at(-1).toFixed(1)}`);
+  assert.ok(times.length > 60 && ready > 30, `${times.length} steps, ${ready} ready`);
+  assert.ok(usual < 50, `${usual} ms`);
+}
+
+for (const strokes of [16, 25]) test(`a dot dragged on a frilly Expert flake of ${strokes} strokes keeps up with the scale, on a processor 4 times slower`, async (t) => {
+  const app = closed(t, await expert({ more: strokes - 12 }));
+  // A notch in the outer edge, between the frills, that stays ready to cut, so that every step runs every test.
+  await app.tool('line');
+  await app.drag([polar(92, 9), polar(74, 15)]);
+  await app.drag([polar(74, 15), polar(89, 21)]);
+  await keepsUp(app, t, `${strokes} strokes`, (await app.dots())[1].at);
+});
+
+test('a shape dragged on a frilly Expert flake keeps up with the scale, on a processor 4 times slower', async (t) => {
+  // With room beside one kind of crease, so that most steps run every test.
+  const spared = ([x, y]) => {
+    const [r, a] = [Math.hypot(x, y), Math.abs((Math.atan2(y, x) * 180) / Math.PI)];
+    return r > 26 && r < 64 && Math.abs(a - 30) < 18;
+  };
+  const app = closed(t, await expert({ more: 10, cuts: 7, spared }));
+  await app.shapes('house');
+  await app.page.tap('#smaller');
+  await app.tap(polar(47, 30));
+  assert.ok(await app.ready('cut-out'), await app.message());
+  await keepsUp(app, t, 'a shape', await app.place(polar(47, 30)));
+});
+
+for (const strokes of [16, 25]) test(`a shape finds its place, and then that there is none, on a frilly Expert flake of ${strokes} strokes, on a processor 4 times slower`, async (t) => {
+  const app = closed(t, await expert({ more: strokes - 12 }));
+  const took = async (name) => {
+    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const ms = await app.page.evaluate((value) => {
+      const began = performance.now();
+      document.querySelector(`#shape [value=${value}]`).click();
+      document.getElementById('bar').getBoundingClientRect();
+      return performance.now() - began;
+    }, name);
+    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    return ms;
+  };
+  const times = [];
+  for (let full = false; !full;) {
+    await app.shapes();
+    times.push(await took('house'));
+    full = /^There is no room/.test(await app.message());
+    if (!full) await app.page.tap('#cut-out');
+    assert.ok(times.length < 20);
+  }
+  times.push(await took('tree'), await took('heart'));
+  t.diagnostic(`${strokes} strokes: ${times.map((ms) => ms.toFixed(0)).join(', ')} ms`);
+  assert.ok(Math.max(...times) < 300, `${times} ms`);
+});

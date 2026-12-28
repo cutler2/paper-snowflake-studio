@@ -1,7 +1,7 @@
 // The checker has to be trusted before anything it checks, so it is proved on hand-made sheets.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { A4, LETTER, compare, compareWedge, flatStage, fold, foldAndCut, matchDrawing } from './fold-checker.mjs';
+import { A4, LETTER, compare, compareWedge, flatStage, fold, foldAndCut, gap, matchDrawing, nearest, sidesOf, walk } from './fold-checker.mjs';
 
 const RAD = Math.PI / 180;
 const polar = (r, deg) => [r * Math.cos(deg * RAD), r * Math.sin(deg * RAD)];
@@ -10,13 +10,13 @@ const polar = (r, deg) => [r * Math.cos(deg * RAD), r * Math.sin(deg * RAD)];
 const ZIGZAG = [[88, 0], [66, 8], [78, 17], [55, 30]];
 
 /** A sheet with two flake points on the long centre line. `change(section, line)` can spoil it. */
-function handMade({ change = (_, line) => line, letters = (n) => n, bend = 0, paper = LETTER, turn = 90 } = {}) {
+function handMade({ change = (_, line) => line, letters = (n) => n, bend = 0, paper = LETTER, turn = 90, line: zigzag = ZIGZAG } = {}) {
   const loop = [];
   const cuts = [];
   for (let k = 0; k < 6; k++) {
     for (const [i, sign] of [1, -1].entries()) {
       const base = turn + 60 * k + (sign < 0 ? 60 : 0);
-      const line = change(2 * k + i, ZIGZAG).map(([r, a]) => polar(r, base + sign * a));
+      const line = change(2 * k + i, zigzag).map(([r, a]) => polar(r, base + sign * a));
       if (sign < 0) line.reverse();
       loop.push(...line.slice(0, -1));
       cuts.push(line);
@@ -43,6 +43,46 @@ for (const [name, paper] of Object.entries({ Letter: LETTER, A4 })) {
     assert.ok(compareWedge(made, [ZIGZAG.map(([r, a]) => polar(r, a))]) < 0.001);
   });
 }
+
+// A line across every section near the middle, which leaves a hole.
+const ACROSS = [[20, 0], [26, 13], [22, 30]];
+/** A sheet with a hole, spoiled by changing the hole's `cuts` or its `waste`, or both. */
+function withHole({ change, cuts = (list) => list, waste = (loop) => [loop] } = {}) {
+  const { sheet, loop } = handMade();
+  const hole = handMade({ line: ACROSS, change });
+  const right = handMade({ line: ACROSS });
+  return { sheet: { ...sheet, cuts: [...sheet.cuts, ...cuts(hole.sheet.cuts)], waste: [...sheet.waste, ...waste(hole.loop)] }, loops: [loop, right.loop] };
+}
+const HOLED_WEDGE = [ZIGZAG, ACROSS].map((line) => line.map(([r, a]) => polar(r, a)));
+
+test('C10: a sheet with a hole in the middle folds and cuts into a flake with that hole', () => {
+  const { sheet, loops } = withHole();
+  const made = foldAndCut(sheet);
+  assert.ok(compare(made, loops) < 0.001);
+  assert.ok(compareWedge(made, HOLED_WEDGE) < 0.001);
+  assert.deepEqual([[0, 0], [15, 5], [40, 5]].map(made.keeps), [false, false, true]);
+});
+
+test('C10: a hole of the wrong size, a missing one and one left as paper are caught', () => {
+  const larger = foldAndCut(withHole({ change: (_, line) => line.map(([r, a]) => [r + 1, a]) }).sheet);
+  assert.ok(compare(larger, withHole().loops) > 0.5 && compareWedge(larger, HOLED_WEDGE) > 0.5);
+  const missing = foldAndCut(handMade().sheet);
+  assert.ok(compare(missing, withHole().loops) > 0.5 && compareWedge(missing, HOLED_WEDGE) > 0.5);
+  const made = foldAndCut(withHole().sheet);
+  assert.equal(compare({ ...made, keeps: (p) => Math.hypot(...p) < 15 || made.keeps(p) }, withHole().loops), Infinity);
+});
+
+for (const [name, [spoil, why]] of Object.entries({
+  'a hole that is moved in one section': [{ change: (s, line) => (s === 4 ? line.map(([r, a]) => [r + 1, a]) : line) }, /cut lines on layer/],
+  'a hole with a line and no hatching': [{ waste: () => [] }, /hatching/],
+  'a hatched middle with no line to cut': [{ cuts: () => [] }, /hatching/],
+})) test(`C10: fails: ${name}`, () => assert.throws(() => foldAndCut(withHole(spoil).sheet), why));
+
+test('C10: fails: a sheet where nothing is left along one side of the cone', () => {
+  // Everything beside line B is hatched, so the pieces fall apart when it is unfolded.
+  const { sheet } = handMade({ line: [[0.2, 0], [60, 14], [88, 20], [55, 30]] });
+  assert.throws(() => foldAndCut(sheet), /nothing is left/);
+});
 
 test('the quarter and the cone show the parts of the page the steps rely on', () => {
   const stages = {};
@@ -121,4 +161,19 @@ test('a drawing whose pattern is turned on its paper, or of another shape of pap
   assert.equal(matchDrawing(drawn(90, A4), flatStage(sheet)), null);
   const square = [[-108, -108], [108, -108], [108, 108], [-108, 108]];
   assert.equal(matchDrawing(drawn(90, square), flatStage(sheet), 10), null);
+});
+
+test('the quick lookup of the nearest line gives the same answer as trying every line', () => {
+  const sheets = [{}, { paper: A4 }, ...Object.values(broken).map(([options]) => options)];
+  for (const options of sheets) {
+    const { sheet, loop } = handMade(options);
+    const lines = sheet.cuts.flatMap((line) => sidesOf(line, false));
+    const sets = [lines, sidesOf(loop), sidesOf(sheet.paper), sheet.folds, lines.slice(0, 1)];
+    for (const segments of sets) {
+      const near = nearest(segments);
+      const tried = [...walk(lines), ...walk(sheet.folds)].filter((_, i) => i % 7 === 0);
+      for (const p of [...tried, ...sheet.paper, [0, 0], [500, -300]]) assert.equal(near(p), gap(p, segments));
+    }
+  }
+  assert.equal(nearest([])([1, 2]), Infinity);
 });
