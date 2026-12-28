@@ -1,6 +1,6 @@
 # Intent: Make the first snowflake effortless
 
-Status: draft
+Status: approved by CEO on 2026-12-28, with the layout
 
 The layout and journey are sketched in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected.
 
@@ -52,5 +52,4 @@ Newcomers most. People who know the designer see the demo at most once on a devi
 - Skip and Play the demo are each found without help, and neither loses a flake.
 
 ## Open questions
-- Is one real cut enough of a demo? Recommended: yes, because the next step is always the dark button.
-- Should the other buttons wait for the first cut? Recommended: yes.
+None. The CEO approved one real cut as the demo.
