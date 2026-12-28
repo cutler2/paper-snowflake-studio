@@ -8,10 +8,16 @@ import { circle, polar, randomStroke } from './drawing.mjs';
 import { computer, expert } from './screen.mjs';
 import { seeded } from './support.mjs';
 
+/** Close the page when its test is over. While it is open, a slowed processor stays busy and slows the next test. */
+const closed = (t, app) => {
+  t.after(() => app.context.close());
+  return app;
+};
+
 const CLOSE = 3.4; // screen points for each mm in the close-up of a 390 by 664 screen
 
-test('15: Turn takes at most a quarter of a second', async () => {
-  const app = await open();
+test('15: Turn takes at most a quarter of a second', async (t) => {
+  const app = closed(t, await open());
   const times = await app.page.evaluate(() => new Promise((resolve) => {
     const began = performance.now();
     document.getElementById('turn').click();
@@ -50,7 +56,7 @@ test('a stroke on a flake with seven cuts is quick, whether it is cut, moved or 
 });
 
 for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) test(`the live line keeps to one frame and the proposal and the cut to 300 ms each, on an Expert flake with ten cuts and a processor 4 times slower, on ${where}`, async (t) => {
-  const app = await expert(options);
+  const app = closed(t, await expert(options));
   const [x, y] = await app.place([60, 0]); // the middle of the strokes
   await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   // Time the page's own work: handling a move with its drawing, and lifting.
@@ -129,7 +135,7 @@ async function keepsUp(app, t, what, from) {
 }
 
 for (const strokes of [16, 25]) test(`a dot dragged on a frilly Expert flake of ${strokes} strokes keeps up with the scale, on a processor 4 times slower`, async (t) => {
-  const app = await expert({ more: strokes - 12 });
+  const app = closed(t, await expert({ more: strokes - 12 }));
   // A notch in the outer edge, between the frills, that stays ready to cut, so that every step runs every test.
   await app.tool('line');
   await app.drag([polar(92, 9), polar(74, 15)]);
@@ -143,7 +149,7 @@ test('a shape dragged on a frilly Expert flake keeps up with the scale, on a pro
     const [r, a] = [Math.hypot(x, y), Math.abs((Math.atan2(y, x) * 180) / Math.PI)];
     return r > 26 && r < 64 && Math.abs(a - 30) < 18;
   };
-  const app = await expert({ more: 10, cuts: 7, spared });
+  const app = closed(t, await expert({ more: 10, cuts: 7, spared }));
   await app.shapes('house');
   await app.page.tap('#smaller');
   await app.tap(polar(47, 30));
@@ -152,7 +158,7 @@ test('a shape dragged on a frilly Expert flake keeps up with the scale, on a pro
 });
 
 for (const strokes of [16, 25]) test(`a shape finds its place, and then that there is none, on a frilly Expert flake of ${strokes} strokes, on a processor 4 times slower`, async (t) => {
-  const app = await expert({ more: strokes - 12 });
+  const app = closed(t, await expert({ more: strokes - 12 }));
   const took = async (name) => {
     await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     const ms = await app.page.evaluate((value) => {

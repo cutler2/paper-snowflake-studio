@@ -574,7 +574,7 @@ The layout's four level names are the scale. Its set names, "+", "Center" and "I
 ### After the last QA and review
 - **On a computer the screen was printed over the pattern**, because the computer layout's `display` outranked the rule that hides the screen. That rule now outranks everything. `computer.test.mjs` checks every screen at three sizes, and that a computer's PDF is the same as a phone's, on Letter and A4.
 - **Focus** goes to the flake when a screen closes and the button that opened it is gone, as when the window has shrunk.
-- **The tests of speed** are now in `test/speed.mjs`, which `npm run check` runs last and by itself.
+- **The tests of speed** are now in `test/speed.mjs`, which `npm run check` runs last and by itself. Each closes its page, because an open page with a slowed processor stays busy and had doubled the times of the tests after it. No limit was changed.
 
 ### Criterion 40
 `page.test.mjs` checks the page for words and controls of the old screen, and `src/` for styles, elements and exports that nothing uses. It found none from the old screen. A search by hand of `src/`, `test/` and `build.mjs` found "difficulty" only where old designs are loaded and tested.
