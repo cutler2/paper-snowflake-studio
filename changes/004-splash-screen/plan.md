@@ -64,7 +64,8 @@ One script in `start` of `test/browser.mjs` presses Design as each page loads, a
 ### Settled after the first QA and review
 - **What moves cannot make the title scroll.** The snow has a layer of its own, fixed to the screen, and the flake a box that clips the corners of what sways. Enlarged text can still scroll.
 - **The double tap guard judges a press once,** when it goes down. However long a second half is held, its click does not count either. A press or a stroke anywhere else ends the guard at once.
-- **A quick press elsewhere now counts after every screen and after Cut,** not only on the title. Two cases still hold back every new button for 300 ms: the end of the unfolding on the finish screen, which no press brings, and Undo or Redo taking a waiting line away. There a quick second Undo in the same place is meant, so it must not be taken for a double tap.
+- **A quick press elsewhere now counts after every screen and after Cut,** not only on the title. Three cases still hold back every new button for 300 ms: the end of the unfolding on the finish screen, which no press brings, choosing a drawing tool while a line waits, and Undo or Redo taking a waiting line away. After Undo or Redo a quick second Undo in the same place is meant, so it must not be taken for a double tap.
+- **Only a press by hand has a second half.** After a key or the browser's Back, a press or a stroke counts at once, wherever it is.
 - **The name is made to fit by `title.js`** where larger text leaves no room for its longest word. CSS alone cannot see how much larger the text was made.
 - **It snows after How it works or About too,** when one was opened during the opening. Reduced motion switched on in mid-opening ends it.
 
@@ -110,7 +111,7 @@ Each step is a commit with its own tests passing. While building, only the files
 | 2 | `title`: a stopped clock, comparing the paper's corners from frame to frame |
 | 7 | `flakes` |
 | 9 | `speed`, the whole page with snow, slowed four times |
-| 14 to 23 | `title-back`, with 15 also in `layout` and 19 also by the leak check in `surprise` |
+| 14 to 23 | `title-back`, with 15 also in `layout` and 19 also by the leak check in `folded` |
 | 24 | `npm run check`, once, at the end of stage 2 |
 | 12, 13 | People. Not proven here |
 

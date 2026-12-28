@@ -79,7 +79,10 @@ addEventListener('popstate', ({ state }) => {
   if (going) {
     clearTimeout(going);
     going = null;
-  } else while (open.length > (state?.screens ?? 0)) hide();
+  } else {
+    pressed = null;
+    while (open.length > (state?.screens ?? 0)) hide();
+  }
   settle();
 });
 
@@ -97,7 +100,7 @@ export const isArrow = (event) => event.key.startsWith('Arrow') && !(event.altKe
 
 const NEAR = 30; // points. Both halves of a double tap are within this of each other
 let since = -Infinity;
-let pressed = null; // where the page was last pressed
+let pressed = null; // where the page was last pressed, unless a key or Back came after
 let from = null; // the press that brought the new buttons, where only the very next one, near it, is its second half
 let dropped = false; // whether the press that is down is a second half. Then so is all that follows from it, however long it is held
 for (const type of ['pointerdown', 'mousedown', 'click']) {
@@ -115,14 +118,18 @@ for (const type of ['pointerdown', 'mousedown', 'click']) {
       if (type === 'click') dropped = false;
       return;
     }
-    if (type === 'click') pressed = [clientX, clientY];
+    if (type === 'click') pressed = byHand ? [clientX, clientY] : null;
   }, true);
 }
+addEventListener('keydown', () => { pressed = null; }, true);
 
-/** Call this when buttons appear where others were. `byPress`: at once, on a press, so that a press elsewhere is meant. */
+/**
+ * Call this when buttons appear where others were. `byPress`: at once, on a press, so that a press elsewhere is
+ * meant. If a key or Back did it instead, there is no second half to wait for.
+ */
 export const appeared = ({ byPress = false } = {}) => {
-  since = performance.now();
   from = byPress ? pressed : null;
+  since = byPress && !from ? -Infinity : performance.now();
 };
 
 /** Press a button that may just have appeared. The second half of a double tap on the one before it does not count. */

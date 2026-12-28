@@ -494,3 +494,34 @@ test('the second half of a double click on Cut or Cut it out does not press Unfo
     await app.context.close();
   }
 });
+
+test('a stroke begun where the last one ended counts at once after Enter or Escape, which have no second half', async () => {
+  for (const [key, cuts] of [['Enter', 1], ['Escape', 0]]) {
+    const app = await open(computer());
+    const { page } = app;
+    await app.drag(DIAMOND);
+    const next = await Promise.all([[84, 6], [90, 0]].map(app.place));
+    await page.keyboard.press(key);
+    await page.mouse.down(); // the mouse is still where the stroke ended
+    for (const at of next) await page.mouse.move(...at, { steps: 4 });
+    await page.mouse.up();
+    await app.settle();
+    assert.deepEqual([await app.count(), await page.isVisible('#cancel')], [cuts, true], `${key}: ${await app.message()}`);
+    await app.context.close();
+  }
+});
+
+test('a press where the last one was counts at once after Escape or Back closed a screen', async () => {
+  for (const close of [(page) => page.keyboard.press('Escape'), (page) => page.evaluate(() => new Promise((done) => { addEventListener('popstate', done, { once: true }); history.back(); }))]) {
+    const app = await open(computer(undefined, still));
+    const { page } = app;
+    await app.cut(DIAMOND);
+    await app.unfold();
+    await close(page);
+    assert.deepEqual(await shown(app, 'finish'), [false]);
+    await page.mouse.down(); // the mouse is still on Unfold
+    await page.mouse.up();
+    assert.deepEqual(await shown(app, 'finish'), [true], String(close));
+    await app.context.close();
+  }
+});

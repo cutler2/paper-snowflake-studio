@@ -463,7 +463,7 @@ test('29, 19: every reason a shape cannot be cut is given in Folded too, and Unf
 test('30: the same cuts give the same flake, scale and count open or in Folded', async () => {
   const made = [];
   for (const isFolded of [false, true]) {
-    const app = await (isFolded ? folded : open)(still);
+    const app = await (isFolded ? folded : open)(quiet);
     await app.cut([polar(24, 1), polar(26, 15), polar(24, 29)]);
     await app.cut(DIAMOND);
     await app.tool('line');
@@ -528,7 +528,7 @@ test('a press without a touch or key also ends the last message and a refused st
 });
 
 test('31, 41: from Folded, Keep designing, Escape and Back return to the triangle as it was, and Back closes the sheet', async () => {
-  const app = await folded(still);
+  const app = await folded(quiet);
   const { page } = app;
   await app.cut(DIAMOND);
   await app.tool('curve');
@@ -548,7 +548,7 @@ test('31, 41: from Folded, Keep designing, Escape and Back return to the triangl
 });
 
 test('38: by keyboard alone: into Folded, a Line with a corner, a dot that stops at a fold, a shape, and Unfold', async () => {
-  const app = await open({ ...still, hasTouch: false, isMobile: false });
+  const app = await open({ ...quiet, hasTouch: false, isMobile: false });
   const { page } = app;
   const press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
   const times = (n, key) => Array(n).fill(key);
