@@ -103,14 +103,21 @@ function plainlyNoTip(edges, shrunk, half) {
   const STEP = 0.5;
   const within = MAX_SLIVER - half - STEP;
   const sides = shrunk.map(({ p }, i) => [p, shrunk[(i + 1) % shrunk.length].p]);
-  let hit = 0; // the next place along an edge is usually near the same side
+  let hit = 0; // the next place along an edge is usually near the same side, or one soon after it
   return edges.every((line) => line.slice(1).every((b, i) => {
     const a = line[i];
-    const n = Math.ceil(dist(a, b) / STEP);
-    return Array.from({ length: n + 1 }, (_, k) => lerp(a, b, k / n)).every((p) => {
-      if (distToLine(p, sides[hit]) > within) hit = Math.max(0, sides.findIndex((side) => distToLine(p, side) <= within));
-      return distToLine(p, sides[hit]) <= within;
-    });
+    const long = dist(a, b);
+    for (let at = 0; ;) {
+      const p = lerp(a, b, long && at / long);
+      let far = distToLine(p, sides[hit]);
+      for (let tried = 1; far > within; tried++) {
+        if (tried === sides.length) return false;
+        hit = (hit + 1) % sides.length;
+        far = distToLine(p, sides[hit]);
+      }
+      if (at === long) return true;
+      at = Math.min(long, at + STEP + within - far); // no place on the way there is further than STEP past `within`
+    }
   }));
 }
 
