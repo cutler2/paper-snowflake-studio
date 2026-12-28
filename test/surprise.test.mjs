@@ -413,7 +413,7 @@ test('30: switching drops what waits, says so, and keeps cuts, scale, count, Und
       assert.equal(await page.evaluate(() => document.querySelector('.turning')), null);
       assert.match(await said(app), mode === 'surprise' ? /^Surprise\. The flake stays hidden until you unfold it\.$/ : /^Design\. /);
       await page.waitForTimeout(250);
-      assert.equal(await steps(), 0, `${state}: Back has nothing left to close`);
+      assert.equal(await steps(), 1, `${state}: Back has nothing left to close but the designer`);
     }
     assert.deepEqual(await view(), seen, `${what}, ${look}`);
   }

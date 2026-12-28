@@ -1042,12 +1042,23 @@ for (const [id, open] of [['unfold', finish.unfold], ['show-print', () => finish
   });
 }
 
+// ---- The title ----
+
+for (const [id, secret] of [['play-design', false], ['play-surprise', true]]) {
+  onNewPress(id, () => {
+    chooseMode(secret);
+    openScreen('app', $('name'), interrupted);
+    fitWindow();
+  });
+}
+
 // ---- A phone or a computer ----
 
 /** Take the shape that fits the window. What waits stays, with or without a sheet. */
 function fitWindow() {
-  // A page being printed has the size of the paper, not of the window. When that ends, this is called again.
-  if (COMPUTER.matches === view.wide || PRINTING.matches) return;
+  // A page being printed has the size of the paper, not of the window. When that ends, this is called again. So it is when
+  // the designer opens, because on the title a waiting shape could not open its sheet.
+  if (COMPUTER.matches === view.wide || PRINTING.matches || !$('title').hidden) return;
   stop();
   const focused = document.activeElement;
   const kept = sheet?.shape ? sheet : null;
@@ -1100,4 +1111,3 @@ function paperGrain() {
 paperGrain();
 view.drawPaper(state.design);
 draw();
-fitWindow();

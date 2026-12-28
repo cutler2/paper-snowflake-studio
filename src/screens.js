@@ -1,32 +1,41 @@
-// What opens over the drawing or beside it, such as a screen, a menu or a sheet: what is out of reach meanwhile, where
-// focus goes, and the Back button.
+// What is open: the title at the bottom, the designer over it, and over or beside the drawing a screen, a menu or a
+// sheet. It decides what is out of reach meanwhile, where focus goes, and what the Back button does.
 const $ = (id) => document.getElementById(id);
 export const SECOND_TAP = 300; // ms
 const LOST = 1000; // ms to wait for the browser to go back, before taking it that it will not
 
 const open = []; // the lowest first: { id, back, closed, beside }
-const under = () => $(open.at(-1)?.id ?? 'app');
+const under = () => $(open.at(-1)?.id ?? 'title');
 
-export const isOpen = () => open.length > 0;
+/** Whether anything is open on top of the title or the designer. */
+export const isOpen = () => open.some(({ id }) => id !== 'app');
 /** Whether the drawing is out of reach. */
-export const isCovered = () => open.some(({ beside }) => !beside);
+export const isCovered = () => open[0]?.id !== 'app' || open.slice(1).some(({ beside }) => !beside);
+
+/** Show a layer, or hide it. The designer is never hidden, only covered by the title, so that its drawing area keeps its size. */
+function show(id, on) {
+  if (id === 'app') {
+    $('app').inert = !on;
+    $('title').hidden = on;
+  } else $(id).hidden = !on;
+}
 
 /**
- * Show a screen. When it closes, `closed` is called and then `back` gets the focus, or the flake if `back` is gone. With `beside`, what was there
- * can still be used.
+ * Show a screen, or the designer. When it closes, `closed` is called and then `back` gets the focus, or the flake if `back` is gone. With
+ * `beside`, what was there can still be used.
  */
 export function openScreen(id, back, closed = () => {}, { beside = false } = {}) {
   under().inert = !beside;
   open.push({ id, back, closed, beside });
-  $(id).hidden = false;
+  show(id, true);
   $(id).querySelector('h2[tabindex], [aria-checked="true"]').focus({ preventScroll: true });
-  appeared({ byPress: beside });
+  appeared({ byPress: beside || id === 'app' });
   settle();
 }
 
 function hide() {
   const { id, back, closed } = open.pop();
-  $(id).hidden = true;
+  show(id, false);
   under().inert = false;
   closed();
   // The window may have changed size since, and the button gone with it.
@@ -70,7 +79,7 @@ addEventListener('popstate', ({ state }) => {
   settle();
 });
 
-// After a reload every screen is closed, but the browser remembers the step.
+// After a reload only the title is open, but the browser remembers the step.
 try {
   if (history.state) history.replaceState(null, '');
 } catch { /* no history here */ }
@@ -86,10 +95,20 @@ const NEAR = 30; // points. Both halves of a double tap are within this of each 
 let since = -Infinity;
 let pressed = null; // where the page was last pressed
 let from = null; // the press that brought the new buttons, where only the very next one, near it, is its second half
-document.addEventListener('click', ({ clientX, clientY }) => {
-  pressed = [clientX, clientY];
-  if (from && Math.hypot(clientX - from[0], clientY - from[1]) > NEAR) since = -Infinity;
-}, true);
+for (const type of ['pointerdown', 'mousedown', 'click']) {
+  document.addEventListener(type, (event) => {
+    const { clientX, clientY, detail, timeStamp } = event;
+    if (from && Math.hypot(clientX - from[0], clientY - from[1]) > NEAR) {
+      if (type === 'click') since = -Infinity;
+    } else if (from && timeStamp - since <= SECOND_TAP && (detail || type !== 'click')) {
+      // The second half, which must not reach what has no guard of its own, such as the drawing.
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      return;
+    }
+    if (type === 'click') pressed = [clientX, clientY];
+  }, true);
+}
 
 /** Call this when buttons appear where others were. `byPress`: at once, on a press, so that a press elsewhere is meant. */
 export const appeared = ({ byPress = false } = {}) => {

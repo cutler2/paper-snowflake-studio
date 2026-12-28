@@ -15,7 +15,7 @@
     <pattern id="texture" patternUnits="userSpaceOnUse" width="48" height="48"><image id="grain" width="48" height="48"/></pattern>
   </defs>
 </svg>
-<main id="app">
+<main id="app" inert>
   <header class="row">
     <h1 class="unseen">Paper Snowflake Studio</h1>
     <div id="mode" role="radiogroup" aria-label="Mode">
@@ -72,6 +72,14 @@
     <button type="button" id="cut" class="main" hidden>Cut</button>
   </div>
 </main>
+<section id="title" class="screen" aria-labelledby="name">
+  <h1 id="name" tabindex="-1">Paper Snowflake Studio</h1>
+  <p>Design a snowflake, then print it and cut it out.</p>
+  <div id="play">
+    <button type="button" id="play-design" class="main">Design</button>
+    <button type="button" id="play-surprise">Surprise</button>
+  </div>
+</section>
 <p id="said" class="unseen" role="status"></p>
 <div id="over" hidden></div>
 <section id="finish" class="screen" role="dialog" aria-modal="true" aria-labelledby="finish-title" hidden>

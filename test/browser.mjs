@@ -37,8 +37,23 @@ export async function openSheet(cuts, { steps = true, ...options } = {}) {
   return { ...app, design, put };
 }
 
-async function start(options) {
+/** Presses Design as each page loads, frames too, and puts the focus back at the top of the designer. */
+function pressDesign() {
+  addEventListener('DOMContentLoaded', () => {
+    const top = document.querySelector('#app h1');
+    if (!top) return; // another page
+    // From nowhere near what is pressed next, which would be the second half of a double tap.
+    document.getElementById('play-design').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: -100 }));
+    top.tabIndex = -1;
+    top.focus();
+    top.blur();
+    top.removeAttribute('tabindex');
+  });
+}
+
+async function start({ title, ...options }) {
   const context = await browser.newContext(options);
+  if (!title) await context.addInitScript(pressDesign);
   const page = await context.newPage();
   const errors = [];
   const requests = [];
@@ -52,7 +67,7 @@ async function start(options) {
 /** The first cut to try, on the centered crease: criterion 3 of the spec. */
 export const DIAMOND = [[46, 0], [62, 13], [80, 0]];
 
-/** The page, on a phone and by touch unless told otherwise. Places are mm on the open flake, the point crease along x and y up. */
+/** The page, on a phone and by touch unless told otherwise, at the designer, or with `title` at the title. Places are mm on the open flake, the point crease along x and y up. */
 export async function open({ mouse = false, ...options } = {}) {
   const app = await start({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, ...options });
   const { page, context } = app;

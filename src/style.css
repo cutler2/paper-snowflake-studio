@@ -222,6 +222,17 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .said p { grid-area: 1 / 1; }
 .said .message:not(:empty) + p { visibility: hidden; }
 
+/* ---- The title ---- */
+#title {
+  gap: 0; padding: 10px max(20px, calc(50vw - 200px)) max(16px, env(safe-area-inset-bottom)); overflow: hidden auto;
+  text-align: center; touch-action: manipulation;
+}
+#name { margin-top: auto; font-size: 43px; font-weight: 700; line-height: 1.04; letter-spacing: -.025em; text-wrap: balance; }
+#name:focus { outline: none; }
+#title p { margin: 10px 0 18px; font-size: 17px; }
+#play { display: grid; gap: 10px; }
+#play button { min-height: 58px; border-radius: 14px; font-size: 21px; font-weight: 600; }
+
 /* The printed sheet, which print.css shows. */
 #paper { display: none; }
 
@@ -266,3 +277,19 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .computer #folded { grid-row: 6; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; }
 .computer #folded svg { width: 100%; height: 100%; }
 .computer #actions { grid-row: 7; align-self: center; padding: 0; }
+
+/* The title with the flake on the left, on a phone on its side and on a computer. */
+@media ((orientation: landscape) and (max-height: 480px)) or ((min-width: 1000px) and (min-height: 600px)) {
+  #title {
+    display: grid; grid-template: 1fr repeat(3, auto) 1fr / minmax(0, 1.2fr) minmax(0, 1fr); column-gap: clamp(24px, 5vw, 72px);
+    padding: 14px max(24px, calc(50vw - 560px)); text-align: left;
+  }
+  #name { grid-area: 2 / 2; margin: 0; }
+  #title p { grid-area: 3 / 2; text-align: left; }
+  #play { grid-area: 4 / 2; max-width: 380px; }
+}
+@media (min-width: 1000px) and (min-height: 600px) {
+  #name { font-size: 64px; }
+  #title p { margin: 18px 0 30px; font-size: 20px; }
+  #play button { min-height: 64px; font-size: 23px; }
+}
