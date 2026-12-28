@@ -14,7 +14,7 @@ export const newDesign = () => ({ cuts: [], outline: freshOutline() });
 
 const MESSAGES = {
   'no-edge': 'Scissors have to start and finish at an edge. Take the line to an edge.',
-  centre: 'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.',
+  centre: 'The center holds the flake together. Cut right across it to make a hole, or stay further out.',
   'tiny-middle': 'That would leave only a tiny middle. Flip the cut to make a hole.',
   'near-tip': 'That is too close to the center. Move the line further out.',
   joins: 'That would cut the flake into pieces. Stop before the center hole.',

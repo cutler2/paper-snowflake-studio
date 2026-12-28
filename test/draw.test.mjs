@@ -219,7 +219,7 @@ test('19: a stroke that reaches no edge or crosses itself is refused in words, w
 test('19, C13: a stroke from edge to edge that cannot be cut waits, dashed and with its reason, and a dot can put it right', async () => {
   const app = await open();
   const cases = {
-    'The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.': [[8, -1], [14, 5], [23, -1]],
+    'The center holds the flake together. Cut right across it to make a hole, or stay further out.': [[8, -1], [14, 5], [23, -1]],
     'That is too small to cut through 12 layers. Make it bigger.': [[50, 0], [52, 5], [54, 0]],
     'That leaves a strip too thin to survive. Leave more paper here.': [[35, 0], [35, 19], [60, 19], [60, 0]],
   };

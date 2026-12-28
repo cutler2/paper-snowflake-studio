@@ -277,7 +277,7 @@ test('29, 19: every reason a line cannot be cut is given in Surprise too', async
     assert.equal(await app.ink(), 'refused');
   }
   for (const [text, stroke] of [
-    ['The center holds the flake together. Cut right across it to make a hole, or stay outside the tinted area.', [[8, -1], [14, 5], [23, -1]]],
+    ['The center holds the flake together. Cut right across it to make a hole, or stay further out.', [[8, -1], [14, 5], [23, -1]]],
     ['That is too small to cut through 12 layers. Make it bigger.', [[50, 0], [52, 5], [54, 0]]],
     ['That leaves a strip too thin to survive. Leave more paper here.', [[35, 0], [35, 19], [60, 19], [60, 0]]],
   ]) {
