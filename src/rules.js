@@ -33,7 +33,7 @@ const MESSAGES = {
   smallest: 'That is as small as scissors can manage.',
   largest: 'That is as large as this shape goes.',
   tidied: 'Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted.',
-  folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.',
+  folded: 'Your line crossed a fold, so only one part of it is used.',
   'left-paper': 'Your line left the paper, so one part was cut. Move the dots or draw it again if it is not what you wanted.',
   moved: 'Scissors can only cut out a whole shape at a fold, so yours moved there.',
   // Only a loaded design can meet these. By hand, lines are joined and tidied, and shapes stay within their sizes.

@@ -42,6 +42,7 @@ All other hints stay, "Dotted lines show the paper you cut away" in Folded inclu
 |---|---|---|
 | "Draw on the paper." | A line wholly off the paper | "Scissors have to start and finish at an edge…", which is never shown again |
 | "Draw a line first." | Cut pressed with nothing waiting | "Make a cut first." |
+| "Your line crossed a fold, so only one part of it is used." | A line across folds, of which one part is taken. It has room in two lines at 360 wide | "Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again…" |
 
 | For screen readers | When |
 |---|---|

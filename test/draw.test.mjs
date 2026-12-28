@@ -86,7 +86,7 @@ test('5, 6: a heart across a crease, a long stroke with a tail, and a circle ins
   assert.equal((await app.flake()).length, 7);
   await app.page.tap('#undo');
   await app.drag([...DIAMOND, [84, -2], [88, -5]]);
-  assert.equal(await app.message(), 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.');
+  assert.equal(await app.message(), 'Your line crossed a fold, so only one part of it is used.');
   await app.page.tap('#cut');
   assert.equal(await app.count(), 1);
   await app.page.tap('#undo');
@@ -232,4 +232,18 @@ test('19, C13: a stroke from edge to edge that cannot be cut waits, dashed and w
   assert.ok(await app.ready(), await app.message());
   await app.page.tap('#cut');
   assert.equal(await app.count(), 1);
+});
+
+test('the message about a crossed fold takes two lines at most, from 360 points wide', async () => {
+  for (const [width, height] of [[360, 560], [390, 664], [844, 340]]) {
+    const app = await open({ viewport: { width, height } });
+    await app.drag([...DIAMOND, [84, -2], [88, -5]]);
+    assert.match(await app.message(), /^Your line crossed a fold/);
+    const lines = await app.page.evaluate(() => {
+      const text = document.createRange();
+      text.selectNodeContents(document.getElementById('message'));
+      return new Set([...text.getClientRects()].map(({ top }) => Math.round(top))).size;
+    });
+    assert.ok(lines <= 2, `${lines} lines at ${width}`);
+  }
 });
