@@ -6,6 +6,18 @@ Status: approved by change lead, 2026-12-28
 
 **Stage 1** is the title screen, its opening, Design and Surprise. **Stage 2** is How it works, About, and coming back. Until stage 2, the two links are left out.
 
+## Changed on 2026-12-28: no Surprise mode
+The CEO dropped Surprise as a mode. This section wins over everything below, and over specs 002 and 003, wherever they mention Surprise, the mode switch or the small flake in Folded.
+- **Title:** one large button, **Design**, filled. "Surprise" is gone from the words and the page. "Start designing" and Design both open the designer as it was left.
+- **Designer, top row:** home on the left, Undo and Redo on the right, no mode switch. On a computer the home button, the count, Undo and Redo share the first row of the panel.
+- **Folded, on a phone:** the small flake is not shown, and nothing in the picture shows the open flake, a waiting line on it included. Tapping Folded again opens the paper. The dotted lines stay.
+- **Title with your flake:** folded, with the name "Your snowflake, still folded", if the designer was left in Folded and Unfold has not been pressed on the flake as it is now. Otherwise open.
+- **Focus** on opening the designer goes to the home button.
+- **Not kept:** hiding the flake from the page source and from the browser's own Print. That was a promise of Surprise. Print always prints the flake as it is.
+- **Removed with it:** its code, styles, words, messages ("Unfold your snowflake first" included) and tests. What its tests also proved about the folded triangle, the unfolding and the keys moves to the tests of Folded.
+
+Criteria that change: **4** and **6** hold for Design alone. **10** is about Design. **12** no longer asks about Surprise. **15** is about the home button, Undo and Redo. **17** drops the mode. **19** becomes: with the designer in Folded, neither it nor the title shows the open flake until Unfold; after Unfold and Keep designing the title shows it open; after one more cut it is folded again.
+
 ## User flow
 1. The page opens on the title. A folded cone is snipped and unfolds. Everything else is there from the start.
 2. **Design** or **Surprise** opens the designer in that mode. Tapping the flake folds and cuts the next one.

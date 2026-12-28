@@ -4,6 +4,13 @@ Status: approved by CEO on 2026-12-27, with the layout
 
 The layout and journey are sketched in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected.
 
+## Changed on 2026-12-28: no Surprise mode
+After trying the finished screen, the CEO found that Surprise did not fit, and chose to drop it as a mode. This replaces every mention of it below.
+- The title has one large button, **Design**. The designer has no mode switch.
+- On a phone, **Folded** keeps the reveal: it no longer shows the open flake in the corner, so you see the result only on Unfold.
+- A flake left in Folded is shown folded on the title until it has been unfolded.
+- On a computer the whole flake is always in view, so there is an unfolding but no surprise.
+
 ## Problem
 The page opens straight into the designer. Someone new cannot tell what it is, that it ends in real cut paper, or what Design and Surprise mean. The CEO asked for a splash screen, more like a game, that introduces it before people start.
 
