@@ -28,7 +28,7 @@ Everything in spec 002 holds unless "What this replaces" says otherwise. `layout
 - The triangle fills the drawing area as in Surprise, center at the bottom. All three tools and all shapes work by Surprise's rules: only what is on the triangle counts, dots and shapes stop at the folds, and a loop across a fold is not centered.
 - The small flake stays live in the corner. It shows the whole flake with every cut and the line or shape in progress. Tapping it does the same as tapping Folded. Turn and Center are hidden.
 - Going back shows the close-up or whole flake, in the Turn position it was left in. From Center it is the close-up.
-- A waiting line, or an open Shapes sheet with its shape, survives the switch either way, with the same place, size and Undo steps. With the sheet open, only the small flake switches.
+- A waiting line survives the switch either way, with the same place and Undo steps. With the Shapes sheet open, only the small flake switches, back to the open flake, and the shape keeps its place and size.
 - **Kept apart from Surprise.** Surprise never shows the small flake, a Folded button, or any trace of either. Switching to Surprise ends Folded, and returning to Design always shows the open flake. As today, changing mode drops what waits.
 - Growing the window to computer size ends Center and Folded. What waits stays.
 
@@ -64,7 +64,7 @@ In Folded, in Surprise and in the computer's side panel:
 - House, Tree and Heart keep exactly today's outlines.
 
 ### Sizes
-- Each shape has its own smallest and largest size, in whole mm, kept with the other numbers. At both, and at 24 mm, it passes every paper limit on an uncut flake, on either kind of crease.
+- Each shape has its own smallest and largest size, in whole mm, kept with the other numbers. At both, and at every whole mm between, it passes every paper limit on an uncut flake, on either kind of crease. No bend in it is tighter than a radius of 3 mm at its smallest size.
 - Every range includes 24 to 30. House, Tree and Heart include 18 to 30, so existing designs stay valid. No size is over 40. Within that, go as small and as large as the limits allow.
 - The first shape is 24 mm. Later ones start at the size last set by hand, held within their own range. If that fits nowhere, the shape starts at the largest smaller size that fits, tried in steps of 2 mm. Where it goes is as in spec 002. Only if its smallest size fits nowhere is no shape shown, with the message below.
 
@@ -161,7 +161,7 @@ Spec 002's "Look" holds for everything new: 44 pt touch areas, text at 4.5:1, an
 
 **Folded**
 20. On a phone in Design, Folded shows the triangle and a live small flake. All three tools and a shape from each set can be used and cut there, and the small flake shows the line or shape as it is drawn. The same cut proposed there and on the open flake gives the same flake.
-21. Tapping Folded again and tapping the small flake both return to the view and Turn position left, or to the close-up from Center. A waiting line, and an open sheet with a waiting shape, survive both ways with place, size and Undo steps.
+21. Tapping Folded again and tapping the small flake both return to the view and Turn position left, or to the close-up from Center. A waiting line survives both ways with place and Undo steps. An open sheet with a waiting shape survives the way back from Folded, with place and size. (There is no way into Folded with the sheet open.)
 22. Entering Surprise from the close-up, Center, whole view and Folded, with cuts made and with something waiting, shows no small flake, no Folded button, and nothing in picture, text or screen reader names that shows or describes the flake. Going back to Design shows the open flake.
 23. With no cuts, a shape cut from a fold, the tip snipped, and the outside trimmed: in Folded, Surprise and the computer's panel, the full triangle can be traced from dots and outline together. Dots show only where paper is gone, and stay in the same place after every cut.
 24. Given a grayscale screenshot of each view in 23, a checker who has not seen the design marks what is left and what was cut, with no mistakes. **[Phone]** The CEO can do the same.

@@ -17,10 +17,11 @@ Both are on `main`. No website is live.
 
 ## Later
 - Ready-made center stars and circles, and keeping a shape in the paper while cutting around it. Not placed in the order yet.
-- Describe your flake to an AI. The CEO is fine with people paying for AI through their own Claude account (2026-12-28).
-  - Where it runs depends on hosting, below. Anthropic does not permit other sites to offer Claude.ai login (https://code.claude.com/docs/en/legal-and-compliance.md).
+- Describe your flake to an AI, after random flakes. The CEO is fine with people paying for AI through their own Claude account or API key (2026-12-28).
+  - The PM's plan: an optional field on the website for a person's own Claude API key, kept on their device and sent only to Anthropic. A published Claude page is tested as another route. Early trials run on the CEO's own plan, in a private link.
+  - Anthropic does not permit other sites to offer Claude.ai login (https://code.claude.com/docs/en/legal-and-compliance.md).
   - Still needs its own approval, including a privacy decision.
-- Hosting: undecided. The CEO prefers hosting on Claude with a public link (2026-12-28). The PM found that people outside the CEO's account could not use AI features or file downloads there, which Print and Save picture rely on in the trial version (https://support.claude.com/en/articles/9547008-publishing-remixing-and-sharing-artifacts). The PM recommends a public website as the main home, with AI tested later on Claude. Until the CEO answers, the product does not depend on where it is hosted. Going live needs its own approval.
+- A public website is the main home of the product (CEO, 2026-12-28). Going live needs its own approval.
 - Share a flake by link. Needs CEO approval to publish publicly.
 - Hooks, CI, automated PR review, evals.
 

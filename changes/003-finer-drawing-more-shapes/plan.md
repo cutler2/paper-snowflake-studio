@@ -1,0 +1,170 @@
+# Plan: Finer drawing and more shapes
+
+Status: approved by change lead on 2026-12-28
+
+Plain JavaScript and one built file, with no new dependency. The page still loads nothing and stores nothing, so it does not matter where it is hosted. The cutting engine, printed sheet, picture and Unfold do not change. Plan 002 still binds, above all: one design format through one gate (`tryCut`), one redraw per frame, no picture of the flake anywhere in Surprise, and Back steps only through `screens.js`.
+
+## What the trials showed
+Throwaway scripts, with the outlines from the sketch.
+
+| Question | Result |
+|---|---|
+| Which sizes fit an uncut flake, on both creases? | 22 of 24 fit throughout 24 to 30. Skates stop at 21. **Family fits nowhere from 23 to 28**, although it fits at 22 and 29: the bay between the arms pinches the paper. Nativity has a gap at 16. The intent's trial used only a few sizes, so it missed these. |
+| Is the search for "the largest size that fits" quick enough? | Not as the code stands: up to 1.6 s when nothing fits, against 0.5 allowed. Leaving out places too near an edge before the slow test brings it to 0.13 s, with the same answer in all 180 comparisons. |
+| Does a step of a resize fit criterion 14? | Judging and scoring took at most 0.8 ms, mostly for places refused early. Dragging a shape runs the same code, and plan 002 measured 36 ms at worst in the page, slowed four times. Not yet measured there for the new outlines. |
+| Is there always a corner for the handle? | Yes: 1,646 places by 26 combinations of screen size, view and Turn position. The whole 44 pt area was clear in every one. |
+| Do the sheet and tabs fit? | Yes. The sheet is 157 pt at every phone size. The folded picture is 145 pt tall at 1000 by 600. |
+| Does the new folded picture read in gray? | Yes, by my own look at four designs. Criterion 24 still needs a fresh checker. |
+| Are the sketches recognizable at 24 mm on a flake? | Several are not, by my own look: mittens, skates, stockings, family, cat, dog and deer. This is the main risk. |
+
+## Files that change
+
+| File | Change |
+|---|---|
+| `src/config.js` | `SHAPES`: 24 entries, each `{ name, half, sizes: [smallest, largest] }`. `SETS`: names and order. `LIMITS.heights` goes |
+| `src/rules.js` | Size checked against the shape's range. `firstFit` finds the largest size that fits, with the quick check first. Messages |
+| `src/design.js` | Version 4 |
+| `src/placing.js` | `resize` around the middle. `heightFrom` and `resizeToFit` go |
+| `src/handle.js` | **New**, no page code: the frame, the handle's corner, what a touch takes, and the size for a finger's place |
+| `src/view.js` | One view state, Center, Folded, the new triangle, the frame |
+| `src/ui.js` | Center, Folded, sets, handle, hints, keys |
+| `src/index.html`, `src/style.css` | Two buttons, tabs, handle, dotted line |
+| `src/finish.js` | Only what the renaming of `view.folded` needs |
+| `test/` | See "Tests". New: `finer`, `folded`, `handle`, `outlines` and `old-designs`, each `.test.mjs`, and `old-designs.json` |
+
+**Removed:** Smaller and Bigger with `#sizes`, `LIMITS.heights`, `heightFrom`, `resizeToFit`, the message `shape-none-small`, the size list in `wrong-height`, dashed folds and grain on the triangle, and the tests that only these have.
+
+## View states
+Today `folded` means both "the triangle is drawn" and "the flake is secret". With Folded these part. `view.js` keeps three facts and nothing else:
+
+- `secret`: Surprise is on.
+- `wide`: a computer.
+- `phone`: `{ shows, back }`. `shows` is one of `close`, `center`, `whole`, `folded`. `back` is where Folded returns to, `close` or `whole`.
+
+Everyone asks **`view.shows`**, one of `close`, `center`, `whole`, `triangle`: the triangle if secret or if the phone shows Folded, `whole` if wide, or else what the phone shows. `turned` stays a fact of its own and counts only in `close` and `center`.
+
+| Event | `phone.shows` becomes |
+|---|---|
+| Center or Back | `center`, or `close` |
+| Small flake | `close` to `whole`. `whole` to `close`. `center` to `whole`. `folded` to `back` |
+| Folded | `folded`, with `back` as `whole` from `whole`, or else `close`. On again: `back` |
+| Shapes opens | `close` from `center`, or else unchanged |
+| Surprise, or growing to a computer | `close` from `center`, `back` from `folded`, or else unchanged |
+
+- **What depends on `triangle`:** strokes are taken flat, places are held between the folds, the ink is drawn once in the large picture, and a shape is on the "right" or "left" fold line.
+- **What depends on `secret`:** the small flake is emptied, "?" shows, "No peeking", the browser's own Print, and hiding the computer's triangle and Print.
+- **Every change of view goes through today's `lookAgain`**, so a waiting line keeps its steps and goes to the copy nearest the middle.
+- **Center:** twice the close-up's scale, with the flake's center 17 mm and 2 pt above the bottom edge. By arithmetic, all of criterion 1 holds at every phone size. The tightest is 360 by 640, with 4 pt between the 14 mm circle and the small flake. It moves with Turn's transition. `middlePanel` uses the real middle of the view instead of a fixed 50 mm.
+- **Dots outside the drawing area** in Center leave the Tab order and cannot be taken.
+
+## Shapes
+- **Outlines** stay lists of points, because everything after them expects that. Round parts are made by the `curve` function that already draws the Heart. House, Tree and Heart are not touched.
+- **Every outline runs from exactly 0 to 1 along the fold**, so a size is the shape's true height and `at + height / 2` is its true middle.
+- **Ranges** come from a script run on the final outlines, in whole mm. They are typed into `config.js`, and a test tries every half mm between the ends, because of the gaps found above.
+- **Bends of an outline have a radius of at least 3 mm** at its smallest size, since the spec asks for "every paper limit". The Heart then goes down to 14. See decision 1.
+
+### Saved designs
+- The page writes version 4. An older copy accepts only 1 to 3, so it refuses it as "made for a different version".
+- Versions 1, 2, 3 and 4 load by the same path. Nothing that old designs use changes: three outlines, their sizes, and the order of the rules.
+- **Proof:** before any other change, a stored set of designs is made with today's code: the 19 in `sheets.json` and about 60 more of versions 1, 2 and 3, with shapes, bends and holes. Each keeps the fingerprint of its outline, which must never change.
+
+### Finding room
+`firstFit(design, shape, wanted, first)` tries `wanted`, then 2 mm less each time, and last the smallest size. Order and preference for a roomy place stay as they are. Before `tryCut`, a place is dropped if the shape does not lie on uncut fold, or is nearer than the bridge limit to any edge or to its mirror image. The second is today's `isRoomy` with another width. The wanted size is the last one set by handle, keys or screen reader. A shape made smaller to fit does not change it.
+
+## Resizing
+- **Moving and measuring** are in `handle.js`. The corner of the frame moves away from the shape's middle in a straight line as the size grows, so the size is the finger's place, less the grip, measured along that line. The middle itself is never recalculated, so it cannot drift.
+- **`resize` no longer holds the shape on its crease.** If growing takes it past an end, it is dashed with "A shape needs uncut fold behind it" or the message about the center. A later drag never takes it further off, and brings it back without a jump.
+- **The frame** is upright on the screen, also round a copy that leans, and is drawn in the ink layer.
+- **The handle** is a real slider, `<input type="range">`, moved to its place and see-through to touches. The stage decides with `handle.js` who gets a touch: within 22 pt of the handle inside the frame, or 36 outside it. I chose a native slider because VoiceOver and TalkBack may not pass their adjustments on to a made-up one. Any step they make counts as 2 mm in that direction.
+- **Corner and copy** are chosen when nothing is held, and kept during a drag.
+- **Speed (14):** a movement does what a shape drag does now: at most one `tryCut`, one score and one drawing per frame, and the paper is not redrawn. If the gate in step 5 fails, the outline follows at once and the judging waits until the finger rests for 100 ms, which the criterion allows.
+- **`atLimit`** becomes the code of the limit reached: `as-tight`, `smallest` or `largest`. A reason why the shape cannot be cut comes before it, as today.
+
+## The folded triangle
+One function draws it for Folded, Surprise and the computer's panel:
+1. The uncut triangle as round dots, 2.2 pt wide and 7 apart.
+2. The remaining paper, plain white, with an unbroken outline of 2.6 pt over it. The outline hides the dots wherever paper is left.
+3. The tinted center, then the ink.
+
+The dotted path is empty in every open view. The small flake, printed page and Unfold keep their own drawing.
+
+## Layout
+**Phone sheet**, three rows as measured above:
+
+| Row | Height | Holds |
+|---|---|---|
+| Tabs | 44 | The strip, and Close at a fixed place on the right |
+| Shapes | 46 | One row, equal widths, pictures 34 high. At 360 wide the narrowest button is 63 |
+| Cut it out | 46 | Full width |
+
+- **Each tab is as wide as a 3.5th of the strip**, and a 2.5th on a phone on its side, so part of a tab always shows. At 360 wide a tab is 69 pt and "Holiday" fits. The page scrolls the strip to stops of half a tab, so that the chosen one is whole and a neighbor is cut off.
+- At 375 by 548 the drawing area is 230 pt with the sheet open and 286 without, as today.
+- The word "Shapes" stays as the sheet's heading for screen readers only.
+
+**Tool row:** Draw, Shapes, Folded. **Drawing area:** Center above Turn, both 60 round, with an 8 pt gap.
+
+**Computer at 1000 by 600:** two rows of three tabs, one row of shapes, 146 pt in all, 20 more than now. The folded picture gives up that height.
+
+Tabs and shapes use today's `drawChoice` and `onChoice`, so both are one stop for Tab and move by arrow keys.
+
+## Order of work
+Each step is a commit with `npm run check` passing.
+
+1. **Safety net.** `old-designs.json`, made before anything else.
+2. **Any size.** Ranges, version 4, `firstFit` with the quick check, `resize`, for the three shapes there are. Smaller and Bigger stay for now, in steps of 2 mm without sliding, so that the page works.
+3. **Outlines.** Nativity, Family and Skates first, then recognition of those three. Then the rest, in two batches with recognition after each. This step ends with 24 outlines that pass the paper tests and recognition. One that fails twice goes to the change lead.
+   - They join `SHAPES` as they pass. The page lists only `SETS`, which holds today's three until step 4.
+   - A small script in `/tmp` makes the unnamed, shuffled pictures from the page's own drawing. **The change lead starts the checkers**, since I cannot vouch for my own drawings.
+4. **Sets.** Tabs and sheet, on a phone and a computer.
+5. **Handle.** Smaller and Bigger go in this commit. **Gate:** criterion 14.
+6. **View state.** Only the renaming, with every test passing unchanged. Then the new triangle.
+7. **Center**, then **Folded**.
+8. Words, keys and names. A search for anything left over (29). Full check, and screenshots at all sizes.
+
+## How it is proven (tests and checks)
+
+| Criterion | Proof |
+|---|---|
+| 1, 4, 5 | `finer`: measured at every phone size and Turn position, then each way in and out |
+| 2, 3 | `finer`: the same dots and strokes in both views, flakes compared. Flipped lines, Undo steps, the line 60 mm out |
+| 8, 10 | `shape-sheet`: names and order as written in the spec, not read from `src/` |
+| 9 | `shape-sheet`, `layout`, `computer`: every set at every size. A touch drag scrolls the strip and not the page |
+| 11 | `designs-1` to `-3`: a third of the shapes each, at three sizes on both creases, and 201 random designs that mix shapes with drawn cuts |
+| 12 | `outlines`: its own count of bends from the plain points, width on the grid of `raster.mjs`, every half mm of every range, and the three old outlines written out |
+| 13 | Checkers, as the spec says. Every answer goes into the report |
+| 14 | `speed`: a resize on an Expert flake with ten cuts, slowed four times: 95% within 50 ms, worst within 100 |
+| 15 | `handle`, without a browser: all shapes, sizes, creases, views and screen sizes. By touch and mouse: each shape once, spread over sizes, creases and views |
+| 16, 17 | `placing` and `handle` for the numbers, `shape-sheet` by touch |
+| 18 | `access`: keys, and the slider changed as a screen reader does it |
+| 19 | `placing` against a plain search of every place. `speed` for the 0.5 s |
+| 20, 21 | `folded`: both ways, with a line and with a shape, against the open flake |
+| 22 | `surprise`: today's check of the whole document, entered from all four views with something waiting |
+| 23, 24 | `folded`: dots and outline as paths and as pixels, for four designs in three places. QA has a fresh checker judge the gray screenshots |
+| 25 | `layout`: messages through `CODES`, and every hint, at every phone size |
+| 26 | `access`: one journey by keys, focus after each button that goes away, contrast, names, reduced motion |
+| 27 | `old-designs`, plus version 4, a size out of range, and an unknown shape |
+| 29 | `page`: nothing unused, and none of the removed words |
+| 6, 7, 28, and the phone halves of 14, 18 and 24 | For people. Not proven here |
+
+**Tests that change because the behavior does:** `placing` loses sliding and steps. `shape-sheet`, `computer`, `scale`, `surprise`, `access`, `finish`, `journey` and `speed` choose their set first and resize by handle or key. `page` allows the one slider.
+
+**Run time.** Now about ten minutes on four cores.
+- All shapes at all sizes take 0.24 s each. 24 shapes add 20 s to each of three files that run side by side, and 80 more random designs add about 10 s each.
+- Full products of shapes, sizes and views are tested without a browser. The browser gets one of each.
+- The test that presses every button (27 of spec 002) opens a page per button. It presses one tab and one shape per state, not all eleven. Otherwise it alone would grow by over a minute.
+- I expect 11 to 12 minutes and will report the time at steps 3, 5 and 8. Above 12, I split files or share a page between cases, and never prove less without asking.
+
+## Risks
+- **Recognition**, above all on small silhouettes repeated at six angles. Hence the order of work. Simpler outlines, wider than high, look the most promising.
+- **The rules pull against each other.** 3 mm bends, 2 mm necks, 4 mm of paper in every bay and 16 lines all favor blobs. Some smallest sizes will end up near 24.
+- **Parting "triangle" from "secret"** could open a way to peek. The renaming is its own step, and today's no-peeking tests must pass unchanged before Folded exists.
+- **Native slider:** a screen reader's own swipe step differs by phone. Only a real phone shows whether 2 mm a step comes out.
+- **The strip in Safari** next to a page that blocks scrolling has not been tried on an iPhone.
+- **Hard shapes raise the scale.** From the sketches, Mittens, Nativity, Flower and Deer alone make a flake Hard. The spec allows it.
+
+## Decisions
+Decided by the change lead on 2026-12-28: yes to all four as recommended, and up to 12 minutes for the full check.
+1. **Do bends in a shape obey the 3 mm radius?** Today the code does not check it for shapes. The spec says "every paper limit". I plan for yes, tested on the outlines and not in `tryCut`.
+2. **An older version number with a new shape** (version 3 with a cat) loads. No page ever wrote one, and refusing it would need an extra rule.
+3. **Criterion 21, an open sheet "both ways".** With the sheet open there is no way into Folded, so only the way out can be tested. I plan for that.
+4. **The live stroke in Folded** may run off the triangle. The small flake shows it as drawn until the finger lifts, and the proposal then shows the part that counts.
