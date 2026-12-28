@@ -36,7 +36,7 @@ test('15: the top row is home, Undo and Redo and nothing else, whole and 44 poin
   const { page } = app;
   const { row, count, bar, names } = await page.evaluate(() => {
     const box = (id) => { const { x, y, right, bottom, width, height } = document.getElementById(id).getBoundingClientRect(); return { x, y, right, bottom, width, height }; };
-    return { row: ['home', 'undo', 'redo'].map(box), count: box('count'), bar: box('bar'), names: [...document.querySelectorAll('#app header button')].map((e) => e.id) };
+    return { row: ['home', 'undo', 'redo'].map(box), count: box('count'), bar: box('bar'), names: [...document.querySelectorAll('#app header button:not([hidden])')].map((e) => e.id) };
   });
   const [home, undo, redo] = row;
   assert.deepEqual(names, ['home', 'undo', 'redo']);

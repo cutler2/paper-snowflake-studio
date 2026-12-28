@@ -27,7 +27,7 @@ test('nothing is requested after loading, and nothing is stored', async () => {
   assert.deepEqual(app.requests.filter((url) => !/^(data|blob):/.test(url)), [app.page.url()]);
   assert.deepEqual(await app.context.cookies(), []);
   const stored = await app.page.evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).length]);
-  assert.deepEqual(stored, [0, 0, 0]);
+  assert.deepEqual(stored, [1, 0, 0], 'only that the demo was seen');
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
   assert.deepEqual(html.match(/(src|href)="https?:[^"]*"|url\(["']?https?:|fetch\(|XMLHttpRequest|sendBeacon|WebSocket/g), null);
 });

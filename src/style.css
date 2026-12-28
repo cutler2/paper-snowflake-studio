@@ -27,6 +27,12 @@ h1, h2, p { margin: 0; }
 }
 .row { display: flex; align-items: center; gap: 8px; padding: 0 10px; flex: none; }
 #home { margin-right: auto; }
+header { position: relative; }
+#skip { position: absolute; right: 10px; bottom: 0; width: 96px; } /* over Undo and Redo, which are not there yet */
+
+/* Until the first cut, what it brings keeps its place. Out of sight like this, neither Tab nor a screen reader finds it. */
+:is(#scale, #undo, #redo, #fold, #turn, #center, #folded) { transition: opacity .3s; }
+.quiet :is(#scale, #undo, #redo, #fold, #turn, #center, #folded) { visibility: hidden; opacity: 0; transition: none; }
 
 /* How hard the flake is to cut. Solid is the flake as it is, striped what the waiting cut adds, and hollow what it takes away. */
 #scale { position: relative; gap: 12px; user-select: none; -webkit-user-select: none; }
@@ -92,6 +98,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 @media (prefers-reduced-motion: reduce) {
   .turning .spin { transition: none; }
   .turning :is(.dot, #size, .frame) { opacity: 1; }
+  :is(#scale, #undo, #redo, #fold, #turn, #center, #folded) { transition: none; }
 }
 #area path, #area circle, #flake path, .wedge path { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .low { transform: translateY(2.5px); }
@@ -359,6 +366,9 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .computer #area { grid-area: 1 / 1 / span 5; margin-right: 8px; }
 .computer #notes { grid-area: 6 / 1; height: 54px; }
 .computer :is(#home, #undo, #redo, #count) { grid-row: 1; margin-top: 8px; }
+.computer #undo { grid-column: 4; }
+.computer #redo { grid-column: 5; }
+.computer #skip { position: static; grid-area: 1 / 4 / auto / -1; width: auto; margin-top: 8px; }
 .computer #count { grid-column: 3; align-self: center; margin-left: 8px; text-align: left; }
 .computer #meter { grid-row: 2; }
 .computer #all-tools { grid-row: 3; padding: 0; gap: 0; }

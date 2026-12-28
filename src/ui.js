@@ -1,5 +1,6 @@
 // The page: turns touch, mouse and keys into cuts, waiting lines and waiting shapes, and says what is going on.
 import { DOTS_APART, SETS, SHAPES } from './config.js';
+import { DEMO_CUT, isFirstTime } from './demo.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { dist, fromPanel, joinAt, lerp, pathData, toPanel } from './geometry.js';
@@ -31,6 +32,7 @@ const TOOLS = {
 
 let state = history.start();
 let tool = 'free';
+let quiet = false; // whether only the few things that the first cut needs are shown
 let waiting = draft.NONE; // the line that is not cut yet, with its own steps. Each version keeps its `panel`
 let panel = 0; // which panel the waiting line's dots are in
 // While the Shapes sheet is open: { shape, cut, near }, the name chosen, the shape waiting, if it fits anywhere, and the
@@ -57,6 +59,8 @@ const view = createView($('area'), $('folded').querySelector('svg'));
 
 const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach });
 const line = () => active?.line ?? waiting.line;
+/** Whether a line is the demo cut, as it was put there. A dot moved makes it the person's own. */
+const isDemo = (now) => quiet && Boolean(now) && draft.same(now.points, DEMO_CUT);
 /** The place on the paper at a place in the drawing area. */
 const paperAt = (at) => view.hold(view.toFlake(at));
 
@@ -100,6 +104,7 @@ function hint() {
   const now = line();
   if (active?.stroke) return 'Lift your finger to see the cut';
   if (now && isAway(now)) return 'Tap Back to see your line';
+  if (isDemo(now)) return 'Tap Cut, or draw your own';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
   if (!now && state.design.cuts.length) return view.shows === 'triangle' ? 'Dotted lines show the paper you cut away' : 'Cut again, or unfold it';
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Draw a line anywhere';
@@ -245,6 +250,8 @@ const announceScale = () => announce($('scale-words').textContent);
 
 function drawControls() {
   const { wide, shows } = view;
+  $('app').classList.toggle('quiet', quiet);
+  $('skip').hidden = !quiet;
   $('tools').hidden = wide || Boolean(sheet);
   $('actions').hidden = !wide && Boolean(sheet);
   $('all-tools').hidden = !wide;
@@ -261,7 +268,7 @@ function drawControls() {
   const splits = Boolean(waiting.line && verdict?.splits);
   const waits = Boolean(waiting.line || (wide && sheet));
   const cuts = state.design.cuts.length > 0; // until there is one, Cut keeps the place of Unfold
-  const showing = { unfold: !waits && cuts, 'show-print': !waits && cuts && wide, cancel: waits, flip: splits, cut: waits || !cuts };
+  const showing = { unfold: !waits && cuts, 'show-print': !waits && cuts && wide, cancel: waits && !isDemo(waiting.line), flip: splits, cut: waits || !cuts };
   if (showing.unfold && $('unfold').hidden && !sheet) appeared();
   for (const [id, yes] of Object.entries(showing)) {
     if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
@@ -345,6 +352,7 @@ function change(next) {
 
 /** Make a cut that can be made, and say how the scale stands. */
 function commit({ design }) {
+  quiet = false;
   change(history.go(state, design));
   $('stage').focus({ preventScroll: true });
   draw();
@@ -402,6 +410,17 @@ function cancel() {
   if ($('stage').contains(document.activeElement) || document.activeElement === $('cancel')) $('stage').focus({ preventScroll: true });
   draw();
   appeared({ byPress: true });
+}
+
+/** Blank paper, with everything else that the first cut would bring. */
+function skip() {
+  if (!view.wide && sheet) closeScreen();
+  cancel();
+  quiet = false;
+  draw();
+  $('stage').focus({ preventScroll: true });
+  appeared({ byPress: true }); // Undo and Redo are where Skip was
+  announce('Blank paper.');
 }
 
 /** Take the other piece away instead. */
@@ -979,6 +998,7 @@ onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
 onPress('center', () => lookAgain(view.center, () => (view.shows === 'center' ? 'Center, closer view.' : 'Close-up.')));
 onPress('small', () => lookAgain(view.swap, () => (view.shows === 'whole' ? 'Whole flake.' : 'Close-up.')));
 onPress('fold', () => lookAgain(view.fold, () => (view.shows === 'triangle' ? 'Folded triangle.' : 'Open flake.')));
+onNewPress('skip', skip);
 onPress('cancel', cancel);
 onPress('flip', flip);
 $('cut').addEventListener('click', () => (sheet ? cutOut() : cutLine())); // even when it cannot cut, to repeat why
@@ -1016,8 +1036,18 @@ onNewPress('show-print', () => finish.print($('show-print')));
 
 // ---- The title ----
 
-/** Open the designer as it was left. */
+/** Put the demo cut on the paper, as a line like any other, and show only what it needs. */
+function startDemo() {
+  quiet = true;
+  waiting = { ...draft.NONE, line: { ...draft.propose({ points: DEMO_CUT }), panel } };
+  judge();
+  draw();
+  announce('A first cut is ready.');
+}
+
+/** Open the designer as it was left, or the first time, with the demo. */
 function openDesigner() {
+  if (isFirstTime()) startDemo();
   openScreen('app', $('name'), () => {
     interrupted();
     const { cuts, outline } = state.design;

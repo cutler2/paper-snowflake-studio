@@ -32,7 +32,7 @@ async function saves(page, act) {
 /** Nothing went wrong, and nothing was asked of a network or kept. */
 async function clean({ page, context, errors, requests }) {
   assert.deepEqual([errors, requests.filter((url) => !/^(data|blob):/.test(url)), await context.cookies()], [[], [page.url()], []]);
-  assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
+  assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [1, 0], 'only that the demo was seen');
 }
 
 for (const [where, options] of Object.entries(PLACES)) {

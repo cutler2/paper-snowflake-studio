@@ -1,6 +1,6 @@
 # Paper Snowflake Studio
 
-Draw a paper snowflake on the screen of a phone or a computer, see all twelve panels follow, then print a pattern to fold and cut, or save a picture. It is one HTML file that works offline and stores nothing.
+Draw a paper snowflake on the screen of a phone or a computer, see all twelve panels follow, then print a pattern to fold and cut, or save a picture. It is one HTML file that works offline. It stores one thing, on the device: that the demo has been seen.
 
 - Build it: `npm install` once, then `npm run build`.
 - Open it: double-click `dist/paper-snowflake-studio.html`.

@@ -56,6 +56,7 @@ There is one designer. `take()` returns `{ state, waiting, panel, tool, sheet, s
 | `src/strokes.js`, `src/draft.js`, `src/rules.js` | Joining, new words | |
 | `src/ui.js` | Demo cut, quiet screen, Skip, hints, one dark button | `take`, `put`, Back to my flake |
 | `src/view.js` | Trace, step back, no dotted example | Its part of `take` and `put` |
+| `src/demo.js` | New: the demo cut and the seen entry, so that tests can read both | |
 | `src/title.js` | | Play the demo |
 | `src/finish.js` | | No switch |
 | `src/index.html`, `src/style.css` | Skip, Folded, chosen things outlined | How it works, Print |
