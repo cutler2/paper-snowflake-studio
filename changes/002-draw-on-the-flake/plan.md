@@ -491,6 +491,72 @@ After **Keep designing** the flake is hidden again. **New flake** stays in Surpr
 - **Switching to Design is announced too**: "Design. The flake is in view again."
 - **Folds are the sides of the triangle**, so the paper's edge hides half of each dash. They are drawn twice as wide to look the same.
 
+## The computer screen, and closing Stage 2
+Status: proposed, not built. Covers spec "Computer (Stage 2)", criteria 36, 37, 38, what a computer adds to 39, and 40. Rules, scale, design format and printed sheet do not change.
+
+**When.** From 1000 by 600 pt upward, also with a finger, so a tablet on its side gets it. One media query decides, read by both the styles and the code. Everything smaller keeps the phone screen.
+
+**Layout.** The flake takes the left. The panel on the right is 280 pt wide, from top to bottom:
+
+| Row | Design | Surprise |
+|---|---|---|
+| Mode switch | same | same |
+| Scale | same | same |
+| "1 cut", Undo, Redo | same | same |
+| Freehand, Line, Curve, all in view | same | same |
+| "Shapes": House, Tree, Heart, then Smaller and Bigger | same | same |
+| "Folded, it looks like this", with the triangle, in the space left | shown | empty |
+| Bottom row, nothing waiting | Unfold, Print | Unfold |
+| Bottom row, a line waits | Cancel, Flip cut if it splits, Cut | same |
+| Bottom row, a shape waits | Cancel, Cut it out | same |
+
+The layout's four level names are the scale. Its set names, "+", "Center" and "Ideas" are left out, because they belong to later changes.
+
+- **The message line stays under the flake**, as the spec says, 48 pt high. By arithmetic the flake is then about 3.2 pt per mm at 1280 by 720, 3.5 at 1024 by 768 and 2.6 at 1000 by 600, against 3.4 for the close-up at 390 by 664. The panel needs about 390 pt, so at 600 high some 200 are left for the triangle.
+- **It is one page, not two.** The same elements are placed by a grid, as for a phone on its side. Only the row of three tools, the triangle and Print are new, and they are hidden on a phone.
+
+**Behavior**
+- **The flake** is the whole view, upright, with Turn and the small flake gone. The phone's view and Turn position are kept for when the window gets smaller.
+- **Shapes** need no sheet. Choosing one makes it wait, and drops a waiting line. Cancel, Escape, Cut it out and choosing a drawing tool end it. None of these is a step for Back.
+- **Changing size** across the limit, as when a tablet is turned, keeps a waiting line or shape. A shape's sheet opens or closes with it. A stroke in progress is dropped, as today.
+- **Print** opens the Print screen straight from the drawing, and Close, Escape and Back return there. With no cuts it says "Make a cut first." It is not in the page's reach in Surprise.
+- **The triangle** shows the flake as cut, without the waiting line. It is a picture only, hidden from screen readers, and is emptied in Surprise.
+- **Surprise** is today's triangle in a larger area, with the "?" in its corner.
+
+**Words for a mouse.** The last thing used decides: after a mouse, "tap" is "click" and "Lift your finger" is "Let go". Before any use, the browser says whether there is a mouse. This follows the hand, not the size of the window, so a tablet keeps "tap". One function changes the hints. No message in the table has these words.
+
+| File | Change |
+|---|---|
+| `src/view.js` | Whole view without a small flake; the picture of the triangle |
+| `src/ui.js` | Row of tools, shapes without a sheet, changing size, words for a mouse |
+| `src/finish.js` | Print opens from either screen |
+| `src/index.html`, `src/style.css` | The new elements and the grid |
+
+**Tests**
+- `computer.test.mjs`, by mouse. **36** at 1280 by 720, 1024 by 768 and 1000 by 600: everything fits in every state, with every message and the key guide; no Turn; the same stroke in all twelve panels gives the same flake within 0.5 mm. Also each tool and shape, Flip cut, Escape and Back, Print from the drawing, and changing size with a line and with a shape waiting.
+- **37:** `layout.test.mjs` at 768 by 1024 and 844 by 340 in every state, with strokes that must not scroll the page. Its 1280 by 720 checks move to the new file.
+- **38:** one journey, from first cut through shape, Surprise, Unfold, Print and Save, run by keys, by mouse and by touch, on a computer and on a phone.
+- **39:** 21, 26 and 27 on the computer screen: sizes, contrast, names, no dead button, no later feature. No peeking (29) also runs there, since the triangle and Print are new places to give the flake away. The speed gate runs there once.
+
+**Closing Stage 2**
+1. **Criterion 40.** A first search of `src/` and `test/` found no style, export or words of the old screen. It is done again at the end, by hand and with a test that the built page has no Start over, no level control and no unused style. Then `npm run check` in full.
+2. **Spec 001's criteria** in the spec's last table: go through each and name the test that proves it. Those already covered are 2, 4 to 12, 20, 21 and 25 to 27. Left are 18 and 19, which are the journey above, and 24. Only Chromium runs here, so Safari, Firefox and Edge are reported as unconfirmed.
+3. **For people:** 13 to 16 of spec 001 and 35 need paper. 22 to 24, 34 and the phone half of 41 need an iPhone and an Android phone.
+4. **README** gets three lines: what the product does now, how to build it, and which file to open. `docs/roadmap.md` and `docs/context.md` still speak of choosing a difficulty. They belong to the PM, so I would send the PM the lines to change.
+
+**Order.** Words for a mouse; grid and whole view; tools and shapes in the panel; triangle and Print; changing size; journeys; the search, README, full check and screenshots.
+
+**Risks**
+- **Shapes with and without a sheet** is the one real change in `ui.js`. The waiting shape and the open sheet are one thing today and have to be parted. The tests of the phone's sheet run first and must pass unchanged.
+- **A long message at 1000 by 600** has about 700 pt and two lines. By count of letters it fits. The test decides.
+- **On a tablet on its side** a finger draws on the whole flake, where a panel is narrow. The spec chose this by size. Only a real tablet shows how it feels.
+- **In Surprise the triangle is about twice as large** as on a phone, so wobble and reach are at their least in mm. Freehand is then followed more closely, which criterion 30 now allows for.
+
+**For the change lead**
+1. **Cut it out sits in the bottom row** with Cancel, where Cut is for a line, not beside Smaller and Bigger as on the phone. I recommend this: the button that cuts is always in one place.
+2. **Tab goes to the mode switch, Undo and Redo first, then the flake, then the tools**, as on the phone, although the flake is on the left. I recommend this over moving elements when the size changes, which would lose the focus.
+3. **"?" on a computer.** The spec puts it where the small flake was, and a computer has none. I recommend keeping it in the corner, so that Surprise looks the same everywhere.
+
 ## Order of work: Stage 2, in outline
 Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page is gone. The rest is detailed when its turn comes.
 1. Shapes sheet: see "Shapes on the phone screen".
@@ -498,7 +564,7 @@ Items 3, 4 and 5 and the difficulty scale are detailed above, and the test page 
 3. Unfold screen on `unfold.js`, then New flake.
 4. Print screen. `sheet.js` gains "pattern only", which leaves out the steps and nothing else. The page with steps must be identical to today's, compared as text for saved designs.
 5. Save picture, unchanged.
-6. Computer layout and the wording for a mouse.
+6. Computer layout and the wording for a mouse: see "The computer screen, and closing Stage 2", which also has the details of 7 and 8.
 7. Search for anything left of the old screen (40).
 8. Criteria 28 to 33 and 36 to 40, plus spec 001's that still apply. 34 and 35 need an iPhone and paper.
 
