@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splash screen sketch</title>
+<meta name="claude:search" content="Rough clickable wireframe of a game-style title screen for a paper snowflake maker, on a phone and a computer. A folded paper cone is snipped and unfolds above two buttons, Design and Surprise, with How it works and About below. Black line drawings on white with blue marking what is new.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1d2730;--blue:#1767c0;--hand:"Patrick Hand","Comic Sans MS",cursive}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body>section,body>header{padding:36px max(16px,calc(50vw - 540px))}
+body>section:nth-of-type(even){background:#eef3f6}
+h1,h2,h3{font-family:var(--hand);font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:42px}h2{font-size:32px}h3{font-size:23px}
+p{margin:8px 0 0;max-width:64ch}ol,ul{max-width:64ch;padding-left:1.3em}li{margin-top:8px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:36px 28px;margin-top:24px}
+figure{margin:0;width:100%;max-width:330px;justify-self:center}figcaption{padding-top:12px}
+.try{display:flex;flex-wrap:wrap;gap:24px 48px;align-items:center;margin-top:24px}.try>div:last-child{flex:1 1 280px}
+.try figure{margin:auto}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.replay{min-height:44px;padding:0 18px;margin-top:16px;border:1.5px solid;border-radius:8px;background:#fff;font:19px var(--hand)}
+.wide{overflow-x:auto;margin-top:24px;padding:2px}
+
+/* The sketched product */
+.app{position:relative;overflow:hidden;border:2px solid;border-radius:26px;background:#fff;font:16px/1.25 var(--hand);height:570px;width:100%;isolation:isolate}
+.app svg{display:block;fill:#fff;stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.app button{background:#fff;border:1.5px solid;border-radius:8px;font:17px/1.15 var(--hand);padding:0;min-height:44px}
+.app p{margin:0;max-width:none}
+.title,.page,.designer{position:absolute;inset:0;padding:14px;display:flex;flex-direction:column}
+.title{align-items:center;text-align:center;gap:8px}
+.title .hero{border:0;background:none;flex:1 1 0;width:100%;min-height:0;position:relative}
+.hero svg{position:absolute;inset:0;height:100%;width:100%;overflow:visible}
+.title h3{font-size:30px}.title .menu{width:100%;display:grid;gap:8px;margin-top:4px}
+.app .big{min-height:60px;font-size:24px}.app .big small{display:block;font-size:15.5px}
+.app .on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.title .less{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.title .less button{border-color:transparent;text-decoration:underline;text-underline-offset:4px;background:none}
+.snow{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.snow svg{position:absolute;top:-30px;width:22px;opacity:.35;animation:fall 14s linear infinite}
+@keyframes fall{to{transform:translate(24px,640px) rotate(200deg)}}
+.sway{animation:sway 7s ease-in-out infinite alternate}@keyframes sway{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
+.crease{stroke-width:.7!important}
+.page .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.page .top h3{font-size:28px}.app .top button{padding:0 14px}
+.page ol{list-style:none;margin:0;padding:0;flex:1;display:flex;flex-direction:column;justify-content:space-evenly;max-width:none}
+.page li{margin:0;display:grid;grid-template-columns:66px 1fr;gap:14px;align-items:center}.page li svg{width:66px;height:66px}
+.page li b{display:block;font-weight:400;font-size:21px}
+.need{padding:8px 0!important}
+.about{flex:1;display:flex;flex-direction:column;gap:14px;font-size:18px;line-height:1.35}.about svg{height:150px;margin:0 auto}
+.designer{gap:8px}.bar{display:flex;gap:7px}.bar .modes{display:flex;flex:1}.bar .modes button{flex:1;border-radius:0}.bar .modes button:first-child{border-radius:8px 0 0 8px}.bar .modes button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.app .round{width:44px;flex:none;border-radius:50%;display:grid;place-items:center}.round svg{width:26px;fill:none}
+.app .new{border-color:var(--blue);border-width:3px}
+.scale{height:12px;border:1.5px solid;border-radius:6px}
+.stage{flex:1;min-height:0;background:#dfe6ea;border-radius:7px;display:grid;place-items:center;position:relative;padding:12px}.stage svg{width:100%;height:100%}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tools span{border:1.5px solid;border-radius:8px;height:44px;display:grid;place-items:center}
+[hidden]{display:none!important}
+
+.wide .app{height:560px;min-width:700px;border-radius:10px}
+.wide .title{display:grid;grid-template-columns:1.1fr 1fr;grid-template-rows:1fr auto auto auto auto 1fr;column-gap:40px;padding:28px 48px;text-align:left;justify-items:start}
+.wide .title .hero{grid-area:1/1/-1/2;height:100%}.wide .title h3{font-size:42px;grid-row:2}.wide .title>p{font-size:20px;grid-row:3}
+.wide .title>*:not(.hero):not(.snow){grid-column:2}.wide .menu{grid-row:4}.wide .less{grid-row:5}
+.wide .page{padding:28px 48px}.wide .page ol{flex-direction:row;gap:20px;align-items:center}.wide .page li{display:block;flex:1;text-align:center}.wide .page li svg{width:110px;height:110px;margin:0 auto 12px}
+.wide .page>button.on{align-self:center;padding:0 40px}.wide .need{text-align:center}
+.wide .about{flex-direction:row;align-items:center;gap:48px;font-size:21px}.wide .about svg{height:300px;flex:none;width:300px;margin:0}
+.wide .bar{max-width:460px}
+@media(prefers-reduced-motion:reduce){.sway,.snow svg{animation:none}.snow svg:nth-child(1){top:20px}.snow svg:nth-child(2){top:120px}.snow svg:nth-child(3){top:60px}.snow svg:nth-child(4){top:180px}}
+.still *{animation:none!important}.still .snow svg:nth-child(1){top:20px}.still .snow svg:nth-child(2){top:120px}.still .snow svg:nth-child(3){top:60px}.still .snow svg:nth-child(4){top:180px}
+</style></head><body>
+<header><h1>A title screen for the snowflake studio</h1><p>A rough sketch, so you can redirect it before anything is built. Ignore colors, fonts and polish. The buttons inside the phone and the computer work.</p></header>
+
+<section><h2>Try it on a phone</h2>
+<div class="try"><figure><div class="app" id="phone"></div></figure>
+<div><p>The paper is the show. Each visit opens on a folded cone that gets snipped and unfolds into a flake, so people see what this is before they read a word.</p>
+<ul><li>Tap the flake to fold and cut another.</li><li>Tap <b>Design</b>, then the small flake button at the top left, to see the screen when you come back to it.</li><li>The buttons work from the first moment. Nobody waits for the opening.</li></ul>
+<button class="replay" id="replay">Play the opening again</button></div></div></section>
+
+<section><h2>The journey</h2><div class="row" id="journey"></div></section>
+
+<section><h2>On a computer</h2><p>The same screens with the flake beside the menu. This one works too. On a phone, slide it sideways.</p><div class="wide"><div class="app" id="computer"></div></div></section>
+
+<section><h2>Other ideas I weighed</h2>
+<ul><li><b>Teach by playing:</b> the first visit is one guided snip and an unfold. It is the most like a game, but it stands between people and their own flake. The opening gives a taste of it for free.</li>
+<li><b>A tour of slides:</b> three or four pages to swipe before you start. People skip these, so How it works is one page you open when you want it.</li>
+<li><b>A snowy village to explore:</b> charming, but it says "game" more than "make a real snowflake", and it takes much more drawing.</li></ul>
+<h3 style="margin-top:28px">Room for later</h3>
+<ul><li>A third button, <b>Make me one</b>, once random flakes exist. It is separate from Surprise, where you make the cuts yourself.</li>
+<li>Tapping the flake could let it fall and melt, once that animation exists.</li>
+<li>Your own finished flakes could drift in the background in place of ours.</li></ul></section>
+
+<section><h2>What I would like you to judge</h2><ol><li>Does the opening feel enough like a game?</li><li>Is it clear what Design and Surprise each do?</li><li>Is the About story right, or would you like to tell more of your own?</li></ol></section>
+
+<script>
+{
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+// One panel of each flake: [distance from the center, degrees from the fold that runs to a point].
+const FLAKES = [
+  [[9,0],[28,0],[37,12],[45,0],[60,0],[66,10],[74,9],[82,0],[100,0],[91,12],[72,18],[88,20],[86.6,30],[72,30],[62,19],[54,30],[42,30],[34,19],[25,30],[9,30]],
+  [[14,0],[36,0],[44,8],[54,11],[62,7],[64,0],[76,0],[82,6],[88,0],[93,0],[89,14],[80,17],[86,24],[78,30],[70,30],[68,21],[58,19],[50,30],[36,30],[30,14],[22,30],[11,30]],
+  [[8,0],[22,0],[30,16],[34,0],[50,0],[56,14],[60,0],[72,0],[76,11],[80,0],[90,0],[80,16],[86.6,30],[74,30],[66,20],[64,30],[48,30],[42,18],[38,30],[8,30]],
+];
+const FULL = [[0,0],[100,0],[86.6,30]];
+const wedge = (pts) => 'M' + pts.map(([r, a]) => { const t = (a - 15) * Math.PI / 180; return `${(r*Math.sin(t)).toFixed(1)} ${(-r*Math.cos(t)).toFixed(1)}`; }).join('L') + 'Z';
+// p is 0 folded and 1 open. Every other layer turns over on the way.
+const layers = (pts, p) => Array.from({length: 12}, (_, n) => { const i = n - 6; return `<path class="crease" d="${wedge(pts)}" transform="rotate(${(15+30*i)*p}) scale(${i%2 ? 1-2*p || .01 : 1} 1)"/>`; }).join('');
+const scissors = (x, y, s = 1, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})" fill="none"><path d="M0 0L34 15M0 15L34 0" stroke-width="3"/><circle cx="41" cy="-3" r="7"/><circle cx="41" cy="18" r="7"/></g>`;
+const flake = (n, p = 1) => `<svg viewBox="-104 -104 208 208" aria-hidden="true"><g class="sway">${layers(FLAKES[n], p)}</g></svg>`;
+const cone = (n, cut, snip) => `<svg viewBox="-104 -104 208 208" aria-hidden="true"><g transform="translate(0 50)"><path d="${wedge(FULL)}" stroke-dasharray="${cut ? '2 5' : ''}" fill="${cut ? 'none' : '#fff'}"/>${cut ? `<path d="${wedge(FLAKES[n])}"/>` : ''}${scissors(26, snip ? -52 : -78, 1, snip ? -8 : 8)}</g></svg>`;
+const pic = (inner) => `<svg viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;
+const small = (n, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" stroke-width="2.5">${layers(FLAKES[n], 1)}</g>`;
+const STEPS = [
+  ['Design', 'Draw cuts and shapes. All the panels follow.', pic(small(0,46,50,.42) + '<path d="M62 62l24-24 8 8-24 24-11 3z"/>')],
+  ['Print', 'One page, with the folding steps on it.', pic(`<rect x="18" y="6" width="64" height="86"/><g transform="translate(38 78) rotate(15) scale(.6)"><path d="${wedge(FLAKES[0])}" stroke-width="2.5"/></g>`)],
+  ['Fold', 'In half, in half again, then into a cone.', pic('<rect x="6" y="22" width="42" height="56"/><path d="M27 22v56M6 50h42" stroke-dasharray="3 5"/><path d="M55 50h12m-5-5l5 5-5 5" fill="none"/><path d="M82 78L70 26l12-6 12 6z"/>')],
+  ['Cut', 'Follow the lines through all the layers.', pic(`<g transform="translate(34 94) scale(.86)"><path d="${wedge(FLAKES[0])}" stroke-width="2"/></g>${scissors(52, 40, .85, -5)}`)],
+  ['Unfold', 'Open it slowly, and hang it up.', pic(small(0,50,50,.46))],
+];
+const snow = `<div class="snow">${[[8,0],[30,-9],[68,-4],[90,-12]].map(([x, d]) => `<svg viewBox="-104 -104 208 208" style="left:${x}%;animation-delay:${d}s">${layers(FLAKES[1], 1).replaceAll('crease', '')}</svg>`).join('')}</div>`;
+const homeIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 4L12 6.500 14.500 4M9.500 20l2.500-2.500 2.500 2.500"/></svg>`;
+const arrow = (flip) => `<span class="round" style="border:1.5px solid;height:44px"><svg viewBox="0 0 24 24" ${flip ? 'style="transform:scaleX(-1)"' : ''}><path d="M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-4"/></svg></span>`;
+
+const VIEWS = {
+  title: (s) => `<div class="title">${snow}<button class="hero" data-do="again" aria-label="${s.started ? 'Your flake' : 'Fold and cut another flake'}">${s.hero ?? flake(s.n)}</button>
+    <h3>Paper Snowflake Studio</h3>
+    <p>${s.started ? 'Welcome back. Your flake is still here.' : 'Design a snowflake here. Then print it, fold it and cut it from real paper.'}</p>
+    <div class="menu">${s.started
+      ? '<button class="big on" data-go="designer">Keep going</button><button class="big" data-do="fresh">New flake</button>'
+      : '<button class="big on" data-do="design">Design<small>See the whole flake as you cut</small></button><button class="big" data-do="surprise">Surprise<small>Snip folded paper. No peeking!</small></button>'}</div>
+    <div class="less"><button data-go="how">How it works</button><button data-go="about">About</button></div></div>`,
+  how: () => `<div class="page"><div class="top"><h3>How it works</h3><button data-go="title">Close</button></div>
+    <ol>${STEPS.map(([a, b, c]) => `<li>${c}<div><b>${a}</b>${b}</div></li>`).join('')}</ol>
+    <p class="need">You need a printer, a sheet of paper and scissors. No printer? Save your flake as a picture.</p>
+    <button class="big on" data-do="design" style="min-height:48px">Start designing</button></div>`,
+  about: () => `<div class="page"><div class="top"><h3>About</h3><button data-go="title">Close</button></div>
+    <div class="about">${flake(2)}<div><p>Paper snowflakes are a family tradition for us. A flake can be more than pretty: it can mean something to the people who make it.</p>
+    <p style="margin-top:12px">We made this to share that, and to make it easy. Yours can be about a person, a pet, a place, your year, or just a pattern you love.</p>
+    <p style="margin-top:12px">There is no sign-in, and we collect nothing about you.</p></div></div></div>`,
+  designer: (s) => `<div class="designer"><div class="bar"><button class="round new" data-go="title" aria-label="Title screen">${homeIcon}</button>
+    <div class="modes"><button class="${s.mode === 'design' ? 'on' : ''}" data-do="design">Design</button><button class="${s.mode === 'surprise' ? 'on' : ''}" data-do="surprise">Surprise</button></div>${arrow()}${arrow(true)}</div>
+    <div class="scale"></div><div class="stage">${s.mode === 'design' ? flake(s.n).replace('sway', '') : cone(s.n, true).replace(/<g transform="translate\(26[^]*?<\/g>/, '')}</div>
+    <p style="text-align:center">The designer you already have</p><div class="tools"><span>Freehand</span><span>Shapes</span></div></div>`,
+};
+
+function start(root) {
+  const s = {view: 'title', n: 0, mode: 'design', started: false};
+  let run = 0;
+  const draw = (focus) => { root.innerHTML = VIEWS[s.view](s); if (focus) root.querySelector('button').focus({preventScroll: true}); };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function open() {
+    const mine = ++run;
+    s.hero = undefined;
+    if (calm) return draw();
+    const put = (html) => { if (mine !== run) return false; s.hero = html; const h = root.querySelector('.hero'); if (h) h.innerHTML = html; return true; };
+    s.hero = cone(s.n, false); draw();
+    await wait(700); if (!put(cone(s.n, false, true))) return;
+    await wait(180); if (!put(cone(s.n, true))) return;
+    await wait(200); if (!put(cone(s.n, true, true))) return;
+    await wait(450);
+    const from = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, Math.max(0, (now - from) / 1500)), p = t * t * (3 - 2 * t);
+      if (!put(`<svg viewBox="-104 -104 208 208" aria-hidden="true"><g transform="translate(0 ${50 * (1 - p)})">${layers(FLAKES[s.n], p)}</g></svg>`)) return;
+      if (t < 1) requestAnimationFrame(tick); else { put(flake(s.n)); s.hero = undefined; }
+    };
+    requestAnimationFrame(tick);
+  }
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const {go, do: act} = b.dataset;
+    if (act === 'again') { if (!s.started) { s.n = (s.n + 1) % 3; open(); } return; }
+    run++; s.hero = undefined;
+    if (act === 'fresh') { s.started = false; s.n = (s.n + 1) % 3; return open(); }
+    if (act) { s.mode = act; s.started = true; s.view = 'designer'; } else s.view = go;
+    if (s.view === 'title' && s.started && s.mode === 'surprise') s.hero = cone(s.n, true).replace(/<g transform="translate\(26[^]*?<\/g>/, '');
+    draw(true);
+  });
+  open();
+  return () => { Object.assign(s, {view: 'title', n: 0, started: false}); open(); };
+}
+
+document.getElementById('journey').innerHTML = [
+  [{view: 'title', n: 0, hero: cone(0, true, true)}, '1. Open', 'Snip, snip. The folded paper is cut while the name and buttons are already there.'],
+  [{view: 'title', n: 0}, '2. It unfolds', 'The flake opens and drifts. One sentence says what this is, and two buttons say how to play.'],
+  [{view: 'how', n: 0}, '3. How it works, if you want it', 'Five pictures on one page, what you need, and a button to start.'],
+  [{view: 'about', n: 0}, '4. About, if you want it', 'A little of the story and why flakes can mean something. The wording is a draft.'],
+  [{view: 'designer', mode: 'design', n: 0}, '5. Start', 'One tap from the title to your paper. The blue button is new and leads back to the title.'],
+  [{view: 'title', n: 0, started: true}, '6. Go back to the title', 'Your own flake is on it, and Keep going comes first. A Surprise flake stays folded, so nothing is given away.'],
+].map(([s, h, p]) => `<figure><div class="app still" inert>${VIEWS[s.view](s)}</div><figcaption><h3>${h}</h3><p>${p}</p></figcaption></figure>`).join('');
+const again = start(document.getElementById('phone'));
+start(document.getElementById('computer'));
+document.getElementById('replay').addEventListener('click', again);
+}
+</script></body></html>
