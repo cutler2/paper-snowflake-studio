@@ -30,7 +30,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 .title .hero{border:0;background:none;flex:1 1 0;width:100%;min-height:0;position:relative}
 .hero svg{position:absolute;inset:0;height:100%;width:100%;overflow:visible}
 .title h3{font-size:30px}.title .menu{width:100%;display:grid;gap:8px;margin-top:4px}
-.app .big{min-height:60px;font-size:24px}.app .big small{display:block;font-size:15.5px}
+.app .big{min-height:60px;font-size:24px}
 .app .on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .title .less{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
 .title .less button{border-color:transparent;text-decoration:underline;text-underline-offset:4px;background:none}
@@ -68,8 +68,8 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 
 <section><h2>Try it on a phone</h2>
 <div class="try"><figure><div class="app" id="phone"></div></figure>
-<div><p>The paper is the show. Each visit opens on a folded cone that gets snipped and unfolds into a flake, so people see what this is before they read a word.</p>
-<ul><li>Tap the flake to fold and cut another.</li><li>Tap <b>Design</b>, then the small flake button at the top left, to see the screen when you come back to it.</li><li>The buttons work from the first moment. Nobody waits for the opening.</li></ul>
+<div><p>Each visit opens on a folded cone that gets snipped and unfolds into a flake.</p>
+<ul><li>Tap the flake to fold and cut another.</li><li>Tap <b>Design</b>, then the small flake button at the top left, to see the screen when you come back to it.</li><li>The buttons work during the opening too.</li></ul>
 <button class="replay" id="replay">Play the opening again</button></div></div></section>
 
 <section><h2>The journey</h2><div class="row" id="journey"></div></section>
@@ -77,7 +77,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 <section><h2>On a computer</h2><p>The same screens with the flake beside the menu. This one works too. On a phone, slide it sideways.</p><div class="wide"><div class="app" id="computer"></div></div></section>
 
 <section><h2>Other ideas I weighed</h2>
-<ul><li><b>Teach by playing:</b> the first visit is one guided snip and an unfold. It is the most like a game, but it stands between people and their own flake. The opening gives a taste of it for free.</li>
+<ul><li><b>Teach by playing:</b> the first visit is one guided snip and an unfold. It is the most like a game, but it stands between people and their own flake.</li>
 <li><b>A tour of slides:</b> three or four pages to swipe before you start. People skip these, so How it works is one page you open when you want it.</li>
 <li><b>A snowy village to explore:</b> charming, but it says "game" more than "make a real snowflake", and it takes much more drawing.</li></ul>
 <h3 style="margin-top:28px">Room for later</h3>
@@ -85,7 +85,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3p
 <li>Tapping the flake could let it fall and melt, once that animation exists.</li>
 <li>Your own finished flakes could drift in the background in place of ours.</li></ul></section>
 
-<section><h2>What I would like you to judge</h2><ol><li>Does the opening feel enough like a game?</li><li>Is it clear what Design and Surprise each do?</li><li>Is the About story right, or would you like to tell more of your own?</li></ol></section>
+<section><h2>What I would like you to judge</h2><ol><li>Does the opening feel enough like a game?</li><li>Are Design and Surprise clear enough without a description?</li><li>Is there still any wording you would cut?</li></ol></section>
 
 <script>
 {
@@ -106,11 +106,11 @@ const cone = (n, cut, snip) => `<svg viewBox="-104 -104 208 208" aria-hidden="tr
 const pic = (inner) => `<svg viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;
 const small = (n, x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" stroke-width="2.5">${layers(FLAKES[n], 1)}</g>`;
 const STEPS = [
-  ['Design', 'Draw cuts and shapes. All the panels follow.', pic(small(0,46,50,.42) + '<path d="M62 62l24-24 8 8-24 24-11 3z"/>')],
-  ['Print', 'One page, with the folding steps on it.', pic(`<rect x="18" y="6" width="64" height="86"/><g transform="translate(38 78) rotate(15) scale(.6)"><path d="${wedge(FLAKES[0])}" stroke-width="2.5"/></g>`)],
-  ['Fold', 'In half, in half again, then into a cone.', pic('<rect x="6" y="22" width="42" height="56"/><path d="M27 22v56M6 50h42" stroke-dasharray="3 5"/><path d="M55 50h12m-5-5l5 5-5 5" fill="none"/><path d="M82 78L70 26l12-6 12 6z"/>')],
-  ['Cut', 'Follow the lines through all the layers.', pic(`<g transform="translate(34 94) scale(.86)"><path d="${wedge(FLAKES[0])}" stroke-width="2"/></g>${scissors(52, 40, .85, -5)}`)],
-  ['Unfold', 'Open it slowly, and hang it up.', pic(small(0,50,50,.46))],
+  ['Design', '', pic(small(0,46,50,.42) + '<path d="M62 62l24-24 8 8-24 24-11 3z"/>')],
+  ['Print', '', pic(`<rect x="18" y="6" width="64" height="86"/><g transform="translate(38 78) rotate(15) scale(.6)"><path d="${wedge(FLAKES[0])}" stroke-width="2.5"/></g>`)],
+  ['Fold', 'The steps are on the printed page.', pic('<rect x="6" y="22" width="42" height="56"/><path d="M27 22v56M6 50h42" stroke-dasharray="3 5"/><path d="M55 50h12m-5-5l5 5-5 5" fill="none"/><path d="M82 78L70 26l12-6 12 6z"/>')],
+  ['Cut', '', pic(`<g transform="translate(34 94) scale(.86)"><path d="${wedge(FLAKES[0])}" stroke-width="2"/></g>${scissors(52, 40, .85, -5)}`)],
+  ['Unfold', '', pic(small(0,50,50,.46))],
 ];
 const snow = `<div class="snow">${[[8,0],[30,-9],[68,-4],[90,-12]].map(([x, d]) => `<svg viewBox="-104 -104 208 208" style="left:${x}%;animation-delay:${d}s">${layers(FLAKES[1], 1).replaceAll('crease', '')}</svg>`).join('')}</div>`;
 const homeIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M9.500 4L12 6.500 14.500 4M9.500 20l2.500-2.500 2.500 2.500"/></svg>`;
@@ -119,19 +119,18 @@ const arrow = (flip) => `<span class="round" style="border:1.5px solid;height:44
 const VIEWS = {
   title: (s) => `<div class="title">${snow}<button class="hero" data-do="again" aria-label="${s.started ? 'Your flake' : 'Fold and cut another flake'}">${s.hero ?? flake(s.n)}</button>
     <h3>Paper Snowflake Studio</h3>
-    <p>${s.started ? 'Welcome back. Your flake is still here.' : 'Design a snowflake here. Then print it, fold it and cut it from real paper.'}</p>
+    ${s.started ? '' : '<p>Design a snowflake, then print it and cut it out.</p>'}
     <div class="menu">${s.started
       ? '<button class="big on" data-go="designer">Keep going</button><button class="big" data-do="fresh">New flake</button>'
-      : '<button class="big on" data-do="design">Design<small>See the whole flake as you cut</small></button><button class="big" data-do="surprise">Surprise<small>Snip folded paper. No peeking!</small></button>'}</div>
+      : '<button class="big on" data-do="design">Design</button><button class="big" data-do="surprise">Surprise</button>'}</div>
     <div class="less"><button data-go="how">How it works</button><button data-go="about">About</button></div></div>`,
   how: () => `<div class="page"><div class="top"><h3>How it works</h3><button data-go="title">Close</button></div>
     <ol>${STEPS.map(([a, b, c]) => `<li>${c}<div><b>${a}</b>${b}</div></li>`).join('')}</ol>
-    <p class="need">You need a printer, a sheet of paper and scissors. No printer? Save your flake as a picture.</p>
+    <p class="need">You need a printer, paper and scissors.</p>
     <button class="big on" data-do="design" style="min-height:48px">Start designing</button></div>`,
   about: () => `<div class="page"><div class="top"><h3>About</h3><button data-go="title">Close</button></div>
-    <div class="about">${flake(2)}<div><p>Paper snowflakes are a family tradition for us. A flake can be more than pretty: it can mean something to the people who make it.</p>
-    <p style="margin-top:12px">We made this to share that, and to make it easy. Yours can be about a person, a pet, a place, your year, or just a pattern you love.</p>
-    <p style="margin-top:12px">There is no sign-in, and we collect nothing about you.</p></div></div></div>`,
+    <div class="about">${flake(2)}<div><p style="border:1.5px dashed;border-radius:8px;padding:14px">Your story goes here. Until then: This started as a family tradition of making paper snowflakes together.</p>
+    <p style="margin-top:12px">No sign-in, and we collect nothing about you.</p></div></div></div>`,
   designer: (s) => `<div class="designer"><div class="bar"><button class="round new" data-go="title" aria-label="Title screen">${homeIcon}</button>
     <div class="modes"><button class="${s.mode === 'design' ? 'on' : ''}" data-do="design">Design</button><button class="${s.mode === 'surprise' ? 'on' : ''}" data-do="surprise">Surprise</button></div>${arrow()}${arrow(true)}</div>
     <div class="scale"></div><div class="stage">${s.mode === 'design' ? flake(s.n).replace('sway', '') : cone(s.n, true).replace(/<g transform="translate\(26[^]*?<\/g>/, '')}</div>
@@ -176,11 +175,11 @@ function start(root) {
 }
 
 document.getElementById('journey').innerHTML = [
-  [{view: 'title', n: 0, hero: cone(0, true, true)}, '1. Open', 'Snip, snip. The folded paper is cut while the name and buttons are already there.'],
-  [{view: 'title', n: 0}, '2. It unfolds', 'The flake opens and drifts. One sentence says what this is, and two buttons say how to play.'],
+  [{view: 'title', n: 0, hero: cone(0, true, true)}, '1. Open', 'The folded paper is cut while the name and buttons are already there.'],
+  [{view: 'title', n: 0}, '2. It unfolds', 'The flake opens and drifts above one sentence and two buttons.'],
   [{view: 'how', n: 0}, '3. How it works, if you want it', 'Five pictures on one page, what you need, and a button to start.'],
-  [{view: 'about', n: 0}, '4. About, if you want it', 'A little of the story and why flakes can mean something. The wording is a draft.'],
-  [{view: 'designer', mode: 'design', n: 0}, '5. Start', 'One tap from the title to your paper. The blue button is new and leads back to the title.'],
+  [{view: 'about', n: 0}, '4. About, if you want it', 'Your story, in your words.'],
+  [{view: 'designer', mode: 'design', n: 0}, '5. Start', 'The blue button is new and leads back to the title.'],
   [{view: 'title', n: 0, started: true}, '6. Go back to the title', 'Your own flake is on it, and Keep going comes first. A Surprise flake stays folded, so nothing is given away.'],
 ].map(([s, h, p]) => `<figure><div class="app still" inert>${VIEWS[s.view](s)}</div><figcaption><h3>${h}</h3><p>${p}</p></figcaption></figure>`).join('');
 const again = start(document.getElementById('phone'));
