@@ -84,6 +84,7 @@ test('a near miss takes the handle outside the frame only', () => {
 const WAYS = {
   'the close-up by touch': [{}],
   'the whole flake by touch': [{}, (app) => app.press('#small')],
+  'Folded by touch': [{}, (app) => app.press('#fold')],
   'Surprise by touch': [{}, (app) => app.mode('surprise')],
   'a computer by mouse': [computer()],
 };
@@ -92,7 +93,7 @@ Object.entries(WAYS).forEach(([where, [options, prepare]], way, { length }) => {
     const app = await open(options);
     const { page } = app;
     await prepare?.(app);
-    const secret = where.startsWith('Surprise');
+    const folded = /^(Folded|Surprise)/.test(where);
     const own = Object.keys(SHAPES).filter((_, i) => i % length === way);
     for (const [i, shape] of own.entries()) {
       const wanted = sizesOf(shape)[(i + way) % 3];
@@ -126,7 +127,7 @@ Object.entries(WAYS).forEach(([where, [options, prepare]], way, { length }) => {
       const id = await page.isVisible('#cut-out') ? 'cut-out' : 'cut';
       assert.deepEqual([made.ok, await app.ready(id)], [true, true], `${what}: ${await app.message()}`);
       await app.press(`#${id}`);
-      if (!secret) assert.ok(apart(await app.flake(), unfold(made.design.outline)) < 0.1, what);
+      if (!folded) assert.ok(apart(await app.flake(), unfold(made.design.outline)) < 0.1, what);
       await app.press('#undo');
       assert.equal(await app.count(), 0);
     }

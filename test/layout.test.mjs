@@ -1,10 +1,14 @@
 // Criterion 21: everything fits, nothing overlaps, and everything is large enough to touch.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { message } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { CODES, PHONES, faults, hasRoom, phone, scaleOf } from './screen.mjs';
+
+/** Every hint in the code, so that a new one is measured too. */
+const HINTS = [...(await readFile(new URL('../src/ui.js', import.meta.url), 'utf8')).match(/function hint\(\) \{[^]*?\n\}/)[0].matchAll(/'([A-Z][^']{10,})'/g)].map((m) => m[1]);
 
 for (const size of PHONES) {
   test(`21: at ${size.join(' by ')} everything fits, in every state`, async () => {
@@ -34,6 +38,13 @@ for (const size of PHONES) {
     await fine('the whole flake');
     await page.tap('#small');
     await app.tool('free');
+    await page.tap('#fold');
+    await fine('Folded');
+    assert.equal(await app.hint(), 'Dotted lines show the paper you cut away');
+    await app.drag([polar(30, -4), polar(30, 34)]);
+    await fine('three buttons in Folded');
+    await page.tap('#cancel');
+    await page.tap('#fold');
     await app.drag([[30, -18], [30, 18]]);
     assert.ok(await page.isVisible('#flip'));
     await fine('three buttons');
@@ -46,6 +57,11 @@ for (const size of PHONES) {
       }, message(code));
       assert.ok(lines[0] <= lines[1], `${code} needs ${lines[0]} and has ${lines[1]}`);
       await fine(code);
+    }
+    for (const text of HINTS) {
+      await page.evaluate((words) => { const hint = document.getElementById('hint'); hint.hidden = false; hint.textContent = words; document.getElementById('message').textContent = ''; }, text);
+      assert.ok(await page.evaluate(() => { const [h, n] = ['hint', 'notes'].map((id) => document.getElementById(id)); return h.scrollWidth <= h.clientWidth && h.getBoundingClientRect().height <= n.clientHeight; }), `${text} is clipped`);
+      await fine(text);
     }
     await page.focus('#stage');
     await page.keyboard.press('ArrowUp');
@@ -206,6 +222,13 @@ for (const size of [[768, 1024], [844, 340]]) {
     await fine('the whole flake');
     await page.tap('#small');
     await app.tool('free');
+    await page.tap('#fold');
+    await fine('Folded');
+    assert.equal(await app.hint(), 'Dotted lines show the paper you cut away');
+    await app.drag([polar(30, -4), polar(30, 34)]);
+    await fine('three buttons in Folded');
+    await page.tap('#cancel');
+    await page.tap('#fold');
     await app.drag([[30, -18], [30, 18]]);
     assert.ok(await page.isVisible('#flip'));
     await fine('three buttons');

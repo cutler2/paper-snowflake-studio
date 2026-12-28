@@ -106,7 +106,7 @@ test('9: at every phone size the tabs slide under a finger, the chosen one comes
 test('28: the sheet opens with nothing chosen, and Cut it out then says to choose', async () => {
   const app = await open();
   const { page } = app;
-  assert.equal(await page.textContent('#tools'), '\n    Draw\n    Shapes\n  ');
+  assert.equal(await page.textContent('#tools'), '\n    Draw\n    Shapes\n    Folded\n  ');
   await app.shapes();
   assert.deepEqual(await page.locator('#shape [aria-checked=true]').count(), 0);
   assert.deepEqual([await app.hint(), await app.ink(), await page.isVisible('#size'), await app.ready('cut-out')], [CHOOSE, '', false, false]);

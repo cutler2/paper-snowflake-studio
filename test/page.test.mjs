@@ -52,6 +52,10 @@ test('40: nothing is left of the old screen, and no style, element or export is 
     assert.doesNotMatch(text, /Start over|Difficulty|Free cut|Ideas|Keep the shape/i);
     assert.equal(await page.locator('select, input:not(#size), #labels button').count(), 0, 'nothing chooses a level');
   }
+  // What change 003 took out: Smaller and Bigger, the fixed heights, sliding on resize, and dashed folds on the triangle.
+  for (const [name, text] of Object.entries(src)) {
+    assert.doesNotMatch(text, /[">'](smaller|bigger|sizes)["<']|#sizes|heightFrom|resizeToFit|shape-none-small|LIMITS\.heights|\bheights:|snow ?crystal|candy ?cane/i, name);
+  }
   const html = src['index.html'];
   const code = Object.entries(src).filter(([name]) => name.endsWith('.js'));
   const has = (text, word) => new RegExp(`(?<![\\w-])${word}(?![\\w-])`).test(text);

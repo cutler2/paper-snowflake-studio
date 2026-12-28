@@ -382,6 +382,11 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
   await app.mode('surprise');
   await check('Surprise');
   await app.mode('design');
+  for (const id of ['center', 'fold']) {
+    await app.press(`#${id}`);
+    await check(id);
+    await app.press(`#${id}`);
+  }
   await app.drag([[50, 9], [70, 12]]);
   await app.message();
   await check('refused');
@@ -463,6 +468,58 @@ test('26, 39: on a computer too, text and controls stand out, and everything has
   await check('Surprise');
 });
 
+test('26: Center, Folded and a shape there by keyboard alone, with names, focus always in sight, and every change said', async () => {
+  const app = await open(desktop);
+  const { page } = app;
+  const said = async () => { await page.waitForTimeout(80); return page.textContent('#said'); };
+  const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value);
+  const order = [];
+  for (let i = 0; i < 9; i++) {
+    await press(page, 'Tab');
+    order.push(await active(page));
+  }
+  assert.deepEqual(order, ['design', 'undo', 'redo', 'stage', 'small', 'center', 'turn', 'tool', 'shapes']);
+  await tabTo(page, 'center', 'Shift+Tab');
+  assert.equal(await page.getAttribute('#center', 'aria-label'), 'Center, closer view');
+  await press(page, 'Enter');
+  assert.deepEqual([await active(page), await said(), await page.getAttribute('#center', 'aria-label')], ['center', 'Center, closer view.', 'Back to the close-up']);
+  // A hole, by keys: the scissors point stays within the view.
+  await tabTo(page, 'stage', 'Shift+Tab');
+  await press(page, ...times(20, 'Shift+ArrowUp'));
+  const [point, area] = await Promise.all(['#main .point', '#area'].map((one) => page.locator(one).boundingBox()));
+  assert.ok(point.y + point.height / 2 >= area.y - 1, 'the scissors point has left the view');
+  await tabTo(page, 'center');
+  await press(page, 'Enter');
+  assert.deepEqual([await active(page), await said()], ['center', 'Close-up.']);
+  await press(page, 'Enter');
+  await said();
+  await tabTo(page, 'small', 'Shift+Tab');
+  await press(page, 'Enter');
+  assert.deepEqual([await active(page), await said()], ['small', 'Whole flake.']);
+  await press(page, 'Enter');
+  assert.equal(await said(), 'Close-up.');
+
+  await tabTo(page, 'fold');
+  await press(page, 'Enter');
+  assert.deepEqual([await active(page), await said()], ['fold', 'Folded triangle.']);
+  const button = (await tree()).find((n) => n.role.value === 'button' && n.name.value === 'Folded');
+  assert.equal(button.properties.find((p) => p.name === 'pressed').value.value, 'true');
+  const names = (await tree()).map((n) => `${n.role.value}: ${n.name.value}`);
+  for (const name of ['application: Folded triangle', 'button: Show open flake']) assert.ok(names.includes(name), `${name} in ${names}`);
+  await tabTo(page, 'shapes', 'Shift+Tab');
+  await press(page, 'Enter', 'ArrowRight', 'Tab', 'Tab', 'Space');
+  assert.match(await said(), /^Snowman, 24 mm, on the right fold line$/);
+  await tabTo(page, 'size', 'Shift+Tab');
+  await press(page, '+', 'Shift+Tab', 'ArrowRight');
+  assert.match(await said(), /^Snowman, 26 mm, on the left fold line$/);
+  await press(page, 'Shift+ArrowDown', 'Enter');
+  assert.deepEqual([await app.count(), await active(page)], [1, 'stage'], await app.message());
+  await tabTo(page, 'small');
+  await press(page, 'Enter');
+  assert.deepEqual([await active(page), await said()], ['small', 'Open flake.']);
+  assert.deepEqual(app.errors, []);
+});
+
 test('26: with reduced motion, Turn is instant', async () => {
   const app = await open({ reducedMotion: 'reduce' });
   const moving = await app.page.evaluate(() => {
@@ -481,6 +538,9 @@ test('27: every button that can be pressed does something, and nothing names a l
     waiting: async (app) => { await app.tool('line'); await app.drag(DIAMOND.slice(0, 2)); await app.drag(DIAMOND.slice(1)); await app.page.tap('#undo'); await app.page.tap('#redo'); },
     splitting: async (app) => { await app.drag([[24, -15], [24, 15]]); },
     whole: async (app) => { await app.page.tap('#small'); },
+    Center: async (app) => { await app.page.tap('#center'); },
+    Folded: async (app) => { await app.cut(DIAMOND); await app.page.tap('#fold'); },
+    'a waiting shape in Folded': async (app) => { await app.page.tap('#fold'); await app.shapes('cross'); },
     'tool menu': async (app) => { await app.page.tap('#tool'); },
     'your snowflake': async (app) => { await app.cut(DIAMOND); await app.unfold(); },
     print: async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.printScreen(); },
@@ -493,17 +553,24 @@ test('27: every button that can be pressed does something, and nothing names a l
     'on a computer, Surprise': async (app) => { await app.mode('surprise'); await app.cut(DIAMOND); },
     'a waiting line in Surprise': async (app) => { await app.mode('surprise'); await app.drag([polar(24, -5), polar(24, 35)]); },
   };
-  const usable = () => [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility === 'visible' && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')
-    && !b.matches('[role=radio][aria-checked=true]')); // the choice already made
-  for (const [state, prepare] of Object.entries(states)) {
+  // Of each choice, one button that is not chosen stands for the rest, which other tests go through.
+  const usable = () => {
+    const chosen = new Set();
+    return [...document.querySelectorAll('button')].filter((b) => {
+      if (!b.getClientRects().length || getComputedStyle(b).visibility !== 'visible' || b.getAttribute('aria-disabled') === 'true' || b.closest('[inert]')) return false;
+      if (!b.matches('[role=radio]')) return true;
+      if (b.matches('[aria-checked=true]') || chosen.has(b.parentElement)) return false;
+      return chosen.add(b.parentElement);
+    });
+  };
+  const pressEach = async ([state, prepare]) => {
     const options = { reducedMotion: 'reduce', ...(state.startsWith('on a computer') && { viewport: { width: 1280, height: 720 } }) };
-    const app = await open(options);
-    await prepare(app);
-    const count = await app.page.evaluate(`(${usable})().length`);
-    assert.ok(count >= 2, state);
+    let count = 1;
     for (let i = 0; i < count; i++) {
-      const own = i ? await open(options) : app;
-      if (i) await prepare(own);
+      const own = await open(options);
+      await prepare(own);
+      if (!i) count = await own.page.evaluate(`(${usable})().length`);
+      assert.ok(count >= 2, state);
       await own.page.waitForTimeout(350); // a press right after another counts as a double tap
       // The print window, and a saved picture, show outside the page.
       await own.page.evaluate(() => { addEventListener('beforeprint', () => { document.body.dataset.done = 'print'; }); });
@@ -515,8 +582,11 @@ test('27: every button that can be pressed does something, and nothing names a l
       if (name === 'save') assert.ok(await saved, 'a picture is offered');
       else assert.notEqual(await look(), before, `${state}: ${name} does nothing`);
       const words = await own.page.evaluate(() => [...document.querySelectorAll('body, body *')].flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('title')]).join(' ') + document.body.innerText);
-      assert.doesNotMatch(words, /Ideas|Keep the shape|Start over|Center\b|later/, `${state}: ${name}`);
+      assert.doesNotMatch(words, /Ideas|Keep the shape|Start over|later/, `${state}: ${name}`);
       await own.context.close();
     }
-  }
+  };
+  // Three states at a time.
+  const left = Object.entries(states);
+  await Promise.all([0, 1, 2].map(async () => { while (left.length) await pressEach(left.shift()); }));
 });

@@ -290,6 +290,31 @@ test('changing size keeps a waiting line, the design, and the view and Turn of t
   assert.deepEqual(app.errors, []);
 });
 
+test('a window that grows ends Center and Folded, and what waits stays', async () => {
+  const app = await open({ mouse: false, hasTouch: true, isMobile: false, reducedMotion: 'reduce' });
+  const { page } = app;
+  const now = () => page.getAttribute('#main .line', 'd');
+  const press = (id) => app.press(`#${id}`);
+  await app.drag([polar(24, 0), polar(32, 15), polar(38, 0)]);
+  const line = await now();
+  for (const [way, after] of [[['center'], 'Show whole flake'], [['fold'], 'Show whole flake'], [['small', 'fold'], 'Show close-up']]) {
+    for (const id of way) await press(id);
+    await page.focus(`#${way.at(-1)}`);
+    await resize(app, COMPUTER);
+    assert.deepEqual([await now(), await active(app), (await app.dots()).length > 1, ...await shown(app, 'center', 'fold', 'small')], [line, 'stage', true, false, false, false], String(way));
+    assert.equal((await app.copies('main')).length, 12, 'the open flake');
+    await resize(app, PHONE);
+    assert.deepEqual([await now(), await page.getAttribute('#small', 'aria-label'), await page.getAttribute('#fold', 'aria-pressed')], [line, after, 'false'], String(way));
+    if (after === 'Show close-up') await press('small');
+  }
+  await press('fold');
+  await app.shapes('leaf');
+  const shape = await now();
+  await resize(app, COMPUTER);
+  assert.deepEqual([await now(), await chosen(app, 'shape'), (await app.copies('main')).length], [shape, 'leaf', 12]);
+  assert.deepEqual(app.errors, []);
+});
+
 test('changing size keeps a waiting shape, whose sheet opens and closes with it', async () => {
   const app = await open(computer(undefined, { mouse: false, hasTouch: true }));
   const { page } = app;

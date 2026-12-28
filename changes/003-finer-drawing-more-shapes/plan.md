@@ -160,6 +160,9 @@ Each step is a commit with `npm run check` passing.
 - **On the slider itself, a key step is not announced a second time.** A screen reader says the new value of a slider that has the focus, "House, 26 mm". With the focus on the flake, the page announces it.
 - **The strip of tabs starts at the tab before the chosen one**, which gives the same stops.
 - **Criterion 14, measured** on ten cuts and a processor four times slower, from a movement until its frame is laid out: 95% within 30 ms, worst 41, for Deer, Bird and House. The gate passes, so judging does not wait.
+- **The tinted center is twice as dark on the triangle.** Over plain white it came out the color of the page behind, as if the tip had been cut off.
+- **In Center, keys stop a dot at the edge of the view**, so that a dot with the focus cannot go where Tab may not follow.
+- **The test that presses every button** runs three states at a time, and one button stands for each choice.
 
 ## Risks
 - **Recognition**, above all on small silhouettes repeated at six angles. Hence the order of work. Simpler outlines, wider than high, look the most promising.

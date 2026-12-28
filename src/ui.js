@@ -102,6 +102,7 @@ function hint() {
   if (active?.stroke) return 'Lift your finger to see the cut';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
   if (!now && view.secret) return 'No peeking until you unfold';
+  if (!now && view.shows === 'triangle' && state.design.cuts.length) return 'Dotted lines show the paper you cut away';
   if (tool === 'free') return now ? 'Move the dots, draw it again, or tap Cut' : 'Draw from one fold line to the next';
   if (!now || (tool === 'curve' && now.points.length < 2)) return 'Drag from a fold line to start';
   if (tool === 'curve') return 'Pull the middle dot to bend it';
@@ -134,8 +135,13 @@ function dotsNow() {
   const now = line();
   if (!now || active?.stroke || sheet) return [];
   const all = draft.dotsOf(now);
-  return now.tool === 'free' ? draft.thin(all, DOTS_APART / view.scale, active?.dot?.id ?? nudged?.id) : all;
+  const apart = now.tool === 'free' ? draft.thin(all, DOTS_APART / view.scale, active?.dot?.id ?? nudged?.id) : all;
+  // Center shows only a part of the paper.
+  return view.shows === 'center' ? apart.filter((dot) => dot.id === active?.dot?.id || inArea(view.toArea(toPanel(dot.p, panel)))) : apart;
 }
+const inArea = (at) => within(at).every((v, k) => v === at[k]);
+/** The nearest place in the drawing area. */
+const within = ([x, y]) => [Math.min($('area').clientWidth, Math.max(0, x)), Math.min($('area').clientHeight, Math.max(0, y))];
 
 /** The dots are real elements, so that Tab reaches them and a screen reader can name them. */
 function drawDots() {
@@ -182,7 +188,7 @@ function drawInk() {
       kind: verdict?.ok ? 'live' : reason() ? 'waiting' : 'unfinished',
     });
   } else if (wrong) view.drawInk({ wrong, spot: note.spot, kind: 'refused' });
-  else if (!state.design.cuts.length && !active && !sheet) view.drawInk({ line: view.turned ? START_TURNED : START, kind: 'start' });
+  else if (!state.design.cuts.length && !active && !sheet && view.shows !== 'center') view.drawInk({ line: view.turned ? START_TURNED : START, kind: 'start' });
   else view.drawInk({});
   drawDots();
   const p = scissors();
@@ -195,7 +201,7 @@ const lie = () => ({ toArea: view.toArea, size: [$('area').clientWidth, $('area'
 /** The round buttons over the drawing area. */
 function covers() {
   const { left, top } = $('area').getBoundingClientRect();
-  return ['small', 'mystery', 'turn'].map((id) => $(id).getBoundingClientRect()).filter(({ width }) => width)
+  return ['small', 'mystery', 'center', 'turn'].map((id) => $(id).getBoundingClientRect()).filter(({ width }) => width)
     .map((box) => ({ place: [box.left + box.width / 2 - left, box.top + box.height / 2 - top], r: box.width / 2 }));
 }
 
@@ -255,8 +261,17 @@ function drawControls() {
   fell = falls;
   $('mystery').hidden = !secret;
   $('small').hidden = secret || wide;
-  $('small').setAttribute('aria-label', shows === 'whole' ? 'Show close-up' : 'Show whole flake');
-  $('turn').hidden = shows !== 'close';
+  $('small').setAttribute('aria-label', { whole: 'Show close-up', triangle: 'Show open flake' }[shows] ?? 'Show whole flake');
+  const near = ['close', 'center'].includes(shows);
+  $('turn').hidden = !near;
+  $('center').hidden = !near || Boolean(sheet);
+  $('center').classList.toggle('main', shows === 'center');
+  $('center').firstChild.textContent = shows === 'center' ? 'Back' : 'Center';
+  $('center').setAttribute('aria-label', shows === 'center' ? 'Back to the close-up' : 'Center, closer view');
+  $('fold').hidden = secret;
+  $('fold').classList.toggle('main', shows === 'triangle');
+  $('fold').setAttribute('aria-pressed', String(shows === 'triangle'));
+  $('stage').setAttribute('aria-label', shows === 'triangle' ? 'Folded triangle' : 'Your snowflake');
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
 }
 function drawShapes() {
@@ -426,7 +441,6 @@ function chooseMode(secret) {
   view.hide(secret);
   finish.prepare();
   point = asSeen([60, 0]);
-  $('stage').setAttribute('aria-label', secret ? 'Folded triangle' : 'Your snowflake');
   for (const [id, chosen] of [['design', !secret], ['surprise', secret]]) {
     $(id).setAttribute('aria-checked', String(chosen));
     $(id).tabIndex = chosen ? 0 : -1;
@@ -440,6 +454,7 @@ function chooseMode(secret) {
 
 function openSheet() {
   stop();
+  if (view.shows === 'center') lookAgain(view.center);
   sheet = { shape: null, cut: null };
   showSheet();
 }
@@ -559,7 +574,7 @@ function dotAt(at) {
   const near = dotsNow()
     .map((dot) => ({ ...dot, at: view.toArea(toPanel(dot.p, panel)) }))
     .sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
-  return dist(near.at, at) <= TOUCH[waiting.line.tool] ? near : null;
+  return near && dist(near.at, at) <= TOUCH[waiting.line.tool] ? near : null;
 }
 
 /** Whether a dot is in view, with no button over it. */
@@ -795,7 +810,8 @@ function moveDot(id, by) {
   const dot = dotsNow().find((one) => one.id === id);
   const followsOn = nudged?.id === id;
   const [x, y] = view.toArea(toPanel(followsOn ? nudged.p : dot.p, panel));
-  const target = paperAt([x + by[0] * view.scale, y - by[1] * view.scale]);
+  const next = [x + by[0] * view.scale, y - by[1] * view.scale];
+  const target = paperAt(view.shows === 'center' ? within(next) : next); // it stays where it can be seen
   if (dot.kind === 'middle') panel = draft.bendSide(waiting.line, panel, fromPanel(target, panel));
   const wanted = draft.hold(fromPanel(target, panel), on());
   const result = draft.move(waiting.line, dot, wanted, on());
@@ -836,7 +852,7 @@ function enter() {
   }
   if (switched) note = { text: 'Freehand needs a finger or a mouse, so this is now a Line.', fine: true };
   draw();
-  if (tool === 'curve' && waiting.line.points.length > 1) dots.get('middle0').focus({ preventScroll: true });
+  if (tool === 'curve' && waiting.line.points.length > 1) dots.get('middle0')?.focus({ preventScroll: true });
 }
 
 /** Whether a key is only held down, or pressed twice like a double tap. Another key in between shows that it is meant. */
@@ -952,7 +968,12 @@ function lookAgain(change, words) {
 onPress('undo', undo);
 onPress('redo', redo);
 onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
-onPress('small', () => lookAgain(view.toggleWhole, () => (view.shows === 'whole' ? 'Whole flake.' : 'Close-up.')));
+onPress('center', () => lookAgain(view.center, () => (view.shows === 'center' ? 'Center, closer view.' : 'Close-up.')));
+onPress('small', () => {
+  const folded = view.shows === 'triangle';
+  lookAgain(view.swap, () => (folded ? 'Open flake.' : view.shows === 'whole' ? 'Whole flake.' : 'Close-up.'));
+});
+onPress('fold', () => lookAgain(view.fold, () => (view.shows === 'triangle' ? 'Folded triangle.' : 'Open flake.')));
 onPress('cancel', cancel);
 onPress('flip', flip);
 onPress('design', () => chooseMode(false));

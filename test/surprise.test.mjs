@@ -380,7 +380,8 @@ test('30: the same cuts give the same flake, scale and count in either mode', as
   assert.equal(made[0][1], made[1][1]);
 });
 
-test('30: switching drops what waits, says so, and keeps cuts, scale, count, Undo, Redo, tool, view and Turn', async () => {
+const LOOKS = { 'as it opens': async () => {}, turned: (app) => app.turn(), whole: (app) => app.page.tap('#small') };
+test('30: switching drops what waits, says so, and keeps cuts, scale, count, Undo, Redo, tool, view and Turn', () => Promise.all(Object.entries(LOOKS).map(async ([look, prepare]) => {
   const app = await open();
   const { page } = app;
   await app.cut(DIAMOND);
@@ -397,27 +398,24 @@ test('30: switching drops what waits, says so, and keeps cuts, scale, count, Und
     'the sheet alone': () => app.shapes(),
     'a line taken back': async () => { await app.tool('line'); await app.drag([[30, 0], [36, 8]]); await page.tap('#undo'); },
   };
-  for (const look of ['as it opens', 'turned', 'whole']) {
-    if (look === 'turned') await app.turn();
-    if (look === 'whole') await page.tap('#small');
-    for (const [what, wait] of Object.entries(waits)) {
-      await page.waitForTimeout(350);
-      if (await page.textContent('#tool') !== 'Draw') await app.tool('free');
-      const [before, seen] = [await kept(), await view()];
-      for (const mode of ['surprise', 'design']) {
-        await wait();
-        before[4] = await page.textContent('#tool');
-        await app.mode(mode);
-        const state = `${what}, ${look}, to ${mode}`;
-        assert.deepEqual(await kept(), before, state);
-        assert.deepEqual([await page.isVisible('#shape-sheet'), await page.evaluate(() => document.activeElement.id), await app.ink()], [false, mode, ''], state);
-        assert.equal(await page.evaluate(() => document.querySelector('.turning')), null);
-        assert.match(await said(app), mode === 'surprise' ? /^Surprise\. The flake stays hidden until you unfold it\.$/ : /^Design\. /);
-        await page.waitForTimeout(250);
-        assert.equal(await steps(), 0, `${state}: Back has nothing left to close`);
-      }
-      assert.deepEqual(await view(), seen, `${what}, ${look}`);
+  await prepare(app);
+  for (const [what, wait] of Object.entries(waits)) {
+    await page.waitForTimeout(350);
+    if (await page.textContent('#tool') !== 'Draw') await app.tool('free');
+    const [before, seen] = [await kept(), await view()];
+    for (const mode of ['surprise', 'design']) {
+      await wait();
+      before[4] = await page.textContent('#tool');
+      await app.mode(mode);
+      const state = `${what}, ${look}, to ${mode}`;
+      assert.deepEqual(await kept(), before, state);
+      assert.deepEqual([await page.isVisible('#shape-sheet'), await page.evaluate(() => document.activeElement.id), await app.ink()], [false, mode, ''], state);
+      assert.equal(await page.evaluate(() => document.querySelector('.turning')), null);
+      assert.match(await said(app), mode === 'surprise' ? /^Surprise\. The flake stays hidden until you unfold it\.$/ : /^Design\. /);
+      await page.waitForTimeout(250);
+      assert.equal(await steps(), 0, `${state}: Back has nothing left to close`);
     }
+    assert.deepEqual(await view(), seen, `${what}, ${look}`);
   }
   await app.mode('surprise');
   await page.tap('#redo');
@@ -429,7 +427,42 @@ test('30: switching drops what waits, says so, and keeps cuts, scale, count, Und
   await app.mode('surprise');
   assert.deepEqual(await app.dots(), dots);
   assert.deepEqual(app.errors, []);
-});
+})));
+
+test('22: Surprise gives nothing away whatever was in view and waiting before, and Design then shows the open flake', () => Promise.all(Object.entries({
+  'the close-up': [], Center: ['center'], 'the whole flake': ['small'], Folded: ['fold'], 'Folded, from the whole flake': ['small', 'fold'],
+}).map(async ([what, way]) => {
+  const app = await open(still);
+  const { page } = app;
+  const opened = async () => [await page.getAttribute('#small', 'aria-label'), await app.place([50, 0])];
+  const hidden = () => page.evaluate(() => ['small', 'fold', 'center', 'turn'].filter((id) => document.getElementById(id).getClientRects().length));
+  await app.cut(DIAMOND);
+  if (what.endsWith('whole flake')) await page.tap('#small');
+  const wanted = await opened();
+  if (what.endsWith('whole flake')) await page.tap('#small');
+  const waits = {
+    nothing: async () => {},
+    'a waiting line': (from) => app.drag(from === 'Center' ? [polar(12, -17), polar(12, 17)] : [polar(24, 0), polar(32, 15), polar(38, 0)]),
+    ...(what !== 'Center' && { 'a waiting shape': () => app.shapes('heart') }), // the sheet ends Center
+  };
+  for (const [name, wait] of Object.entries(waits)) {
+    for (const id of way) await page.tap(`#${id}`);
+    await wait(what);
+    if (name !== 'nothing') assert.ok((await app.copies('small')).length, `${what}, ${name}: ${await app.message()}`);
+    await app.mode('surprise');
+    await secret(app, `${what}, ${name}`);
+    assert.deepEqual([await hidden(), (await app.dots()).length, await page.isVisible('#size'), await page.isVisible('#mystery')], [[], 0, false, true], `${what}, ${name}`);
+    assert.ok(!(await tree(app)).some((one) => /^button: Folded|open flake|heart/i.test(one)));
+    await app.drag([polar(24, 0), polar(32, 15), polar(38, 0)]);
+    await secret(app, `${what}, ${name}, then a line`);
+    await app.mode('design');
+    assert.deepEqual([await opened(), await app.count()], [wanted, 1], `${what}, ${name}: the open flake again`);
+    assert.equal(await page.getAttribute('#fold', 'aria-pressed'), 'false');
+    if (what.endsWith('whole flake')) await page.tap('#small'); // back to the close-up
+    await page.waitForTimeout(350);
+  }
+  assert.deepEqual(app.errors, []);
+})));
 
 /** Press something the way a screen reader does: a click, with no touch or key before it. */
 const click = (app, selector) => app.page.evaluate((one) => document.querySelector(one).click(), selector);

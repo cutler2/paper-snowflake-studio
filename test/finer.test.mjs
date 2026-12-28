@@ -1,0 +1,227 @@
+// Criteria 1 to 5: Center, the closer view of the middle on a phone.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { arrange, arrangeCenter } from '../src/view.js';
+import { DIAMOND, open } from './browser.mjs';
+import { polar } from './drawing.mjs';
+import { PHONES, apart, computer, faults, phone, scaleOf } from './screen.mjs';
+
+const RING = [polar(12, -17), polar(12, 17)]; // across the two panels in the middle, near the center
+const still = (app) => app.page.waitForFunction(() => !document.querySelector('.turning'));
+/** Press a button that changes the view, and wait until it has. */
+async function to(app, id) {
+  await app.press(`#${id}`);
+  await still(app);
+  await app.settle();
+}
+const visible = (app, ids) => app.page.evaluate((all) => all.filter((id) => document.getElementById(id).getClientRects().length), ids);
+/** What is seen of the view: the scale, a place, and what can be pressed. */
+const look = async (app) => [await scaleOf(app), await app.place([50, 0]), await app.page.getAttribute('#small', 'aria-label'), await visible(app, ['small', 'center', 'turn', 'fold'])];
+const steps = async (app) => { const seen = []; while (await app.ready('undo')) { seen.push(await app.page.getAttribute('#main .line', 'd')); await app.press('#undo'); } return seen; };
+
+test('1, 5: at every phone size and turn, Center has the scale, the paper and the clear middle it needs, and Back restores the close-up', async (t) => {
+  await Promise.all([...PHONES, [844, 340]].map(async (size) => {
+    const app = await open(phone(size));
+    for (const turned of [false, true]) {
+      if (turned) await app.turn();
+      const what = `${size}${turned ? ', turned' : ''}`;
+      const [before, wide] = [await look(app), await scaleOf(app)];
+      await to(app, 'center');
+      const scale = await scaleOf(app);
+      assert.ok(scale / wide >= 1.9 && scale / wide <= 2.1, `${what}: ${scale / wide} times`);
+      const area = await app.page.locator('#area').boundingBox();
+      const [x, y] = await app.place([0, 0]);
+      const inside = [x - area.x, area.x + area.width - x, area.y + area.height - y].map((v) => v / scale);
+      assert.ok(Math.min(...inside) >= 17 && (y - area.y) / scale >= 30, `${what}: ${inside} and ${(y - area.y) / scale} above`);
+      const covers = await Promise.all(['small', 'turn', 'center'].map((id) => app.page.locator(`#${id}`).boundingBox()));
+      for (const box of covers) assert.ok(Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y) - box.width / 2 >= 14 * scale, `${what}: a button covers the middle`);
+      assert.deepEqual([await faults(app.page), await app.page.getAttribute('#main .veil', 'd'), await app.ink()], [[], '', ''], what);
+      await to(app, 'center');
+      assert.deepEqual(await look(app), before, what);
+    }
+    assert.deepEqual(app.errors, []);
+  }));
+  // The same by arithmetic, for every drawing area between these.
+  let tightest = Infinity;
+  for (let w = 360; w <= 430; w += 10) {
+    for (let h = 262; h <= 520; h += 6) {
+      const [{ main }, { x, y, scale }] = [arrange(w, h, false), arrangeCenter(w, h)];
+      assert.ok(Math.abs(scale / main.scale - 2) < 1e-9 && y >= 30 * scale);
+      tightest = Math.min(tightest, Math.hypot(x - 52, y - h + 52) - 46 - 14 * scale);
+      // In the close-up, Center covers no part of the two panels: their right side leans 30 degrees.
+      const [cx, cy] = [w - 38, h - 106];
+      assert.ok((cx - main.x) * Math.cos(Math.PI / 6) - (main.y - cy) * Math.sin(Math.PI / 6) >= 30, `${w} by ${h}: Center covers a panel`);
+    }
+  }
+  t.diagnostic(`the small flake is ${tightest.toFixed(1)} points or more from the 14 mm circle`);
+});
+
+test('2: in Center every tool makes a hole, and Flip cut, Turn, Undo and Redo work', async () => {
+  const app = await open();
+  const { page } = app;
+  await to(app, 'center');
+  const holes = async () => (await app.flake()).length - 1;
+  const made = async (what) => {
+    assert.ok(await app.ready(), `${what}: ${await app.message()}`);
+    await page.tap('#cut');
+    assert.deepEqual([await app.count(), await holes(), await page.textContent('#center')], [1, 1, 'Back'], what);
+    await page.tap('#undo');
+    assert.equal(await holes(), 0);
+  };
+  await app.drag(RING);
+  const tint = () => page.getAttribute('#main .fall', 'd');
+  const first = await tint();
+  await page.tap('#flip');
+  assert.notEqual(await tint(), first);
+  await page.tap('#flip');
+  assert.equal(await tint(), first);
+  await made('Freehand');
+  await app.turn();
+  await app.tool('line');
+  await app.drag([polar(14, 0), polar(14, 30)]);
+  await made('Line, turned');
+  await app.tool('curve');
+  await app.drag([polar(14, 30), polar(14, 60)]);
+  await made('Curve');
+  await page.tap('#redo');
+  assert.equal(await holes(), 1);
+  assert.deepEqual(app.errors, []);
+});
+
+// The corner lies clear of both folds: nearer, a finger in the close-up would join it to one, as Center is there to avoid.
+test('2: the same line gives the same flake in Center and in the close-up, and so does the same stroke', async (t) => {
+  const makes = {
+    'a Line': [0.1, async (app) => { await app.tool('line'); await app.drag([polar(18, 0), polar(26, 15)]); await app.drag([polar(26, 15), polar(17, 30)]); }],
+    'a Freehand stroke': [1, (app) => app.drag([polar(13, -3), polar(18, 15), polar(12, 34)], { steps: 20 })],
+    'a bite on a fold': [1, (app) => app.drag([[21, -1], [27, 6], [33, -1]], { steps: 20 })],
+  };
+  for (const [what, [most, make]] of Object.entries(makes)) {
+    const flakes = await Promise.all([false, true].map(async (near) => {
+      const app = await open();
+      if (near) await to(app, 'center');
+      await make(app);
+      await app.press('#cut');
+      assert.equal(await app.count(), 1, `${what}: ${await app.message()}`);
+      return app.flake();
+    }));
+    const off = apart(...flakes);
+    t.diagnostic(`${what}: ${off.toFixed(3)} mm`);
+    assert.ok(off <= most, `${what} is ${off} mm off`);
+  }
+});
+
+test('3: a waiting line is the same after going in and out, flipped or not, with its steps, and one far out can be cut from Center', async () => {
+  const lines = {
+    'a ring, flipped': async (app) => { await app.drag([[24, -15], [24, 15]]); await app.press('#flip'); },
+    'a Line drawn in two steps': async (app) => { await app.tool('line'); await app.drag([polar(30, 0), polar(36, 15)]); await app.drag([polar(36, 15), polar(30, 30)]); },
+    'a line 60 mm out': (app) => app.drag([[54, 0], [60, 8], [66, 0]]),
+  };
+  await Promise.all(Object.entries(lines).map(async ([what, make]) => {
+    const kept = [];
+    for (const way of [[], ['center'], ['center', 'center']]) {
+      const app = await open();
+      const { page } = app;
+      await make(app);
+      for (const id of way) await to(app, id);
+      const now = [await page.getAttribute('#main .fall', 'd'), await page.getAttribute('#main .line', 'd'), await app.page.isVisible('#flip'), await app.ready('undo')];
+      if (way.length === 1) {
+        // The dots left are all in view, by finger and by Tab, and there may be none.
+        const area = await page.locator('#area').boundingBox();
+        const dots = await app.dots();
+        for (const { at: [x, y] } of dots) assert.ok(x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height, `${what}: a dot is out of view`);
+        if (what.startsWith('a line 60')) assert.deepEqual(dots, []);
+      }
+      await page.tap('#cut');
+      assert.equal(await app.count(), 1, `${what}: ${await app.message()}`);
+      now.push(await app.drawn());
+      await page.tap('#undo');
+      now.push(await steps(app));
+      kept.push(now);
+      assert.deepEqual(app.errors, []);
+    }
+    assert.deepEqual(kept[1], kept[0], what);
+    assert.deepEqual(kept[2], kept[0], what);
+  }));
+});
+
+test('with no dot in view, a finger in Center draws, and keys keep a dot where it can be seen', async () => {
+  const app = await open({ reducedMotion: 'reduce' });
+  const { page } = app;
+  await app.tool('line');
+  await app.drag([[62, 0], [70, 12]]);
+  await page.tap('#center');
+  assert.deepEqual(await app.dots(), []);
+  await app.drag([[20, 6], [24, 10]]);
+  await page.tap('#center');
+  assert.ok((await app.dots()).length >= 2, 'the line went on, and is all there');
+  await page.tap('#cancel');
+  await page.tap('#center');
+  await app.drag([[20, 0], [26, 8]]);
+  await page.focus('.dot:last-child');
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+ArrowUp');
+  const area = await page.locator('#area').boundingBox();
+  const last = (await app.dots()).at(-1);
+  assert.ok(Math.abs(last.at[1] - area.y) < 1, `it stops at the edge of the view, ${last.at[1]}`);
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'dot line');
+  assert.deepEqual(app.errors, []);
+});
+
+test('4, 5: every way out of Center, and where its button is not', async () => {
+  const app = await open({ reducedMotion: 'reduce' });
+  const { page } = app;
+  const button = () => page.isVisible('#center');
+  await app.cut(DIAMOND);
+  const close = await look(app);
+  assert.deepEqual(close[3], ['small', 'center', 'turn', 'fold']);
+  await page.tap('#center');
+  const near = await look(app);
+  assert.notDeepEqual(near, close);
+
+  await app.shapes();
+  assert.deepEqual([(await look(app))[2], await button()], ['Show whole flake', false]);
+  await page.tap('#close-shapes');
+  await app.settle();
+  assert.deepEqual(await look(app), close, 'Shapes');
+
+  await page.tap('#center');
+  await page.tap('#small');
+  assert.deepEqual([(await look(app))[2], await button()], ['Show close-up', false]);
+  await page.tap('#small');
+  assert.deepEqual(await look(app), close, 'the small flake');
+
+  await page.tap('#center');
+  await app.mode('surprise');
+  assert.equal(await button(), false);
+  await app.mode('design');
+  assert.deepEqual(await look(app), close, 'Surprise');
+
+  await page.tap('#center');
+  await page.tap('#fold');
+  assert.equal(await button(), false);
+  await page.tap('#fold');
+  assert.deepEqual(await look(app), close, 'Folded');
+
+  await page.tap('#center');
+  await app.unfold();
+  await page.tap('#keep-designing');
+  await page.waitForTimeout(350);
+  assert.deepEqual(await look(app), near, 'Unfold');
+  await app.unfold();
+  await page.tap('#new-flake');
+  assert.deepEqual([await app.count(), (await look(app))[0]], [0, near[0]], 'New flake');
+
+  const wide = await open(computer());
+  assert.deepEqual(await visible(wide, ['center', 'turn', 'small', 'fold']), []);
+  assert.deepEqual(app.errors, []);
+});
+
+test('Center opens within 0.25 seconds, or at once with reduced motion', async () => {
+  for (const [reducedMotion, most] of [['no-preference', 250], ['reduce', 0]]) {
+    const app = await open({ reducedMotion });
+    const took = await app.page.evaluate(() => {
+      document.getElementById('center').click();
+      return Math.max(0, ...document.getAnimations().map((one) => one.effect.getComputedTiming().endTime));
+    });
+    assert.ok(took <= most && (most === 0) === (took === 0), `${took} ms`);
+  }
+});
