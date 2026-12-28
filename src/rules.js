@@ -31,6 +31,8 @@ const MESSAGES = {
   meets: 'The line meets an edge part way. Move a dot.',
   'most-lines': `One line can have up to ${LIMITS.maxLines} parts. Drag the last dot to an edge.`,
   'as-tight': 'That is as tight as scissors can turn through 12 layers.',
+  smallest: 'That is as small as scissors can manage.',
+  largest: 'That is as large as this shape goes.',
   tidied: 'Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted.',
   folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.',
   'left-paper': 'Your line left the paper, so one part was cut. Move the dots or draw it again if it is not what you wanted.',

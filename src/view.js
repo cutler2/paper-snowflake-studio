@@ -49,7 +49,7 @@ export function arrange(width, height, whole) {
 }
 
 /** The same for the whole flake alone, on a computer. */
-function arrangeWide(width, height) {
+export function arrangeWide(width, height) {
   const across = 2 * Math.cos(30 * DEG); // for each mm from the center to a point, which is up
   return { x: width / 2, y: height / 2, scale: Math.min((width - 2 * CLEAR) / across, (height - 2 * EDGE) / 2) / 100 };
 }
@@ -88,7 +88,7 @@ const layers = (id) => `
   </svg>
   <svg class="ink-layer" aria-hidden="true">
     <g class="spin"><g>${copies('fall')}</g><g>${copies('line')}</g><path class="spot"/><path class="wrong"/></g>
-    <path class="point"/>
+    <path class="frame"/><path class="point"/>
   </svg>`;
 
 function makePicture(root) {
@@ -119,7 +119,7 @@ function makePicture(root) {
       one('spot').setAttribute('d', spot);
       one('wrong').setAttribute('d', wrong);
     },
-    point: (d) => one('point').setAttribute('d', d),
+    over: (name, d) => one(name).setAttribute('d', d),
   };
 }
 
@@ -233,11 +233,16 @@ export function createView(area, triangle) {
       if (!folded) small.ink(ink, PANELS);
       area.dataset.ink = kind;
     },
+    /** The frame round a waiting shape, tied to its handle by a short line, or null. */
+    drawFrame(handle) {
+      const { frame: [left, top, right, bottom], from, place } = handle ?? { frame: [] };
+      main.over('frame', handle ? `M${left} ${top}H${right}V${bottom}H${left}ZM${from}L${place}` : '');
+    },
     /** The scissors point, moved by the arrow keys, or null. `joined` is whether it is on an edge. */
     drawPoint(p, joined) {
       const [x, y] = p ?? [];
       const r = joined ? 7 : 4;
-      main.point(p ? `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0M${x - 15} ${y}h7m16 0h7M${x} ${y - 15}v7m0 16v7` : '');
+      main.over('point', p ? `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0M${x - 15} ${y}h7m16 0h7M${x} ${y - 15}v7m0 16v7` : '');
     },
   };
   place();

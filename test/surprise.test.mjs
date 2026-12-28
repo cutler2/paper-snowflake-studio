@@ -43,7 +43,7 @@ async function peeks(app) {
       const d = e.getAttribute('d');
       if (!d) continue;
       for (const name of Object.keys(own)) if (e.matches(`.${name}`)) own[name]++;
-      if (known.includes(d) || e.matches('.line, .wrong, .spot, .point')) continue; // what the hand has drawn may go off the paper
+      if (known.includes(d) || e.matches('.line, .wrong, .spot, .point, .frame')) continue; // what the hand has drawn may go off the paper
       const places = d.match(/-?[\d.]+(e-?\d+)?/g).map(Number);
       for (let i = 0; i < places.length; i += 2) {
         const [x, y] = [places[i], -places[i + 1]];
@@ -252,7 +252,7 @@ test('29: shapes start on the right fold, go to the left one, and are cut as tin
     const label = SHAPES[name].name;
     const app = await surprise();
     await app.shapes(name);
-    assert.equal(await app.hint(), 'Drag it along a fold line, then tap Cut it out');
+    assert.equal(await app.hint(), 'Drag it to move, or the corner to resize');
     assert.equal(await said(app), `${label}, 24 mm, on the right fold line`);
     assert.equal((await app.copies('main')).length, 1);
     // Dragged past the right fold it stays there, and past the left one it goes there.

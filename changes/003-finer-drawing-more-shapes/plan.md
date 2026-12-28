@@ -155,6 +155,12 @@ Each step is a commit with `npm run check` passing.
 - The test that presses every button (27 of spec 002) opens a page per button. It presses one tab and one shape per state, not all eleven. Otherwise it alone would grow by over a minute.
 - I expect 11 to 12 minutes and will report the time at steps 3, 5 and 8. **After step 3: 11 min 58 s**, all 404 tests and the 9 of speed passing. That is after taking out 80 s of waiting in the test of a sandboxed frame, so later steps have to save time where they add any. Above 12, I split files or share a page between cases, and never prove less without asking.
 
+**Changed during the build:**
+- **A short line ties the handle to the corner of its frame.** Standing 14 pt away on its own, it did not read as the corner that the hint speaks of.
+- **On the slider itself, a key step is not announced a second time.** A screen reader says the new value of a slider that has the focus, "House, 26 mm". With the focus on the flake, the page announces it.
+- **The strip of tabs starts at the tab before the chosen one**, which gives the same stops.
+- **Criterion 14, measured** on ten cuts and a processor four times slower, from a movement until its frame is laid out: 95% within 30 ms, worst 41, for Deer, Bird and House. The gate passes, so judging does not wait.
+
 ## Risks
 - **Recognition**, above all on small silhouettes repeated at six angles. Hence the order of work. Simpler outlines, wider than high, look the most promising.
 - **The rules pull against each other.** 3 mm bends, 2 mm necks, 4 mm of paper in every bay and 16 lines all favor blobs. Some smallest sizes will end up near 24.

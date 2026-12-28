@@ -1,6 +1,7 @@
 // How fast the page answers. `npm run check` runs this file last and by itself, because other tests beside it would slow it down.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { SHAPES } from '../src/config.js';
 import { newDesign } from '../src/rules.js';
 import { cutStroke } from '../src/strokes.js';
 import { open } from './browser.mjs';
@@ -151,10 +152,57 @@ test('a shape dragged on a frilly Expert flake keeps up with the scale, on a pro
   };
   const app = closed(t, await expert({ more: 10, cuts: 7, spared }));
   await app.shapes('house');
-  for (let n = 0; n < 3; n++) await app.page.tap('#smaller'); // to 18 mm
+  await app.size(18);
   await app.tap(polar(47, 30));
   assert.ok(await app.ready('cut-out'), await app.message());
   await keepsUp(app, t, 'a shape', await app.place(polar(47, 30)));
+});
+
+test('14: on a flake with ten cuts and a processor 4 times slower, the outline follows the handle within 50 ms, never later than 100, and is dashed or solid at once', async (t) => {
+  // Its cuts leave room beside one kind of crease, so that growing goes from what can be cut to what cannot, and back.
+  const spared = ([x, y]) => {
+    const [r, a] = [Math.hypot(x, y), Math.abs((Math.atan2(y, x) * 180) / Math.PI)];
+    return r > 38 && r < 66 && Math.abs(a - 30) < 14;
+  };
+  const app = closed(t, await expert({ more: 10, cuts: 10, spared }));
+  assert.ok(await app.count() >= 10);
+  for (const shape of ['deer', 'bird', 'house']) {
+    await app.shapes(shape);
+    await app.tap(polar(52, 30));
+    await app.size(Math.max(18, SHAPES[shape].sizes[0]));
+    assert.ok(await app.ready('cut-out'), `${shape}: ${await app.message()}`);
+    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const { waits, inks, sizes, rested } = await app.page.evaluate(async ([x, y]) => {
+      const stage = document.getElementById('stage');
+      stage.setPointerCapture = () => {};
+      const { left, right } = document.querySelector('#main .line').getBoundingClientRect();
+      const outward = Math.sign(x - (left + right) / 2);
+      const send = (type, by) => stage.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 9, clientX: x + outward * by, clientY: y + by }));
+      const ink = () => document.getElementById('area').dataset.ink;
+      const [waits, inks, sizes] = [[], new Set(), new Set()];
+      const by = (i) => 18 * Math.sin(i / 19);
+      send('pointerdown', 0);
+      for (let i = 1; i <= 120; i++) {
+        // From the movement until the frame that shows it has been laid out.
+        const began = performance.now();
+        send('pointermove', by(i));
+        await new Promise(requestAnimationFrame);
+        document.getElementById('bar').getBoundingClientRect();
+        waits.push(performance.now() - began);
+        sizes.add(document.querySelector('#main .line').getAttribute('d'));
+        inks.add(ink());
+      }
+      const held = ink();
+      send('pointerup', by(120));
+      return { waits: waits.sort((a, b) => a - b), inks: [...inks].sort(), sizes: sizes.size, rested: [held, ink()] };
+    }, await app.handle());
+    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    const [usual, worst] = [waits[Math.floor(waits.length * 0.95)], waits.at(-1)];
+    t.diagnostic(`${shape}, ${await app.count()} cuts, ${sizes} sizes: half within ${waits[60].toFixed(1)} ms, 95% within ${usual.toFixed(1)}, worst ${worst.toFixed(1)}`);
+    assert.ok(sizes > 40 && usual <= 50 && worst <= 100, `${sizes} sizes, ${usual} ms, worst ${worst} ms`);
+    assert.deepEqual([inks, rested[0]], [['live', 'waiting'], rested[1]], `${shape}: dashed and solid`);
+    await app.page.tap('#close-shapes');
+  }
 });
 
 for (const strokes of [16, 25]) test(`a shape finds its place, and then that there is none, on a frilly Expert flake of ${strokes} strokes, on a processor 4 times slower`, async (t) => {

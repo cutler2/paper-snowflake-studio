@@ -9,6 +9,9 @@ const WAY = { point: [1, 0], valley: VALLEY };
 const LENGTH = { point: RADIUS, valley: RADIUS * VALLEY[0] };
 const other = (edge) => (edge === 'point' ? 'valley' : 'point');
 
+/** The middle of a shape, on its fold. */
+export const middleOf = ({ edge, at, height }) => WAY[edge].map((v) => v * (at + height / 2));
+
 /**
  * The shape in another place. It never leaves its crease at either end, though it may lie where it cannot be cut. If
  * growing has taken it past an end, it goes no further past it, and comes back without a jump.
@@ -24,7 +27,7 @@ export function grip(cut, place, reach) {
   const p = foldPoint(place);
   const half = shapeLine(cut);
   if (!inPolygon(p, half) && distToLine(p, [...half, half[0]]) > reach) return [0, 0];
-  const middle = toPanel(WAY[cut.edge].map((v) => v * (cut.at + cut.height / 2)), panelOf(place));
+  const middle = toPanel(middleOf(cut), panelOf(place));
   return [0, 1].map((k) => middle[k] - place[k]);
 }
 

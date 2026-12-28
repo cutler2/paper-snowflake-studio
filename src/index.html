@@ -35,7 +35,9 @@
   </div>
   <div id="area" role="group" aria-label="Drawing area">
     <div id="main"></div>
-    <div id="stage" tabindex="0" role="application" aria-label="Your snowflake" aria-describedby="keys"></div>
+    <div id="stage" tabindex="0" role="application" aria-label="Your snowflake" aria-describedby="keys">
+      <input type="range" id="size" aria-label="Size" hidden>
+    </div>
     <div id="mystery" aria-hidden="true" hidden>?</div>
     <button type="button" id="small"></button>
     <button type="button" id="turn" class="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 4v5h-5M17.5 9a7 7 0 1 0 1 6"/></svg><span>Turn</span></button>
@@ -54,11 +56,7 @@
     <h2 id="shapes-title" class="unseen">Shapes</h2>
     <div class="top"><div id="sets" role="radiogroup" aria-label="Shape set"></div><button type="button" id="close-shapes">Close</button></div>
     <div id="shape" role="radiogroup" aria-label="Shape"></div>
-    <div id="sizes">
-      <button type="button" id="smaller">Smaller</button>
-      <button type="button" id="bigger">Bigger</button>
-      <button type="button" id="cut-out" class="main">Cut it out</button>
-    </div>
+    <button type="button" id="cut-out" class="main">Cut it out</button>
   </section>
   <div id="folded" aria-hidden="true" hidden>
     <p>Folded, it looks like this</p>

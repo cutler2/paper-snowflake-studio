@@ -50,7 +50,7 @@ test('40: nothing is left of the old screen, and no style, element or export is 
     const { page } = await open(options);
     const text = await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join());
     assert.doesNotMatch(text, /Start over|Difficulty|Free cut|Ideas|Keep the shape/i);
-    assert.equal(await page.locator('select, input, #labels button').count(), 0, 'nothing chooses a level');
+    assert.equal(await page.locator('select, input:not(#size), #labels button').count(), 0, 'nothing chooses a level');
   }
   const html = src['index.html'];
   const code = Object.entries(src).filter(([name]) => name.endsWith('.js'));

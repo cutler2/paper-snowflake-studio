@@ -29,7 +29,7 @@ for (const size of COMPUTERS) {
     const start = await area();
     await fine('start');
     assert.deepEqual(await shown(app, 'turn', 'small', 'tools', 'close-shapes', 'cut-out', 'cancel'), Array(6).fill(false));
-    assert.deepEqual(await shown(app, 'stage', 'undo', 'redo', 'all-tools', 'sets', 'shape', 'smaller', 'bigger', 'folded', 'unfold', 'show-print'), Array(11).fill(true));
+    assert.deepEqual(await shown(app, 'stage', 'undo', 'redo', 'all-tools', 'sets', 'shape', 'folded', 'unfold', 'show-print'), Array(9).fill(true));
     const scale = await scaleOf(app);
     assert.ok(scale >= { 1280: 3.1, 1024: 3.4, 1000: 2.5 }[size[0]], `${scale} points for each mm`);
     const inView = async (places, state) => {
@@ -158,7 +158,7 @@ test('36: every tool, Flip cut and all three shapes cut just what is tinted, and
     await own.shapes(name);
     const middle = await own.page.evaluate(() => { const b = document.querySelector('#main .line').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
     await own.drag([middle, await own.place(polar(55, 30))], { onPage: true });
-    await own.press('#bigger');
+    await own.pull(6);
     assert.ok(await cutTinted(own) > 100, await own.message());
     await own.context.close();
   }
@@ -178,12 +178,11 @@ test('a shape needs no sheet: it takes the place of a line, and Cancel, Escape, 
   const steps = () => page.evaluate(() => history.length);
   const before = await steps();
   const now = async () => [await chosen(app, 'shape'), await chosen(app, 'all-tools'), (await app.copies('main')).length, await page.textContent('#cut')];
-  assert.deepEqual([await app.ready('smaller'), await app.ready('bigger')], [false, false]);
   await app.drag(DIAMOND);
   assert.equal((await app.dots()).length, 3);
   await app.shapes('house');
   assert.deepEqual([await now(), (await app.dots()).length], [['house', null, 12, 'Cut it out'], 0]);
-  assert.equal(await app.hint(), 'Drag it along a fold line, then click Cut it out');
+  assert.equal(await app.hint(), 'Drag it to move, or the corner to resize');
   await app.press('#cancel');
   assert.deepEqual([(await now()).slice(0, 2), await app.count(), await app.ink()], [[null, 'free'], 0, 'start']);
   await app.shapes('tree');

@@ -87,10 +87,10 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 
 .spin { transform-origin: 0 0; }
 .turning .spin { transition: transform .22s ease-in-out; }
-.turning .dot { opacity: 0; }
+.turning :is(.dot, #size, .frame) { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .turning .spin { transition: none; }
-  .turning .dot { opacity: 1; }
+  .turning :is(.dot, #size, .frame) { opacity: 1; }
 }
 #area path, #area circle, #flake path, #folded path { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .low { transform: translateY(2.5px); }
@@ -128,6 +128,17 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .dot:focus-visible { outline: none; }
 .dot:focus-visible::before { outline: 3px solid var(--focus); outline-offset: 3px; }
 
+/* The frame round a waiting shape, and the handle at its corner. A finger reaches the handle through the flake. */
+.frame { stroke: var(--live); stroke-width: 1.2; }
+#size {
+  position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; margin: 0; appearance: none; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(circle, var(--live) 6.6px, #fff 7.4px 8.4px, transparent 9px);
+}
+#size::-webkit-slider-thumb { appearance: none; opacity: 0; }
+#size::-moz-range-thumb { opacity: 0; }
+#size::-moz-range-track { background: none; }
+#size:focus-visible { outline-offset: -11px; }
+
 /* ---- Under it ---- */
 #notes { flex: none; display: grid; align-items: center; height: 60px; padding: 0 12px; font-size: 15px; line-height: 1.28; text-align: center; }
 #notes p { grid-area: 1 / 1; text-wrap: balance; }
@@ -158,9 +169,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #shape button { display: grid; place-items: center; min-height: 46px; padding: 0; }
 #shape svg { width: auto; height: 34px; stroke-width: 1.5; fill: var(--ice); }
 #shape [aria-checked="true"] svg { fill: currentColor; }
-#sizes { display: flex; gap: 8px; }
-#sizes button { flex: 1; min-height: 46px; padding: 0 6px; }
-#sizes .main { flex: 1.4; }
+#cut-out { min-height: 46px; }
 
 /* ---- Over it ---- */
 #over { position: fixed; inset: 0; z-index: 1; }

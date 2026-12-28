@@ -251,6 +251,17 @@ test('26, 28: a shape by keyboard alone: chosen, slid, moved to the other crease
   await said();
   await press(page, 'ArrowLeft');
   assert.equal(await said(), 'Heart, 30 mm, on a fold line to a point');
+  // The handle is a slider, which says its own value. On it, the arrow keys resize.
+  await press(page, 'Tab');
+  assert.deepEqual([await active(page), await page.textContent('#keys')], ['size', 'Up and Down resize. Enter cuts. Escape closes.']);
+  const heard = await said();
+  for (const [key, mm] of [['ArrowUp', 32], ['ArrowDown', 30], ['ArrowRight', 32], ['ArrowLeft', 30], ['+', 32], ['-', 30]]) {
+    await press(page, key);
+    assert.deepEqual([await page.getAttribute('#size', 'aria-valuetext'), await said()], [`Heart, ${mm} mm`, heard], key);
+  }
+  await press(page, 'Shift+Tab');
+  assert.equal(await active(page), 'stage');
+  await said();
   // Out where it cannot be cut, Enter only says why, and that covers the key guide.
   await press(page, ...times(6, 'Shift+ArrowUp'), 'Enter');
   assert.deepEqual([await app.count(), await page.isVisible('#keys')], [0, false]);
@@ -320,7 +331,7 @@ test('26: the Shapes sheet, its choice and its buttons have names for screen rea
   await app.shapes('tree');
   const { nodes } = await app.cdp.send('Accessibility.getFullAXTree');
   const seen = nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
-  for (const name of ['dialog: Shapes', 'heading: Shapes', 'button: Close', 'radiogroup: Shape set', 'radio: Holiday', 'radiogroup: Shape', 'radio: Tree', 'radio: Bell', 'radio: Stockings', 'button: Smaller', 'button: Bigger', 'button: Cut it out', 'button: Undo', 'application: Your snowflake']) assert.ok(seen.includes(name), `${name} in ${seen}`);
+  for (const name of ['dialog: Shapes', 'heading: Shapes', 'button: Close', 'radiogroup: Shape set', 'radio: Holiday', 'radiogroup: Shape', 'radio: Tree', 'radio: Bell', 'radio: Stockings', 'slider: Size', 'button: Cut it out', 'button: Undo', 'application: Your snowflake']) assert.ok(seen.includes(name), `${name} in ${seen}`);
   assert.deepEqual(nodes.filter((n) => n.role?.value === 'radio' && n.properties.some((p) => p.name === 'checked' && p.value.value === 'true')).map((n) => n.name.value).sort(), ['Design', 'Holiday', 'Tree']);
 });
 
@@ -427,14 +438,14 @@ test('26, 39: on a computer too, text and controls stand out, and everything has
   await check('start');
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
   let names = await tree();
-  for (const name of ['radiogroup: Mode', 'radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape set', 'radio: Basics', 'radiogroup: Shape', 'radio: Circle', 'button: Smaller', 'button: Bigger', 'button: Unfold', 'button: Print', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
+  for (const name of ['radiogroup: Mode', 'radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape set', 'radio: Basics', 'radiogroup: Shape', 'radio: Circle', 'button: Unfold', 'button: Print', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
   assert.ok(!names.some((name) => /Turn|Show|Folded|Close|dialog|Cut it out/.test(name)), String(names));
   const order = [];
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 9; i++) {
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['design', 'undo', 'redo', 'stage', 'Freehand', 'Basics', 'Circle', 'smaller', 'bigger', 'unfold', 'show-print']);
+  assert.deepEqual(order, ['design', 'undo', 'redo', 'stage', 'Freehand', 'Basics', 'Circle', 'unfold', 'show-print']);
   await app.drag(DIAMOND.slice(0, 2)); // refused
   await check('refused');
   await app.tool('line');

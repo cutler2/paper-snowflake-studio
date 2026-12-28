@@ -3,6 +3,7 @@ import { DOTS_APART, SETS, SHAPES } from './config.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { VALLEY, dist, fromPanel, joinAt, pathData, toPanel } from './geometry.js';
+import { chooseHandle, handleOf, isOnHandle, sizeFor } from './handle.js';
 import { openMenu } from './menu.js';
 import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
 import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
@@ -34,14 +35,15 @@ let state = history.start();
 let tool = 'free';
 let waiting = draft.NONE; // the line that is not cut yet, with its own steps. Each version keeps its `panel`
 let panel = 0; // which panel the waiting line's dots are in
-// While the Shapes sheet is open: { shape, cut }, the name chosen and the shape waiting, if it fits anywhere. A computer
-// has the shapes in view all the time, so there it is only set while one is chosen.
+// While the Shapes sheet is open: { shape, cut, near }, the name chosen, the shape waiting, if it fits anywhere, and the
+// panel it was last dragged in. A computer has the shapes in view all the time, so there it is only set while one is chosen.
 let sheet = null;
 let set = 'Basics'; // the shapes in view
 let wanted = 24; // mm, the size last set by hand, which the next shape starts at if it fits
 let verdict = null; // whether what is waiting can be cut, and what that would do
 let scored = score(state.design.outline); // how hard the flake is to cut as it is
-let atLimit = false; // a bend has just been stopped at its tightest
+let atLimit = null; // the message about a bend or a size that has just been stopped at its limit
+let handle = null; // which copy of the waiting shape has the handle, and at which corner. It stays while a finger is down
 let active = null; // the finger or mouse button that is down
 let note = null; // { text, fine, stroke, spot }: what was just said, and a refused stroke, until the next touch or key
 let point = [0, 60]; // the scissors point: mm right of the flake's center and up, as seen
@@ -86,14 +88,16 @@ const KEYS = {
   line: 'Arrows move, Shift for 5 mm. Enter places a dot, or cuts. Tab goes to a dot. Escape drops the line.',
   shape: 'Up and Down slide it, Shift for 5 mm. Left and Right change fold line. +\u00a0and\u00a0- resize. Enter cuts. Escape closes.',
 };
-KEYS.placed = KEYS.shape.replace('closes', 'drops it'); // on a computer there is no sheet to close
+KEYS.size = 'Up and Down resize. Enter cuts. Escape closes.';
+const placed = (keys) => keys.replace('closes', 'drops it'); // on a computer there is no sheet to close
 const CHOOSE = 'Choose a shape';
 
 /** Words for a finger, or for a mouse if that is what is used. */
 const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace('Lift your finger', 'Let go') : text);
 
 function hint() {
-  if (sheet) return sheet.shape ? 'Drag it along a fold line, then tap Cut it out' : CHOOSE;
+  if (active?.held) return 'Bigger or smaller, to any size that fits';
+  if (sheet) return sheet.shape ? 'Drag it to move, or the corner to resize' : CHOOSE;
   const now = line();
   if (active?.stroke) return 'Lift your finger to see the cut';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
@@ -110,13 +114,14 @@ const reason = () => (verdict && !verdict.ok && !verdict.waiting && !active?.mak
 function drawWords(again = false) {
   // Until a shape is chosen, nothing can be done about a waiting line.
   const why = sheet && !sheet.shape ? null : reason();
-  const text = note?.text ?? why ?? (atLimit ? message('as-tight') : '');
+  const text = note?.text ?? why ?? (atLimit ? message(atLimit) : '');
   $('notes').classList.toggle('fine', note ? Boolean(note.fine) : !why);
   showMessage(text, again);
   const words = forHand(hint());
   if ($('hint').textContent !== words) $('hint').textContent = words;
   const keyed = $('stage').matches('.keyed:focus-within') && !(sheet && !sheet.cut);
-  $('keys').textContent = KEYS[!sheet ? 'line' : view.wide ? 'placed' : 'shape'];
+  const keys = KEYS[!sheet ? 'line' : document.activeElement === $('size') ? 'size' : 'shape'];
+  $('keys').textContent = view.wide ? placed(keys) : keys;
   $('keys').hidden = Boolean(text) || !keyed;
   $('hint').hidden = Boolean(text) || keyed;
 }
@@ -184,6 +189,37 @@ function drawInk() {
   view.drawPoint($('stage').matches('.keyed:focus') && !sheet ? view.toArea(p) : null, joinAt(foldPoint(p), state.design.outline).dist <= on().reach);
 }
 
+/** How the flake lies in the drawing area, for the handle. */
+const lie = () => ({ toArea: view.toArea, size: [$('area').clientWidth, $('area').clientHeight], whole: view.whole, half: view.folded });
+
+/** The round buttons over the drawing area. */
+function covers() {
+  const { left, top } = $('area').getBoundingClientRect();
+  return ['small', 'mystery', 'turn'].map((id) => $(id).getBoundingClientRect()).filter(({ width }) => width)
+    .map((box) => ({ place: [box.left + box.width / 2 - left, box.top + box.height / 2 - top], r: box.width / 2 }));
+}
+
+/** The frame round the waiting shape, and the handle. That is a real slider, so that a screen reader can change the size too. */
+function drawHandle() {
+  const cut = sheet?.cut;
+  const slider = $('size');
+  if (!cut && slider === document.activeElement) $('stage').focus({ preventScroll: true });
+  slider.hidden = !cut;
+  if (!cut) {
+    view.drawFrame(null);
+    return;
+  }
+  if (!active) handle = chooseHandle(cut, lie(), covers(), sheet.near);
+  const now = handleOf(cut, handle, lie());
+  view.drawFrame(now);
+  const [x, y] = now.place;
+  slider.style.transform = `translate(${x}px, ${y}px)`;
+  const { name, sizes } = SHAPES[cut.shape];
+  [slider.min, slider.max] = sizes;
+  slider.value = Math.round(cut.height);
+  slider.setAttribute('aria-valuetext', `${name}, ${slider.value} mm`);
+}
+
 const enable = (id, yes) => $(id).setAttribute('aria-disabled', String(!yes));
 
 /** The scale shows what the waiting line or shape would do, but not while another is being drawn in its place. */
@@ -227,8 +263,6 @@ function drawShapes() {
   const own = SETS[set];
   drawChoice('sets', set, set);
   drawChoice('shape', sheet?.shape, own.includes(sheet?.shape) ? sheet.shape : own[0]); // with none, Tab goes to the first
-  enable('smaller', sheet?.cut && sizeFrom(-1) !== sheet.cut.height);
-  enable('bigger', sheet?.cut && sizeFrom(1) !== sheet.cut.height);
   enable('cut-out', sheet?.shape && verdict.ok);
 }
 /** One choice of several buttons: which is chosen, and which Tab goes to. */
@@ -247,6 +281,7 @@ function draw(again) {
   showScale();
   drawWords(again);
   drawControls();
+  drawHandle();
 }
 
 let frame = 0;
@@ -256,6 +291,7 @@ function drawSoon() {
     frame = 0;
     if (active?.line || active?.shape) judge({ quick: true });
     drawInk();
+    drawHandle();
     showScale();
     drawWords();
   });
@@ -311,7 +347,7 @@ function keep(next, followsOn = false) {
 function dropLine() {
   waiting = draft.NONE;
   verdict = null;
-  atLimit = false;
+  atLimit = null;
   nudged = null;
 }
 
@@ -349,7 +385,7 @@ function flip() {
 function stepTo(own, whole) {
   stop();
   nudged = null;
-  atLimit = false;
+  atLimit = null;
   const [next, design] = [own(waiting), whole(state)];
   const hadShape = sheet?.cut;
   const lineSteps = next.past.length !== waiting.past.length;
@@ -479,14 +515,24 @@ function chooseShape(name) {
 }
 
 const STEP = 2; // mm that a key changes the size by
-const sizeFrom = (steps) => hold(sheet.shape, sheet.cut.height + steps * STEP);
+
+/** Give a shape the size asked for, or the nearest it can have. */
+function sized(cut, size) {
+  const held = hold(cut.shape, size);
+  atLimit = size < held ? 'smallest' : size > held ? 'largest' : null;
+  return resize(cut, held);
+}
 
 function changeSize(steps) {
-  if (!sheet?.cut) return;
-  const size = sizeFrom(steps);
-  if (size === sheet.cut.height) return;
-  wanted = size;
-  place(() => { sheet.cut = resize(sheet.cut, size); });
+  if (!sheet.cut) return;
+  stop();
+  const { height } = sheet.cut;
+  sheet.cut = sized(sheet.cut, height + steps * STEP);
+  wanted = sheet.cut.height;
+  judge();
+  draw(wanted === height); // stopped again, it says so again
+  // A slider with the focus says its own value.
+  if (wanted !== height && document.activeElement !== $('size')) announceShape();
 }
 
 function cutOut() {
@@ -538,12 +584,18 @@ function dragShape(at) {
   sheet.cut = dragTo(sheet.cut, view.hold([0, 1].map((k) => p[k] + active.grip[k])));
 }
 
+/** Resize the waiting shape, as it was when the finger took the handle. */
+function dragSize(at) {
+  const { shape, held, grip: by } = active;
+  sheet.cut = sized(shape, sizeFor(shape, held, lie(), at.map((v, k) => v - by[k])));
+}
+
 function follow(at) {
   const { from, dot, again } = active;
   const p = paperAt(at);
   const old = again ? null : waiting.line;
   let next = old;
-  atLimit = false;
+  atLimit = null;
   if (!old) {
     const start = paperAt(from);
     panel = draft.panelFor(start, p, on().reach);
@@ -558,7 +610,11 @@ function follow(at) {
     if (draft.isOpen(old) && (!dot || dot.kind === 'end' || old.points.length < 2)) {
       active.making = true;
       next = draft.extend(old, held, on()) ?? old;
-    } else if (dot) ({ line: next, atLimit } = draft.move(old, dot, held, on()));
+    } else if (dot) {
+      const moved = draft.move(old, dot, held, on());
+      next = moved.line;
+      if (moved.atLimit) atLimit = 'as-tight';
+    }
   }
   active.line = next;
 }
@@ -573,7 +629,7 @@ function redraw(at) {
   const target = paperAt([0, 1].map((k) => dot.at[k] + at[k] - from[k]));
   if (draft.inland(dot.p, active.panel, target, state.design.outline) <= onPaper(view.scale).leave) return;
   ({ panel } = active);
-  atLimit = false;
+  atLimit = null;
   Object.assign(active, { stroke: path, path: null, dot: null, line: null });
 }
 
@@ -581,12 +637,15 @@ $('stage').addEventListener('pointerdown', (event) => {
   if (!event.isPrimary || event.button || active) return;
   $('stage').classList.remove('keyed');
   nudged = null;
-  atLimit = false;
+  atLimit = null;
   const from = placeOf(event);
   if (sheet) {
     if (!sheet.cut) return;
     $('stage').setPointerCapture(event.pointerId);
-    active = { id: event.pointerId, from, last: from, moved: false, panel, shape: sheet.cut, grip: grip(sheet.cut, paperAt(from), on().reach) };
+    const now = handleOf(sheet.cut, handle, lie());
+    active = { id: event.pointerId, from, last: from, moved: false, panel, shape: sheet.cut };
+    if (isOnHandle(from, now)) Object.assign(active, { held: handle, grip: from.map((v, k) => v - now.place[k]) });
+    else active.grip = grip(sheet.cut, paperAt(from), on().reach);
     draw();
     return;
   }
@@ -611,7 +670,7 @@ $('stage').addEventListener('pointermove', (event) => {
     (active.stroke ?? active.path)?.push(view.toFlake(at));
     redraw(at);
   }
-  if (active.shape && active.moved) dragShape(placeOf(event));
+  if (active.shape && active.moved) (active.held ? dragSize : dragShape)(placeOf(event));
   else if (!active.stroke && active.moved) follow(placeOf(event));
   if (active.moved || active.stroke) drawSoon();
 });
@@ -620,12 +679,18 @@ $('stage').addEventListener('pointerup', (event) => {
   if (event.pointerId !== active?.id) return;
   const at = placeOf(event);
   if (active.shape) {
-    const { shape } = active;
-    dragShape(active.moved ? at : active.from);
+    const { shape, held, moved, from } = active;
+    if (!held) {
+      dragShape(moved ? at : from);
+      sheet.near = panelOf(paperAt(at));
+    } else if (moved) {
+      dragSize(at);
+      wanted = sheet.cut.height;
+    }
     active = null;
     judge();
     draw();
-    if (sheet.cut.edge !== shape.edge) announceShape();
+    if (held ? moved : sheet.cut.edge !== shape.edge) announceShape();
     return;
   }
   redraw(at);
@@ -667,7 +732,7 @@ const interrupted = () => {
   if (!active) return;
   stop();
   note = null;
-  atLimit = false;
+  atLimit = null;
   draw();
 };
 $('stage').addEventListener('pointercancel', interrupted);
@@ -688,7 +753,7 @@ document.addEventListener('click', (event) => {
 function forget() {
   if (!note && !atLimit) return;
   note = null;
-  atLimit = false;
+  atLimit = null;
   drawInk();
   drawWords();
 }
@@ -740,7 +805,7 @@ function moveDot(id, by) {
   // Back where the keys began, there is nothing to undo.
   const stored = (changed || Boolean(followsOn && nudged.stored)) && !draft.same(past.at(-1), waiting.line);
   if (changed && !stored) waiting = { ...waiting, past: past.slice(0, -1) };
-  ({ atLimit } = result);
+  atLimit = result.atLimit ? 'as-tight' : null;
   nudged = { id, p: atLimit && dot.kind === 'middle' ? result.line.via[dot.index] : wanted, stored };
   draw();
 }
@@ -777,9 +842,9 @@ function enter() {
 /** Whether a key is only held down, or pressed twice like a double tap. Another key in between shows that it is meant. */
 const isEcho = ({ key, repeat, timeStamp }) => repeat || (key === done.key && timeStamp - done.at < SECOND_TAP);
 
-/** Keys for the waiting shape. Returns whether this was one. */
-function shapeKey(key, by) {
-  const size = { '+': 1, '=': 1, '-': -1 }[key];
+/** Keys for the waiting shape, or for its handle. Returns whether this was one. */
+function shapeKey(key, by, onHandle) {
+  const size = { '+': 1, '=': 1, '-': -1, ...(onHandle && { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }) }[key];
   if (key === 'Enter') cutOut();
   else if (size) changeSize(size);
   else if (!by) return false;
@@ -802,7 +867,7 @@ $('stage').addEventListener('keydown', (event) => {
   const [id] = [...dots].find(([, dot]) => dot === event.target) ?? [];
   $('stage').classList.add('keyed');
   if (sheet) {
-    if (shapeKey(event.key, by)) event.preventDefault();
+    if (shapeKey(event.key, by, event.target === $('size'))) event.preventDefault();
     return;
   }
   if (by && id) moveDot(id, by);
@@ -814,6 +879,8 @@ $('stage').addEventListener('keydown', (event) => {
   else return;
   event.preventDefault();
 });
+// A screen reader moves the slider by steps of its own. Any counts as one of ours.
+$('size').addEventListener('input', () => changeSize(Math.sign($('size').value - Math.round(sheet.cut.height))));
 $('stage').addEventListener('focusin', (event) => {
   // The scissors point and the key guide are for keys, so they stay away while someone uses a finger.
   if (event.target.matches(':focus-visible')) $('stage').classList.add('keyed');
@@ -908,8 +975,6 @@ onNewPress('shapes', openSheet);
 onNewPress('close-shapes', closeScreen);
 onChoice('sets', chooseSet, onNewPress);
 onChoice('shape', chooseShape, onNewPress);
-onNewPress('smaller', () => changeSize(-1));
-onNewPress('bigger', () => changeSize(1));
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
 const finish = createFinish({

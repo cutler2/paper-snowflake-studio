@@ -1,7 +1,6 @@
 // Criterion 28: the Shapes sheet, with real touches.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SHAPES } from '../src/config.js';
 import { unfold } from '../src/geometry.js';
 import { dragTo, resize } from '../src/placing.js';
 import { firstFit, newDesign, tryCut } from '../src/rules.js';
@@ -10,7 +9,7 @@ import { polar } from './drawing.mjs';
 import { PHONES, apart, computer, cutTinted, phone, refused, scaleOf } from './screen.mjs';
 
 const CHOOSE = 'Choose a shape';
-const DRAG = 'Drag it along a fold line, then tap Cut it out';
+const DRAG = 'Drag it to move, or the corner to resize';
 const EDGES = ['point', 'valley'];
 const isOpen = (app) => app.page.isVisible('#shape-sheet');
 const pressed = (app, name) => app.page.getAttribute(`#shape [value=${name}]`, 'aria-checked');
@@ -110,7 +109,7 @@ test('28: the sheet opens with nothing chosen, and Cut it out then says to choos
   assert.equal(await page.textContent('#tools'), '\n    Draw\n    Shapes\n  ');
   await app.shapes();
   assert.deepEqual(await page.locator('#shape [aria-checked=true]').count(), 0);
-  assert.deepEqual([await app.hint(), await app.ink(), await app.ready('smaller'), await app.ready('bigger'), await app.ready('cut-out')], [CHOOSE, '', false, false, false]);
+  assert.deepEqual([await app.hint(), await app.ink(), await page.isVisible('#size'), await app.ready('cut-out')], [CHOOSE, '', false, false]);
   assert.ok(!(await page.isVisible('#tools')) && !(await page.isVisible('#actions')));
   await page.locator('#cut-out').tap({ force: true });
   assert.deepEqual([await app.message(), await page.getAttribute('#notes', 'class'), await isOpen(app)], [CHOOSE, 'fine', true]);
@@ -144,8 +143,10 @@ for (const size of PHONES) {
         await app.drag([polar(55, crease), over]);
         cut = dragTo(cut, over);
         assert.notEqual(cut.edge, edge);
-        await app.page.tap('#bigger');
-        cut = resize(cut, 26);
+        await app.pull(5);
+        const { height } = await app.waiting();
+        assert.ok(height > 24.5 && !Number.isInteger(height), `${height}`);
+        cut = resize(cut, height);
         assert.ok(await app.ready('cut-out'), await app.message());
         await app.page.tap('#cut-out');
         await app.settle();
@@ -158,31 +159,85 @@ for (const size of PHONES) {
   });
 }
 
-test('28: every shape, on both creases, in steps of 2 mm to its smallest and largest, gives the flake the engine makes, and Turn keeps it', async () => {
-  for (const [i, edge] of EDGES.entries()) {
-    for (const name of OLD) {
-      for (const [k, height] of SHAPES[name].sizes.entries()) {
-        const app = await open();
-        if (i) await app.turn();
-        await app.shapes(name);
-        // Inwards, where even the largest has room round it.
-        const crease = i ? 30 : 0;
-        const { at } = firstFit(newDesign(), name, 24, edge);
-        await app.drag([polar(at + 12, crease), polar(52, crease)]);
-        for (let n = 0; n < Math.ceil(Math.abs(height - 24) / 2); n++) {
-          assert.deepEqual([await app.ready('smaller'), await app.ready('bigger')], [true, true]);
-          await app.page.tap(k ? '#bigger' : '#smaller');
-        }
-        assert.deepEqual([await app.ready('smaller'), await app.ready('bigger')], [k > 0, k < 1]);
-        await app.turn();
-        assert.ok(await app.ready('cut-out'), `${name} ${height} ${edge}: ${await app.message()}`);
-        await app.page.tap('#cut-out');
-        await app.settle();
-        await isFlake(app, { type: 'shape', shape: name, edge, at: 52 - height / 2, height });
-        await app.context.close();
-      }
-    }
+test('16: a slow drag of the handle gives any size, stops at both ends with a message, and never moves the middle', async () => {
+  for (const turned of [false, true]) {
+    const app = await open();
+    if (turned) await app.turn();
+    await app.shapes('tree');
+    const edge = EDGES[Number(turned)];
+    const middle = Array.from({ length: 90 }, (_, i) => i).find((r) => tryCut(newDesign(), { type: 'shape', shape: 'tree', edge, at: r - 20, height: 40 }).ok);
+    const start = await app.waiting();
+    await app.drag([polar(start.at + 12, turned ? 30 : 0), polar(middle, turned ? 30 : 0)]);
+    const LEAST = 'That is as small as scissors can manage.';
+    const MOST = 'That is as large as this shape goes.';
+    const { at, height: first } = await app.waiting();
+    assert.equal(first, 24);
+    const [x, y] = await app.handle();
+    const sizes = [];
+    const step = async (by) => {
+      await app.touch('touchMove', [x + by, y + by]);
+      await app.settle();
+      const { at: now, height } = await app.waiting();
+      assert.ok(Math.abs(now + height / 2 - at - 12) < 0.02, 'the middle has moved');
+      const all = (await app.copies('main')).concat(await app.copies('small'));
+      assert.equal(all.length, 24);
+      return height;
+    };
+    await app.touch('touchStart', [x, y]);
+    for (let by = 6; by <= 60; by += 1.5) sizes.push(await step(by));
+    assert.deepEqual([sizes.at(-1), await app.message(), await app.hint()], [40, MOST, null]);
+    assert.ok(sizes.slice(1).every((size, i) => size - sizes[i] < 1.2 && size >= sizes[i]), String(sizes));
+    assert.ok(sizes.filter((size) => size % 1).length > 10, 'sizes between whole mm');
+    await step(0);
+    assert.equal(await app.hint(), 'Bigger or smaller, to any size that fits');
+    const down = [];
+    for (let by = -6; by >= -60; by -= 1.5) down.push(await step(by));
+    assert.deepEqual([down.at(-1), await app.message(), await app.ready('cut-out')], [11, LEAST, true]);
+    await app.lift();
+    await app.settle();
+    // By keys it goes on from there.
+    await app.page.waitForTimeout(80);
+    assert.deepEqual([await app.size(), await app.page.textContent('#said')], [11, `Tree, 11 mm, on a fold line ${turned ? 'between two points' : 'to a point'}`]);
+    await app.page.focus('#stage');
+    await app.page.keyboard.press('-');
+    assert.equal(await app.message(), LEAST);
+    await app.page.keyboard.press('+');
+    assert.deepEqual([(await app.waiting()).height, await app.message()], [13, '']);
+    await app.context.close();
   }
+});
+
+test('15, 18: a tap on the handle does nothing, a near miss outside the frame resizes, a cancelled drag puts the size back, and a screen reader moves the slider', async () => {
+  const app = await open();
+  const { page } = app;
+  await app.shapes('house');
+  const before = await look(app);
+  const middle = async () => { const { at, height } = await app.waiting(); return at + height / 2; };
+  const from = await middle();
+  const [x, y] = await app.handle();
+  for (const at of [[x, y], [x + 20, y + 20]]) {
+    await page.touchscreen.tap(...at);
+    await app.settle();
+    assert.deepEqual(await look(app), before);
+  }
+  await app.slide([[x, y], [x + 20, y + 20]], { onPage: true });
+  await app.settle();
+  assert.notDeepEqual((await look(app))[0], before[0]);
+  await app.touch('touchCancel');
+  await app.settle();
+  assert.deepEqual(await look(app), before);
+  await app.drag([[x + 24, y + 24], [x + 34, y + 34]], { onPage: true });
+  assert.ok(await app.size() > 24);
+  assert.ok(Math.abs(await middle() - from) < 0.02, 'and it has not jumped to the finger');
+  // A step of the slider's own, up or down, is 2 mm.
+  const first = await app.size();
+  for (const [by, more] of [[1, 2], [5, 4], [-1, 2]]) {
+    const size = first + more;
+    await page.evaluate((n) => { const e = document.getElementById('size'); e.value = Number(e.value) + n; e.dispatchEvent(new Event('input', { bubbles: true })); }, by);
+    assert.deepEqual([await app.size(), await page.getAttribute('#size', 'aria-valuetext')], [size, `House, ${size} mm`]);
+  }
+  assert.deepEqual(await page.evaluate(() => { const { min, max, value } = document.getElementById('size'); return [min, max, value]; }), ['10', '40', String(first + 2)]);
+  assert.deepEqual(app.errors, []);
 });
 
 test('28: the paper that goes is the paper tinted, on the first cut and beside others', async () => {
@@ -338,7 +393,7 @@ test('19: a shape gets the largest size that fits, then none, and Undo brings it
   }
   assert.deepEqual([sizes[0], sizes.at(-1)], [24, 14]);
   const count = await app.count();
-  assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out'), await app.ready('smaller'), await app.ready('bigger'), await pressed(app, 'heart')], [NONE, '', false, false, false, 'true']);
+  assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out'), await app.page.isVisible('#size'), await pressed(app, 'heart')], [NONE, '', false, false, 'true']);
   assert.deepEqual(await app.copies('main'), []);
   await refused(app, NONE, () => app.page.locator('#cut-out').tap({ force: true }));
   await app.drag([polar(60, 0), polar(40, 0)]); // there is nothing to drag
@@ -376,15 +431,15 @@ test('16, 17: growing into a cut or past the outside turns a shape dashed with t
   const middle = async () => { const b = await app.page.evaluate(() => { const r = document.querySelector('#main .line').getBoundingClientRect(); return [r.top, r.bottom]; }); return (b[0] + b[1]) / 2; };
   assert.equal(await app.ink(), 'live');
   const [start, before] = [await middle(), await ends()];
-  let steps = 0;
+  let pulled = 0;
   while (await app.ready('cut-out')) {
-    await app.page.tap('#bigger');
+    await app.pull(7);
     assert.ok(Math.abs(await middle() - start) < 0.5, 'the middle has moved');
-    assert.ok(++steps < 9);
+    assert.ok(++pulled < 9);
   }
   assert.deepEqual([await app.message(), await app.ink()], ['That leaves a strip too thin to survive. Leave more paper here.', 'waiting']);
   assert.ok((await ends())[0] < before[0]);
-  for (; steps; steps--) await app.page.tap('#smaller');
+  await app.pull(-7 * pulled);
   assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out')], ['', 'live', true]);
   assert.ok(Math.abs(await middle() - start) < 0.5);
 });
@@ -392,7 +447,7 @@ test('16, 17: growing into a cut or past the outside turns a shape dashed with t
 test('28: the last size set is used again, and the shape goes to the other crease when the centered one is full', async () => {
   const app = await open();
   await app.shapes('tree');
-  for (let n = 0; n < 3; n++) await app.page.tap('#smaller');
+  await app.size(18);
   await app.page.tap('#cut-out');
   await wait(app);
   let design = tryCut(newDesign(), resize(firstFit(newDesign(), 'tree', 24), 18)).design;
