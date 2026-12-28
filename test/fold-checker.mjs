@@ -39,12 +39,17 @@ const turnTo = (d) => {
 
 export function gap(p, segments) {
   // Most of the proof's time goes here, so it is written out in plain numbers.
-  const [x, y] = p;
+  const x = p[0];
+  const y = p[1];
   let best = Infinity;
-  for (const [[ax, ay], [bx, by]] of segments) {
-    const [dx, dy] = [bx - ax, by - ay];
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-    const [ex, ey] = [x - ax - t * dx, y - ay - t * dy];
+  for (let i = 0; i < segments.length; i++) {
+    const a = segments[i][0];
+    const b = segments[i][1];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const ex = x - a[0] - t * dx;
+    const ey = y - a[1] - t * dy;
     best = Math.min(best, ex * ex + ey * ey);
   }
   return Math.sqrt(best);
@@ -53,9 +58,10 @@ export function gap(p, segments) {
 const CELL = 4;
 /**
  * The same answer as `gap` for many points against one set of segments. Each segment is filed under
- * every square its box touches, and squares are searched outwards until nothing nearer can be left.
+ * every square its box touches, and squares are searched outwards until nothing nearer can be left. If all that matters
+ * is whether something is as near as `enough`, the search ends there, and the answer may be too large but is no more than that.
  */
-export function nearest(segments) {
+function searcher(segments) {
   const filed = new Map();
   const at = (v) => Math.floor(v / CELL);
   const key = (i, j) => `${i},${j}`;
@@ -70,8 +76,8 @@ export function nearest(segments) {
       }
     }
   }
-  return (p) => {
-    const [x, y] = p.map(at);
+  return (p, enough) => {
+    const [x, y] = [at(p[0]), at(p[1])];
     const last = reach + Math.max(Math.abs(x), Math.abs(y));
     let best = Infinity;
     // What is not filed within `ring` squares is more than `ring` squares away.
@@ -83,10 +89,16 @@ export function nearest(segments) {
           if (here) best = Math.min(best, gap(p, here));
         }
       }
-      if (best <= ring * CELL) break;
+      if (best <= ring * CELL || best <= enough) break;
     }
     return best;
   };
+}
+
+/** The distance from any point to the nearest of these segments. */
+export function nearest(segments) {
+  const near = searcher(segments);
+  return (p) => near(p, 0); // and nothing else, so that it can be given to `map`
 }
 
 export const sidesOf = (loop, closed = true) =>
@@ -111,9 +123,9 @@ export function inside(p, loops) {
 
 /** Largest distance from any point of one set of lines to the other set. */
 export function worstGap(from, to) {
-  const near = nearest(to);
+  const near = searcher(to);
   let worst = 0;
-  for (const p of walk(from)) worst = Math.max(worst, near(p));
+  for (const p of walk(from)) worst = Math.max(worst, near(p, worst));
   return worst;
 }
 
