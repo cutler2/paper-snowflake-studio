@@ -1,6 +1,6 @@
 # Intent: Title screen
 
-Status: draft
+Status: approved by CEO on 2026-12-27, with the layout
 
 The layout and journey are sketched in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected.
 
@@ -12,7 +12,7 @@ The page opens straight into the designer. Someone new cannot tell what it is, t
 2. **It says what this is** in one sentence: "Design a snowflake here. Then print it, fold it and cut it from real paper."
 3. **Two ways to play.** **Design**: "See the whole flake as you cut". **Surprise**: "Snip folded paper. No peeking!" Each opens the designer in that mode, in one tap.
 4. **How it works** is one page with five pictures: design, print, fold, cut, unfold. It says what you need, and that you can save a picture if you have no printer.
-5. **About** tells a little of the story in general terms, as a family tradition, and says that there is no sign-in and nothing is collected.
+5. **About** tells a little of the story, in the CEO's own words, and says that there is no sign-in and nothing is collected.
 6. **You can come back.** A small flake button in the designer leads to the title screen, and so does the browser's Back. Your flake is then on the title screen, and **Keep going** comes first, with **New flake** below it. A Surprise flake that has not been unfolded is shown folded. **(assumption)**
 
 ## What stays, what is replaced, what goes
@@ -43,7 +43,7 @@ Everyone, most of all people who arrive without knowing what this is. People who
 - The CEO says that it feels like the start of a game.
 
 ## Open questions
-- Does the CEO want a more personal story in About? The general wording is used until they say so.
+- The CEO will send the story for About. It will be public, so it goes in only as they approve it. Until it arrives, the general wording in the layout stands in.
 
 ## Alternatives considered
 - **One guided snip before anything else:** the most like a game, but it stands between people and their own flake.
