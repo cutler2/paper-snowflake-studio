@@ -12,6 +12,7 @@
 // On a computer there is room for the whole flake, upright, and the small picture is not shown.
 import { LIMITS } from './config.js';
 import { betweenFolds, freshOutline, hasHole, pathData, toPanel, unfold } from './geometry.js';
+import { lengthOf } from './strokes.js';
 
 const PANELS = 12;
 const UPRIGHT = 75; // degrees the folded triangle is turned, so that its middle points up
@@ -21,6 +22,7 @@ const CLEAR = 16; // points kept clear at the sides of the flake
 const EDGE = 12; // and above and below it
 const CENTER = 17; // mm round the center that all show in Center, 2 points clear of the bottom
 const TURN_MS = 220;
+const STEP_BACK = [250, 1900, 2550]; // ms after the first cut: out to the whole flake, back again, and over. Each way takes .65 s
 const DEG = Math.PI / 180;
 
 const spin = ([x, y], by) => {
@@ -102,7 +104,7 @@ const layers = (id) => `
     <path class="veil" fill-rule="evenodd"/>
   </svg>
   <svg class="ink-layer" aria-hidden="true">
-    <g class="spin"><g>${copies('fall')}</g><g>${copies('line')}</g><path class="spot"/><path class="wrong"/></g>
+    <g class="spin"><g>${copies('fall')}</g><g>${copies('line')}</g><path class="spot"/><path class="wrong"/><path class="tracer"/></g>
     <path class="frame"/><path class="point"/>
   </svg>`;
 
@@ -148,6 +150,7 @@ export function createView(area, triangle) {
   let phone = { shows: 'close', back: 'close' };
   let turned = false; // which counts only in the close-up and Center
   let [design, at, still] = [];
+  let stepping = []; // the timers of the step back
   const shows = () => (wide ? 'whole' : phone.shows === 'folded' ? 'triangle' : phone.shows);
   const isTurned = () => turned && ['close', 'center'].includes(shows());
 
@@ -159,13 +162,15 @@ export function createView(area, triangle) {
     const now = shows();
     const both = arrange(...size, now === 'whole');
     at = now === 'triangle' ? arrangeFolded(...size) : wide ? arrangeWide(...size) : now === 'center' ? arrangeCenter(...size) : both.main;
-    main.place(at, degrees(), now === 'close');
+    // In the step back only the picture moves. `at` stays, so that a stroke lands in the close-up.
+    main.place(area.classList.contains('away') ? arrange(...size, true).main : at, degrees(), now === 'close');
     if (!wide) small.place(both.small, degrees(), now === 'whole');
     area.classList.toggle('triangle', now === 'triangle');
   }
 
   /** Change what is shown. The paper is drawn anew, because it may be folded now, or open. */
   function show(change) {
+    view.stopStepping();
     view.drawInk({}); // in every panel, before most of them may be left alone
     change();
     area.classList.remove('turning');
@@ -211,6 +216,24 @@ export function createView(area, triangle) {
         else phone = { shows: 'folded', back: phone.shows === 'whole' ? 'whole' : 'close' };
       });
     },
+    /** After the first cut, show the whole flake for a moment, if it is the close-up that is seen. */
+    stepBack() {
+      if (shows() !== 'close') return;
+      const [out, back, over] = STEP_BACK;
+      area.classList.add('stepping');
+      const go = (away) => () => {
+        area.classList.toggle('away', away);
+        place();
+      };
+      stepping = [setTimeout(go(true), out), setTimeout(go(false), back), setTimeout(view.stopStepping, over)];
+    },
+    stopStepping() {
+      if (!stepping.length) return;
+      stepping.forEach(clearTimeout);
+      stepping = [];
+      area.classList.remove('stepping', 'away');
+      place();
+    },
     /** Take the shape for a computer, or for a phone. */
     widen(yes) {
       show(() => { wide = yes; if (yes) leave(); });
@@ -249,9 +272,10 @@ export function createView(area, triangle) {
     },
     /**
      * Draw what is not cut yet. `line` is on the wedge or the flake, `fall` is the paper that would fall
-     * away, on the wedge. `spot` is an outline on the flake, and `wrong` a stroke on it that was refused.
+     * away, on the wedge. `spot` is an outline on the flake, and `wrong` a stroke on it that was refused. `traced` is the
+     * copy of the line on the flake that a dot runs along, over and over, while `style.css` draws the line behind it.
      */
-    drawInk({ line = null, fall = null, spot = null, wrong = null, kind = '' }) {
+    drawInk({ line = null, fall = null, spot = null, wrong = null, traced = null, kind = '' }) {
       const ink = {
         line: line ? pathData([line], 0, false) : '',
         fall: fall ? pathData([fall]) : '',
@@ -261,6 +285,9 @@ export function createView(area, triangle) {
       main.ink(ink, shows() === 'triangle' ? 1 : PANELS);
       small.ink(ink, PANELS);
       area.dataset.ink = kind;
+      main.over('tracer', traced ? pathData([traced], 0, false) : '');
+      area.classList.toggle('tracing', Boolean(traced));
+      if (traced) area.style.setProperty('--long', `${lengthOf(traced) * at.scale}px`); // because the strokes do not scale
     },
     /** The frame round a waiting shape, tied to its handle by a short line, or null. */
     drawFrame(handle) {

@@ -286,6 +286,171 @@ test('21: by keyboard alone it can be cut, skipped, or replaced by a Line, and e
   assert.deepEqual([await own.count(), await active(page), await isQuiet(page), own.errors], [1, 'stage', false, []], await own.message());
 });
 
+// ---- What moves ----
+
+/** The demo cut with its trace running. */
+const moving = (options) => start({ reducedMotion: 'no-preference', ...options });
+const animations = (page) => page.evaluate(() => [...document.querySelectorAll('#area *')].flatMap((e) => e.getAnimations()).filter((a) => a.animationName)
+  .map((a) => `${a.animationName} ${a.effect.getTiming().duration} ${a.effect.getTiming().iterations} ${a.effect.target.closest('#main, #small').id}`));
+
+test('4: a dot runs along the cut every 7 seconds, in the large picture only, and until it ends there are no dots to take', () => Promise.all([phone([390, 664]), computer()].map(async (options) => {
+  const app = await moving(options);
+  const { page } = app;
+  assert.deepEqual([[...new Set(await animations(page))].sort(), await app.dots()], [['run 7000 Infinity main', 'tint 7000 Infinity main', 'trace 7000 Infinity main'], []]);
+  // What is seen of the line, the blue part and the dot at a moment of the seven seconds.
+  const at = (ms) => page.evaluate((time) => {
+    const one = (name) => document.querySelector(`#main .${name}`);
+    for (const a of ['line', 'fall', 'tracer'].flatMap((name) => one(name).getAnimations())) a.currentTime = time;
+    const px = (e, name) => parseFloat(getComputedStyle(e)[name]);
+    const long = px(one('line'), 'strokeDasharray');
+    return { drawn: 1 - px(one('line'), 'strokeDashoffset') / long, blue: px(one('fall'), 'opacity'), dot: -px(one('tracer'), 'strokeDashoffset') / long, shows: px(one('tracer'), 'opacity') };
+  }, ms);
+  const [first, middle, drawn, rest] = [await at(0), await at(750), await at(1500), await at(5000)];
+  assert.ok(first.drawn < 0.01 && first.blue === 0 && Math.abs(first.dot) < 0.01, JSON.stringify(first));
+  assert.ok(middle.drawn > 0.3 && middle.drawn < 0.7 && Math.abs(middle.drawn - middle.dot) < 0.02 && middle.blue === 0 && middle.shows === 1, JSON.stringify(middle));
+  assert.ok(drawn.drawn > 0.99 && Math.abs(drawn.dot - 1) < 0.02, JSON.stringify(drawn));
+  assert.deepEqual([rest.drawn, rest.blue, rest.shows], [1, 1, 0]);
+  // The line is as long as it is drawn, whatever the size of the flake.
+  const [line] = await app.copies('main');
+  const long = line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0);
+  assert.ok(Math.abs(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#main .line')).strokeDasharray)) - long) < 0.5);
+  assert.deepEqual(app.errors, []);
+})));
+
+test('4: any touch, click or key ends the trace for good. A tap only stops it, and a drag from where a dot would be draws a new line', async () => {
+  const wide = computer();
+  for (const [act, options] of [
+    [(app) => app.tap([60, 0])], [async (app) => app.page.mouse.click(...(await app.place([60, 0]))), wide], [(app) => app.page.keyboard.press('Shift')],
+    [(app) => app.page.focus('#stage')], [(app) => app.page.evaluate(() => document.getElementById('notes').click())],
+  ]) {
+    const app = await moving(options);
+    const line = await app.copies('main');
+    await act(app);
+    await app.settle();
+    assert.deepEqual([await animations(app.page), (await app.dots()).length, await app.copies('main'), await app.page.isVisible('#cancel')], [[], 3, line, false], String(act));
+  }
+  const app = await moving();
+  await app.drag([DEMO_CUT[2], [66, -12], [54, 0]]);
+  const { page } = app;
+  assert.deepEqual([await animations(page), await page.isVisible('#cancel')], [[], true]);
+  await page.keyboard.press('Control+z');
+  assert.equal(await isDemo(app), true, 'the new line was a step of its own');
+  // Back from the title it starts again if the cut is unchanged.
+  await go(app, 'home');
+  await go(app, 'play-design');
+  assert.deepEqual([new Set(await animations(page)).size, await app.dots()], [3, []]);
+  await back(page);
+  await go(app, 'play-design');
+  assert.equal(new Set(await animations(page)).size, 3);
+  await app.drag([[24, 0], [30, 8], [36, 0]]);
+  await go(app, 'home');
+  await go(app, 'play-design');
+  assert.deepEqual([await animations(page), (await app.dots()).length > 0, app.errors], [[], true, []]);
+});
+
+/** The scale and place of the large picture and of the small one, as they are seen now. */
+const seen = (page) => page.evaluate(() => ['main', 'small'].map((id) => { const { a, b, e, f } = document.querySelector(`#${id} .paper`).getScreenCTM(); return [Math.hypot(a, b), e, f].map((v) => Math.round(v * 100) / 100); }));
+const isStepping = (page) => page.evaluate(() => document.getElementById('area').matches('.stepping, .away'));
+
+test('8: the first cut is followed by a step back to the whole flake, which ends on the close-up', async () => {
+  for (const size of [[390, 664], [360, 560], [844, 340]]) {
+    const app = await moving(phone(size));
+    const { page } = app;
+    const close = await seen(page);
+    const whole = await (async () => {
+      const other = await open(phone(size, calm));
+      await go(other, 'small');
+      return (await seen(other.page))[0];
+    })();
+    await page.evaluate(() => {
+      window.frames = [];
+      document.getElementById('cut').addEventListener('click', () => {
+        const from = performance.now();
+        const look = () => {
+          const { a, b, e, f } = document.querySelector('#main .paper').getScreenCTM();
+          const shows = (id) => document.getElementById(id).checkVisibility({ visibilityProperty: true });
+          window.frames.push({ ms: performance.now() - from, at: [Math.hypot(a, b), e, f], still: shows('undo') && shows('scale'), round: ['fold', 'turn', 'center'].filter(shows).length, over: !document.getElementById('area').matches('.stepping') });
+          if (performance.now() - from < 3200) requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+    });
+    await app.press('#cut');
+    await page.waitForTimeout(3400);
+    const frames = await page.evaluate(() => window.frames);
+    const near = (a, b) => a.every((v, k) => Math.abs(v - b[k]) < 0.05);
+    const out = frames.filter(({ at }) => near(at, whole));
+    assert.ok(out.length && out[0].ms > 800 && out[0].ms < 1050, `whole at ${out[0]?.ms}`);
+    assert.ok(out.at(-1).ms - out[0].ms > 800, `for ${out.at(-1).ms - out[0].ms}`);
+    const end = frames.find(({ over }) => over);
+    assert.ok(end.ms >= 2400 && end.ms <= 2800, `over at ${end.ms}`);
+    assert.ok(frames.every(({ still, round, over }) => still && round === (over ? 3 : 0)), 'the scale and Undo at once, the round buttons at the end');
+    assert.deepEqual([await seen(page), app.errors], [close, []], String(size));
+  }
+});
+
+test('8: a press, a stroke or a key in the step back ends it at once, and counts', async () => {
+  for (const ms of [500, 1500, 2300]) {
+    const cut = async () => {
+      const app = await moving();
+      const close = await seen(app.page);
+      await app.press('#cut');
+      await app.page.waitForTimeout(ms);
+      assert.equal(await isStepping(app.page), true);
+      return { app, close };
+    };
+    const first = await cut();
+    await first.app.press('#unfold');
+    assert.deepEqual([await first.app.page.isVisible('#finish'), await isStepping(first.app.page)], [true, false], `Unfold at ${ms}`);
+
+    const { app, close } = await cut();
+    // Where the close-up will have the line, worked out from where it was.
+    const [[scale, x, y]] = close;
+    const wanted = [[24, 0], [30, 8], [36, 0]];
+    const places = wanted.map(([along, side]) => [x - side * scale, y - along * scale]);
+    await app.slide(places, { onPage: true });
+    assert.deepEqual([await isStepping(app.page), await seen(app.page)], [false, close]);
+    await app.lift();
+    await app.settle();
+    const copies = await app.copies('main');
+    const misses = copies.map((line) => Math.max(...[places[0], places[2]].map((p) => Math.min(...line.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))))));
+    assert.ok(Math.min(...misses) < 3, `the stroke lies under the finger at ${ms}: ${misses}`);
+
+    const key = await cut();
+    await key.app.page.keyboard.press('ArrowUp');
+    assert.deepEqual([await isStepping(key.app.page), await seen(key.app.page), await key.app.page.isVisible('#keys')], [false, key.close, true], `a key at ${ms}`);
+  }
+});
+
+test('8: a double tap on Cut makes one cut and lets the step back run. There is none in the whole view, on a computer or after Skip', async () => {
+  const twice = await moving();
+  const { x, y, width, height } = await twice.page.locator('#cut').boundingBox();
+  for (let i = 0; i < 2; i++) await twice.page.touchscreen.tap(x + width / 2, y + height / 2);
+  await twice.page.waitForTimeout(350);
+  assert.deepEqual([await twice.count(), await isStepping(twice.page), await twice.page.isVisible('#finish')], [1, true, false]);
+  await twice.page.waitForTimeout(2600);
+  assert.equal(await isStepping(twice.page), false);
+  await go(twice, 'undo');
+  await twice.cut(DEMO_CUT);
+  assert.equal(await isStepping(twice.page), false, 'only the first cut has one');
+
+  for (const [act, options] of [[(app) => go(app, 'small')], [() => {}, computer()], [(app) => go(app, 'skip')]]) {
+    const app = await moving(options);
+    await act(app);
+    if (await isBlank(app)) await app.drag(DEMO_CUT);
+    await app.press('#cut');
+    assert.deepEqual([await app.count(), await isStepping(app.page), app.errors], [1, false, []], String(act));
+  }
+  // A shape from the sheet, where the drawing area grows again at the same time.
+  const app = await moving();
+  const close = await seen(app.page);
+  await app.shapes('heart');
+  await app.press('#cut-out');
+  assert.equal(await isStepping(app.page), true);
+  await app.page.waitForTimeout(3000);
+  assert.deepEqual([await isStepping(app.page), await seen(app.page)], [false, close]);
+});
+
 test('22: with reduced motion nothing moves on the quiet screen or after the first cut, and the dots are there at once', () => Promise.all([phone([390, 664]), computer()].map(async (options) => {
   const app = await start(options);
   const { page } = app;

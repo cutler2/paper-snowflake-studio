@@ -32,7 +32,7 @@ header { position: relative; }
 
 /* Until the first cut, what it brings keeps its place. Out of sight like this, neither Tab nor a screen reader finds it. */
 :is(#scale, #undo, #redo, #fold, #turn, #center, #folded) { transition: opacity .3s; }
-.quiet :is(#scale, #undo, #redo, #fold, #turn, #center, #folded) { visibility: hidden; opacity: 0; transition: none; }
+:is(.quiet :is(#scale, #undo, #redo, #fold, #turn, #center, #folded), .stepping :is(#fold, #turn, #center)) { visibility: hidden; opacity: 0; transition: none; }
 
 /* How hard the flake is to cut. Solid is the flake as it is, striped what the waiting cut adds, and hollow what it takes away. */
 #scale { position: relative; gap: 12px; user-select: none; -webkit-user-select: none; }
@@ -93,7 +93,12 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #turn:has(+ #fold[hidden]) { bottom: 8px; } /* beside the Shapes sheet the drawing area is lower, and Folded is not there */
 
 .spin { transform-origin: 0 0; }
+:is(.spin, .veil) { transition: none; } /* or one under way would go on when the step back is ended */
 .turning .spin { transition: transform .22s ease-in-out; }
+/* The step back after the first cut: out to the whole flake and in again. `view.js` says when. */
+.stepping #main .spin { transition: transform .65s ease-in-out; }
+.stepping .veil { transition: opacity .65s ease-in-out; }
+.away #main .veil, .stepping .point { opacity: 0; }
 .turning :is(.dot, #size, .frame) { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .turning .spin { transition: none; }
@@ -129,6 +134,22 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .wrong { stroke-width: 3; }
 #small .wrong { stroke-width: 1.8; }
 .spot { fill: var(--alarm); fill-opacity: .14; stroke: var(--alarm); stroke-width: 2; stroke-dasharray: 3 4; }
+/* The demo cut draws itself every 7 seconds, in the first 1.5. `--long` is its length. The dot is a dash with no length but round ends. */
+.tracer { stroke: var(--live); stroke-width: 15; stroke-dasharray: .01 9999; }
+.tracing #main .line { stroke-dasharray: var(--long) 9999; animation: 7s infinite trace; }
+.tracing #main .fall { animation: 7s infinite tint; }
+.tracing #main .tracer { animation: 7s infinite run; }
+@keyframes trace {
+  0% { stroke-dashoffset: var(--long); animation-timing-function: ease-in-out; }
+  21.4%, 96% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes tint { 0%, 21.4% { opacity: 0; } 27%, 96% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes run {
+  0% { stroke-dashoffset: 0; animation-timing-function: ease-in-out; }
+  21.4% { stroke-dashoffset: calc(.1px - var(--long)); opacity: 1; }
+  25%, 100% { stroke-dashoffset: calc(.1px - var(--long)); opacity: 0; }
+}
 .point { stroke: var(--focus); stroke-width: 2.2; }
 .dot { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; pointer-events: none; }
 .dot::before { content: ""; position: absolute; inset: 15px; background: #fff; border: 3px solid var(--live); border-radius: 50%; }

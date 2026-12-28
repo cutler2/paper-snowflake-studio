@@ -21,6 +21,7 @@ const TAP = 6; // points a finger may move and still be tapping
 const CLOSE = 1.5; // points between two places on a stroke that are worth telling apart
 const COMPUTER = matchMedia('(min-width: 1000px) and (min-height: 600px)'); // room for the whole flake with the tools beside it
 const PRINTING = matchMedia('print');
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const TOUCH = { free: 16, line: 22, curve: 22 }; // how near a dot a finger has to be to take it
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -33,6 +34,7 @@ const TOOLS = {
 let state = history.start();
 let tool = 'free';
 let quiet = false; // whether only the few things that the first cut needs are shown
+let tracing = false; // whether a dot runs along the demo cut. Until that ends, the cut has no dots to take
 let waiting = draft.NONE; // the line that is not cut yet, with its own steps. Each version keeps its `panel`
 let panel = 0; // which panel the waiting line's dots are in
 // While the Shapes sheet is open: { shape, cut, near }, the name chosen, the shape waiting, if it fits anywhere, and the
@@ -138,7 +140,7 @@ const dots = new Map(); // the dots on the page, by their ids
 /** The dots of the waiting line that a finger or a key can take now. */
 function dotsNow() {
   const now = line();
-  if (!now || active?.stroke || sheet) return [];
+  if (!now || active?.stroke || sheet || tracing) return [];
   const all = draft.dotsOf(now);
   const apart = now.tool === 'free' ? draft.thin(all, DOTS_APART / view.scale, active?.dot?.id ?? nudged?.id) : all;
   // Center shows only a part of the paper.
@@ -202,6 +204,7 @@ function drawInk() {
       fall: verdict?.removed,
       spot: note?.spot ?? (verdict?.spot && !verdict.waiting && !active ? verdict.spot.map((p) => toPanel(p, side)) : null),
       wrong,
+      traced: tracing ? shown.map((p) => toPanel(p, side)) : null,
       kind: verdict?.ok ? 'live' : reason() ? 'waiting' : 'unfinished',
     });
   } else if (wrong) view.drawInk({ wrong, spot: note.spot, kind: 'refused' });
@@ -352,10 +355,12 @@ function change(next) {
 
 /** Make a cut that can be made, and say how the scale stands. */
 function commit({ design }) {
+  const isFirst = quiet;
   quiet = false;
   change(history.go(state, design));
   $('stage').focus({ preventScroll: true });
   draw();
+  if (isFirst && !CALM.matches) view.stepBack();
   appeared({ byPress: true }); // Unfold is where Cut was
   announceScale();
   done = { key: 'Enter', at: performance.now() };
@@ -925,6 +930,7 @@ $('stage').addEventListener('keydown', (event) => {
 // A screen reader moves the slider by steps of its own. Any counts as one of ours.
 $('size').addEventListener('input', () => changeSize(Math.sign($('size').value - Math.round(sheet.cut.height))));
 $('stage').addEventListener('focusin', (event) => {
+  endTrace();
   // The scissors point and the key guide are for keys, so they stay away while someone uses a finger.
   if (event.target.matches(':focus-visible')) $('stage').classList.add('keyed');
   drawInk();
@@ -1050,12 +1056,33 @@ function openDesigner() {
   if (isFirstTime()) startDemo();
   openScreen('app', $('name'), () => {
     interrupted();
+    endTrace();
     const { cuts, outline } = state.design;
     title.show(cuts.length ? { outline, folded: view.shows === 'triangle' && state.design !== unfolded } : null);
   });
   title.leave();
   fitWindow();
+  tracing = isDemo(waiting.line) && !CALM.matches;
+  draw();
 }
+
+function endTrace() {
+  if (!tracing) return;
+  tracing = false;
+  draw();
+}
+// After the drawing area has looked for a dot, so that the touch that shows the dots cannot take one.
+for (const type of ['pointerdown', 'click']) $('app').addEventListener(type, endTrace);
+document.addEventListener('keydown', () => { if (inDesigner()) endTrace(); });
+CALM.addEventListener('change', () => {
+  endTrace();
+  view.stopStepping();
+});
+// Before anything else, so that what is pressed finds the close-up. A key that is still down from the cut is no new one.
+for (const type of ['pointerdown', 'click', 'keydown']) {
+  document.addEventListener(type, (event) => { if (type !== 'keydown' || !isEcho(event)) view.stopStepping(); }, true);
+}
+
 const title = createTitle(announce, openDesigner);
 onNewPress('play-design', openDesigner);
 onNewPress('keep-going', openDesigner);
