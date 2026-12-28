@@ -89,6 +89,18 @@ test('2: in Center every tool makes a hole, and Flip cut, Turn, Undo and Redo wo
   assert.deepEqual(app.errors, []);
 });
 
+test('2: a line that runs on 6 mm past the far fold makes the hole that was drawn, in Center and in the close-up', async () => {
+  await Promise.all([true, false].map(async (near) => {
+    const app = await open(phone([390, 664]));
+    if (near) await to(app, 'center');
+    await app.drag([[12.1, 7], [12.1, -13]], { steps: 20 });
+    await app.press('#cut');
+    const [, hole] = await app.flake();
+    assert.ok(Math.max(...hole.map((p) => Math.hypot(...p))) < 15, `Center ${near}: ${await app.message()}`);
+    assert.deepEqual(app.errors, []);
+  }));
+});
+
 // The corner lies clear of both folds: nearer, a finger in the close-up would join it to one, as Center is there to avoid.
 test('2: the same line gives the same flake in Center and in the close-up, and so does the same stroke', async (t) => {
   const makes = {

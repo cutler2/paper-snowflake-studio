@@ -134,6 +134,8 @@ test('shapes off the paper, off the fold, or on a used stretch are refused', () 
   for (const edge of ['point', 'valley']) {
     for (const at of [-5, 0, 5, 9]) refuses(shape('house', edge, at, 24), 'shape-centre');
     refuses(shape('bird', edge, 13, 24), 'shape-centre');
+    // These just touch the other fold.
+    for (const size of [21, 24]) refuses(shape('circle', edge, size / 2, size), 'shape-centre');
   }
   const { design } = accepts(shape('house', 'point', 40, 24));
   refuses(shape('house', 'point', 45, 24), 'shape-off', design);

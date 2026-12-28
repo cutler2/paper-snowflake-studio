@@ -86,7 +86,7 @@ Everyone asks **`view.shows`**, one of `close`, `center`, `whole`, `triangle`: t
 One function draws it for Folded, Surprise and the computer's panel:
 1. The uncut triangle as round dots, 2.2 pt wide and 7 apart.
 2. The remaining paper, plain white, with an unbroken outline of 2.6 pt over it. The outline hides the dots wherever paper is left.
-3. The tinted center, then the ink.
+3. The ink. The center has no tint here.
 
 The dotted path is empty in every open view. The small flake, printed page and Unfold keep their own drawing.
 
@@ -165,10 +165,11 @@ Each step is a commit with `npm run check` passing.
 - **The rule against double taps knows where the first tap was**, in the Shapes sheet. It used to ignore every press on a tab in the 0.3 seconds after the sheet opened, wherever it fell, so a quick tap on Faith was lost. It also did not cover the tabs themselves: after one tap the strip slides, so the second half of a double tap chose another set. Now only the very next press, and only within 30 pt, is ignored, and the tabs are covered. Other screens keep the plain rule.
 - **The test that a flake scores the same walked either way** allows for one whose thinnest strip is right at a step of the scale. The new Cat made one: 6.006 mm one way and 5.997 the other, where the step is 6.
 - **Criterion 14, measured** on ten cuts and a processor four times slower, from a movement until its frame is laid out: 95% within 30 ms, worst 41, for Deer, Bird and House. The gate passes, so judging does not wait.
-- **The tinted center is twice as dark on the triangle.** Over plain white it came out the color of the page behind, as if the tip had been cut off.
+- **The folded triangle has no tinted center.** A fresh checker could not tell whether the tinted tip was paper or cut away, also after it was made darker. The open flake keeps its tint.
+- **Of several stretches that run from fold to fold, the one nearest the center is the cut.** A Freehand line straight across the middle that ran on past the far fold gave a star, because the overshoot, once folded, was a line across too, and took more paper. Preferring the longest stretch, or those drawn in full, was tried and gave wrong holes for more of the slanted, bowed or short lines. Stretches less than half as long as the longest are still ignored first, so an overshoot about as long as the whole line across, such as 14 mm on a line 12 mm out, can still win.
 - **In Center, keys stop a dot at the edge of the view**, so that a dot with the focus cannot go where Tab may not follow. What counts is where the dot ends up, after it has joined an edge or a bend has held it. A move that would end out of view is not made.
 - **A straight drag goes across any number of panels.** A line belongs to the last panel on its way that it was begun within reach of, so starting a little outside a fold no longer spoils it. Its end stays beside the finger just past the next fold. As the finger goes on, the end moves to where the drag crossed that fold, and it is there one panel later. Before, only the panel under the finger was looked at, and the end could slide back to the start or to the center.
-- **A shape too near an uncut center says so**, also where it reaches across the other fold there. That was given as a lack of uncut fold.
+- **A shape too near an uncut center says so**, also where it reaches across or just touches the other fold there. That was given as a lack of uncut fold.
 - **In Center, a waiting line that is all out of view** has the hint "Tap Back to see your line".
 - **The test that presses every button** runs three states at a time, and one button stands for each choice.
 

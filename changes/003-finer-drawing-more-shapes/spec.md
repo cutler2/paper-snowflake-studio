@@ -118,6 +118,8 @@ Spec 002's "Look" holds for everything new: 44 pt touch areas, text at 4.5:1, an
 | Two stages: Center and shape sets "do not appear in any form" | They appear as above. Ideas, Keep the shape and "+" boxes still do not |
 | Paper limits: "Shape heights offered 18, 24, 30" | A range for each shape |
 | Small flake: "never covers the two close-up panels"; tapping it swaps views | Still so in the close-up and whole view. Center and Folded follow this spec |
+| "How a stroke becomes one cut", step 3: of several stretches, the one that removes the most paper | Still so, except that of several that run from fold to fold, the one nearest the center is the cut. A line drawn on past the far fold then makes the hole that was drawn, not a larger star. Closed loops and strokes round the center are as before |
+| The tinted area round an uncut center | On the open flake only. The folded triangle has no tint, so that all remaining paper is plain white |
 | Messages: both "Shape fits nowhere" rows. Hint: "Drag it along a fold line, then tap Cut it out" | The tables above |
 | Shapes: the sheet's contents, "no categories", Smaller and Bigger, sliding on resize, "all three heights" | Sets, handle, no sliding. First placement, moving and Cut it out stay |
 | Folded triangle in Surprise and on the computer: dashed folds, leftover paper only | Dotted full triangle, solid remainder |

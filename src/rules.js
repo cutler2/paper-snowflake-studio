@@ -157,11 +157,11 @@ export function hold(shape, height) {
   return Math.max(smallest, Math.min(largest, height));
 }
 
-/** Whether a shape is off its fold, or across the other, only because it is too near a center that is still there. */
+/** Whether a shape is off its fold, or touches the other, only because it is too near a center that is still there. */
 function offCentre(outline, cut) {
   const inside = cut.edge === 'point' ? ([x, y]) => x * VALLEY[1] - y * VALLEY[0] : ([, y]) => y;
   const behind = { ...cut, at: Math.max(0, cut.at), height: cut.height + Math.min(0, cut.at) };
-  return !hasHole(outline) && onUncutFold(outline, behind) && (cut.at < LIMITS.centre || shapeLine(cut).some((p) => inside(p) < 0));
+  return !hasHole(outline) && onUncutFold(outline, behind) && (cut.at < LIMITS.centre || shapeLine(cut).some((p) => inside(p) < ON_EDGE));
 }
 
 /** Whether the fold is whole all the way behind a shape. */
@@ -445,8 +445,11 @@ function nearerMiddle(line, outline) {
   return sum > 0;
 }
 
-/** How much paper a line would take, or 0 if it cannot be a cut. */
-export const removedBy = (outline, line, falls) => Math.abs(area(divide(outline, line, falls).removed ?? []));
+/** How much paper a line would take, or 0 if it cannot be a cut, and whether it splits the flake in two. */
+export function removedBy(outline, line, falls) {
+  const { removed, splits } = divide(outline, line, falls);
+  return { removed: Math.abs(area(removed || [])), splits };
+}
 
 function closestToCentre(a, b) {
   const d = [b[0] - a[0], b[1] - a[1]];

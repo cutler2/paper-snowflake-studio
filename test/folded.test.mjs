@@ -69,10 +69,10 @@ for (const [where, [root, options, prepare]] of Object.entries(PLACES)) {
       if (name === 'no cuts') assert.equal(gone.length, 0);
       else assert.ok(gone.length > 100 && part > 0.15 && part < 0.34, `${name}: ${part} of the dotted line is dark`);
       t.diagnostic(`${name}: ${(100 * part || 0).toFixed(0)}% of the dotted line is dark`);
-      if (!stroke) continue; // the dashes that show how to start are on it
-      // Everywhere else it is plain white or plain background.
+      // Everywhere else it is plain white or plain background, also round a center that is not cut. The dashes
+      // that show how to start lie further out than 40.
       const grid = [];
-      for (let r = 14; r < 98; r += 2) for (let a = 3; a < 28; a += 2) grid.push(polar(r, a));
+      for (let r = 5; r < (stroke ? 98 : 40); r += r < 14 ? 1 : 2) for (let a = 3; a < 28; a += 2) grid.push(polar(r, a));
       const clear = grid.filter((p) => inside(p, [UNCUT]) && [outline, UNCUT.map((q) => ({ p: q }))].every((one) => nearestOnOutline(p, one).dist * scale > 3));
       const found = await colors(app, root, clear);
       const even = where.startsWith('the panel') ? 6 : 0; // the page behind the panel shades from top to bottom
