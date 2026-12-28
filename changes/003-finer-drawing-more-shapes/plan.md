@@ -63,6 +63,8 @@ Everyone asks **`view.shows`**, one of `close`, `center`, `whole`, `triangle`: t
 - **Ranges** come from a script run on the final outlines, in whole mm. They are typed into `config.js`, and a test tries every half mm between the ends, because of the gaps found above. **No shape goes below 10 mm**, where the plainest ones (Circle, Diamond, Triangle, House) would still pass every limit but would be specks on the flake.
 - **Bends of an outline have a radius of at least 3 mm** at its smallest size, since the spec asks for "every paper limit". The Heart then goes down to 14. See decision 1.
 
+- **Two smallest sizes are larger than the limits ask.** Deer starts at 20, because its neck is 1.96 mm wide at 19. Cat starts at 16, because its whiskers are too fine for scissors below that. The limits do not count tips.
+
 ### Saved designs
 - The page writes version 4. An older copy accepts only 1 to 3, so it refuses it as "made for a different version".
 - Versions 1, 2, 3 and 4 load by the same path. Nothing that old designs use changes: three outlines, their sizes, and the order of the rules.
@@ -154,7 +156,7 @@ Each step is a commit with `npm run check` passing.
 - All shapes at all sizes take 0.24 s each. 24 shapes add 20 s to each of three files that run side by side, and 80 more random designs add about 10 s each.
 - Full products of shapes, sizes and views are tested without a browser. The browser gets one of each.
 - The test that presses every button (27 of spec 002) opens a page per button. It presses one tab and one shape per state, not all eleven. Otherwise it alone would grow by over a minute.
-- I expect 11 to 12 minutes and will report the time at steps 3, 5 and 8. **After step 3: 11 min 58 s**, all 404 tests and the 9 of speed passing. That is after taking out 80 s of waiting in the test of a sandboxed frame, so later steps have to save time where they add any. **After step 8: 11 min 46 s**, all 430 tests and the 10 of speed passing. Above 12, I split files or share a page between cases, and never prove less without asking.
+- I expect 11 to 12 minutes and will report the time at steps 3, 5 and 8. **After step 3: 11 min 58 s**, all 404 tests and the 9 of speed passing. That is after taking out 80 s of waiting in the test of a sandboxed frame, so later steps have to save time where they add any. **After step 8: 11 min 46 s**, all 430 tests and the 10 of speed passing. Redrawing five shapes and testing more brought it to about 13.5 minutes. **After the fixes that followed: 11 min 48 s**, all 437 tests and the 10 of speed passing. What saved the time is that the fold checker finds the largest gap between two sets of lines sooner. It skips only places that cannot be the worst, and tests the same designs with the same limits. Above 12, I split files or share a page between cases, and never prove less without asking.
 
 **Changed during the build:**
 - **A short line ties the handle to the corner of its frame.** Standing 14 pt away on its own, it did not read as the corner that the hint speaks of.
@@ -164,8 +166,19 @@ Each step is a commit with `npm run check` passing.
 - **The test that a flake scores the same walked either way** allows for one whose thinnest strip is right at a step of the scale. The new Cat made one: 6.006 mm one way and 5.997 the other, where the step is 6.
 - **Criterion 14, measured** on ten cuts and a processor four times slower, from a movement until its frame is laid out: 95% within 30 ms, worst 41, for Deer, Bird and House. The gate passes, so judging does not wait.
 - **The tinted center is twice as dark on the triangle.** Over plain white it came out the color of the page behind, as if the tip had been cut off.
-- **In Center, keys stop a dot at the edge of the view**, so that a dot with the focus cannot go where Tab may not follow.
+- **In Center, keys stop a dot at the edge of the view**, so that a dot with the focus cannot go where Tab may not follow. What counts is where the dot ends up, after it has joined an edge or a bend has held it. A move that would end out of view is not made.
+- **A straight drag goes across any number of panels.** A line belongs to the last panel on its way that it was begun within reach of, so starting a little outside a fold no longer spoils it. Its end stays beside the finger just past the next fold. As the finger goes on, the end moves to where the drag crossed that fold, and it is there one panel later. Before, only the panel under the finger was looked at, and the end could slide back to the start or to the center.
+- **A shape too near an uncut center says so**, also where it reaches across the other fold there. That was given as a lack of uncut fold.
+- **In Center, a waiting line that is all out of view** has the hint "Tap Back to see your line".
 - **The test that presses every button** runs three states at a time, and one button stands for each choice.
+
+## Recognition
+Every answer is in `recognition.md`.
+
+- **Round 1:** two checkers, all 24 shapes. Every shape passed by the spec's rule. But only one of the two named Skates, and Dog, Cat, Nativity and Stockings were called odd, so those five were redrawn.
+- **Round 2:** two new checkers, the five mixed with seven others. Both named all five in their own words at 24 mm, and chose the right name for all 12 at both sizes.
+- **Limits:** both rounds showed the same shapes at two sizes, so the second size was not a first impression. In round 1 both checkers also had to look at some pictures twice before writing. The checkers had seen a little background text about the project.
+- **Doubts that remain:** Skates take a moment, the figure in the Nativity is not clear, Mittens and Stockings are joined, and House is plain.
 
 ## Risks
 - **Recognition**, above all on small silhouettes repeated at six angles. Hence the order of work. Simpler outlines, wider than high, look the most promising.

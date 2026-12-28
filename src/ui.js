@@ -2,7 +2,7 @@
 import { DOTS_APART, SETS, SHAPES } from './config.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
-import { VALLEY, dist, fromPanel, joinAt, pathData, toPanel } from './geometry.js';
+import { VALLEY, dist, fromPanel, joinAt, lerp, pathData, toPanel } from './geometry.js';
 import { chooseHandle, handleOf, isOnHandle, sizeFor } from './handle.js';
 import { openMenu } from './menu.js';
 import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
@@ -93,13 +93,14 @@ const placed = (keys) => keys.replace('closes', 'drops it'); // on a computer th
 const CHOOSE = 'Choose a shape';
 
 /** Words for a finger, or for a mouse if that is what is used. */
-const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace('Lift your finger', 'Let go') : text);
+const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace(/^Tap\b/, 'Click').replace('Lift your finger', 'Let go') : text);
 
 function hint() {
   if (active?.held) return 'Bigger or smaller, to any size that fits';
   if (sheet) return sheet.shape ? 'Drag it to move, or the corner to resize' : CHOOSE;
   const now = line();
   if (active?.stroke) return 'Lift your finger to see the cut';
+  if (now && isAway(now)) return 'Tap Back to see your line';
   if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
   if (!now && view.secret) return 'No peeking until you unfold';
   if (!now && view.shows === 'triangle' && state.design.cuts.length) return 'Dotted lines show the paper you cut away';
@@ -139,9 +140,21 @@ function dotsNow() {
   // Center shows only a part of the paper.
   return view.shows === 'center' ? apart.filter((dot) => dot.id === active?.dot?.id || inArea(view.toArea(toPanel(dot.p, panel)))) : apart;
 }
-const inArea = (at) => within(at).every((v, k) => v === at[k]);
+/** Whether a place is in view, or so near the edge that it only looks to be on it. */
+const inArea = (at) => within(at).every((v, k) => Math.abs(v - at[k]) <= 1);
 /** The nearest place in the drawing area. */
 const within = ([x, y]) => [Math.min($('area').clientWidth, Math.max(0, x)), Math.min($('area').clientHeight, Math.max(0, y))];
+
+/** Whether every copy of a line is out of view, as in Center for one that is far out. */
+function isAway(now) {
+  if (view.shows !== 'center') return false;
+  const shape = draft.shapeOf(now);
+  const places = [shape[0], ...shape.slice(1).flatMap((b, i) => {
+    const parts = Math.ceil(dist(shape[i], b)); // no longer than 1 mm
+    return Array.from({ length: parts }, (_, k) => lerp(shape[i], b, (k + 1) / parts));
+  })];
+  return !Array.from({ length: 12 }, (_, copy) => copy).some((copy) => places.some((p) => inArea(view.toArea(toPanel(p, copy)))));
+}
 
 /** The dots are real elements, so that Tab reaches them and a screen reader can name them. */
 function drawDots() {
@@ -812,10 +825,17 @@ function moveDot(id, by) {
   const followsOn = nudged?.id === id;
   const [x, y] = view.toArea(toPanel(followsOn ? nudged.p : dot.p, panel));
   const next = [x + by[0] * view.scale, y - by[1] * view.scale];
-  const target = paperAt(view.shows === 'center' ? within(next) : next); // it stays where it can be seen
+  const inCenter = view.shows === 'center';
+  const target = paperAt(inCenter ? within(next) : next);
+  const before = panel;
   if (dot.kind === 'middle') panel = draft.bendSide(waiting.line, panel, fromPanel(target, panel));
   const wanted = draft.hold(fromPanel(target, panel), on());
   const result = draft.move(waiting.line, dot, wanted, on());
+  // A dot out of view would lose the focus, and an edge or a bend can take it there, so it stays where it was.
+  if (inCenter && !inArea(view.toArea(toPanel(draft.dotsOf(result.line).find((one) => one.id === id).p, panel)))) {
+    panel = before;
+    return;
+  }
   const changed = isNew(result.line);
   if (changed) keep(result.line, followsOn && nudged.stored);
   const { past } = waiting;

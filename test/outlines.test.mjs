@@ -34,6 +34,13 @@ test('12: there are 24, House, Tree and Heart as they always were', () => {
   for (const name of ['house', 'tree', 'heart']) assert.ok(SHAPES[name].sizes[0] <= 18, name);
 });
 
+test('12: Deer and Cat start where scissors can follow the neck and the whiskers', () => {
+  assert.deepEqual([SHAPES.deer.sizes[0], SHAPES.cat.sizes[0]], [20, 16]);
+  const [ear, antler] = [SHAPES.deer.half[5], SHAPES.deer.half[12]]; // the two corners its neck lies between
+  const neck = Math.hypot(ear[0] - antler[0], ear[1] - antler[1]);
+  assert.ok(neck * 20 >= 2 && neck * 19 < 2, `the neck is ${neck * 20} mm`);
+});
+
 for (const [shape, { name, half, sizes: [smallest, largest] }] of Object.entries(SHAPES)) {
   test(`12: ${name}: few enough lines and bends, nowhere too narrow, and a place on both creases at every half mm of its sizes`, (t) => {
     const ups = half.map(([up]) => up);

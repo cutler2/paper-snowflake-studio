@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { arrange, arrangeCenter } from '../src/view.js';
 import { DIAMOND, open } from './browser.mjs';
-import { polar } from './drawing.mjs';
+import { polar, turn } from './drawing.mjs';
 import { PHONES, apart, computer, faults, phone, scaleOf } from './screen.mjs';
 
 const RING = [polar(12, -17), polar(12, 17)]; // across the two panels in the middle, near the center
@@ -15,8 +15,9 @@ async function to(app, id) {
   await app.settle();
 }
 const visible = (app, ids) => app.page.evaluate((all) => all.filter((id) => document.getElementById(id).getClientRects().length), ids);
+const round = (v) => Number(v.toFixed(6));
 /** What is seen of the view: the scale, a place, and what can be pressed. */
-const look = async (app) => [await scaleOf(app), await app.place([50, 0]), await app.page.getAttribute('#small', 'aria-label'), await visible(app, ['small', 'center', 'turn', 'fold'])];
+const look = async (app) => [round(await scaleOf(app)), (await app.place([50, 0])).map(round), await app.page.getAttribute('#small', 'aria-label'), await visible(app, ['small', 'center', 'turn', 'fold'])];
 const steps = async (app) => { const seen = []; while (await app.ready('undo')) { seen.push(await app.page.getAttribute('#main .line', 'd')); await app.press('#undo'); } return seen; };
 
 test('1, 5: at every phone size and turn, Center has the scale, the paper and the clear middle it needs, and Back restores the close-up', async (t) => {
@@ -164,6 +165,101 @@ test('with no dot in view, a finger in Center draws, and keys keep a dot where i
   assert.ok(Math.abs(last.at[1] - area.y) < 1, `it stops at the edge of the view, ${last.at[1]}`);
   assert.equal(await page.evaluate(() => document.activeElement.className), 'dot line');
   assert.deepEqual(app.errors, []);
+});
+
+test('a line drawn straight across the middle, begun a little outside, makes the hole that was drawn', async (t) => {
+  const straight = [polar(18, 30), polar(18, -30)]; // from one main fold to the other
+  await Promise.all([true, false].flatMap((near) => ['line', 'curve'].map(async (tool) => {
+    const app = await open({ reducedMotion: 'reduce' });
+    const { page } = app;
+    if (near) await to(app, 'center');
+    await app.tool(tool);
+    let worst = 0;
+    for (const turned of [0, 30]) {
+      if (turned) await app.turn();
+      for (const out of near ? [1, 2.5, 3.8] : [1, 4]) {
+        for (const side of [1, -1]) {
+          const what = `${near ? 'Center' : 'close-up'}, ${tool}, turned ${turned}, ${out} mm out on side ${side}`;
+          const [from, to] = straight.map((p) => [p[0], p[1] * side]);
+          // The fold leans 30 degrees, and `out` is across the screen.
+          await app.drag(turn([[from[0], from[1] + out * side], to], turned), { steps: 12 });
+          assert.deepEqual([await app.ready(), (await app.dots()).length, await page.isVisible('#flip')], [true, tool === 'line' ? 2 : 3, true], `${what}: ${await app.message()}`);
+          await app.press('#cut');
+          const holed = await app.flake();
+          assert.equal(holed.length, 2, what);
+          // The edge of the hole lies along the drag, from one of the two main folds to the middle one, and is mirrored in the rest.
+          const off = Math.max(...holed[1].map(([x, y]) => Math.abs(Math.hypot(x, y) - (Math.round((Math.atan2(y, x) * 6) / Math.PI - turned / 30) % 2 ? 18 : 15.6))));
+          worst = Math.max(worst, off);
+          // It begins on the fold straight across from the finger, which moves that end by half as much.
+          assert.ok(off < out / 2 + 0.3, `${what}: ${off} mm off`);
+          await app.press('#undo');
+          assert.deepEqual([await app.count(), await app.dots()], [0, []], what);
+        }
+      }
+    }
+    assert.deepEqual(app.errors, []);
+    t.diagnostic(`${near ? 'Center' : 'close-up'}, ${tool}: at most ${worst.toFixed(1)} mm from the line drawn`);
+  })));
+});
+
+test('keys never take a dot out of the view of Center, nor lose the focus', async () => {
+  await Promise.all([[390, 664], [375, 548], [360, 560], [844, 340]].map(async (size) => {
+    const app = await open(phone(size, { reducedMotion: 'reduce' }));
+    const { page } = app;
+    await app.tool('line');
+    await page.tap('#center');
+    for (const turned of [0, 30]) {
+      if (turned) await page.tap('#turn');
+      for (const [key, times] of [['Shift+ArrowLeft', 12], ['Shift+ArrowUp', 12], ['Shift+ArrowRight', 12], ['Shift+ArrowDown', 12], ['ArrowLeft', 30]]) {
+        const what = `${size}, turned ${turned}, ${key}`;
+        await app.drag(turn([[20, 0], [26, 8]], turned));
+        await page.focus('.dot:last-child');
+        const name = () => page.evaluate(() => document.activeElement.className);
+        for (let i = 0; i < times; i++) {
+          await page.keyboard.press(key);
+          assert.equal(await name(), 'dot line', `${what}, press ${i + 1}`);
+        }
+        const area = await page.locator('#area').boundingBox();
+        for (const { at: [x, y] } of (await app.dots()).slice(-1)) {
+          assert.ok(x >= area.x - 1 && x <= area.x + area.width + 1 && y >= area.y - 1 && y <= area.y + area.height + 1, `${what}: ${x}, ${y}`);
+        }
+        await page.tap('#cancel');
+      }
+    }
+    assert.deepEqual(app.errors, []);
+  }));
+});
+
+test('in Center, a waiting line that is all out of view says where to find it', async () => {
+  const app = await open({ reducedMotion: 'reduce' });
+  const { page } = app;
+  const AWAY = 'Tap Back to see your line';
+  await app.tool('line');
+  await app.drag([[62, 0], [70, 12]]);
+  assert.equal(await app.hint(), 'Drag on to add a corner, or to an edge to finish');
+  await page.tap('#center');
+  assert.equal(await app.hint(), AWAY);
+  await page.tap('#center');
+  await page.tap('#cancel');
+  await app.drag([polar(80, 0), polar(80, 30)]); // which splits the flake
+  await page.tap('#center');
+  assert.equal(await app.hint(), AWAY);
+  await page.tap('#cancel');
+  assert.equal(await app.hint(), 'Drag from a fold line to start');
+  await app.drag([polar(18, 0), polar(18, 30)]);
+  assert.equal(await app.hint(), 'The blue part falls away. Flip it, or tap Cut');
+  await page.tap('#cancel');
+  // Both ends out of view, and what lies between them in it.
+  await page.tap('#center');
+  await app.drag([polar(70, 1), polar(8, 15)]);
+  await page.tap('#center');
+  assert.notEqual(await app.hint(), AWAY);
+  assert.deepEqual(app.errors, []);
+  const mouse = await open({ mouse: true });
+  await mouse.tool('line');
+  await mouse.drag([[62, 0], [70, 12]]);
+  await to(mouse, 'center');
+  assert.equal(await mouse.hint(), 'Click Back to see your line');
 });
 
 test('4, 5: every way out of Center, and where its button is not', async () => {

@@ -91,6 +91,7 @@ In Folded, in Surprise and in the computer's side panel:
 | "Drag it to move, or the corner to resize" | A shape chosen |
 | "Bigger or smaller, to any size that fits" | The handle is being dragged |
 | "Dotted lines show the paper you cut away" | Folded, ready, with at least one cut. With none, the tool's usual hint shows |
+| "Tap Back to see your line" | Center, with a waiting line that lies wholly outside the drawing area |
 
 Once drawing begins in Folded, the usual hints show. Surprise keeps its own.
 

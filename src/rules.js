@@ -157,6 +157,13 @@ export function hold(shape, height) {
   return Math.max(smallest, Math.min(largest, height));
 }
 
+/** Whether a shape is off its fold, or across the other, only because it is too near a center that is still there. */
+function offCentre(outline, cut) {
+  const inside = cut.edge === 'point' ? ([x, y]) => x * VALLEY[1] - y * VALLEY[0] : ([, y]) => y;
+  const behind = { ...cut, at: Math.max(0, cut.at), height: cut.height + Math.min(0, cut.at) };
+  return !hasHole(outline) && onUncutFold(outline, behind) && (cut.at < LIMITS.centre || shapeLine(cut).some((p) => inside(p) < 0));
+}
+
 /** Whether the fold is whole all the way behind a shape. */
 function onUncutFold(outline, { shape, edge, at, height }) {
   const { half } = SHAPES[shape];
@@ -355,7 +362,7 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
     if (cut.height !== hold(cut.shape, cut.height)) return refuse('wrong-height');
     line = shapeLine(cut);
     const [run] = stretchesOnPaper(line, outline);
-    if (!onUncutFold(outline, cut) || !run || lengthOf(run.line) < lengthOf(line) - 1e-4) return refuse('shape-off', line);
+    if (!onUncutFold(outline, cut) || !run || lengthOf(run.line) < lengthOf(line) - 1e-4) return refuse(offCentre(outline, cut) ? 'shape-centre' : 'shape-off', line);
   } else {
     if (!strict && !exact) {
       const drawn = tidy(cut.points, outline, { wobble, reach, tidied });
