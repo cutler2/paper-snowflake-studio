@@ -512,7 +512,7 @@ Status: approved by change lead on 2026-12-28 and built. Covers spec "Computer (
 
 The layout's four level names are the scale. Its set names, "+", "Center" and "Ideas" are left out, because they belong to later changes.
 
-- **The message line stays under the flake**, as the spec says, 48 pt high. By arithmetic the flake is then about 3.2 pt per mm at 1280 by 720, 3.5 at 1024 by 768 and 2.6 at 1000 by 600, against 3.4 for the close-up at 390 by 664. The panel needs about 390 pt, so at 600 high some 200 are left for the triangle.
+- **The message line stays under the flake**, as the spec says, 54 pt high. By arithmetic the flake is then about 3.2 pt per mm at 1280 by 720, 3.5 at 1024 by 768 and 2.6 at 1000 by 600, against 3.4 for the close-up at 390 by 664. The panel needs about 390 pt, so at 600 high some 200 are left for the triangle.
 - **It is one page, not two.** The same elements are placed by a grid, as for a phone on its side. Only the row of three tools, the triangle and Print are new, and they are hidden on a phone.
 
 **Behavior**
@@ -561,7 +561,7 @@ The layout's four level names are the scale. Its set names, "+", "Center" and "I
 
 ### As built, and where it differs
 - **The media query is only in `ui.js`**, which puts the class `computer` on the page for the styles. So there is one copy of the limit, not two that must agree.
-- **Printing changes the size the browser reports**, so a page printed with a shape waiting would have switched screens behind the print window. The size is ignored while printing.
+- **Printing changes the size the browser reports**, so a page printed with a shape waiting would have switched screens behind the print window. The size is ignored while printing, and looked at again when that ends.
 - **`#cut` reads "Cut it out" while a shape waits.** There is no second button in the bottom row to keep in step.
 - **While a shape waits no drawing tool is marked as chosen**, so pressing the one used last also goes back to drawing.
 - **The key guide for a shape ends in "Escape drops it"**, because there is no sheet to close.
@@ -569,6 +569,12 @@ The layout's four level names are the scale. Its set names, "+", "Center" and "I
 - **Two faults on a phone on its side**, both there before, which the new test of 37 found at 844 by 340. The longest messages ran over the tool buttons, so there the line under the flake now grows. The drawing area does not move. The tool menu ran off the bottom, so it now moves up as far as it must. Nothing else on the phone changed: 153 screenshots at nine sizes, before and after, differ only in that menu.
 - **The journeys (38) are in `journey.test.mjs`.** Each also checks that nothing is requested or stored.
 - **Speed on the computer screen**, at 1280 by 720 with the processor slowed 4 times and an Expert flake with ten cuts: 95% of frames within 8 ms, lifting at most 105 ms, cutting 29.
+- **`toData` and `fromData` in `design.js` are only called by tests today.** The page neither saves nor loads a design. They stay because spec 001's criterion 27 asks for the format.
+
+### After the last QA and review
+- **On a computer the screen was printed over the pattern**, because the computer layout's `display` outranked the rule that hides the screen. That rule now outranks everything. `computer.test.mjs` checks every screen at three sizes, and that a computer's PDF is the same as a phone's, on Letter and A4.
+- **Focus** goes to the flake when a screen closes and the button that opened it is gone, as when the window has shrunk.
+- **The tests of speed** are now in `test/speed.mjs`, which `npm run check` runs last and by itself.
 
 ### Criterion 40
 `page.test.mjs` checks the page for words and controls of the old screen, and `src/` for styles, elements and exports that nothing uses. It found none from the old screen. A search by hand of `src/`, `test/` and `build.mjs` found "difficulty" only where old designs are loaded and tested.

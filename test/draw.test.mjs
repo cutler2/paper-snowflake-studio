@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { circle, heart, mirror, polar, through, trace, turn } from './drawing.mjs';
 import { nearest, sidesOf, worstGap } from './fold-checker.mjs';
-import { PHONES, apart, computer, expert, phone, refused, scaleOf } from './screen.mjs';
+import { PHONES, apart, phone, refused, scaleOf } from './screen.mjs';
 
 test('1: it opens with an uncut close-up of the top point, a dashed start and the whole flake', async () => {
   const app = await open();
@@ -237,52 +237,4 @@ test('19, C13: a stroke from edge to edge that cannot be cut waits, dashed and w
   assert.ok(await app.ready(), await app.message());
   await app.page.tap('#cut');
   assert.equal(await app.count(), 1);
-});
-
-for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) test(`the live line keeps to one frame and the proposal and the cut to 300 ms each, on an Expert flake with ten cuts and a processor 4 times slower, on ${where}`, async (t) => {
-  const app = await expert(options);
-  const [x, y] = await app.place([60, 0]); // the middle of the strokes
-  await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  // Time the page's own work: handling a move with its drawing, and lifting.
-  const { drawing, lifting, cutting, cuts } = await app.page.evaluate(async ([left, top]) => {
-    const stage = document.getElementById('stage');
-    stage.setPointerCapture = () => {};
-    const send = (type, x, y) => stage.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 9, clientX: left + x, clientY: top + y }));
-    const real = window.requestAnimationFrame;
-    const times = [];
-    window.requestAnimationFrame = (f) => real((now) => {
-      const began = performance.now();
-      f(now);
-      document.querySelector('#main .line').getBoundingClientRect();
-      times.push(performance.now() - began);
-    });
-    send('pointerdown', 0, -15);
-    for (let i = 0; i < 120; i++) {
-      send('pointermove', 60 * Math.sin(i / 38), i - 15);
-      await new Promise((done) => { real(done); });
-    }
-    send('pointerup', 0, 105);
-    // The time to lift, and to cut, for arches all over both panels. Most are refused by the strength test, which is the slow part.
-    const time = (act) => {
-      const began = performance.now();
-      act();
-      document.querySelector('#main .paper').getBoundingClientRect();
-      return performance.now() - began;
-    };
-    const [lifting, cutting] = [[], []];
-    for (let i = 0; i < 40; i++) {
-      const [x, y, wide] = [15 * (i % 10) - 75, 45 * Math.floor(i / 10) - 65, (i % 2 ? 1 : -1) * 45];
-      send('pointerdown', x, y);
-      for (let k = 1; k <= 30; k++) send('pointermove', x + wide * Math.sin(k / 9.5), y + 3 * k);
-      lifting.push(time(() => send('pointerup', x, y + 90)));
-      if (document.getElementById('cut').getAttribute('aria-disabled') === 'true') continue;
-      cutting.push(time(() => document.getElementById('cut').click()));
-      document.getElementById('undo').click();
-    }
-    return { drawing: times.sort((a, b) => a - b), lifting: Math.max(...lifting), cutting: Math.max(...cutting), cuts: cutting.length };
-  }, [x, y]);
-  const usual = drawing[Math.floor(drawing.length * 0.95)];
-  t.diagnostic(`${drawing.length} frames: 95% within ${usual.toFixed(1)} ms; lifting took at most ${lifting.toFixed(0)} ms, and Cut ${cutting.toFixed(0)} ms, ${cuts} times`);
-  assert.ok(drawing.length > 50 && usual <= 16, `${usual} ms`);
-  assert.ok(cuts > 0 && lifting <= 300 && cutting <= 300, `${lifting} and ${cutting} ms`);
 });

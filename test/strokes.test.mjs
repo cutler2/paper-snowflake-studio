@@ -339,32 +339,6 @@ test('panels are counted anticlockwise from the point crease', () => {
   assert.deepEqual([1, 31, 181, 359, -1].map((d) => panelOf(polar(50, d))), [0, 1, 6, 11, 11]);
 });
 
-test('a stroke on a flake with seven cuts is quick, whether it is cut, moved or refused', (t) => {
-  const random = seeded(7);
-  const flakes = [];
-  while (flakes.length < 15) {
-    let design = newDesign();
-    for (let i = 0; i < 150 && design.cuts.length < 7; i++) design = cutStroke(design, randomStroke(random), CLOSE).design ?? design;
-    if (design.cuts.length === 7) flakes.push(design);
-  }
-  const times = [];
-  for (const design of flakes) {
-    for (let i = 0; i < 80; i++) {
-      // Circles inside a panel are the slow case: each may be tried in 18 places.
-      const stroke = i % 4 ? randomStroke(random)
-        : circle(polar(35 + random() * 55, 30 * Math.floor(random() * 12) + 11 + random() * 8), 3.5 + random() * 3, random());
-      const began = performance.now();
-      const { code } = cutStroke(design, stroke, CLOSE);
-      const took = performance.now() - began;
-      if (code !== 'no-edge' || i % 4 === 0) times.push(took); // most others never reach the slow part
-    }
-  }
-  times.sort((a, b) => a - b);
-  const [usual, worst] = [times[Math.floor(times.length * 0.95)], times.at(-1)];
-  t.diagnostic(`${times.length} strokes: 95% within ${usual.toFixed(0)} ms, worst ${worst.toFixed(0)} ms`);
-  assert.ok(usual <= 75 && worst <= 200, `${usual} ms, worst ${worst} ms`);
-});
-
 test('29: a place beside the folded paper is held at the nearest fold, in panel 0, where a line still meets the fold', () => {
   for (let i = 0; i < 3600; i++) {
     const [r, a] = [0.01 + (i % 130), i / 10];

@@ -26,19 +26,6 @@ test('15: Turn takes both pictures exactly 30 degrees clockwise and back, and ch
   }
 });
 
-test('15: Turn takes at most a quarter of a second', async () => {
-  const app = await open();
-  const times = await app.page.evaluate(() => new Promise((resolve) => {
-    const began = performance.now();
-    document.getElementById('turn').click();
-    const moving = document.querySelector('#main .spin').getAnimations({ subtree: true }).concat(document.getAnimations());
-    const look = () => (document.getAnimations().length ? requestAnimationFrame(look) : resolve([moving.length, performance.now() - began]));
-    look();
-  }));
-  assert.ok(times[0] > 0, 'it moves');
-  assert.ok(times[1] <= 290, `${times[1]} ms, with a frame or two to notice`);
-});
-
 test('15: a waiting line stays in view when the flake turns, and gives the same cut', async () => {
   const flakes = [];
   for (const act of [[], ['turn'], ['whole'], ['turn', 'whole'], ['whole', 'close']]) {

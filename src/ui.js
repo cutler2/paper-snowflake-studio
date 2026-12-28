@@ -17,6 +17,7 @@ const $ = (id) => document.getElementById(id);
 const TAP = 6; // points a finger may move and still be tapping
 const CLOSE = 1.5; // points between two places on a stroke that are worth telling apart
 const COMPUTER = matchMedia('(min-width: 1000px) and (min-height: 600px)'); // room for the whole flake with the tools beside it
+const PRINTING = matchMedia('print');
 const TOUCH = { free: 16, line: 22, curve: 22 }; // how near a dot a finger has to be to take it
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -908,8 +909,8 @@ for (const [id, open] of [['unfold', finish.unfold], ['show-print', () => finish
 
 /** Take the shape that fits the window. What waits stays, with or without a sheet. */
 function fitWindow() {
-  // A page being printed has the size of the paper, and the window is as it was.
-  if (COMPUTER.matches === view.wide || matchMedia('print').matches) return;
+  // A page being printed has the size of the paper, not of the window. When that ends, this is called again.
+  if (COMPUTER.matches === view.wide || PRINTING.matches) return;
   stop();
   const focused = document.activeElement;
   const kept = sheet?.shape ? sheet : null;
@@ -925,7 +926,7 @@ function fitWindow() {
   if (focused !== document.body && !focused.getClientRects().length) $('stage').focus({ preventScroll: true });
   else focused.focus({ preventScroll: true });
 }
-COMPUTER.addEventListener('change', fitWindow);
+for (const query of [COMPUTER, PRINTING]) query.addEventListener('change', fitWindow);
 
 addEventListener('beforeunload', (event) => {
   if (!state.design.cuts.length) return;

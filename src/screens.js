@@ -12,7 +12,7 @@ export const isOpen = () => open.length > 0;
 export const isCovered = () => open.some(({ beside }) => !beside);
 
 /**
- * Show a screen. When it closes, `closed` is called and then `back` gets the focus. With `beside`, what was there
+ * Show a screen. When it closes, `closed` is called and then `back` gets the focus, or the flake if `back` is gone. With `beside`, what was there
  * can still be used.
  */
 export function openScreen(id, back, closed = () => {}, { beside = false } = {}) {
@@ -29,7 +29,8 @@ function hide() {
   $(id).hidden = true;
   under().inert = false;
   closed();
-  back.focus({ preventScroll: true });
+  // The window may have changed size since, and the button gone with it.
+  (back.getClientRects().length ? back : $('stage')).focus({ preventScroll: true });
   appeared();
 }
 

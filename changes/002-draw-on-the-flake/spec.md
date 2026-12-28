@@ -381,7 +381,7 @@ Spec 001's Difficulty section no longer applies. "One set of paper limits" repla
 | **No longer apply** | **1**, replaced by 2, 10, 11 and 28. **3**, because the number of cuts has no limit (S11). **17**, replaced by 35. **22**, replaced by 36 and 37. **23**, replaced by 21. |
 
 ## Concerns
-The change lead accepted recommendations 1 to 9. Numbers 10 to 12 are new with the scale and still open. Two notes:
+The change lead accepted recommendations 1 to 9. Numbers 10 to 12 are new with the scale: 11 and 12 are decided, and 10 is still open. Two notes:
 - **On 1:** Stage 1 goes to the CEO as a private page. It runs inside a frame, so printing and saving there are not evidence for criterion 34.
 - **On 4:** the engineer proves bends (criteria 8, 14 and 20) before building the screen, and stops to report if they cannot be met.
 

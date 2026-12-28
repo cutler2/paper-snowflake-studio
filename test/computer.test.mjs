@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SHAPES } from '../src/config.js';
 import { message } from '../src/rules.js';
-import { DIAMOND, open, pdfPages, readPdf } from './browser.mjs';
+import { DIAMOND, open, pdfPages, readPdf, run } from './browser.mjs';
 import { mirror, polar, turn } from './drawing.mjs';
 import { compare, foldAndCut } from './fold-checker.mjs';
 import { CODES, COMPUTERS, apart, computer, cutTinted, faults, hasRoom, phone, refused, scaleOf } from './screen.mjs';
@@ -339,6 +339,110 @@ test('printing, which has a size of its own, changes nothing on the screen', asy
     assert.equal(await look(), before);
     await app.context.close();
   }
+});
+
+/** What outside the sheet has a place on the printed page. */
+const besideSheet = (app) => app.page.evaluate(() => [...document.querySelectorAll('body, body *')]
+  .filter((e) => e !== document.body && !e.closest('#paper') && e.getClientRects().length).map((e) => e.id || e.tagName));
+
+test('nothing but the sheet is printed, on a phone, on its side and on a computer, from every screen, menu and sheet', async () => {
+  for (const options of [phone([390, 664], still), phone([844, 340], still), computer(undefined, still)]) {
+    const app = await open(options);
+    const { page } = app;
+    const wide = await page.isVisible('#all-tools');
+    const check = async (where) => {
+      assert.ok((await besideSheet(app)).length > 5, `${where} is on the screen`);
+      await page.emulateMedia({ media: 'print' });
+      const found = [await besideSheet(app), await page.isVisible('#paper')];
+      await page.emulateMedia({ media: 'screen' });
+      assert.deepEqual(found, [[], true], `${where} at ${options.viewport.width}`);
+      await app.settle();
+    };
+    await check('Design');
+    await app.cut(DIAMOND);
+    await app.drag([[24, -15], [24, 15]]);
+    await check('Design with a waiting line');
+    await app.press('#cancel');
+    await app.shapes('house');
+    await check('Shapes');
+    await app.press(wide ? '#cancel' : '#close-shapes');
+    if (!wide) {
+      await wait(app);
+      await app.press('#tool');
+      await check('the tool menu');
+      await page.keyboard.press('Escape');
+    }
+    await app.mode('surprise');
+    await check('Surprise');
+    await app.mode('design');
+    await app.unfold();
+    await check('Your snowflake');
+    await app.printScreen();
+    await check('Print');
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  }
+});
+
+test('a computer prints the same page as a phone, from the drawing and from Print, on Letter and A4', async () => {
+  const files = [];
+  for (const options of [phone([390, 664], still), computer(undefined, still)]) {
+    const app = await open(options);
+    await app.shapes('house'); // cut where it is first put, so that the design is the same whatever the size
+    await app.press(await app.page.isVisible('#cut-out') ? '#cut-out' : '#cut');
+    assert.equal(await app.count(), 1);
+    const own = [];
+    for (const format of ['Letter', 'A4']) own.push(await app.pdf({ format, printBackground: true }));
+    await app.unfold();
+    await app.printScreen();
+    for (const format of ['Letter', 'A4']) own.push(await app.pdf({ format, printBackground: true }));
+    files.push(own);
+    await app.context.close();
+  }
+  const looks = (file) => [pdfPages(file), String(run('pdftotext', '-bbox', file, '-')).match(/<word.*/g).join('\n'), String(run('pdftocairo', '-svg', file, '-'))];
+  files[0].forEach((file, i) => {
+    const [[pages, words, paths], other] = [looks(file), looks(files[1][i])];
+    assert.equal(pages, 1);
+    assert.ok(paths.includes('<path'));
+    assert.ok(run('pdftoppm', '-r', '100', file).equals(run('pdftoppm', '-r', '100', files[1][i])), `page ${i} has the same dots`);
+    assert.equal(other[1], words);
+    assert.ok(other[0] === pages && other[2] === paths, `page ${i} has the same lines`);
+  });
+});
+
+test('Print opened from the drawing gives the focus to the flake when the window has shrunk and its button is gone', async () => {
+  const app = await open(computer());
+  const { page } = app;
+  await app.cut(DIAMOND);
+  for (const close of [() => app.press('#close'), () => page.keyboard.press('Escape'), () => page.goBack()]) {
+    await resize(app, COMPUTER);
+    await wait(app);
+    await app.press('#show-print');
+    await resize(app, PHONE);
+    await wait(app);
+    await close();
+    await page.waitForSelector('#printing', { state: 'hidden' });
+    assert.equal(await active(app), 'stage');
+  }
+});
+
+test('a window that changes size while it prints is fitted when that ends', async () => {
+  const app = await open(computer());
+  const { page } = app;
+  const look = async () => [...await shown(app, 'all-tools', 'tools', 'show-print'), await page.isVisible('#close-shapes')];
+  await app.cut(DIAMOND);
+  await app.shapes('house');
+  const line = await page.getAttribute('#main .line', 'd');
+  for (const [size, wanted] of [[PHONE, [false, false, false, true]], [COMPUTER, [true, false, false, false]]]) {
+    await page.emulateMedia({ media: 'print' });
+    await app.settle();
+    await resize(app, size);
+    await page.emulateMedia({ media: 'screen' });
+    await app.settle();
+    assert.deepEqual([await look(), await page.getAttribute('#main .line', 'd')], [wanted, line], `${size.width}`);
+    assert.deepEqual(await faults(page), []);
+  }
+  assert.deepEqual(app.errors, []);
 });
 
 test('the hints speak of a mouse or a finger, whichever was used last', async () => {

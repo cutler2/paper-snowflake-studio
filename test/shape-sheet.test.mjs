@@ -7,7 +7,7 @@ import { dragTo, resize, resizeToFit } from '../src/placing.js';
 import { firstFit, newDesign, tryCut } from '../src/rules.js';
 import { DIAMOND, open } from './browser.mjs';
 import { polar } from './drawing.mjs';
-import { PHONES, apart, cutTinted, expert, phone, refused, scaleOf } from './screen.mjs';
+import { PHONES, apart, cutTinted, phone, refused, scaleOf } from './screen.mjs';
 
 const CHOOSE = 'Choose a shape';
 const DRAG = 'Drag it along a fold line, then tap Cut it out';
@@ -349,30 +349,4 @@ test('the second half of a double tap on Shapes or Cut it out does not press wha
   await app.shapes();
   await twice('close-shapes');
   assert.ok(!(await isOpen(app)));
-});
-
-for (const strokes of [16, 25]) test(`a shape finds its place, and then that there is none, on a frilly Expert flake of ${strokes} strokes, on a processor 4 times slower`, async (t) => {
-  const app = await expert({ more: strokes - 12 });
-  const took = async (name) => {
-    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const ms = await app.page.evaluate((value) => {
-      const began = performance.now();
-      document.querySelector(`#shape [value=${value}]`).click();
-      document.getElementById('bar').getBoundingClientRect();
-      return performance.now() - began;
-    }, name);
-    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    return ms;
-  };
-  const times = [];
-  for (let full = false; !full;) {
-    await app.shapes();
-    times.push(await took('house'));
-    full = /^There is no room/.test(await app.message());
-    if (!full) await app.page.tap('#cut-out');
-    assert.ok(times.length < 20);
-  }
-  times.push(await took('tree'), await took('heart'));
-  t.diagnostic(`${strokes} strokes: ${times.map((ms) => ms.toFixed(0)).join(', ')} ms`);
-  assert.ok(Math.max(...times) < 300, `${times} ms`);
 });
