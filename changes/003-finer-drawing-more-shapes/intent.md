@@ -1,6 +1,6 @@
 # Intent: Finer drawing and more shapes
 
-Status: draft, waiting for the CEO's approval together with the layout
+Status: approved by CEO on 2026-12-28, with the layout, after taking out the snow crystal and candy canes
 
 The layout and journey are sketched in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected.
 
@@ -16,20 +16,20 @@ The CEO loves the designer that is now on `main`, and found four things missing:
 2. **Drag to resize.** A chosen shape has a handle at its corner. Drag it and every copy grows or shrinks to any size, not just three. Drag the shape itself to move it, as today. Where it cannot be cut it turns dashed with the reason, as today. Each shape has a smallest and largest size that scissors can manage. The + and - keys still resize.
 3. **Folded.** On a phone, a **Folded** button beside Shapes swaps the flake for the folded triangle. You can draw on it too, with the small flake still in the corner. Tapping Folded again, or the small flake, goes back. **(drawing there is an assumption)**
 4. **A folded view that explains itself.** The full triangle stays as a dotted line, and the paper that remains is solid with a firm outline. This applies on a phone, on a computer and in Surprise.
-5. **Six shape sets, 26 shapes.**
+5. **Six shape sets, 24 shapes.** The CEO took out two from the first sketch: the snow crystal, as too complicated, and the candy canes, which looked odd.
 
 | Set | Shapes |
 |---|---|
 | Basics | Circle, diamond, triangle, star, hexagon |
-| Winter | Snowman, mittens, skates, snow crystal |
-| Holiday | Tree, bell, stockings, candy canes |
+| Winter | Snowman, mittens, skates |
+| Holiday | Tree, bell, stockings |
 | Faith | Nativity, angel, Star of Bethlehem, cross |
 | Home | House, heart, family, cat, dog |
 | Nature | Flower, leaf, bird, deer |
 
 On a phone the sets are one row that slides sideways, and the sheet is no taller than today. On a computer they take two short rows.
 
-A shape is cut on a fold, so its two sides always match. Mittens, skates, stockings and candy canes therefore come as pairs, the deer faces you, and the bird spreads its wings.
+A shape is cut on a fold, so its two sides always match. Mittens, skates and stockings therefore come as pairs, the deer faces you, and the bird spreads its wings.
 
 ## What stays, what is replaced, what goes
 | | |
@@ -61,5 +61,5 @@ Adults and children designing at home. Center and Folded are for phones. On a co
 - Every shape, at its smallest and largest size, matches its folded and cut paper in the existing checks.
 
 ## Open questions
-- Will the most detailed shapes survive real scissors? Rough outlines of all 26 were tried against the paper limits on an uncut flake. At 30 mm tall, 25 passed. Skates passed only up to 18 mm and need a simpler outline. Nobody has cut any of them from paper.
+- Will the most detailed shapes survive real scissors? Rough outlines of all 24 were tried against the paper limits on an uncut flake. At 30 mm tall, 23 passed. Skates passed only up to 18 mm and need a simpler outline. Nobody has cut any of them from paper.
 - Safari and real phones have not been tested by us. The CEO's own iPhone is the check for how Center and the resize handle feel.

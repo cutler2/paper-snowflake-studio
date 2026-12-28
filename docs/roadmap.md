@@ -9,7 +9,7 @@ Owned by the PM.
 Both are on `main`. No website is live.
 
 ## Now
-1. `changes/003-finer-drawing-more-shapes/`: a close-up of the center, drag to resize, a folded view on phones, and six shape sets. The layout and intent wait for the CEO's approval.
+1. `changes/003-finer-drawing-more-shapes/`: a close-up of the center, drag to resize, a folded view on phones, and six shape sets. The CEO approved the layout and intent on 2026-12-28. It is being built.
 
 ## Next
 2. Random flakes by style (geometric, nature, Christmas), different each time, made with free built-in rules and no AI.
