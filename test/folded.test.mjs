@@ -252,8 +252,8 @@ test('19: with the designer in Folded, neither it nor the title shows the open f
   await hidden('Redo');
   await app.unfold();
   assert.ok((await openFlake(app)).some((one) => /paper in/.test(one)), 'and here it is');
-  await tap('keep-designing');
-  await hidden('Keep designing');
+  await tap('edit');
+  await hidden('Edit');
   await tap('home');
   assert.ok((await openFlake(app)).includes('image: Your snowflake'), 'the title shows it open now');
   await tap('keep-going');
@@ -444,7 +444,7 @@ test('30: the same cuts give the same flake, level and count open or in Folded',
     assert.equal(await app.award(), level);
     made.push([flake, meter]);
     if (isFolded) {
-      await app.page.tap('#keep-designing');
+      await app.page.tap('#edit');
       await app.press('#fold');
       assert.ok(apart(await app.flake(), flake) < 1e-6, 'the open view shows what was unfolded');
       assert.equal(await app.level(), level);
@@ -488,7 +488,7 @@ test('a press without a touch or key also ends the last message and a refused st
   await gone('cancel');
 });
 
-test('31, 41: from Folded, Keep designing, Escape and Back return to the triangle as it was, and Back closes the sheet', async () => {
+test('31, 41: from Folded, Edit, Escape and Back return to the triangle as it was, and Back closes the sheet', async () => {
   const app = await folded(quiet);
   const { page } = app;
   await app.cut(DIAMOND);
@@ -496,7 +496,7 @@ test('31, 41: from Folded, Keep designing, Escape and Back return to the triangl
   const now = async () => [await app.design(), await page.textContent('#tool'), await app.place([50, 0]), await page.getAttribute('#fold', 'aria-pressed'), await app.hint()];
   const before = await now();
   const back = () => page.evaluate(() => history.back());
-  for (const leave of [() => page.tap('#keep-designing'), () => page.keyboard.press('Escape'), back]) {
+  for (const leave of [() => page.tap('#edit'), () => page.keyboard.press('Escape'), back]) {
     await app.unfold();
     await leave();
     await page.waitForTimeout(350);

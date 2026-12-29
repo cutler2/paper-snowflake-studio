@@ -217,7 +217,7 @@ test('D-b: the meter is drawn as it was before this change, and is as wide with 
   assert.equal(await page.locator('#level :is(button, a, input, [tabindex], [role])').count(), 0);
 });
 
-test('D-c: the finish screen awards the level the meter had, in one plain word close under the flake, read out, and it is no control', () => Promise.all([
+test('D-c: the finish screen awards the level the meter had, in one large word under the title, read out, and it is no control', () => Promise.all([
   ...[...PHONES, [844, 340], [667, 331]].map((size) => [size, phone(size, calm)]), ...COMPUTERS.map((size) => [size, computer(size, calm)]),
 ].map(async ([size, options]) => {
   const app = await openWhole(options);
@@ -232,18 +232,17 @@ test('D-c: the finish screen awards the level the meter had, in one plain word c
     const { nodes } = await cdp.send('Accessibility.getFullAXTree');
     assert.equal(nodes.find((n) => n.role?.value === 'dialog' && n.name?.value === 'Your snowflake').description.value, `Level: ${level}`, name);
     assert.ok(nodes.some((n) => !n.ignored && n.role?.value === 'StaticText' && n.name.value === level), name);
-    const [award, folded, print, title, flake] = await Promise.all(['award', 'show-folded', 'to-print', 'finish-title', 'flake'].map((id) => page.locator(`#${id}`).boundingBox()));
-    assert.ok(award.y + award.height <= folded.y && folded.y < print.y, `${name}: it is above the buttons`);
-    const above = size[0] > size[1] && size[1] < 480 ? title : flake;
-    assert.ok(award.y - above.y - above.height < 24, `${name}: it is close under the flake or the title`);
+    const [award, title, flake, print] = await Promise.all(['award', 'finish-title', 'flake', 'to-print'].map((id) => page.locator(`#${id}`).boundingBox()));
+    assert.ok(award.y - title.y - title.height < 4 && award.y >= title.y + title.height - 8, `${name}: it is close under the title`);
+    assert.ok(award.y + award.height <= print.y && (size[0] > size[1] && size[1] < 480 ? award.x >= flake.x + flake.width : award.y + award.height <= flake.y), `${name}: it is above the rest`);
     if (level === 'Easy') {
-      await app.press('#keep-designing');
+      await app.press('#edit');
       await page.waitForTimeout(350);
     }
   }
   assert.equal(await page.locator('#finish :is(#bar, #count), #award svg').count(), 0);
-  // E6: normal text, like any other.
-  assert.deepEqual(await page.evaluate(() => { const css = getComputedStyle(document.getElementById('achieved')); return [css.fontWeight, css.color, css.backgroundColor]; }), ['400', 'rgb(27, 49, 67)', 'rgba(0, 0, 0, 0)'], name);
+  // Large text, and otherwise like any other.
+  assert.deepEqual(await page.evaluate(() => { const css = getComputedStyle(document.getElementById('achieved')); return [css.fontWeight, css.color, css.backgroundColor]; }), ['700', 'rgb(27, 49, 67)', 'rgba(0, 0, 0, 0)'], name);
   assert.deepEqual(await page.evaluate(() => { const e = document.getElementById('award'); return [e.tabIndex, e.querySelectorAll('button, a, [tabindex], [role]').length, getComputedStyle(e).cursor]; }), [-1, 0, 'auto']);
   // Tab goes round without stopping at it, and a press on it does nothing.
   for (let i = 0; i < 8; i++) {
@@ -251,8 +250,9 @@ test('D-c: the finish screen awards the level the meter had, in one plain word c
     assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest('#award'))), false, name);
   }
   const look = () => page.evaluate(() => document.body.outerHTML);
+  await page.waitForSelector('#flake[role=button]'); // the hint comes a moment after the rest
   const before = await look();
-  await page.locator('#award').click();
+  await app.press('#award', { force: true }); // it lets the press through to what is under it
   await app.settle();
   assert.equal(await look(), before, name);
   assert.deepEqual(app.errors, []);
@@ -262,7 +262,7 @@ test('S12: New flake says how the flake stands', async () => {
   const app = await open(calm);
   await app.cut(DIAMOND);
   await app.unfold();
-  await app.page.tap('#new-flake');
+  await app.newFlake();
   await app.page.waitForFunction(() => document.getElementById('said').textContent === 'New flake. No cuts yet');
   assert.equal(await app.level(), null);
 });

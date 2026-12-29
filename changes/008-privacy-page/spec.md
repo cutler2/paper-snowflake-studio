@@ -18,7 +18,7 @@ These are all the words on the screen except "Close". Each line starting with `>
 > Last updated: December 29, 2026
 > Your snowflakes stay on your device. There is no sign-in, no ads and no tracking.
 > What you make
-> Your designs are never sent to us. A design is gone when you close the page, unless you print it or save a picture.
+> Your designs are never sent to us. A design is gone when you close the page, unless you print it, or share or download a picture.
 > What stays on your device
 > The app remembers that you have seen the demo, so that it doesn't play every time. You can remove this by clearing your browser's data for this site. The app doesn't use cookies.
 > Who runs the website

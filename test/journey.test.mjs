@@ -27,7 +27,7 @@ async function prints(page, act) {
 async function saves(page, act) {
   const [download] = await Promise.all([page.waitForEvent('download'), act()]);
   assert.equal(download.suggestedFilename(), 'snowflake.png');
-  await page.waitForFunction(() => document.getElementById('save').textContent === 'Save picture');
+  await page.waitForFunction(() => document.getElementById('share').textContent === 'Download');
 }
 /** Nothing went wrong, and nothing was asked of a network or kept. */
 async function clean({ page, context, errors, requests }) {
@@ -72,7 +72,7 @@ for (const [where, options] of Object.entries(PLACES)) {
     assert.match(words, /^(Easy|Medium|Hard), 3 cuts$/);
     await app.unfold();
     assert.equal(await app.award(), label);
-    await app.press('#keep-designing');
+    await app.press('#edit');
     if (folds) await app.press('#fold');
     const drawn = await app.drawn();
     await app.unfold();
@@ -83,8 +83,8 @@ for (const [where, options] of Object.entries(PLACES)) {
     assert.equal(await prints(page, () => app.press('#print')), '0');
     await app.press('#close');
     await wait(page);
-    await saves(page, () => app.press('#save'));
-    await app.press('#new-flake');
+    await saves(page, () => app.press('#share'));
+    await app.newFlake();
     assert.equal(await app.count(), 0);
     await app.step('undo');
     assert.deepEqual([await app.count(), await app.drawn()], [3, drawn]);
@@ -143,7 +143,7 @@ for (const [where, options] of Object.entries(PLACES)) {
     await press(page, 'Enter');
     assert.equal(await shown(page), 'finish');
     await wait(page);
-    await tabTo(page, 'keep-designing');
+    await tabTo(page, 'edit');
     await press(page, 'Enter');
     assert.equal(await active(page), 'unfold');
     if (!wide) {
@@ -170,9 +170,12 @@ for (const [where, options] of Object.entries(PLACES)) {
     await press(page, 'Escape');
     assert.equal(await active(page), 'to-print');
     await wait(page);
-    await tabTo(page, 'save');
+    await tabTo(page, 'share');
     await saves(page, () => page.keyboard.press('Enter'));
     await tabTo(page, 'new-flake');
+    await press(page, 'Enter');
+    assert.equal(await active(page), 'keep-flake');
+    await tabTo(page, 'start-new');
     await press(page, 'Enter');
     assert.deepEqual([await app.count(), await active(page)], [0, 'stage']);
     await press(page, 'Control+z');

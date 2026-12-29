@@ -32,7 +32,7 @@ export function openScreen(id, back, closed = () => {}, { beside = false } = {})
   under().inert = !beside;
   open.push({ id, back, closed, beside });
   show(id, true);
-  $(id).querySelector('#home, #demo-next, h2[tabindex], [aria-checked="true"]').focus({ preventScroll: true });
+  $(id).querySelector('#home, #demo-next, #stop-fall, #keep-flake, h2[tabindex], [aria-checked="true"]').focus({ preventScroll: true });
   appeared({ byPress: true });
   settle();
 }
