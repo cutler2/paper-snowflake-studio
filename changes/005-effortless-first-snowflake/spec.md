@@ -10,6 +10,92 @@ Status: approved by change lead, 2026-12-28
 
 **Stage 1** is everything up to the first Unfold: the demo cut, the quiet screen, Skip, the step back, joining, the dark button, the hints and Folded's new place. **Stage 2** is the replay and Print. Stage 1 can be tried alone, in a private window to see the demo again. Nothing merges between the stages.
 
+## Changed on 2026-12-29: a calmer designer and a separate demo
+Status: approved by change lead. This section wins over everything below, and over specs 002 to 004, wherever they differ. What stays from below: "Any line becomes a cut" and its criteria, "Print", the dark button rule, and the wording of refusals. **Part A** is the designer, **part B** the demo.
+
+### A. The designer on a phone, from top to bottom
+1. **Top row:** home on the left. In the middle, the level as one word (Easy, Medium, Hard, Expert), only once there is a cut. Undo and Redo on the right, each only while it has a step. Their space is kept, so nothing moves.
+2. **One line of words** above the paper.
+3. **The paper,** opening on the whole flake, as large as fits and centered. There is no small round flake. Nothing lies over the paper.
+4. **View row,** centered just below the paper: small outlined pills, visibly lighter than the tools, at least 44 pt to touch.
+5. **Tool bar:** one joined control with two halves, Draw (with its menu, as today) and Shapes.
+6. **Next step:** one large filled button, alone.
+
+| State | View row | Tool bar | Next step |
+|---|---|---|---|
+| Whole flake | Zoom, Folded | Draw, Shapes | Done, once there is a cut |
+| Zoomed (today's close-up) | Whole, Center, Turn | Draw, Shapes | Done, once there is a cut |
+| Center | The same, Center marked as on. Pressing it again returns to the close-up | Draw, Shapes | Done, once there is a cut |
+| Folded | Folded, marked as on. Pressing it opens the paper again | Draw, Shapes | Unfold, once there is a cut |
+| A line waits | Zoom or Whole (Folded while in Folded), and Swap sides if the line splits the paper in two | Gone, space kept | A square X, then Cut |
+| Shapes sheet open | As today, without covering the shape | The sheet | Cut it out |
+
+- With no cut and nothing waiting, the next step's space is empty. No button is ever shown that cannot be pressed, except Cut while a waiting line cannot be cut, which says why.
+- **X** is named "Drop this line" for a screen reader. **Swap sides** does what Flip cut did.
+- Zoom goes to the piece nearest a waiting line, or to the top piece. Whole always returns to the whole flake. Turn and Center work as today. Zooming takes no longer than 0.25 seconds and does not animate with reduced motion.
+- Done and Unfold do the same: today's unfolding, then the finish screen.
+- After a cut the view stays where it was.
+- **New flake** opens on the whole flake. Coming back from the title keeps the view, as today.
+
+**On its side:** the paper is on the left. The rest is in one column on the right, in the same order, with the words first.
+
+**On a computer:** the paper as today, with the words and Swap sides below it. No zoom, as today. The panel has, from the top: home, level, Undo and Redo; the three drawing tools and the shape sets as one group of tools; the folded picture once there is a cut; and the next step, alone. Print is not there. While a line waits, the tools are dimmed and cannot be pressed, and X and Cut take the place of Done. While a shape waits, the shapes stay usable.
+
+| Hint | When |
+|---|---|
+| "Draw on the paper" | No cut, nothing waiting, any tool |
+| "Draw another cut" | At least one cut, nothing waiting |
+| "Tap Cut, or move the dots" | A line waits and can be cut |
+| "The blue part falls away" | It splits the paper in two. The Swap sides button says the rest |
+
+Other hints stay as they are now, if their state still exists. With a mouse "Tap" reads "Click".
+
+**The scale** with its four levels is on the finish screen, in place of the words that say the level there. The spoken sentence after each cut stays.
+
+### B. The demo
+- **A screen of its own,** not the designer: a plain picture, not paper to draw on. It cannot touch the person's flake.
+- **Always there:** "Demo" and "1 of 3" at the top left, **Skip** at the top right. A note above the picture, one large filled button below it. Nothing else.
+
+| Step | Picture | Note | Button |
+|---|---|---|---|
+| 1 | The whole flake, a dot tracing a diamond that repeats six times | "One cut repeats all the way around" | "Cut" |
+| 2 | The six diamonds are gone and the paper folds itself up | "Folded paper keeps the surprise" | "Unfold" |
+| 3 | It unfolds, then becomes the printed page | "Print it, then fold and cut the real one" | "Make my own" |
+
+- The picture uses the drawing and unfolding there already is. Each change takes at most 1.5 seconds and never delays a tap. With reduced motion the pictures simply change.
+- **It plays** the first time Design is pressed on a device, and from **Play the demo** in How it works. Starting it marks it as seen. Only that is stored. If storage fails, it plays once each time the page is loaded.
+- **Skip, Make my own, Escape and Back** all end it. The first three lead to the designer, on the flake as the person left it or on blank paper. Back leads to the title.
+- Focus goes to the button on each step, and each note is spoken once.
+
+### Removed
+The cut drawn ready in the designer, its quiet screen, trace and Skip, the step back, the replay and Back to my flake, the small round flake, the round buttons over the paper, Flip cut's old name and place, Print in the designer, the scale in the designer and what a waiting line would do to it, with their code, styles, words and tests.
+
+### Criteria
+**Part A**
+- A1. In every state of the table, at every phone size, upright and on its side, exactly the controls named are shown. Nothing scrolls, clips or overlaps, and none lies over the paper.
+- A2. The designer opens on the whole flake, also after New flake. The flake is at least 300 pt across at 390 by 664.
+- A3. Between any two states of one size, no control that is in both moves by even 1 pt, and nor does the paper's area.
+- A4. A line drawn in the whole view, in all twelve panels, waits as a cut. Zoom then shows it, with its dots, whole and reachable. X leaves the paper as it was, and Undo works as today.
+- A5. Swap sides appears only when a line splits the paper, and swaps the blue part. Its place overlaps nothing.
+- A6. Zoom, Whole, Center, Turn and Folded lead where the table says, and Folded never shows the open flake until Unfold.
+- A7. The level is one right word, only once there is a cut. The finish screen shows the full scale.
+- A8. Only the next step is filled. In a grayscale screenshot, tools, view buttons and next step can be told apart.
+- A9. By keyboard alone a person can draw, cut, swap, drop, zoom and finish, with focus always visible and never lost.
+- A10. On a computer the panel is as described, at every computer size.
+
+**Part B**
+- B1. With empty storage, Design opens the demo with exactly the words above. Afterwards, and after a reload, Design opens the designer. With storage that throws, nothing breaks.
+- B2. Three taps lead through it to the designer on blank paper. Each way of ending it leads where it says. A double tap counts once.
+- B3. Played from How it works with a flake under way, waiting line included, the flake is afterwards exactly as it was.
+- B4. At every size all of it fits, and with reduced motion two screenshots a second apart are identical on each step.
+- B5. Nothing under "Removed" remains, and `npm run check` passes.
+
+### Decided by the change lead
+1. **Swap sides is a button, not a tap on the other side.** A tap there already adds a corner with Line, and near a dot it takes the dot. People may also not find it.
+2. **Zoom or Whole stays while a line waits,** because that is when small dots are hard to move.
+3. **Done and Undo are not shown until they can be used,** so that the first screen has only what works.
+4. **On step 2 of the demo the paper folds up first,** so that Unfold makes sense.
+
 ## User flow
 1. **Design** opens the designer. A diamond is already drawn on the paper, and a moving dot traces it.
 2. Tap **Cut**, draw your own line, choose a shape, or tap **Skip** for blank paper.

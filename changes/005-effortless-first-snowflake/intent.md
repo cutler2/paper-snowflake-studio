@@ -6,6 +6,17 @@ The layout and journey are sketched in `layout.html` beside this file. Points ma
 
 **Corrected on 2026-12-28:** the CEO dropped Surprise as a mode after approving this, and that is on `main` (change 004). The Design and Surprise switch is gone from this intent. Where the layout still draws it, or the folded triangle behind it, leave it out. Nothing else approved has changed: the reveal is reached through Folded, which arrives with the first cut.
 
+## Changed on 2026-12-29, after the CEO tried part 1
+The CEO liked the first screen but was unsure of the second and third: starting zoomed in is odd before you have seen a whole snowflake, there are too many buttons, and tools sit in the same class as other buttons. The CEO asked for a separate, clearly labeled demo with notes, and for the designer to start on the whole flake, then left the layout to the PM ("you decide"). This section wins over everything below.
+
+1. **The demo is a walkthrough of its own,** not a cut inside the designer. Three steps, cut, unfold and print, with one short note each, labeled Demo, and Skip always in view. It plays once per device, the first time someone taps Design, and again from How it works. It ends, or is skipped, into the designer.
+2. **The designer opens on the whole flake, blank.** Zooming to a piece or to the center, and turning, start from there.
+3. **Each kind of control has its own place:** the tools in one bar, the view buttons small beside the paper, and one main button for the next step.
+4. **While a line waits, the tools step aside.** Only a way to drop it and Cut remain. "Flip cut" becomes a small "Swap sides" beside the paper, shown only when there are two sides.
+5. **The level is one word after the first cut.** The full scale moves to the finish screen.
+6. **Still as approved below:** any line becomes a cut, plain hints, and Print without the switch.
+7. **Gone with it:** the cut drawn ready in the designer, its quiet screen and Skip, the step back after the first cut, the replay on separate paper with Back to my flake, the small round flake, and Print in the designer on a computer.
+
 ## Problem
 The CEO wants an interface so intuitive that no demo is needed. A walk through the released version on an emulated iPhone 13 found where a newcomer would get stuck:
 
