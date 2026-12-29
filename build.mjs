@@ -1,7 +1,8 @@
-// Bundles src/ into one HTML file that opens by double-click, with no server.
+// Bundles src/ into one HTML file that opens by double-click, with no server, and into the website, which is the same page
+// with tags for shared links and the pictures they name. The pictures come from `site-pictures.mjs`.
 import { build } from 'esbuild';
 import { realpathSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const dir = new URL('.', import.meta.url);
@@ -21,6 +22,25 @@ ${await read('licenses/jsbn.txt')}
 -->
 `;
 
+const BASE = 'https://cutler2.github.io/paper-snowflake-studio/';
+const NAME = 'Paper Snowflake Studio';
+const LINE = 'Design a snowflake, then print it and cut it out.';
+/** What the site has in its head and the one-file app has not. */
+const TAGS = `<meta name="description" content="${LINE}">
+<link rel="canonical" href="${BASE}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${NAME}">
+<meta property="og:description" content="${LINE}">
+<meta property="og:url" content="${BASE}">
+<meta property="og:image" content="${BASE}preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The name ${NAME} beside a paper snowflake">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="Snowflakes">
+`;
+
 /** The page as one HTML file, with its script and styles in the places kept for them. */
 async function bundle() {
   const { outputFiles } = await build({
@@ -33,15 +53,21 @@ async function bundle() {
   });
   const code = outputFiles[0].text.replaceAll('</script', '<\\/script');
   const css = (await Promise.all(['src/style.css', 'src/print.css'].map(read))).join('\n');
+  const tab = await readFile(new URL('src/tab.png', dir), 'base64');
   return (await read('src/index.html'))
     .replace('<meta charset="utf-8">\n', (start) => start + notices)
+    .replace('href="data:,"', `href="data:image/png;base64,${tab}"`)
     .replace('/* STYLE */', () => css)
     .replace('/* SCRIPT */', () => code);
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const html = await bundle();
-  await mkdir(new URL('dist/', dir), { recursive: true });
+  const site = new URL('dist/site/', dir);
+  await rm(site, { recursive: true, force: true });
+  await mkdir(site, { recursive: true });
   await writeFile(new URL('dist/paper-snowflake-studio.html', dir), html);
-  console.log(`Built dist/paper-snowflake-studio.html (${Math.round(html.length / 1024)} kB)`);
+  await writeFile(new URL('index.html', site), html.replace('</title>\n', (end) => end + TAGS));
+  for (const name of ['preview.png', 'icon.png']) await copyFile(new URL(`src/${name}`, dir), new URL(name, site));
+  console.log(`Built dist/paper-snowflake-studio.html and dist/site/ (${Math.round(html.length / 1024)} kB)`);
 }

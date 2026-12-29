@@ -56,7 +56,7 @@ function pressDesign() {
 /** Whether the view has come to rest, for a page to answer. On a busy machine the turning can go on after its class has gone. */
 export const AT_REST = () => !document.querySelector('.turning') && ![...document.querySelectorAll('.spin')].some((e) => e.getAnimations().length);
 
-async function start({ title, demo, before, ...options }) {
+async function start({ url = PAGE, title, demo, before, ...options }) {
   const context = await browser.newContext(options);
   // Where there is no storage, as in a sandboxed frame, the demo plays all the same.
   if (!demo) await context.addInitScript((key) => { try { localStorage.setItem(key, 'yes'); } catch { /* none */ } }, SEEN);
@@ -68,7 +68,7 @@ async function start({ title, demo, before, ...options }) {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('request', (r) => requests.push(r.url()));
   await before?.(page);
-  await page.goto(PAGE);
+  await page.goto(url);
   return { page, context, errors, requests };
 }
 
@@ -77,7 +77,7 @@ export const DIAMOND = [[46, 0], [62, 13], [80, 0]];
 
 /**
  * The page, on a phone and by touch unless told otherwise, at the designer, or with `title` at the title. The demo has been
- * seen, unless `demo` says otherwise. `before` is done before it loads. Places are mm on the open flake, the point crease
+ * seen, unless `demo` says otherwise. `url` is the one-file app unless given. `before` is done before it loads. Places are mm on the open flake, the point crease
  * along x and y up.
  */
 export async function open({ mouse = false, ...options } = {}) {
