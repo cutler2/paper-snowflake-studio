@@ -1,6 +1,6 @@
 # Intent: Bring your favorite AI
 
-Status: draft, waiting for the CEO
+Status: approved by CEO on 2026-12-29, with the layout. Merging and going live need a separate yes.
 
 The screens are sketched in `layout.html` beside this file. The CEO tried and shaped the same journey on a private test page on 2026-12-29. Points marked **(assumption)** are the change lead's and can be corrected.
 
