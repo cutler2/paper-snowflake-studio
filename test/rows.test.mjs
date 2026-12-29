@@ -1,4 +1,4 @@
-// Small places in the designer: the view row, X beside Cut, and Undo beside Redo. The exceptions under A3 of the spec.
+// Small places in the designer: the view row, which is the exception under A3 of the spec, X beside Cut, and Undo, which never moves.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
@@ -12,7 +12,7 @@ async function go(app, id) {
   await pause(app.page);
 }
 
-test('the view row is centered, X is level with Cut, and Undo is at the edge until Redo comes, which a double tap does not press', () => Promise.all(SIZES.map(async ([size, options]) => {
+test('the view row is centered, X is level with Cut, and Undo stays where it is, with Redo beside it, however often it is pressed', () => Promise.all(SIZES.map(async ([size, options]) => {
   const app = await open({ ...options, ...calm });
   const { page } = app;
   const box = (id) => page.locator(`#${id}`).boundingBox();
@@ -28,16 +28,27 @@ test('the view row is centered, X is level with Cut, and Undo is at the edge unt
   await centered('a line', wide ? [] : ['zoom']);
   const [x, cut] = [await box('cancel'), await box('cut')];
   assert.deepEqual([x.y, x.height], [cut.y, cut.height], String(size));
-  const edge = await page.evaluate(() => { const row = document.querySelector('header'); return row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight); });
   const undo = await box('undo');
-  assert.ok(Math.abs(undo.x + undo.width - edge) < 0.6, String(size));
+  const edge = await page.evaluate(() => { const row = document.querySelector('header'); return row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight); });
+  assert.ok(Math.abs(undo.x + undo.width + 6 + 44 - edge) < 0.6, `${size}: the place at the edge is for Redo`);
   await go(app, 'cut');
+  await app.drag([[26, 0], [32, 9], [38, 0]]);
+  await go(app, 'cut');
+  assert.equal(await page.isVisible('#redo'), false);
+  // As fast as a finger can: every press on Undo is an Undo, and none lands on Redo.
   const at = [undo.x + 22, undo.y + 22];
-  for (let i = 0; i < 2; i++) await (options.mouse ? page.mouse.click(...at) : page.touchscreen.tap(...at));
-  await pause(page);
-  assert.ok(await page.isVisible('#redo'), 'the second tap did not press Redo');
-  assert.deepEqual([(await box('redo')).x, (await box('undo').catch(() => null))?.x ?? undo.x - 50], [undo.x, undo.x - 50], String(size));
+  const tap = () => (options.mouse ? page.mouse.click(...at) : page.touchscreen.tap(...at));
+  await tap();
+  assert.deepEqual([await app.count(), await box('undo')], [1, undo], String(size));
+  assert.deepEqual(await box('redo'), { ...undo, x: undo.x + 50 }, String(size));
+  await tap();
+  await tap();
+  assert.deepEqual([await app.count(), await page.isVisible('#undo'), await box('redo')], [0, false, { ...undo, x: undo.x + 50 }], String(size));
   await go(app, 'redo');
+  assert.deepEqual([await app.count(), await box('undo')], [1, undo], String(size));
+  await go(app, 'redo');
+  assert.deepEqual([await app.count(), await page.isVisible('#redo')], [2, false], String(size));
+  await go(app, 'undo');
   if (!wide) {
     await centered('folded and blank', ['zoom', 'fold']);
     await go(app, 'fold');
