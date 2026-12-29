@@ -146,7 +146,8 @@ function nearestCrossed(ring) {
 /** Fold a stroke, or a closed loop, where it lies, unless it is `flat` already, and cut the best part of it. */
 function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   const { outline } = design;
-  const attempt = (points, quick) => tryCut(design, { type: 'free', points }, { ...sizes, quick, falls });
+  // Quick, because a line that waits is judged again, with the place where it fails. That is slow to find.
+  const attempt = (points) => tryCut(design, { type: 'free', points }, { ...sizes, quick: true, falls });
   const folded = flat ? line.map((p) => ({ p, panel: 0 })) : foldStroke(line);
   const all = stretches(places(folded), outline, closed);
   if (!all.length) {
@@ -189,8 +190,7 @@ function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   }
   let refused = null;
   for (const { run } of tried) {
-    // Only the longest stretch needs its problem spot, which is slow to find.
-    const result = attempt(run.line, run !== longest);
+    const result = attempt(run.line);
     if (result.ok) return made(run, result);
     if (run === longest) refused = result;
   }
@@ -202,8 +202,7 @@ function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   if (runs.reduce((sum, run) => sum + lengthOf(run.line), 0) < JOIN.mark) return { ...refusal('small', refused), panel: refused.panel };
   let shortest = null;
   for (const run of [longest, ...runs.filter((r) => r !== longest && lengthOf(r.line) >= lengthOf(longest.line) / 2)]) {
-    // Quick, because a line that waits is judged again, with the place where it fails.
-    const { result } = joinEnds(run.line, outline, sizes.reach, (start, end) => attempt([start, ...run.line, end].filter(Boolean), true));
+    const { result } = joinEnds(run.line, outline, sizes.reach, (start, end) => attempt([start, ...run.line, end].filter(Boolean)));
     if (result.ok) return made(run, result);
     shortest ??= { ...result, panel: panelAt(run) };
   }
@@ -235,7 +234,7 @@ function slideToFold(design, ring, attempt) {
       const runs = stretches(moved, design.outline, true);
       if (!runs.length) continue;
       const { line } = longestOf(runs);
-      const result = attempt(line, true);
+      const result = attempt(line);
       if (result.ok) return { result, by: Math.abs(by) };
       if (result.code !== 'no-edge') reason ??= line;
     }
