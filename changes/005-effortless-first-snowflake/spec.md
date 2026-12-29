@@ -1,89 +1,81 @@
 # Spec: Make the first snowflake effortless
 
-Status: approved by change lead, 2026-12-28
+Status: approved by change lead, 2026-12-28. The design changed on 2026-12-29 after the CEO tried it, and the change lead approved that too. This text has the changes worked in.
 
-`layout.html` decides where things go, and this spec how they behave. Where the layout draws Surprise, ignore it. Everything in specs 002, 003 and 004 holds unless changed here. Units, terms, **phone sizes** and **computer sizes** are those of spec 004.
+**What holds.** The part "The design", up to "The older spec", is the whole current design and is what is tested. It wins over specs 002 to 004 and over the older spec below it. `layout.html` shows an earlier design. Everything else in specs 002, 003 and 004 holds unless changed here. Units, terms, **phone sizes** and **computer sizes** are those of spec 004.
 
-- The **quiet screen** is the designer before the first cut or Skip.
-- The **demo cut** is the diamond that waits on it.
-- A **replay** is the demo on separate paper, while a flake is under way.
+# The design
 
-**Stage 1** is everything up to the first Unfold: the demo cut, the quiet screen, Skip, the step back, joining, the dark button, the hints and Folded's new place. **Stage 2** is the replay and Print. Stage 1 can be tried alone, in a private window to see the demo again. Nothing merges between the stages.
+## A. The designer
 
-## Changed on 2026-12-29: a calmer designer and a separate demo
-Status: approved by change lead. This section wins over everything below, and over specs 002 to 004, wherever they differ. What stays from below: "Any line becomes a cut" and its criteria, "Print", the dark button rule, and the wording of refusals. **Part A** is the designer, **part B** the demo.
-
-### A. The designer on a phone, from top to bottom
-1. **Top row:** home on the left. In the middle, the level as one word (Easy, Medium, Hard, Expert), only once there is a cut. Undo and Redo on the right, each only while it has a step. Their space is kept, so nothing moves.
+**On a phone, from top to bottom**
+1. **Top row:** home on the left, and beside it the **meter**, from the first cut on. Nothing else is in this row.
 2. **One line of words** above the paper.
-3. **The paper,** opening on the whole flake, as large as fits and centered. There is no small round flake. Nothing lies over the paper.
-4. **View row,** centered just below the paper: small outlined pills, visibly lighter than the tools, at least 44 pt to touch.
-5. **Tool bar:** one joined control with two halves, Draw (with its menu, as today) and Shapes.
-6. **Next step:** one large filled button, alone.
+3. **The paper,** opening on the whole flake, as large as fits and centered. Only while zoomed do two round buttons lie in its corners.
+4. **View row,** just below the paper. The view buttons are at its left end: small outlined pills, visibly lighter than the tools, at least 44 pt to touch. **Undo and Redo** are at its right end.
+5. **Tool bar:** one joined control with two halves, Draw (with its menu) and Shapes. While a line waits its place holds Swap sides instead, if the line splits the paper in two.
+6. **Next step:** one large filled button, alone but for X.
 
-| State | View row | Tool bar | Next step |
-|---|---|---|---|
-| Whole flake | Zoom, Folded | Draw, Shapes | Done, once there is a cut |
-| Zoomed (today's close-up) | Whole, Center, Turn | Draw, Shapes | Done, once there is a cut |
-| Center | The same, Center marked as on. Pressing it again returns to the close-up | Draw, Shapes | Done, once there is a cut |
-| Folded | Folded, marked as on. Pressing it opens the paper again | Draw, Shapes | Unfold, once there is a cut |
-| A line waits | Zoom or Whole (Folded while in Folded), and Swap sides if the line splits the paper in two | Gone, space kept | A square X, then Cut |
-| Shapes sheet open | As today, without covering the shape | The sheet | Cut it out |
+| State | View buttons | In the corners of the paper | Tool bar | Next step |
+|---|---|---|---|---|
+| Whole flake | Zoom, Folded | Nothing | Draw, Shapes | Done, once there is a cut |
+| Top | One switch: Whole, **Top**, Center | Small whole flake, Rotate | Draw, Shapes | Done, once there is a cut |
+| Center | The same switch: Whole, Top, **Center** | Small whole flake, Rotate | Draw, Shapes | Done, once there is a cut |
+| Folded | Zoom, **Folded** | Nothing | Draw, Shapes | Unfold, once there is a cut |
+| A line waits, in any of these | As in that view | As in that view | Gone, space kept. Swap sides if the line splits the paper | X, then Cut |
+| Shapes sheet open | Whole flake: Zoom. Top or Center: the switch. Folded: none | As in that view | The sheet | Cut it out, in the sheet |
 
-- With no cut and nothing waiting, the next step's space is empty. No button is ever shown that cannot be pressed, except Cut while a waiting line cannot be cut, which says why.
-- **X** is named "Drop this line" for a screen reader. **Swap sides** does what Flip cut did.
-- Zoom goes to the piece nearest a waiting line, or to the top piece. Whole always returns to the whole flake. Turn and Center work as today. Zooming takes no longer than 0.25 seconds and does not animate with reduced motion.
-- Done and Unfold do the same: today's unfolding, then the finish screen.
-- After a cut the view stays where it was.
-- **New flake** opens on the whole flake. Coming back from the title keeps the view, as today.
+Bold is marked as on. The meter, and Undo and Redo, are there in every state once they have come.
+
+**The views**
+- **Zoom** opens Top, which shows the two panels at the top. All pieces are the same, so a waiting line and its dots are shown on them. **Whole** always leads to the whole flake and brings Zoom and Folded back. Pressing the part of the switch that is on does nothing.
+- **Folded** shows the triangle that is really cut, and pressing it again opens the paper. The open flake never shows there until Unfold.
+- **Center** is Top at twice the size. Opening Shapes there leads to Top.
+- Zooming takes no longer than 0.25 seconds, and does not animate with reduced motion. After a cut the view stays where it was.
+- **New flake** opens on the whole flake. Coming back from the title keeps the view.
+
+**The corners, in Top and Center on a phone only**
+- **The small whole flake** is at the top left, about 72 pt wide, or smaller on low screens. It shows every cut, and the waiting line or shape, at once. It is turned as the large one is and marks the part in view: the two panels in Top, a ring in Center. Tapping it leads to the whole flake. It is named "Show the whole flake".
+- **Rotate** is at the top right, the same size and round.
+- They cover no part of the two main panels in Top, in either rotation. A stroke may pass under them without stopping.
+- A waiting line's dots, and a shape's handle, are not under them. If a dot would be, the dots go to a copy of the line where all can be taken. In Center there may be no such copy. The line then stays where it was drawn, and a dot under a corner is not shown, like one out of view. A line with only one dot never moves for this. When the drawing area changes size, as when a phone is turned, the copy is chosen again.
+
+**Undo and Redo** are a pair, each a round, curved arrow with no straight tail, bending over to the left for Undo. They come together with the first cut and stay from then on, also after undoing every cut and after New flake. The one with nothing to do is greyed out and cannot be pressed, but keeps its place. The keys for Undo work from the start.
+
+**The meter** looks as it did before this change (`origin/main`): the bar, the four level names, the dark marker and the count of cuts, at the same size. It comes with the first cut, its space is kept before that, and it shows what a waiting line or shape would do. The spoken sentence after each cut stays.
+
+**Buttons**
+- With no cut and nothing waiting, the next step's space is empty. No button is shown that cannot be pressed, except Undo or Redo with no step, and Cut while a waiting line or shape cannot be cut, which says why.
+- **X** is named "Drop this line" for a screen reader, or "Drop this shape" on a computer while a shape waits.
+- **Swap sides** makes the other part fall away.
+- Done and Unfold do the same: the unfolding, then the finish page.
+- Only the next step has the dark fill.
+
+**The smaller part falls away.** When a new line splits the paper in two, the part with less paper falls away first, and Swap sides gives the other. A loop drawn round the center still means the center. A line that spans less than half of the way between the two folds never runs across if it can be cut in another way that takes no more than half of the paper. How designs that are already made load does not change.
 
 **On its side:** the paper is on the left. The rest is in one column on the right, in the same order, with the words first.
 
-**On a computer:** the paper as today, with the words and Swap sides below it. No zoom, as today. The panel has, from the top: home, level, Undo and Redo; the three drawing tools and the shape sets as one group of tools; the folded picture once there is a cut; and the next step, alone. Print is not there. While a line waits, the tools are dimmed and cannot be pressed, and X and Cut take the place of Done. While a shape waits, the shapes stay usable.
+**On a computer:** always the whole flake, with no zoom, small flake, Rotate or Folded button. Below the paper are the words, and under them Swap sides, with Undo and Redo at the right end of that row. The panel has, from the top: home and the count of cuts, the meter, the three drawing tools and the shape sets as one group, the folded picture once there is a cut, and the next step, alone. Print is not there. While a line waits, the tools are dimmed and cannot be pressed, and X and Cut take the place of Done. While a shape waits, the shapes stay usable, and X and Cut it out take that place.
 
 | Hint | When |
 |---|---|
-| "Draw on the paper" | No cut, nothing waiting, any tool |
-| "Draw another cut" | At least one cut, nothing waiting |
+| "Draw on the paper" | No cut and nothing waiting, with any tool |
+| "Draw another cut" | At least one cut and nothing waiting |
+| "Dotted lines show the paper you cut away" | The same, in Folded |
 | "Tap Cut, or move the dots" | A line waits and can be cut |
-| "The blue part falls away" | It splits the paper in two. The Swap sides button says the rest |
+| "The blue part falls away" | It splits the paper in two |
+| "Drag on to add a corner" | A Line that is not finished and cannot be cut yet |
+| "Tap Whole to see your line" | In Center, a line waits out of view |
+| "Tap Top to see your shape" | In Center, a shape waits out of view |
 
-Other hints stay as they are now, if their state still exists. With a mouse "Tap" reads "Click".
+Other hints stay as they were, if their state still exists. With a mouse "Tap" reads "Click". No word or name says "Turn": it is Rotate everywhere.
 
-**The scale** with its four levels is on the finish screen, in place of the words that say the level there. The spoken sentence after each cut stays.
+## The finish page
+- It opens by unfolding the whole flake, each time.
+- **The level** is one plain word under the flake, such as "Expert", in normal text. No meter, count, picture, badge or star. It is read out, and cannot be pressed or focused.
+- **Folded** is a small button below it, looking like the one in the designer. It folds the flake up to the triangle and is then marked as on. Pressing it again plays the unfolding again. With reduced motion the pictures simply change. It changes nothing in the design, the saved picture or the print.
 
-### Added on 2026-12-29, after the CEO tried parts A and B
-The CEO wants the simple design kept, with two additions (C1, C2). C3 is the change lead's. They win over part A.
-
-- **C1. The meter is back on the design page.** From the first cut on, the four-level scale stands in the top row between home and Undo, in place of the one word. It is slim: a thin bar with its four level names under it, the current one marked. It shows what a waiting line or shape would do, as it did before. No count of cuts there. On a computer it is in the panel under the top row. Its space is kept, so nothing moves when it appears, and the blank first screen is without it. The finish screen keeps the full scale.
-- **C2. Folded on the finish page.** A small Folded button, looking like the one in the designer, just below the flake. The page still opens by unfolding the whole flake. Pressing Folded folds it up to the triangle, and the button is marked as on. Pressing it again plays the unfolding again. With reduced motion the pictures simply change. It changes nothing in the design, the saved picture or the print. Each opening of the page starts unfolded.
-- **C3. The smaller part falls away.** When a new line splits the paper in two, the part with less paper falls away first, and Swap sides gives the other. A loop drawn round the center still means the center. A line that spans less than half of the way between the two folds never runs across if it can be cut any other way. How designs that are already made load does not change.
-
-Criteria: **C1a** at every size the meter is whole, legible, and moves nothing. **C1b** its level equals the finish screen's, and a waiting line shows its effect. **C2a** Folded on the finish page shows the triangle, and back again, by touch and keyboard, at every size, with a double tap counting once. **C2b** the picture saved and the page printed are the same with it on. **C3a** of 400 random small hooks, arcs and lines each, no new line ever starts by taking more than half of the paper, and none that spans less than half of the way runs across if there was another way.
-
-### Added later on 2026-12-29, after the CEO tried C1 and C2
-These win over part A, C1 and C2.
-
-- **D1. The meter looks as it did before this change** (`origin/main`): the same bar, level names, dark marker and count of cuts, at the same size. On a phone it fills the top row beside home, which nothing else shares. On a computer it is as on `origin/main`. It still appears with the first cut, with its space kept, and shows what a waiting line would do.
-- **D2. Undo and Redo are a pair beside the paper.** On a phone they stand at the right end of the view row, and the view buttons at its left end. On a computer they are at the right end of the row under the paper, level with Swap sides, whose place does not change. They come together with the first cut and stay from then on, also after undoing every cut and after New flake. The one with nothing to do is greyed out and cannot be pressed, but keeps its place. The keys for Undo work from the start, as today.
-- **D3. Undo does not look like Back.** A round, curved arrow bending over to the left, and its mirror image for Redo. No straight tail.
-- **D4. The finish page shows the level as an achievement,** one badge with a small flake and one word, such as "Expert". No meter and no count. It is set close under the flake or the title, not among the buttons, and does not look like something to press. Folded stays.
-
-Criteria: **D-a** at every size and in every state of the table, the row fits with all its buttons, nothing overlaps or is clipped, and Undo and Redo never move once shown. **D-b** the meter is the same picture as on `origin/main` for the same flake, but for its width. **D-c** the badge names the same level as the meter, is read out, and cannot be focused.
-
-### Added on 2026-12-29, the zoomed views
-From the CEO's answers. These win over part A and C and D.
-
-- **E1. One switch while zoomed.** On a phone, Zoom (first) and Folded (beside it) give way to one joined switch in the same place: **Whole, Top, Center**, the one in view marked. Zoom opens Top. Whole brings Zoom and Folded back. Undo and Redo do not move.
-- **E2. The whole flake stays in view.** While zoomed, a small whole flake stands in the top left corner of the paper area, about 72 pt wide, or smaller on low screens. It shows every cut and the waiting line or shape at once, and marks the part in view: the two panels in Top, turned as they are, or a ring in Center. Tapping it leads to the whole flake. It is named "Show the whole flake". It is not there in the whole view or in Folded, and never on a computer.
-- **E3. Turn is now Rotate,** in every word people see or hear. It is a round button in the top right corner of the paper area, in Top and Center, never elsewhere.
-- **E4. The corners stay out of the way.** They cover no more than the last few points of the two main panels in Top, in either rotation. A stroke may pass under them without stopping. The waiting line's dots, and a shape's handle, are never under them.
-- **E5. The view row never changes while a line waits.** Swap sides stands in the empty place of the tool bar instead, just under it, on a phone. On a computer it stays under the paper.
-- **E6. The finish page shows the level as one plain word,** in normal text, with no picture, badge or star.
-
-Criteria: **E-a** at every phone size, in Top and Center, both rotations, blank, with cuts, with a waiting line and with a shape, E1 to E4 hold and nothing is clipped. **E-b** from any view, any other is at most two taps away. **E-c** the small flake matches the large one after a cut, Undo, Redo, a moved dot and a dragged shape. **E-d** "Turn" is nowhere in the words or names.
-
-### B. The demo
+## B. The demo
 - **A screen of its own,** not the designer: a plain picture, not paper to draw on. It cannot touch the person's flake.
 - **Always there:** "Demo" and "1 of 3" at the top left, **Skip** at the top right. A note above the picture, one large filled button below it. Nothing else.
 
@@ -98,36 +90,66 @@ Criteria: **E-a** at every phone size, in Top and Center, both rotations, blank,
 - **Skip, Make my own, Escape and Back** all end it. The first three lead to the designer, on the flake as the person left it or on blank paper. Back leads to the title.
 - Focus goes to the button on each step, and each note is spoken once.
 
-### Removed
-The cut drawn ready in the designer, its quiet screen, trace and Skip, the step back, the replay and Back to my flake, the small round flake, the round buttons over the paper, Flip cut's old name and place, Print in the designer, the scale in the designer and what a waiting line would do to it, with their code, styles, words and tests.
+## Removed
+The cut drawn ready in the designer, its quiet screen, trace and Skip, the step back, the replay and Back to my flake, Folded, Center and Turn as round buttons over the paper, the name Flip cut and its old place, Print in the designer, and the full scale on the finish page, with their code, styles, words and tests.
 
-### Criteria
-**Part A**
-- A1. In every state of the table, at every phone size, upright and on its side, exactly the controls named are shown. Nothing scrolls, clips or overlaps, and none lies over the paper.
+## Criteria
+**Part A, the designer**
+- A1. In every state of the table, at every phone size, upright and on its side, exactly the controls named are shown. Nothing scrolls, clips or overlaps. Nothing lies over the paper but the two corner buttons, in Top and Center.
 - A2. The designer opens on the whole flake, also after New flake. The flake is at least 300 pt across at 390 by 664.
-- A3. Between any two states of one size, no control that is in both moves by even 1 pt, and nor does the paper's area. The exception is the view buttons, which share out their part of the view row between them. Undo and Redo never move once shown (D2).
-- A4. A line drawn in the whole view, in all twelve panels, waits as a cut. Zoom then shows it, with its dots, whole and reachable. X leaves the paper as it was, and Undo works as today.
+- A3. Between any two states of one size, no control that is in both moves by even 1 pt, and nor does the paper's area. There are two exceptions. The view buttons share out their part of the view row between them. And on an upright phone the paper's area is about 40 pt shorter while the Shapes sheet is open, and the view row moves with it.
+- A4. A line drawn in the whole view, in all twelve panels, waits as a cut. Zoom then shows it, with its dots, whole and reachable. X leaves the paper as it was.
 - A5. Swap sides appears only when a line splits the paper, and swaps the blue part. Its place overlaps nothing.
-- A6. Zoom, Whole, Center, Turn and Folded lead where the table says, and Folded never shows the open flake until Unfold.
-- A7. The level is one right word, only once there is a cut. The finish screen shows the full scale.
+- A6. Zoom, Whole, Top, Center, Rotate and Folded lead where the table and "The views" say, and Folded never shows the open flake until Unfold.
+- A7. The meter is there from the first cut on, and never before it. The finish page names the same level in one word.
 - A8. Only the next step is filled. In a grayscale screenshot, tools, view buttons and next step can be told apart.
-- A9. By keyboard alone a person can draw, cut, swap, drop, zoom and finish, with focus always visible and never lost.
-- A10. On a computer the panel is as described, at every computer size.
+- A9. By keyboard alone a person can draw, cut, swap, drop, zoom and finish, with focus always visible, whole and never lost.
+- A10. On a computer everything is as described, at every computer size.
 
-**Part B**
+**Part B, the demo**
 - B1. With empty storage, Design opens the demo with exactly the words above. Afterwards, and after a reload, Design opens the designer. With storage that throws, nothing breaks.
 - B2. Three taps lead through it to the designer on blank paper. Each way of ending it leads where it says. A double tap counts once.
 - B3. Played from How it works with a flake under way, waiting line included, the flake is afterwards exactly as it was.
 - B4. At every size all of it fits, and with reduced motion two screenshots a second apart are identical on each step.
 - B5. Nothing under "Removed" remains, and `npm run check` passes.
 
-### Decided by the change lead
-1. **Swap sides is a button, not a tap on the other side.** A tap there already adds a corner with Line, and near a dot it takes the dot. People may also not find it.
-2. **Zoom or Whole stays while a line waits,** because that is when small dots are hard to move.
-3. **Done and Undo are not shown until they can be used,** so that the first screen has only what works.
-4. **On step 2 of the demo the paper folds up first,** so that Unfold makes sense.
+**The meter, Folded on the finish page, and the part that falls away**
+- C1a. At every size the meter is whole and legible, and moves nothing when it comes.
+- C1b. Its level equals the one on the finish page, and a waiting line or shape shows its effect.
+- C2a. Folded on the finish page shows the triangle, and back again, by touch and keyboard, at every size, with a double tap counting once.
+- C2b. The picture saved and the page printed are the same with it on.
+- C3a. Of 400 random small hooks, arcs and lines each, no new line starts by taking more than half of the paper, and none that spans less than half of the way runs across if there was another way that takes no more than half.
 
-## User flow
+**The rows, and the level**
+- D-a. At every size and in every state of the table, the view row fits with all its buttons, and nothing overlaps or is clipped. Undo and Redo never move once shown, but with the row while the Shapes sheet is open (A3).
+- D-b. The meter is the same picture as on `origin/main` for the same flake, but for its width on a phone.
+- D-c. The word on the finish page names the same level as the meter, is read out, and cannot be focused.
+
+**The zoomed views**
+- E-a. At every phone size, in Top and Center, both rotations, blank, with cuts, with a waiting line and with a shape, the switch, the small flake and Rotate are as described and nothing is clipped. No dot that is shown, and no handle, is under a corner button, also after the phone is turned.
+- E-b. From any view, any other is at most two taps away.
+- E-c. The small flake matches the large one after a cut, Undo, Redo, a moved dot and a dragged shape.
+- E-d. "Turn" is nowhere in the words or names.
+
+## Decided by the change lead
+1. **Swap sides is a button, not a tap on the other side.** A tap there already adds a corner with Line, and near a dot it takes the dot. People may also not find it.
+2. **The view buttons stay while a line waits,** because that is when small dots are hard to move.
+3. **Done, Undo and Redo are not shown before the first cut,** so that the first screen has only what works.
+4. **Zoom stays beside Folded while the paper is folded,** so that Center is two taps away and Folded keeps its place.
+5. **On step 2 of the demo the paper folds up first,** so that Unfold makes sense.
+
+# The older spec, of 2026-12-28
+
+**Only this still holds below:**
+- **"Any line becomes a cut",** where "close-up" means Top, and with "The smaller part falls away" above added.
+- **"Print".**
+- **The words not changed above:** the table of messages, "Play the demo" and "With folding steps". The hints and the words for screen readers there no longer hold.
+
+**Of criteria 1 to 31, these hold:** 9 to 16 (joining), 29 (Print), and 19 for the messages and for "fold line" being in no hint. In 10, strokes that "The smaller part falls away" changes are excepted. `plan.md` counts them. **These no longer hold:** 1 to 8, 17, 18, 20 to 28, 30 and 31. A1 to E-d take their place. Every section that no longer holds says so in its heading, and is kept only as a record.
+
+Its terms: the **quiet screen** is the designer before the first cut or Skip, the **demo cut** is the diamond that waits on it, and a **replay** is the demo on separate paper, while a flake is under way. **Stage 1** is everything up to the first Unfold, and **stage 2** the replay and Print.
+
+## User flow (no longer holds)
 1. **Design** opens the designer. A diamond is already drawn on the paper, and a moving dot traces it.
 2. Tap **Cut**, draw your own line, choose a shape, or tap **Skip** for blank paper.
 3. After the first cut the view steps back to the whole flake and returns. The other buttons arrive.
@@ -136,7 +158,7 @@ The cut drawn ready in the designer, its quiet screen, trace and Skip, the step 
 
 ## Behaviour and visual direction
 
-### All new or changed words
+### All new or changed words (only the messages, "Play the demo" and "With folding steps" hold)
 | Shown | Where or when |
 |---|---|
 | "Skip" | Quiet screen, top right |
@@ -168,12 +190,12 @@ All other hints stay, "Dotted lines show the paper you cut away" in Folded inclu
 | "Blank paper." | Skip pressed, outside a replay |
 | "Your flake is back." | A replay ends and the designer stays open |
 
-### When the demo plays
+### When the demo plays (no longer holds)
 - It plays the first time the designer opens on a device. **Opening it is what marks it as seen**, so nobody is shown it twice unasked.
 - Only that mark is stored, on the device. If storage throws, is missing or is cleared, the demo plays once each time the page is loaded. Nothing else changes and no error shows.
 - **Home or Back** during it leads to the ordinary title. Design then returns to the quiet screen as it was left, with what waits. **Reload** ends it, and the designer then opens on blank paper with every button. **New flake** never plays it.
 
-### The demo cut
+### The demo cut (no longer holds)
 - It is an ordinary Freehand line on the centered crease, with its points 44, 58 and 74 mm from the center and its corner 13 mm out. It can be cut from the first moment, also in the middle of a trace.
 - **The trace:** a dot runs along the line in 1.5 seconds and draws it, then the blue part appears and rests. This repeats every 7 seconds. It is only a picture: the whole diamond waits all along.
 - **The trace ends** at the first touch or click anywhere in the designer, any key, or focus in the drawing area. Coming back from the title starts it again if the demo cut is unchanged.
@@ -190,7 +212,7 @@ All other hints stay, "Dotted lines show the paper you cut away" in Folded inclu
 
 No Cancel button shows beside the untouched demo cut.
 
-### The quiet screen
+### The quiet screen (no longer holds)
 - **It ends** at the first cut of any kind, or at Skip. After that nothing hides again, not even after Undo or New flake.
 - **Hidden things keep their space.** Nothing visible moves when they arrive, and until then neither keyboard nor screen reader finds them. They fade in over 0.3 seconds and work at once.
 
@@ -202,12 +224,12 @@ No Cancel button shows beside the untouched demo cut.
 - **Skip** lies over the space of Undo and Redo, at least 44 pt high. It drops whatever waits, closes an open Shapes sheet and moves focus to the drawing area. The view does not step back.
 - The action row works as usual. Cancel and Flip cut show for a line that has them.
 
-### The step back
+### The step back (no longer holds)
 - It follows the cut that ends the quiet screen, on a phone in the close-up. It does not happen on a computer, in the whole view, or with reduced motion.
 - 0.25 seconds still, 0.65 out to the whole view, 1 still, 0.65 back: 2.55 in all. The small flake stays as it is. The scale, Undo and Redo arrive at once, and the round buttons when the close-up is back.
 - **Any touch, click or key ends it at once,** and then does what it would do in the close-up. A stroke begins under the finger. The second half of a double tap on Cut does neither.
 
-### Any line becomes a cut
+### Any line becomes a cut (holds)
 This applies to Freehand, Line and Curve, in every view, on a phone and a computer.
 
 1. **Today's rules come first.** What they accept gives exactly the same cut. An end within today's reach joins as today.
@@ -234,7 +256,7 @@ This applies to Freehand, Line and Curve, in every view, on a phone and a comput
 
 **Refusals that stay, with today's words:** too near the center, tiny middle, joining the center hole to the outside, strip too thin, too small, crossing itself, meeting an edge part way, too many parts, a bend at its limit, and all those for shapes.
 
-### One dark button
+### One dark button (no longer holds)
 Only the next step has the dark fill, and only when it can be pressed.
 
 | Screen | Dark | Beside it |
@@ -251,13 +273,13 @@ Only the next step has the dark fill, and only when it can be pressed.
 - **Unfold is not shown until there is a cut.** Cut holds its place. On a computer the same goes for Print. This is also so after Skip, New flake, and undoing every cut.
 - **Draw** is outlined. A chosen tool, set or shape, and Folded and Back while on, get a thick blue outline on pale blue, as the chosen picture on Print has. The tool menu does the same.
 
-### Folded, beside the paper
+### Folded, beside the paper (no longer holds)
 - On a phone, Folded is a round 60 pt button in the lower right corner of the drawing area, with Turn above it and Center above that, 8 pt apart. The tool row keeps Draw and Shapes.
 - **It is in the same place** in the close-up, Center, the whole view and Folded, so one place leads in and out. In the whole view and in Folded it is the only round button there. It hides while the Shapes sheet is open, as today.
 - It covers no part of the two main panels, the flake in the whole view, or the folded triangle, at any phone size, also on its side.
 - Everything else about it stays. It never shows the open flake until Unfold.
 
-### Playing it again
+### Playing it again (no longer holds)
 - **Play the demo** and Start designing (or Keep going) stand side by side in one row at the bottom of How it works, equally wide, Play the demo first. On a phone on its side and on a computer the row is centered.
 - It closes How it works and opens the quiet screen with the demo cut, Freehand, in the close-up.
 - **A flake is under way** if there is a cut, something of the person's own waits, or Undo or Redo has a step. Otherwise there is nothing to return to: this is the ordinary first screen, the paper is theirs, Skip gives blank paper, and no Back to my flake appears.
@@ -271,23 +293,23 @@ Only the next step has the dark fill, and only when it can be pressed.
 | Home and Back | End the replay. The title shows the person's flake |
 | Reload | Loses the flake, with today's warning if the person's flake has cuts |
 
-### Print
+### Print (holds)
 The switch "Include folding steps" is gone. The two pictures are the only choice, with folding steps first and chosen at the start. The last choice is kept until the page closes, as today. Arrow keys change it. The printed page does not change.
 
-### Keyboard, screen reader and reduced motion
+### Keyboard, screen reader and reduced motion (no longer holds)
 - Focus on opening the designer goes to the title button, as today. Tab then reaches Skip, the drawing area, its dots, the small flake, Draw, Shapes and Cut.
 - **Enter** on the drawing area cuts the demo cut, like any finished line. For a Line that is not finished, Enter where the last dot was placed cuts it. A second Enter within 0.3 seconds does not count.
 - After the first cut, focus is in the drawing area and the scale's sentence is spoken, as today. After Back to my flake, focus is in the drawing area.
 - **Reduced motion:** no trace, no step back and no fade. The diamond and its dots are there at once.
 - Contrast and touch areas are those of spec 002, "Look". A chosen thing is marked by more than color.
 
-## What is removed
+## What is removed (no longer holds)
 - **Behaviour:** the dotted example, the refusal of a line for not reaching an edge wherever it can be joined, Folded in the tool row, and the switch on Print.
 - **Code and styles:** all that only those used, such as the `start` drawing and its turned copy, `#steps` and its styles. The check that ends lie on an edge stays for loaded designs.
 - **Words:** those in the "Was" columns, "With steps" and "Include folding steps". `README.md` no longer says that the page "stores nothing": it stores only that the demo was seen.
 - **Tests:** those of the dotted example, the old hints, the switch and the empty storage are replaced. Tests that expect a refusal for not reaching an edge now expect a cut.
 
-## Acceptance criteria
+## Acceptance criteria (only 9 to 16, 29, and 19 in part)
 **[Phone]** is reported per phone, and unconfirmed until a person has done it. "At every size" means every phone and computer size.
 
 **Stage 1: the demo and the quiet screen**
@@ -332,7 +354,7 @@ The switch "Include folding steps" is gone. The two pictures are the only choice
 30. **[Phone]** Someone finds Skip, and later Play the demo, without help, and their flake is still there.
 31. Nothing under "What is removed" remains, the other criteria of specs 002, 003 and 004 still pass, and `npm run check` passes.
 
-## Concerns
+## Concerns (no longer holds)
 All eight recommendations are accepted by the change lead. The CEO is told of 4, 5 and 7 with the demo, because they differ from the approved sketch or limit it.
 
 1. **"Nearest" cannot be taken literally.** For the curve and the short line in the layout, the nearest places are on opposite folds, which would cut off the whole outside of the flake. **Recommend** the rule above, where such a way counts three times. The three is my estimate, to be adjusted in the first trial.

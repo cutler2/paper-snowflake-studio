@@ -1,13 +1,13 @@
 # Plan: Make the first snowflake effortless
 
 ## Changed on 2026-12-29: part A, the calmer designer
-Built for an early trial of the design section with the same name in `spec.md`. It wins over the rest of this plan, which describes stages 1 and 2. Part B, the demo, follows it below.
+Built from part A of `spec.md`, first for an early trial. C, D and E below came after it, and each wins over what stands before it. It wins over the rest of this plan, which describes stages 1 and 2. Part B, the demo, follows it below.
 
 - **One table.** `layout()` in `src/ui.js` returns each control and whether it shows, for every state in the spec's table. Only `drawControls` shows and hides, and a control that goes gives its focus to the paper.
 - **Fixed rows.** `#app` is a grid with one row for each kind of control, so an empty row keeps its space. A computer and a phone on its side only place the rows elsewhere.
-- **The view** is one of `whole`, `close`, `center` and `triangle` in `src/view.js`, opening on `whole`. There is one picture. New flake resets the view.
+- **The view** is one of `whole`, `close`, `center` and `triangle` in `src/view.js`, opening on `whole`. There are two pictures, the large one and the small whole flake that stands in a corner while zoomed (E2). New flake resets the view.
 - **The scale** (`src/scale.js`) is drawn on the design page only, since D1 below. The finish screen names the level (D4).
-- **Removed:** `src/demo.js`, the quiet screen, trace, Skip, step back, replay, small flake, round buttons and Print in the designer. `demo.test.mjs` and `replay.test.mjs` went with them.
+- **Removed:** the demo cut in the designer, the quiet screen, its trace and Skip, the step back, the replay, and Print in the designer, with `replay.test.mjs`. `src/demo.js` and `demo.test.mjs` are now those of part B. The small flake and Rotate went too, and came back in another form with E.
 
 **Departures from the spec**
 | Spec | Built | Why |
@@ -64,15 +64,15 @@ Lines drawn wholly inside one panel, 400 of each. "Short" spans less than half o
 
 **Tests**
 - **New:** `designer` proves A1, A3 to A6 and A8 to A10. A2 is in `draw` and `finer`, and A7 in `scale`. `rows` holds the view row with Undo and Redo (D-a), and `scale` the meter and the award (D-b, D-c).
-- **Helpers:** `openClose` in `browser.mjs` opens zoomed, for tests about the close-up, and `view` goes to any view by its buttons. `count` reads the cuts off the drawn paper, because the designer no longer shows a number.
+- **Helpers:** `openClose` in `browser.mjs` opens zoomed, for tests about the close-up, and `view` goes to any view by its buttons. `count` reads the cuts off the drawn paper, because the designer showed no number until D1.
 - **Deleted,** because what they prove is gone, or was until C1:
   - `computer`: Print opened from the drawing, and its focus after the window shrinks. Printing is still proven from the finish screen.
-  - `draw`: passing under the small flake and Turn. A stroke that begins off the paper is kept.
+  - `draw`: passing under the small flake and Turn. `zoomed` has this again since E. A stroke that begins off the paper is kept.
   - `folded`: the small flake hides in Folded. What was cut there showing on the open flake is still in the tests for 20, 21 and 30.
   - `layout`: Folded stays in its place over the paper. `designer` has the places now.
   - `scale`: what a waiting line or shape would add, S8 and S9, and the look of that. All of it came back with C1. What waits coming back after a failed drag is kept.
-  - `view`: the round buttons clear of the paper. Nothing lies over it now.
-- **Limits that follow the new rows:** the flake on a computer is a little smaller, because the row for Swap sides is below it. Folded at 390 by 664 has 3.7 points for each mm, not 3.8. On the shortest phones the finished flake is 77% of the width, not 85%, because the scale is on that screen.
+  - `view`: the round buttons clear of the paper. `zoomed` has this now for the small flake and Rotate.
+- **Limits that follow the new rows:** the flake on a computer is a little smaller, because the row for Swap sides is below it. Folded at 390 by 664 has 3.7 points for each mm, not 3.8. On the shortest phones the finished flake is 77% of the width, not 85%, because the level and Folded are on that screen.
 
 **Found by the tests and fixed**
 - The Shapes sheet was 168 pt tall, over the 158 of spec 003. It is 158 again.
@@ -204,7 +204,7 @@ Each step is a commit with its own tests passing. Only the files named are run.
 ## The zoomed views, E1 to E6 (built 2026-12-29)
 1. **Zoom stays beside Folded while the paper is folded.** Part A shows only Folded there, but then Center is three taps away, and E-b allows two. Folded also keeps its place now.
 2. **The corners cover nothing in Top.** The close-up is 8 points lower and up to 3% smaller, though never below 2.5 points for each mm. The small flake and Rotate are the same size, 59 to 72 points on the phones tested, and grow or shrink with the drawing area.
-3. **A dot under a corner button** sends the dots to the copy of the line nearer the middle. In Center, one that is still under it counts as out of view, as beyond the edge.
+3. **A dot under a corner button** sends the dots to the copy of the line nearest the middle of those whose dots can all be taken. If there is none, or the line has only one dot, it stays. In Center, a dot still under a button counts as out of view, as beyond the edge. The copy is also chosen again when the drawing area changes size.
 4. **The switch also shows with the Shapes sheet.** Opening the sheet still leads to Top. In Center a shape out of view gives the hint "Tap Top to see your shape".
 5. **The small flake turns with the large one,** so that the marked part points up in both.
 *Tests:* `zoomed` is new. `handle` also checks the corners.
