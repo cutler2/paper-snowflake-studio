@@ -11,7 +11,7 @@ Owned by the PM.
 All are on `main`. No website is live.
 
 ## Next
-1. `changes/005-effortless-first-snowflake/`: a first cut ready to make, any line becomes a cut, and a calmer first screen. Intent approved (CEO, 2026-12-28); in build.
+1. `changes/005-effortless-first-snowflake/`: a short demo that can be skipped, a calmer designer that starts on the whole flake, and any line becomes a cut. Intent approved (CEO, 2026-12-28); in build.
 2. Random flakes by style (geometric, nature, Christmas), different each time, made with free built-in rules and no AI.
 3. The animation: the flake unfolds, sways down in 3D, lands, melts into a puddle and evaporates.
 
