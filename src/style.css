@@ -31,8 +31,8 @@ h1, h2, p { margin: 0; }
 header { grid-row: 1; display: grid; grid-template-columns: 44px 44px minmax(0, 1fr) 44px 44px; gap: 6px; align-items: center; padding: 0 10px; }
 #home { grid-area: 1 / 1; }
 #level { grid-area: 1 / 3; text-align: center; font-size: 17px; font-weight: 600; }
-#undo { grid-area: 1 / 4; }
-#redo, header:has(#redo[hidden]) #undo { grid-area: 1 / 5; } /* Undo is at the edge until there is a Redo */
+#undo { grid-area: 1 / 4; } /* it never moves, so that pressing it again cannot land on Redo */
+#redo { grid-area: 1 / 5; }
 #notes { grid-row: 2; }
 #area { grid-row: 3; }
 #views { grid-row: 4; }
@@ -150,7 +150,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   position: relative; z-index: 0; flex: 0 1 104px; padding: 0; background: none; border: 0; border-radius: 22px; color: var(--line); font-size: 14px;
 }
 :is([data-view="close"], [data-view="center"]) #views button { flex-basis: 92px; } /* up to three */
-#views button::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid #8fa8ba; border-radius: 16px; }
+#views button::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid #6a869a; border-radius: 16px; }
 #views [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
 #views [aria-pressed="true"]::before { background: var(--pale); border: 2px solid var(--blue); }
 
@@ -163,11 +163,12 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #actions { display: flex; align-items: end; gap: 8px; padding: 0 10px; }
 :is(#actions, #shape-sheet) .main { min-height: 52px; font-size: 19px; font-weight: 600; border-radius: 14px; }
 #actions .main { flex: 1; }
+#shape-sheet .main { min-height: 48px; }
 #cancel { display: grid; place-items: center; width: 52px; min-height: 52px; padding: 0; border-radius: 14px; }
 
 /* The Shapes sheet takes the place of the two rows of buttons. */
 #shape-sheet {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: -8px; padding: 5px 10px 8px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: -8px; padding: 3px 10px 7px;
   background: #fff; border-top: 1.5px solid var(--edge); border-radius: 14px 14px 0 0;
 }
 #shape-sheet .top { gap: 12px; }
@@ -371,6 +372,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 
 /* The printed sheet, which print.css shows. */
 #paper { display: none; }
+
+@media (max-height: 600px) and (orientation: portrait) { #app { gap: 3px; } } /* so that the paper stays large on the shortest phones */
 
 /* A phone on its side: the drawing area beside the controls. Only the controls may scroll. */
 @media (orientation: landscape) and (max-height: 480px) {

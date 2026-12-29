@@ -4,7 +4,7 @@
 // A line is { tool: 'free' | 'line' | 'curve', points, via, bent, finished, falls }, in mm on the folded
 // wedge. `via` is as in the design format, with null for a Curve while nobody has moved its middle dot.
 // `finished` is whether a Line has ever met an edge with its end. `falls` is the piece the person chose
-// with Flip cut, or null. A draft keeps every version, also of lines drawn again, so that dots, flips
+// with Swap sides, or null. A draft keeps every version, also of lines drawn again, so that dots, flips
 // and new lines have their own undo steps.
 import { along, loosen, moveEnds } from './bends.js';
 import { JOIN, LIMITS, MERGE, ON_EDGE } from './config.js';

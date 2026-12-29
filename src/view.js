@@ -178,7 +178,7 @@ export function createView(area, triangle) {
     widen(yes) {
       show(() => {
         wide = yes;
-        if (yes) phone = 'whole';
+        if (yes) phone = { center: 'close', triangle: 'whole' }[phone] ?? phone;
       });
     },
     /** The nearest place where a dot can be. Beside the folded triangle there is no paper to fold onto it. */
