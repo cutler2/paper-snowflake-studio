@@ -44,24 +44,22 @@ test('nothing is requested after loading, and nothing is stored but that the dem
   assert.deepEqual(stored, [[SEEN], 0, 0, [], []], 'only that the demo was seen');
   assert.deepEqual(app.errors, []);
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
-  assert.deepEqual(html.match(/(src|href)="\/\/|url\(["']?(https?:)?\/\/|fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|serviceWorker|caches\.|document\.cookie|indexedDB|sessionStorage/g), ['fetch('], 'the one request to Anthropic, which only Describe makes');
+  assert.deepEqual(html.match(/(src|href)="\/\/|url\(["']?(https?:)?\/\/|fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|serviceWorker|caches\.|document\.cookie|indexedDB/g), null);
+  assert.doesNotMatch(html, /anthropic|api[ -]?key|claude key/i);
 });
 
-test('25: the only web addresses in the built file are those that the pages link to, and Anthropic\'s API', async () => {
+test('5: the only addresses in the built file are those that the pages link to', async () => {
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
-  const found = new Set(html.match(/(https?|wss?):\/\/[^\s"'`<>;]+/gi));
+  const found = new Set(html.match(/\b[a-z]+:\/\/[^\s"'`<>;]*/gi));
   found.delete('http://www.w3.org/2000/svg'); // the name of a format, which nothing opens
   assert.deepEqual([...found].sort(), [
-    'https://api.anthropic.com',
-    'https://api.anthropic.com/v1/messages',
+    'chatgpt://',
+    'claude://',
+    'https://chatgpt.com/',
+    'https://claude.ai/new',
     'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
+    'https://gemini.google.com/app',
     'https://github.com/cutler2/paper-snowflake-studio/issues',
-    'https://platform.claude.com',
-    'https://platform.claude.com/keys/api-keys',
-    'https://platform.claude.com/settings/workspaces',
-    'https://platform.claude.com/spending/spend-limits',
-    'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-api-data',
-    'https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training',
   ]);
   assert.doesNotMatch(html, /we collect nothing about you/i);
 });
@@ -93,6 +91,11 @@ test('40: nothing is left of the old screen, and no style, element or export is 
   // What change 006 took out: Save picture, Keep designing and the old Folded button of the finish page.
   for (const [name, text] of Object.entries(src)) {
     assert.doesNotMatch(text, /Save picture|Keep designing|keep-designing|Saving|#save\b|["']save["']|savePicture|show-folded[^;]*aria-pressed/, name);
+  }
+  // What change 010 took out: the key for Claude, its screens, the request and the wait.
+  for (const [name, text] of Object.entries(src)) {
+    assert.doesNotMatch(text, /needsKey|data-key|key-field|get-key|remove-key|here-needs|title-needs|design-it|stop-asking|see-flakes|ask\.js|anthropic|swapScreen/i, name);
+    assert.doesNotMatch(text, /\bSCHEMA\b|\bINSTRUCTIONS\b/, name);
   }
   const html = src['index.html'];
   const code = Object.entries(src).filter(([name]) => name.endsWith('.js'));

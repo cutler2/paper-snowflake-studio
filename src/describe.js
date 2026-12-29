@@ -1,427 +1,481 @@
-// Describe: the person's own key, what the flake is about, the wait for Claude, and the flakes to pick from. All of it is
-// kept in memory only, until the page closes. What Claude writes is only ever put on the page as plain text.
-import { readAnswer } from './answer.js';
-import { ask, needsKey } from './ask.js';
-import { drawChoice, onChoice } from './choice.js';
-import { LEVELS, compose } from './compose.js';
-import { freshOutline, unfold } from './geometry.js';
+// Describe: what the flake is about, the request to carry to an AI app, and its answer, which is pasted back. This runs the
+// three steps and goes between them and the two screens of `picking.js`. Nothing here reaches the network.
+import { endOf, readPasted } from './answer.js';
+import { AI_APPS } from './config.js';
+import * as kept from './kept.js';
+import { createPicking } from './picking.js';
 import { drawOpen } from './pictures.js';
-import { COMPUTER, appeared, closeScreen, onPress, openScreen, swapScreen } from './screens.js';
+import { requestFor } from './request.js';
+import { COMPUTER, closeScreen, onPress, openScreen } from './screens.js';
+import { createSpeak } from './speak.js';
 import { outlineOf } from './title.js';
 
 const $ = (id) => document.getElementById(id);
 const PRINTING = matchMedia('print');
 const MOST = 200; // characters
 const SAID = [40, 20, 10, -1]; // how many are left when that is spoken, the last being the first one too many
-const PATIENCE = 3 * 60 * 1000; // ms to wait for an answer
-const AIR = 4; // mm round a flake to pick, so that a smaller flake is shown as large as any other
 const KEYBOARD = 100; // points. A window lower by more than this has the keyboard in it
+const TYPED = 20; // characters. Fewer than this in the box for pasting were typed
+const COPIED = 2000; // ms that Copy again says so
 
-const FITTING = 'Fitting them into flakes.';
-const NOTHING = 'Nothing fits this style. Try another.';
-const REFUSED = 'Claude did not accept this key. Check it, or make a new one.';
-/** What is shown for each reason that `ask` can give, and those that only show here. Any other reason counts as `other`. */
-const WHY = new Map(Object.entries({
-  declined: "We can't make a snowflake from that. Try a person, a pet, a place or a favorite memory.",
-  offline: "Can't reach Claude. Check your connection and try again.",
-  busy: 'Claude is busy. Try again in a minute.',
-  limit: 'Your Claude account is out of credit or has reached its limit. Check it in the Claude Console.',
-  'turned-down': "Claude didn't take this. Check your credit and limit in the Claude Console.",
-  'not-allowed': "Your key isn't allowed to do this. Check it in the Claude Console.",
-  unusable: "Claude's answer can't be made into a flake. Try again, or change your words.",
-  late: 'Claude took too long. Try again.',
-  other: 'Something went wrong. Try again later.',
-  key: REFUSED,
-}));
+const NO_COPY = "Your browser didn't allow copying. Try another browser.";
+const PROBLEM = {
+  empty: "There's nothing to paste. Copy the answer in your AI app first.",
+  request: "That's the request. Send it in your AI app, then copy the answer.",
+  none: "There's no drawing in that. Copy the whole answer and paste it again.",
+  declined: 'The AI app turned this down. Change your description and copy the request again.',
+  uncut: 'None of its pictures can be cut. Copy the request again and use it in a new chat.',
+};
+
+// An iPad may call itself a Mac, but a Mac has no touch screen.
+const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const letters = Intl.Segmenter && new Intl.Segmenter();
 /** How many characters a person would count. An emoji is one, whatever it is made of. */
 const lengthOf = (text) => (letters ? [...letters.segment(text)] : [...text]).length;
 const characters = (count) => `${count} character${count === 1 ? '' : 's'}`;
-/** The names of the pictures in a flake, each once. */
-const picturesIn = (flake) => [...new Set((flake?.parts ?? []).filter(({ picture }) => picture).map(({ name }) => name))];
-const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
+const joined = (text) => text.replace(/\s+/g, ' ').trim();
+
+const websiteLink = ({ name, website }) => {
+  const link = Object.assign(document.createElement('a'), { href: website, target: '_blank', rel: 'noopener noreferrer', textContent: name });
+  link.setAttribute('aria-label', `${name} (opens in a new tab)`);
+  return link;
+};
+const appLink = ({ name, app }) => Object.assign(document.createElement('a'), { href: app, textContent: name });
+
+/** Put a text on the clipboard. Returns whether that worked. */
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { /* the older way */ }
+  const focused = document.activeElement;
+  const box = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+  box.style.cssText = 'position:fixed;top:0;opacity:0;font-size:16px'; // smaller letters make an iPhone zoom in
+  document.body.append(box);
+  box.focus({ preventScroll: true });
+  box.setSelectionRange(0, text.length);
+  const isDone = document.execCommand('copy');
+  box.remove();
+  focused?.focus({ preventScroll: true });
+  return isDone;
+}
 
 /**
  * `announce` says something to a screen reader, `forHand` turns words for a finger into words for what is used, `pick` opens
- * a design in the designer, `openPrivacy` opens Privacy over these screens, and `designMyself` opens the designer. Returns `open`,
- * for a button that starts to describe, `again`, for one that brings the flakes back, and `drawHint`, for when a mouse is used
- * after a finger or the other way round. Each gets the button, which has the focus again at the end.
+ * a design in the designer, `openPrivacy` opens Privacy over these screens, and `designMyself` opens the designer. The functions
+ * it returns are described where they are.
  */
 export function createDescribe({ announce, forHand, pick, openPrivacy, designMyself }) {
-  let key = ''; // nowhere else, but in its field until Continue
-  let style = 'natural';
-  let request = null; // the one that is waited for: { control, timer }
-  let answer = null; // the last good one: { words, pictures, leftOut, told, made }, where `made` has the flakes of each style so far, null for none
-  let fitting = null; // the making of flakes that is going on
-  let later = null; // what waits until Privacy no longer lies over the description. Leaving the description forgets it
+  // What is kept for a reload. `place` is 'steps', 'pictures' or 'flakes', `step` 2 stands for steps 2 and 3, and `open` is also
+  // true while a picked flake is in the designer.
+  const state = kept.load() ?? { open: false, place: 'steps', step: 1, copied: '', pasted: '', chosen: [], style: 'natural' };
+  let isHeld = false; // whether a picked flake is in the designer
+  let isQuiet = false; // while screens close without the person going back
+  let reading = null; // stands for the clipboard that is being read
   let band = 0; // how many of `SAID` are passed
   let closed = () => {};
 
-  if (!needsKey) for (const e of document.querySelectorAll('[data-key]')) e.remove();
-  const [words, field] = [$('words'), $('key-field')];
+  const words = $('words');
   const about = () => words.value.trim();
   const isOpen = (id) => !$(id).hidden;
+  /** Whether the steps themselves can be used, with nothing over them. */
+  const inSteps = () => isOpen('describe') && !$('describe').inert;
+  /** Whether steps 2 and 3 can be opened. */
+  const isReached = () => Boolean(state.copied || state.pasted);
 
   /** Show a message, and say it, also if it is the same again. */
   function tell(id, text) {
     $(id).textContent = text;
     announce(text);
   }
+  function quiet() {
+    for (const id of ['words-message', 'apps-message', 'paste-message']) $(id).textContent = '';
+  }
+  function save() {
+    state.open = isOpen('describe') || isHeld;
+    if (state.open || isReached()) kept.save(state);
+    else kept.forget();
+  }
+
+  const picking = createPicking({
+    state, save, tell, announce,
+    toFlakes: () => go('flakes'),
+    pick(design) {
+      leave();
+      pick(design);
+    },
+  });
+  const speak = createSpeak({
+    button: $('speak'), note: $('listening'),
+    begun: () => { $('words-message').textContent = ''; },
+    add(heard) {
+      words.value = [words.value.trimEnd(), heard].filter(Boolean).join(' ');
+      return changed(false) >= 0;
+    },
+    ended(heard) {
+      announce(heard);
+      if (countLeft() < 0) announce($('words-left').textContent);
+    },
+    fail: (why) => tell('words-message', why),
+  });
 
   // ---- Going between the screens ----
 
-  const leaveKey = () => {
-    field.value = '';
-    $('key-message').textContent = '';
-    closed();
+  const quietly = (act) => {
+    isQuiet = true;
+    act();
+    isQuiet = false;
   };
-  const leaveDescription = () => {
-    stop();
-    fitting = null;
-    $('describe-message').textContent = '';
-    closed();
+  /** When one of the two screens over the steps closes on a phone, the person is at the one under it. */
+  const CLOSED = {
+    pictures() {
+      if (isQuiet) return;
+      Object.assign(state, { place: 'steps', step: 2 });
+      save();
+      draw();
+      $('step-3').scrollIntoView({ block: 'nearest' });
+    },
+    pick() {
+      if (isQuiet) return;
+      picking.stop();
+      state.place = 'pictures';
+      save();
+    },
   };
-  const askForKey = (message) => {
-    swapScreen('key', leaveKey);
-    if (message) tell('key-message', message);
-  };
+  const UNDER = { pictures: 'title-3', pick: 'pictures-title' }; // what gets the focus then
+  const HEADING = { pictures: 'pictures-title', flakes: 'pick-title' };
+  const above = () => ({ steps: [], pictures: ['pictures'], flakes: ['pictures', 'pick'] })[state.place];
 
-  function openDescription(back) {
-    arrange(false);
-    draw();
-    openScreen('describe', back, leaveDescription);
+  /** On a phone, open the screens over the steps that belong to where the person is, and close the others. */
+  function stack() {
+    const wanted = COMPUTER.matches ? [] : above();
+    quietly(() => { for (const id of ['pick', 'pictures']) if (isOpen(id) && !wanted.includes(id)) closeScreen(); });
+    for (const id of wanted) if (!isOpen(id)) openScreen(id, $(UNDER[id]), CLOSED[id]);
   }
-  function open(back, whenClosed = () => {}) {
-    closed = whenClosed;
-    if (needsKey && !key) {
-      openScreen('key', back, leaveKey);
-      return;
-    }
-    openDescription(back);
-    if (answer && COMPUTER.matches) fit(false);
-  }
-  /** Bring the flakes back, as they were. */
-  function again(back) {
-    closed = () => {};
-    openDescription(back);
-    showFlakes(false);
-  }
-
-  /** Do this now, or when Privacy closes if that lies over the description. */
-  function whenClear(act) {
-    if ($('describe').inert) later = act;
-    else act();
-  }
-  // Once the closing is done, as Back may close the description too.
-  const showPrivacy = (id) => openPrivacy($(id), () => queueMicrotask(() => {
-    const act = later;
-    later = null;
-    act?.();
-  }));
 
   /**
-   * On a computer the flakes stand beside the description, and on a phone on a screen of their own, `picking`. The style choices
-   * are where the flakes are, or else with the description.
+   * On a computer the pictures or the flakes stand beside the steps, one at a time, and on a phone each on a screen of its own.
+   * They take their headings with them.
    */
-  function arrange(picking) {
+  function arrange() {
     const wide = COMPUTER.matches;
-    const put = (id, home) => { if ($(id).parentNode !== home) home.prepend($(id)); };
-    put('styles', $(picking ? 'pick-styles' : 'describe-styles'));
-    put('pick-title', wide ? $('choices') : $('close-pick').parentNode);
-    if (wide !== $('describe').contains($('choices'))) $(wide ? 'describe' : 'pick').append($('choices'));
-    $('choices').hidden = !answer;
-    $('describe-picture').toggleAttribute('hidden', Boolean(answer));
-  }
-
-  function openFlakes() {
-    arrange(true);
-    drawFlakes();
-    // See your flakes is not there if the words have changed since.
-    openScreen('pick', $($('see-flakes').hidden ? 'describe-heading' : 'see-flakes'), () => {
-      arrange(false);
-      draw();
-    });
-  }
-  /** Show the flakes, and make those that are missing. `aloud`: they are news. */
-  function showFlakes(aloud) {
-    if (!COMPUTER.matches) openFlakes();
-    else {
-      arrange(false);
-      drawFlakes();
-      if (!$('describe').inert) $('pick-title').focus({ preventScroll: true });
+    for (const [id, part, title, close] of [['pictures', 'picturing', 'pictures-title', 'close-pictures'], ['pick', 'choices', 'pick-title', 'close-pick']]) {
+      const [home, row] = [$(wide ? 'describe' : id), wide ? $(part) : $(close).parentNode];
+      if ($(part).parentNode !== home) home.append($(part));
+      if ($(title).parentNode !== row) row.prepend($(title));
     }
-    fit(aloud);
+    const beside = !picking.hasAnswer() ? 'describe-picture' : state.place === 'flakes' ? 'choices' : 'picturing';
+    for (const id of ['describe-picture', 'picturing', 'choices']) $(id).toggleAttribute('hidden', wide && id !== beside);
   }
 
-  /** The window has changed between a phone's and a computer's. */
-  function refit() {
-    if (PRINTING.matches || !isOpen('describe')) return;
-    const focused = document.activeElement;
-    const inFlakes = $('choices').contains(focused);
-    if (COMPUTER.matches && isOpen('pick')) closeScreen();
-    arrange(false);
+  /** Go to the steps, the pictures or the flakes, with the focus on the heading. */
+  function go(place) {
+    state.place = place;
+    if (place !== 'flakes') picking.stop();
+    save();
+    arrange();
     draw();
-    if (answer) drawFlakes();
-    if (COMPUTER.matches && answer) fit(false);
-    else if (inFlakes && !request) openFlakes(); // the wait is with the description, and only Privacy may lie over that
-    if (document.activeElement === focused || $('describe').inert) return;
-    (focused.isConnected && focused.getClientRects().length ? focused : $(answer && COMPUTER.matches ? 'pick-title' : 'describe-heading')).focus({ preventScroll: true });
+    stack();
+    const heading = HEADING[place] ?? `title-${state.step}`;
+    $(heading).focus({ preventScroll: true });
+    if (COMPUTER.matches || place === 'steps') $(heading).scrollIntoView({ block: 'nearest' });
+    if (place === 'flakes') picking.show();
+  }
+
+  /** Open Describe where the person was. `back` has the focus again when it closes. */
+  function open(back, whenClosed = () => {}) {
+    closed = whenClosed;
+    arrange();
+    draw();
+    openScreen('describe', back, () => {
+      speak.end();
+      picking.stop();
+      reading = null;
+      quiet();
+      save();
+      closed();
+    });
+    stack();
+    if (picking.hasAnswer() && state.place !== 'steps') $(HEADING[state.place]).focus({ preventScroll: true });
+    save();
+    if (state.place === 'flakes') picking.show();
+  }
+  /** Open it at the flakes, if there are any to go back to. */
+  function again(back) {
+    if (picking.hasAnswer() && state.chosen.length) state.place = 'flakes';
+    open(back);
+  }
+  /** After a reload, open it if it was open. Returns whether it was. */
+  function resume() {
+    if (!state.open) return false;
+    open($('describe-title'));
+    if (state.place === 'steps' && state.step === 2 && !COMPUTER.matches) $('step-3').scrollIntoView();
+    return true;
+  }
+  /** Leave Describe, and stay where the person was for the next time. Returns whether one of its screens was on top. */
+  function leave() {
+    const top = ['pick', 'pictures', 'describe'].find(isOpen);
+    if (!top || $(top).inert) return false;
+    quietly(() => { for (const id of ['pick', 'pictures', 'describe']) if (isOpen(id)) closeScreen(); });
+    return true;
+  }
+  /** Tell whether a picked flake is in the designer. */
+  function holds(isPicked) {
+    isHeld = isPicked;
+    save();
+  }
+
+  /** The window has changed between a phone's and a computer's. Nothing is lost, and no work stops. */
+  function refit() {
+    if (PRINTING.matches || !isOpen('describe') || isOpen('privacy')) return;
+    const focused = document.activeElement;
+    // Someone who is at the steps stays there, though more stands beside them on a computer.
+    if (!COMPUTER.matches && state.place !== 'steps' && $('describe-form').contains(focused)) {
+      picking.stop();
+      Object.assign(state, { place: 'steps', step: isReached() && !$('title-1').parentNode.contains(focused) ? 2 : 1 });
+      save();
+    }
+    arrange();
+    draw();
+    stack();
+    if (document.activeElement === focused) return;
+    const heading = HEADING[state.place] ?? 'describe-heading';
+    (focused.isConnected && focused.getClientRects().length && !focused.closest('[inert]') ? focused : $(heading)).focus({ preventScroll: true });
   }
   for (const query of [COMPUTER, PRINTING]) query.addEventListener('change', refit);
 
-  // ---- The description ----
+  // ---- The three steps ----
 
-  function draw() {
-    const left = MOST - lengthOf(about());
+  const countLeft = () => MOST - lengthOf(about());
+  function drawCount() {
+    const left = countLeft();
     $('words-left').textContent = left < 0 ? `${characters(-left)} too long. Pick the one or two things that matter most.`
       : left <= SAID[0] ? `${characters(left)} left` : '';
     $('words-left').classList.toggle('too-long', left < 0);
-    $('design-it').setAttribute('aria-disabled', String(left < 0));
-    words.readOnly = Boolean(request);
-    $('design-it').hidden = Boolean(request);
-    for (const id of ['wait', 'stop-asking']) $(id).hidden = !request;
-    $('see-flakes').hidden = COMPUTER.matches || Boolean(request) || about() !== answer?.words;
-    if (needsKey) $('remove-key').hidden = !key;
+    $('copy').setAttribute('aria-disabled', String(left < 0));
     return left;
   }
+  function draw() {
+    const wide = COMPUTER.matches;
+    for (const [i, step] of [...document.querySelectorAll('#describe .step')].entries()) {
+      const isShown = wide || (i === 0) === (state.step === 1);
+      const [name, row] = step.querySelector('h3').children;
+      step.classList.toggle('closed', !isShown);
+      step.querySelector('.body').hidden = !isShown;
+      // A step that was reached is opened by its row. One that was not is only named.
+      row.hidden = isShown || !isReached();
+      name.hidden = !row.hidden;
+    }
+    if (state.copied) {
+      $('row-1').textContent = `1 ${state.copied}`;
+      $('row-1').setAttribute('aria-label', `Step 1, change: ${state.copied}`);
+    } else {
+      $('row-1').textContent = $('about-words').textContent;
+      $('row-1').removeAttribute('aria-label');
+    }
+    $('opening').hidden = !wide && state.step === 2;
+    $('copy-again').hidden = !state.copied;
+    $('new-description').hidden = !isReached();
+    $('see-pictures').hidden = wide || !picking.hasAnswer();
+    drawCount();
+  }
+  /** The words for a finger or for a mouse. */
+  function drawHint() {
+    $('code-hint').textContent = forHand('The answer is a block of code. Tap its Copy button.');
+  }
 
-  words.addEventListener('input', () => {
-    $('describe-message').textContent = '';
-    const left = draw();
+  /** The description has changed. Returns how many characters are left. */
+  function changed(isTold = true) {
+    $('words-message').textContent = '';
+    const left = drawCount();
     const before = band;
     band = SAID.filter((most) => left <= most).length;
-    if (band > before) announce($('words-left').textContent);
-  });
+    if (band > before && isTold) announce($('words-left').textContent);
+    return left;
+  }
+  words.addEventListener('input', () => changed());
 
-  /** End the request, if there is one, and take no answer to it any more. */
-  function stop() {
-    later = null;
-    if (!request) return;
-    clearTimeout(request.timer);
-    request.control.abort();
-    request = null;
-    draw();
+  function openStep(step) {
+    if (step === 2) speak.end();
+    state.step = step;
+    go('steps');
+  }
+  for (const [row, step, title] of [['row-1', 1, 'title-1'], ['row-2', 2, 'title-2'], ['row-3', 2, 'title-3']]) {
+    onPress(row, () => {
+      openStep(step);
+      $(title).focus({ preventScroll: true });
+    });
   }
 
-  function fail(why) {
-    stop();
-    appeared(); // Design it is where Stop was
-    if (why === 'key') {
-      key = '';
-      draw();
-      whenClear(() => askForKey(REFUSED));
-      return;
-    }
-    tell('describe-message', WHY.get(why) ?? WHY.get('other'));
-    if (!$('describe').inert) $('design-it').focus({ preventScroll: true });
-  }
-
-  async function design() {
-    const left = draw();
-    if (left < 0) {
+  onPress('copy', async () => {
+    speak.end();
+    if (countLeft() < 0) {
       announce($('words-left').textContent);
       return;
     }
     if (!about()) {
-      tell('describe-message', 'Write something first.');
+      tell('words-message', 'Write something first.');
       return;
     }
-    if (needsKey && !key) {
-      askForKey();
+    const described = joined(words.value);
+    if (!await copy(requestFor(described))) {
+      tell('words-message', NO_COPY);
       return;
     }
-    const mine = { control: new AbortController(), timer: setTimeout(() => fail('late'), PATIENCE) };
-    const described = about();
-    request = mine;
-    $('describe-message').textContent = '';
+    if (described !== state.copied) {
+      picking.forget();
+      Object.assign(state, { copied: described, pasted: '', chosen: [], place: 'steps' });
+    }
+    announce('Copied.');
+    quiet();
+    state.step = 2;
+    if (inSteps()) toStep2();
+    else save(); // it was left meanwhile
+  });
+  /** Show steps 2 and 3. On a computer, what stands beside them stays. */
+  function toStep2() {
+    save();
+    arrange();
     draw();
-    $('stop-asking').focus({ preventScroll: true });
-    $('stop-asking').scrollIntoView({ block: 'nearest' });
-    appeared({ byPress: true });
-    announce($('wait').textContent.trim());
-    let why = null;
-    let found = null;
-    try {
-      found = readAnswer(await ask(described, key, mine.control.signal));
-      why = found.declined ? 'declined' : found.pictures.length ? null : 'unusable';
-    } catch (error) {
-      why = error?.message; // which is only looked up, and never shown
-    }
-    if (request !== mine) return;
-    if (!found || why) {
-      fail(why);
+    $('title-2').focus({ preventScroll: true });
+    $('title-2').scrollIntoView({ block: 'nearest' });
+  }
+
+  let copiedFor = 0; // a timer, while Copy again says "Copied"
+  onPress('copy-again', async () => {
+    $('apps-message').textContent = '';
+    if (!await copy(requestFor(state.copied))) {
+      tell('apps-message', NO_COPY);
       return;
     }
-    stop();
-    answer = { words: described, pictures: found.pictures, leftOut: found.leftOut, told: false, made: {} };
-    draw();
-    if (COMPUTER.matches) showFlakes(true);
-    else fit(true);
-    whenClear(() => { if (!COMPUTER.matches) openFlakes(); }); // the window may have turned by then
-    appeared(); // and nobody pressed for them just now
+    announce('Copied.');
+    $('copy-again').textContent = 'Copied';
+    clearTimeout(copiedFor);
+    copiedFor = setTimeout(() => { $('copy-again').textContent = 'Copy again'; }, COPIED);
+  });
+
+  $('apps').append(...AI_APPS.map((one) => (IPHONE && one.app ? appLink(one) : websiteLink(one))));
+  if (IPHONE) {
+    const [first, second] = AI_APPS.filter(({ app }) => app).map(websiteLink);
+    $('websites').append('No app? Use the website: ', first, ' or ', second, '.');
+    $('websites').hidden = false;
   }
+  // Back from the AI app, what comes next is step 3.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && inSteps() && !COMPUTER.matches && state.step === 2) $('step-3').scrollIntoView();
+  });
 
-  // ---- The flakes ----
-
-  function chooseStyle(name) {
-    if (name === style) return;
-    style = name;
-    drawChoice('styles', style, style);
-    fitting = null;
-    if (!answer || !(COMPUTER.matches || isOpen('pick'))) return;
-    drawFlakes();
-    fit(true);
-  }
-
-  const flakesNow = () => answer.made[style] ??= [];
-
-  function drawFlake(i) {
-    const place = $('flakes').children[i];
-    const flake = flakesNow()[i];
-    const text = (tag, words) => Object.assign(document.createElement(tag), { textContent: words });
-    if (flake === null) {
-      place.replaceChildren(text('p', `Nothing fits ${LEVELS[i]} in this style.`));
+  /** Take what was pasted. It is never shown. */
+  function take(pasted) {
+    reading = null;
+    const read = readPasted(pasted);
+    if (read.problem) {
+      tell('paste-message', PROBLEM[read.problem]);
       return;
     }
-    const names = picturesIn(flake);
-    const frame = document.createElement(flake ? 'button' : 'div');
-    const picture = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    const outline = flake ? flake.design.outline : freshOutline();
-    const far = Math.max(...unfold(outline).flat(2).map(Math.abs)) + AIR;
-    for (const [name, value] of [['class', 'white'], ['viewBox', `${-far} ${-far} ${2 * far} ${2 * far}`], ['aria-hidden', 'true']]) picture.setAttribute(name, value);
-    drawOpen(picture, outline, `choice-${i}`);
-    frame.append(picture, text('b', LEVELS[i]));
-    if (flake) {
-      frame.type = 'button';
-      frame.setAttribute('aria-label', `${LEVELS[i]}: ${listed(names)}`);
-      frame.append(text('span', listed(names)));
-    } else frame.className = 'uncut-yet';
-    place.replaceChildren(frame);
+    speak.end();
+    quiet();
+    $('by-hand').hidden = true;
+    // On a computer an answer can come before anything was copied.
+    Object.assign(state, { copied: state.copied || joined(words.value), step: 2, pasted: endOf(pasted) });
+    picking.accept(read, state.copied);
+    go('pictures');
+    if (read.partly) announce($('partly').textContent);
   }
-
-  /** The words round the flakes. */
-  function drawHint() {
-    if (!answer) return;
-    const made = flakesNow();
-    const isDone = made.length === LEVELS.length;
-    const none = isDone && !made.some(Boolean);
-    $('flakes').hidden = none;
-    $('nothing').hidden = !none;
-    $('pick-hint').textContent = isDone ? forHand('Tap the one you like') : FITTING;
-    $('pick-hint').hidden = none;
-    $('left-out').textContent = answer.leftOut;
+  function pasteByHand() {
+    reading = null;
+    $('by-hand').hidden = false;
+    $('paste-box').focus();
   }
-  function drawFlakes() {
-    LEVELS.forEach((_, i) => drawFlake(i));
-    drawHint();
-  }
-
-  /** Make the flakes of this style that are not made yet, one after another. The page can be used meanwhile. */
-  async function fit(aloud) {
+  onPress('paste', () => {
+    $('paste-message').textContent = '';
+    if (!navigator.clipboard?.readText) {
+      pasteByHand();
+      return;
+    }
     const mine = {};
-    fitting = mine;
-    const { pictures } = answer;
-    const made = flakesNow();
-    const isNew = made.length < LEVELS.length;
-    if (isNew) announce(FITTING);
-    const rest = async () => {
-      await new Promise((done) => { setTimeout(done); });
-      if (fitting !== mine) throw new Error('stopped');
-    };
-    while (made.length < LEVELS.length) {
-      const flake = await compose({ pictures, style, level: LEVELS[made.length], used: made.flatMap(picturesIn), rest }).catch(() => null);
-      if (fitting !== mine) return;
-      made.push(flake);
-      drawFlake(made.length - 1);
-      drawHint();
-    }
-    fitting = null;
-    if (!aloud && !isNew) return;
-    const count = made.filter(Boolean).length;
-    announce([count ? `${count} flake${count === 1 ? '' : 's'}. Pick one.` : NOTHING, answer.told ? '' : answer.leftOut].join(' ').trim());
-    answer.told = true;
+    reading = mine;
+    navigator.clipboard.readText().then(
+      (pasted) => { if (reading === mine) take(pasted); },
+      () => { if (reading === mine) pasteByHand(); },
+    );
+  });
+  // The keyboard's own way of pasting works anywhere but in the description, which keeps what is pasted there.
+  document.addEventListener('paste', (event) => {
+    if (!inSteps() || $('step-3').matches('.closed') || event.target === words) return;
+    const pasted = event.clipboardData?.getData('text/plain') ?? '';
+    if (!pasted && event.target === $('paste-box')) return; // `input` sees to it
+    event.preventDefault();
+    take(pasted);
+  });
+  $('paste-box').addEventListener('input', () => {
+    const { value } = $('paste-box');
+    $('paste-box').value = '';
+    if (value.trim().length >= TYPED) take(value); // some keyboards paste without saying so
+  });
+  onPress('no-code', () => {
+    $('help').hidden = !$('help').hidden;
+    $('no-code').setAttribute('aria-expanded', String(!$('help').hidden));
+    if (!$('help').hidden) $('help').scrollIntoView({ block: 'nearest' });
+  });
+
+  // ---- The other controls ----
+
+  function startAgain() {
+    speak.end();
+    reading = null;
+    picking.forget();
+    Object.assign(state, { step: 1, copied: '', pasted: '', chosen: [] });
+    words.value = '';
+    band = 0;
+    quiet();
+    for (const id of ['by-hand', 'help']) $(id).hidden = true;
+    $('no-code').setAttribute('aria-expanded', 'false');
+    go('steps');
+    $('describe').scrollTop = 0;
+    kept.forget();
   }
-
-  onPress('flakes', ({ target }) => {
-    const button = target.closest('button');
-    if (!button) return;
-    const { design: chosen } = flakesNow()[[...$('flakes').children].indexOf(button.parentNode)];
-    if (isOpen('pick')) closeScreen();
-    closeScreen();
-    pick(chosen);
+  for (const id of ['new-description', 'start-again']) onPress(id, startAgain);
+  for (const id of ['close-describe', 'close-pick']) onPress(id, leave);
+  onPress('close-pictures', closeScreen);
+  onPress('see-pictures', () => go('pictures'));
+  onPress('change-pictures', () => (COMPUTER.matches ? go('pictures') : closeScreen()));
+  onPress('describe-privacy', () => {
+    speak.end();
+    // The window may have turned meanwhile. This waits until the closing is done, as Back may close the steps too.
+    openPrivacy($('describe-privacy'), () => queueMicrotask(refit));
   });
-
-  // ---- The controls ----
-
-  drawChoice('styles', style, style);
-  onChoice('styles', chooseStyle, onPress);
-  onPress('design-it', design);
-  onPress('stop-asking', () => {
-    stop();
-    $('design-it').focus({ preventScroll: true });
-    appeared({ byPress: true });
+  onPress('design-myself', () => {
+    leave();
+    designMyself();
   });
-  onPress('see-flakes', () => showFlakes(false));
-  onPress('describe-privacy', () => showPrivacy('describe-privacy'));
-  for (const id of ['close-describe', 'close-pick']) onPress(id, closeScreen);
-  drawOpen($('wait').querySelector('svg'), outlineOf(1), 'wait-clip');
   drawOpen($('describe-picture'), outlineOf(0), 'describe-clip');
 
-  if (needsKey) {
-    onPress('continue', () => {
-      if (!field.value.trim()) {
-        tell('key-message', 'Paste your key first.');
-        return;
-      }
-      key = field.value.trim();
-      arrange(false);
-      draw();
-      swapScreen('describe', leaveDescription);
-      if (answer && COMPUTER.matches) {
-        drawFlakes();
-        fit(false);
-      }
-    });
-    field.addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.isComposing) $('continue').click(); });
-    field.addEventListener('input', () => { $('key-message').textContent = ''; });
-    onPress('remove-key', () => {
-      key = '';
-      askForKey('Your key is removed.');
-    });
-    onPress('to-get-key', () => openScreen('get-key', $('to-get-key')));
-    onPress('key-privacy', () => showPrivacy('key-privacy'));
-    onPress('design-myself', () => {
-      closeScreen();
-      designMyself();
-    });
-    for (const id of ['close-key', 'close-get-key']) onPress(id, closeScreen);
-  }
-
   // A key held down on one button must not press the one that comes in its place.
-  for (const id of ['key', 'describe', 'pick']) {
-    $(id)?.addEventListener('keydown', (event) => { if (event.repeat && event.key === 'Enter' && event.target !== words) event.preventDefault(); });
+  for (const id of ['describe', 'pictures', 'pick']) {
+    $(id).addEventListener('keydown', (event) => { if (event.repeat && event.key === 'Enter' && event.target !== words) event.preventDefault(); });
   }
 
-  // Leaving the page forgets the key, also if the browser keeps the page to come back to.
-  addEventListener('pagehide', () => {
-    key = '';
-    if (field) field.value = '';
-    stop();
-    draw();
-  });
-
-  // A phone's keyboard covers the lower part of the page. The screens with a field end above it, so that all of them can be reached.
+  // A phone's keyboard covers the lower part of the page. The screen with the fields ends above it, so that all of it can be reached.
   const seen = window.visualViewport;
   const aboveKeyboard = () => {
     const covered = innerHeight - seen.height * seen.scale > KEYBOARD;
-    for (const id of ['key', 'describe']) {
-      if (!$(id)) continue;
-      $(id).style.height = covered ? `${seen.height}px` : '';
-      $(id).style.top = covered ? `${seen.offsetTop}px` : '';
-    }
+    $('describe').style.height = covered ? `${seen.height}px` : '';
+    $('describe').style.top = covered ? `${seen.offsetTop}px` : '';
   };
   for (const type of ['resize', 'scroll']) seen?.addEventListener(type, aboveKeyboard);
 
-  return { open, again, drawHint };
+  // ---- What was kept ----
+
+  words.value = state.copied;
+  band = SAID.filter((most) => countLeft() <= most).length;
+  const read = state.pasted ? readPasted(state.pasted) : { problem: 'empty' };
+  if (read.problem) Object.assign(state, { pasted: '', chosen: [], place: 'steps' });
+  else picking.restore(read, state.copied);
+  if (!state.chosen.length && state.place === 'flakes') state.place = 'pictures';
+  if (!isReached()) state.step = 1;
+  drawHint();
+
+  return { open, again, resume, leave, holds, drawHint };
 }

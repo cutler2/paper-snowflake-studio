@@ -1,5 +1,4 @@
 // The page: turns touch, mouse and keys into cuts, waiting lines and waiting shapes, and says what is going on.
-import { needsKey } from './ask.js';
 import { drawChoice, onChoice } from './choice.js';
 import { DESCRIBE_FOR_ALL, DOTS_APART, SETS, SHAPES } from './config.js';
 import { createDemo } from './demo.js';
@@ -101,7 +100,7 @@ const placed = (keys) => keys.replace('closes', 'drops it'); // on a computer th
 const CHOOSE = 'Choose a shape';
 
 /** Words for a finger, or for a mouse if that is what is used. */
-const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace(/^Tap\b/, 'Click').replace('Lift your finger', 'Let go') : text);
+const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace(/(^|\. )Tap\b/, '$1Click').replace('Lift your finger', 'Let go') : text);
 
 function hint() {
   if (active?.held) return 'Bigger or smaller, to any size that fits';
@@ -284,7 +283,7 @@ function layout() {
     cancel: waits,
     cut: waits,
     unfold: cuts && !waits,
-    ...(hasDescribe && { describing: offered, 'describe-here': !cuts, 'pick-another': cuts, ...(needsKey && { 'here-needs': !cuts }) }),
+    ...(hasDescribe && { describing: offered, 'describe-here': !cuts, 'pick-another': cuts }),
   };
 }
 
@@ -957,8 +956,8 @@ document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   if (key === 'escape' && event.repeat) return;
   if (key === 'escape' && screenOpen()) {
-    if ($('demo').hidden) closeScreen();
-    else demo.end();
+    if (!$('demo').hidden) demo.end();
+    else if (!describe?.leave()) closeScreen();
     done = { key: event.key, at: performance.now() };
   } else if (isCovered()) return;
   else if (key === 'escape') {
@@ -1022,6 +1021,8 @@ onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 function restart() {
   dropLine(); // a line taken back may still be waiting in Redo
   sheet = null;
+  picked = null;
+  describe?.holds(false);
   change(history.start());
   view.reset();
   point = [0, 60];
@@ -1062,6 +1063,7 @@ function pick(design) {
   dropLine();
   sheet = null;
   picked = design;
+  describe.holds(true);
   change(history.start(design));
   view.reset();
   point = [0, 60];
@@ -1154,4 +1156,5 @@ function paperGrain() {
 paperGrain();
 view.drawPaper(state.design);
 draw();
-title.play();
+if (describe?.resume()) title.show(null);
+else title.play();

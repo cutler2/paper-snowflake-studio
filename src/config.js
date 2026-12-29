@@ -1,6 +1,12 @@
 // Every number a paper trial might change lives here. All sizes are mm on the printed paper.
 
 export const DESCRIBE_FOR_ALL = false; // whether everyone has Describe, or only who opens the page with `?beta`. Turning it on needs the CEO's yes
+// The AI apps that Describe leads to, and all of their addresses. `app` opens the app on an iPhone or iPad, where there is one.
+export const AI_APPS = [
+  { name: 'ChatGPT', website: 'https://chatgpt.com/', app: 'chatgpt://' },
+  { name: 'Claude', website: 'https://claude.ai/new', app: 'claude://' },
+  { name: 'Gemini', website: 'https://gemini.google.com/app' },
+];
 
 export const RADIUS = 100; // centre to point of the flake
 export const SNAP = 4; // a cut's end jumps to an edge this near, unless the screen says otherwise

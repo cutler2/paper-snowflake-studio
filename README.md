@@ -1,6 +1,6 @@
 # Paper Snowflake Studio
 
-Draw a paper snowflake on the screen of a phone or a computer, see all twelve panels follow, then print a pattern to fold and cut, or save a picture. It is one HTML file that works offline. It stores one thing, on the device: that the demo has been seen.
+Draw a paper snowflake on the screen of a phone or a computer, see all twelve panels follow, then print a pattern to fold and cut, or save a picture. It is one HTML file that works offline. It stores one thing, on the device: that the demo has been seen. Describe, which only shows with `?beta`, also keeps the description, the pasted answer and the choices, in that browser tab alone.
 
 - Use it: https://cutler2.github.io/paper-snowflake-studio/. Each merge to `main` publishes `dist/site` there.
 - Build it: `npm install` once, then `npm run build`.

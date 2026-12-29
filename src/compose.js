@@ -1,4 +1,4 @@
-// Puts pictures together into whole flakes that can be cut, one for each level. It makes many by chance, with every
+// Puts pictures together into a whole flake of a level that can be cut. It makes many by chance, with every
 // picture as large as fits, checks each by the app's own rules and scale, and keeps the best.
 import { LIMITS, RADIUS, SCORE } from './config.js';
 import { VALLEY, area, dist, distToLine, freshOutline, inPolygon, lerp, offFold, openEdges } from './geometry.js';

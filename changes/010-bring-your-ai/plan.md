@@ -12,7 +12,7 @@ Read `spec.md` first. `trial/` holds working code for the hard parts: lift it, b
 | `alike.js` | `lookOf`, `placeOf`, `tooAlike`, as in the trial. |
 | `mix.js` | `makeMix({ pictures, style, random, now, rest, add })`, from the trial's `makeFlakes`. No page in it, so Node tests it. Calls `add({ design, points, level, names, parts }, index)` for each flake, where `index` is its ranked place and `parts` is for the tests, and resolves to `{ missing }`, the names in no flake. `level` is `score().label`. |
 | `picking.js` | `createPicking(...)`: draws and runs Pick your pictures and Pick one. Owns the answer read and the present mix. |
-| `speak.js` | `createSpeak({ button, note, add, fail, ended })`: the only file that knows `SpeechRecognition`. Returns `end()`. Without support it removes the button. |
+| `speak.js` | `createSpeak({ button, note, add, fail, ended })`: the only file that knows `SpeechRecognition`. Returns `{ end }`. Without support it removes the button. |
 | `kept.js` | `load()`, `save(state)`, `forget()`: one JSON entry in `sessionStorage`, each in `try`. What it loads is checked by type, and anything odd counts as nothing. |
 
 **Changed in `src/`**
@@ -48,7 +48,7 @@ Read `spec.md` first. `trial/` holds working code for the hard parts: lift it, b
 
 **Flakes on the page.** Only the new element is inserted, and the others are never put in again, so focus stays. `pointerdown` notes the button under it, and a click by pointer counts only on that same button. Leaving Pick one stops the mix. On return the flakes made are shown. If there were none and it hadn't finished, it starts again. "Didn't fit:" shows only for a mix that finished.
 
-**Speak.** `continuous`, no interim results, `lang` from `navigator.language`. If `SpeechRecognition.available` exists, it is asked once when Describe first opens, with `processLocally: true`. Only `'available'` sets `processLocally`. `install` is never called. Stop calls `stop()`, so that the last words still come. Copying, leaving and a hidden page call `abort()`, and later results are ignored. `not-allowed` is Refused, `no-speech` or an end without words is Nothing heard, `aborted` by us is silent, and the rest, `service-not-allowed` included, is Any other. One button changes its text, so that focus stays.
+**Speak.** `continuous`, no interim results, `lang` from `navigator.language`. If `SpeechRecognition.available` exists, it is asked once, on the first press of Speak, with `processLocally: true`. (Changed while building: headless Chromium crashes the whole page when asked, so nobody who doesn't speak runs that risk.) Only `'available'` sets `processLocally`. `install` is never called. Stop calls `stop()`, so that the last words still come. Copying, leaving and a hidden page call `abort()`, and later results are ignored. `not-allowed` is Refused, `no-speech` or an end without words is Nothing heard, `aborted` by us is silent, and the rest, `service-not-allowed` included, is Any other. One button changes its text, so that focus stays.
 
 ## Slow selections: the cause and a small fix
 Measured in Node over 22 saved answers and 3 styles, first with what starts selected, then with one picture. The machine was shared by four runs. The time is almost all in `adorn` in `compose.js`: near the level's limit of points, every ornament that fits goes over it, so nothing prunes the search. It then makes and scores up to 400 cuts, for each of up to 8 flakes. One call took 10.9 s, 10.5 s of it there, and gave nothing.
@@ -97,3 +97,10 @@ Where the spec is silent, confirmed by the change lead:
 2. New description keeps the style on the page, but removes it from storage with the rest.
 3. Leaving Pick one by Change the pictures also stops the mix.
 4. "Didn't fit" goes by name: with two pictures called "dogs", one used is enough.
+
+## Settled while building
+1. `trial/` is gone. The request was the same as its `promptFor`, byte for byte, and `answer.test.mjs` holds a checksum of it.
+2. `picking.js` also gets the state that `describe.js` keeps, and `createSpeak` a `begun`. `screens.js` loses `swapScreen`, which only the key used.
+3. On a computer, New description stands once, under the steps, and not again beside the flakes.
+4. The group of styles has the spoken name "Style", which is not shown.
+5. On reopening or reloading on a computer, the focus goes to Pick your pictures or Pick one if that is where the person was.

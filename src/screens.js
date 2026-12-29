@@ -45,15 +45,6 @@ function enter(id, at) {
   appeared({ byPress: true });
 }
 
-/** Put a screen in the place of the one on top, with no step of its own for Back. */
-export function swapScreen(id, closed) {
-  const top = open.at(-1);
-  show(top.id, false);
-  top.closed();
-  Object.assign(top, { id, closed });
-  enter(id);
-}
-
 function hide() {
   const { id, back, closed } = open.pop();
   show(id, false);

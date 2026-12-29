@@ -1,10 +1,10 @@
 // A mix of flakes out of the pictures that were selected, ranked from the easiest to the hardest, no two alike. It knows
 // nothing of the page.
 import { lookOf, placeOf, tooAlike } from './alike.js';
-import { compose } from './compose.js';
+import { LEVELS, compose } from './compose.js';
 import { score } from './score.js';
 
-const AIMS = ['Easy', 'Medium', 'Hard', 'Expert', 'Easy', 'Medium', 'Hard', 'Expert', 'Medium', 'Hard', 'Easy', 'Expert']; // the level of each try
+const AIMS = [...LEVELS, ...LEVELS, 'Medium', 'Hard', 'Easy', 'Expert']; // the level of each try
 const MOST = 6; // flakes
 const ENOUGH = 3; // flakes, after which those pictures go first that are in none yet, and there is less time for more
 const STALE = 6; // tries in a row that give nothing new, after which there is no more to find
