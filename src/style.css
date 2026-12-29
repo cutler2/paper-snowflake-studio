@@ -32,7 +32,7 @@ header { grid-row: 1; display: grid; grid-template-columns: 44px minmax(0, 1fr);
 #notes { grid-row: 2; }
 #area { grid-row: 3; }
 #views, #steps { grid-area: 4 / 1; }
-#tools { grid-row: 5; }
+#tools, #flip { grid-area: 5 / 1; }
 #actions { grid-row: 6; }
 #shape-sheet { grid-row: 5 / 7; }
 
@@ -66,7 +66,7 @@ button[aria-disabled="true"] { background: #edf2f6; border: 1.5px dashed var(--e
 /* What is chosen, or on. Only the next step to take is filled. */
 :is(#sets, #shape, #all-tools, .menu) [aria-checked="true"] { background: var(--pale); border-color: var(--blue); box-shadow: inset 0 0 0 2px var(--blue); }
 @media (hover: hover) {
-  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #views button, #steps button, #finish-view button, #hero):hover { background: #e9f2f8; }
+  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #views button, #steps button, #finish-view button, #flip, #area button, #hero):hover { background: #e9f2f8; }
   button.main:not([aria-disabled="true"]):hover { background: #164a70; }
 }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -77,7 +77,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 /* ---- The drawing area ---- */
 #area { position: relative; min-height: 0; overflow: hidden; background: var(--ice); }
 #main, #stage { position: absolute; inset: 0; }
-#main svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 0; fill: none; }
+:is(#main, #small) > svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke-width: 0; fill: none; }
 #stage {
   cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
@@ -85,6 +85,19 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #stage.keyed:focus { outline: 3px solid var(--focus); outline-offset: -3px; }
 #folded p { font-size: 14px; }
 #folded svg { display: block; fill: none; stroke-width: 0; }
+/* Helpers in the corners of the drawing area, zoomed: light, and round. `view.js` says how large there is room for. */
+#area button { position: absolute; top: 2px; width: var(--corner); height: var(--corner); padding: 0; overflow: hidden; border: 0; border-radius: 50%; color: var(--line); }
+#small { left: 2px; background: #cfe0ec; box-shadow: inset 0 0 0 1px #6a869a; }
+#rotate { right: 2px; display: grid; place-content: center; justify-items: center; background: rgb(237 244 249 / .92); font-size: 12px; line-height: 1.1; box-shadow: inset 0 0 0 1px #6a869a; }
+#rotate svg { width: 20px; height: 20px; }
+.here { stroke: var(--blue); }
+#small .here { stroke-width: 2; }
+#small :is(.outline, .shade) { stroke-width: .8; }
+#small .creases { stroke-width: .5; stroke-opacity: .5; stroke-dasharray: none; }
+#small .keep { stroke: none; }
+#small .veil { fill-opacity: .3; }
+#small .line { stroke-width: 1.6; }
+#small :is(.wrong, .spot) { stroke-width: 1.4; }
 .spin { transform-origin: 0 0; }
 .turning .spin { transition: transform .22s ease-in-out; }
 .turning :is(.dot, #size, .frame) { opacity: 0; }
@@ -112,6 +125,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .fall { fill: var(--live); fill-opacity: .2; }
 [data-ink="unfinished"] .line { stroke-dasharray: 6 7; }
 [data-ink="waiting"] .line, .wrong { stroke: var(--alarm); stroke-dasharray: 7 7; }
+[data-ink="unfinished"] #small .line, [data-ink="waiting"] #small .line, #small .wrong { stroke-dasharray: 2.5 3; }
 .wrong { stroke-width: 3; }
 .spot { fill: var(--alarm); fill-opacity: .14; stroke: var(--alarm); stroke-width: 2; stroke-dasharray: 3 4; }
 .point { stroke: var(--focus); stroke-width: 2.2; }
@@ -142,15 +156,23 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   background: var(--alarm); color: #fff; line-height: 17px; font-size: 12px; font-weight: 700;
 }
 .fine #message:not(:empty)::before { content: "i"; background: var(--blue); }
-/* The view buttons are lighter and smaller than the tools, though a finger has as much to touch. They are at the left, with Swap
-   sides last, and the space at the right is for Undo and Redo, also before those are there. */
+/* The view buttons are lighter and smaller than the tools, though a finger has as much to touch. They are at the left, and
+   the space at the right is for Undo and Redo, also before those are there. Swap sides looks the same. */
 :is(#views, #finish-view) { flex: none; display: flex; justify-content: center; gap: 8px; }
 #views { justify-content: start; gap: 6px; padding: 0 108px 0 10px; }
-:is(#views, #finish-view) button {
+:is(#views button, #finish-view button, #flip) {
   position: relative; z-index: 0; flex: 0 1 104px; padding: 0; background: none; border: 0; border-radius: 22px; color: var(--line); font-size: 14px;
 }
-:is([data-view="close"], [data-view="center"]) #views button { flex-basis: 92px; } /* up to three */
-:is(#views, #finish-view) button::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid #6a869a; border-radius: 16px; }
+#flip { justify-self: center; align-self: start; width: 120px; }
+/* Zoomed, they are one switch in three parts. */
+:is([data-view="close"], [data-view="center"]) #views { gap: 0; }
+:is([data-view="close"], [data-view="center"]) #views button { flex-basis: 76px; }
+:is([data-view="close"], [data-view="center"]) #views button::before { border-radius: 0; }
+:is([data-view="close"], [data-view="center"]) #views #zoom::before { border-radius: 16px 0 0 16px; border-right: 0; }
+:is([data-view="close"], [data-view="center"]) #views #center::before { border-radius: 0 16px 16px 0; }
+[data-view="close"] #center::before { border-left: 0; }
+[data-view="center"] #top::before { border-right: 0; }
+:is(#views button, #finish-view button, #flip)::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid #6a869a; border-radius: 16px; }
 :is(#views, #finish-view) [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
 :is(#views, #finish-view) [aria-pressed="true"]::before { background: var(--pale); border: 2px solid var(--blue); }
 
@@ -215,15 +237,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .choices { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .choices button { min-height: 48px; padding: 0 8px; }
 .opening :is(.choices, #finish-view, #award, #opened) { visibility: hidden; }
-/* The level as a small award: a medal on a ribbon. It has no edge or shadow, which would make it look like a button. */
-#award { position: relative; justify-self: center; display: flex; align-items: center; }
-#award svg { position: relative; z-index: 1; width: 38px; height: 38px; margin-right: -19px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#award .rim { stroke: var(--blue); stroke-width: 5; stroke-dasharray: 0 7.12; }
-#award .disc { fill: var(--blue); stroke: none; }
-#award b {
-  padding: 0 24px 0 28px; font-size: 17px; line-height: 28px; font-weight: 700; letter-spacing: .02em; background: #c4daeb;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
-}
+#award { position: relative; font-size: 17px; line-height: 36px; }
 .ring { fill: var(--ice); }
 #flake { overflow: visible; fill: none; stroke-width: 0; } /* half folded, a corner goes a little past it */
 #flake path { stroke-linejoin: round; stroke-linecap: round; }
@@ -409,7 +423,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #app > :not(#area) { grid-column: 2; }
   header { margin-top: 4px; }
   #views, #steps { grid-row: 3; }
-  #tools { grid-row: 4; }
+  #tools, #flip { grid-row: 4; }
   #actions { grid-row: 5; }
   #shape-sheet { grid-row: 4 / 6; align-self: start; margin: 0; padding-bottom: 6px; border-radius: 14px; }
   .screen { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) min(300px, 45%); padding: 6px 10px; column-gap: 16px; }
@@ -431,8 +445,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .computer > * { grid-column: 2; }
 .computer #area { grid-area: 1 / 1 / 5 / 2; margin: -8px 8px 0 0; }
 .computer #notes { grid-area: 5 / 1; }
-.computer :is(#views, #steps) { grid-area: 6 / 1; }
-.computer #views { justify-content: center; padding: 0; }
+.computer :is(#views, #steps, #flip) { grid-area: 6 / 1; }
+.computer #flip { align-self: center; }
 .computer #steps { align-self: center; margin-right: 18px; }
 .computer header { grid-template-rows: 44px 33px; padding: 0 0 8px; }
 .computer #level { grid-area: 2 / 1 / 3 / -1; }

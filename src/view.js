@@ -4,7 +4,7 @@
 // On a phone the picture is the whole flake, its close-up, which is the two panels at the top, or Center. That is the
 // close-up at twice the size, with the middle of the flake raised off the bottom. Folded, it is the triangle that is really
 // cut. The triangle lies in panel 0, where places on the flake and on the wedge are the same. On a computer it is always
-// the whole flake. It has two layers: the paper, redrawn only when it changes, and the ink over it, which follows the finger.
+// the whole flake. In the close-up and Center a small whole flake stands in a corner. Each has two layers: the paper, redrawn only when it changes, and the ink over it, which follows the finger.
 import { LIMITS } from './config.js';
 import { betweenFolds, freshOutline, hasHole, pathData, toPanel, unfold } from './geometry.js';
 
@@ -12,6 +12,10 @@ const PANELS = 12;
 const UPRIGHT = 75; // degrees the folded triangle is turned, so that its middle points up
 const CLEAR = 16; // points kept clear at the sides of the flake
 const EDGE = 12; // and above and below it
+const LOW = 4; // and below the close-up, where only the middle of the flake is
+const CORNER = { most: 72, least: 48, in: 2, clear: 7 }; // points across the round buttons in the corners, from the sides, and to the paper, for half a dot
+const LESS = 0.97; // how much smaller the close-up may be to make room for them
+const FINGER = 2.5; // points for each mm, below which it is not made smaller for that
 const CENTER = 17; // mm round the center that all show in Center, 2 points clear of the bottom
 const TURN_MS = 220;
 const DEG = Math.PI / 180;
@@ -21,8 +25,26 @@ const spin = ([x, y], by) => {
   return [x * c - y * s, x * s + y * c];
 };
 
+/** How large the round buttons in the corners can be beside the two panels of a close-up, which reach furthest out when it is rotated. */
+function cornerBeside({ x, y, scale }) {
+  const [px, py] = [x - 50 * scale, y - 100 * scale * Math.cos(30 * DEG)]; // the outer end of the panel on the left
+  for (let size = CORNER.most; size > CORNER.least; size--) {
+    const c = CORNER.in + size / 2;
+    if (Math.hypot(Math.max(0, px - c), py - c) >= size / 2 + CORNER.clear) return size;
+  }
+  return CORNER.least;
+}
 /** Where the picture goes in a drawing area of this size: the flake's centre, and points for each mm. This is the close-up. */
-export const arrangeClose = (width, height) => ({ x: width / 2, y: height - EDGE, scale: Math.min(width - 2 * CLEAR, height - 2 * EDGE) / 100 });
+export function arrangeClose(width, height) {
+  const at = { x: width / 2, y: height - LOW, scale: Math.min(width - 2 * CLEAR, height - 2 * EDGE) / 100 };
+  return cornerBeside(at) < CORNER.most ? { ...at, scale: Math.max(LESS * at.scale, Math.min(at.scale, FINGER)) } : at;
+}
+/** The round buttons in the corners, in the close-up and Center: how far across they are, and where, as { place, r }. */
+export function cornersOf(width, height) {
+  const size = cornerBeside(arrangeClose(width, height));
+  const c = CORNER.in + size / 2;
+  return { size, covers: [c, width - c].map((x) => ({ place: [x, c], r: size / 2 })) };
+}
 
 /** The close-up at twice the size. */
 export function arrangeCenter(width, height) {
@@ -73,7 +95,7 @@ const layers = (id) => `
   <svg class="paper-layer" aria-hidden="true">
     <g class="low"><g class="spin"><path class="shade" fill-rule="evenodd"/></g></g>
     <g class="spin"><path class="uncut"/>${flakeLayers(`${id}-clip`)}</g>
-    <path class="veil" fill-rule="evenodd"/>
+    <path class="veil" fill-rule="evenodd"/><path class="here"/>
   </svg>
   <svg class="ink-layer" aria-hidden="true">
     <g class="spin"><g>${copies('fall')}</g><g>${copies('line')}</g><path class="spot"/><path class="wrong"/></g>
@@ -112,15 +134,17 @@ function makePicture(root) {
   };
 }
 
-/** The view of the flake in `area`, which holds #main. `triangle` is the picture of it folded, for a computer. */
+/** The view of the flake in `area`, which holds #main and #small. `triangle` is the picture of it folded, for a computer. */
 export function createView(area, triangle) {
   const main = makePicture(area.querySelector('#main'));
+  const small = makePicture(area.querySelector('#small'));
   let wide = false; // a computer
   let phone = 'whole'; // what a phone shows: 'whole', 'close', 'center' or 'triangle'
   let turned = false; // which counts only in the close-up and Center
   let [design, at, still] = [];
   const shows = () => (wide ? 'whole' : phone);
-  const isTurned = () => turned && ['close', 'center'].includes(shows());
+  const isNear = () => ['close', 'center'].includes(shows());
+  const isTurned = () => turned && isNear();
 
   /** How far the flake is turned anticlockwise from its point crease lying to the right. */
   const degrees = () => (shows() === 'triangle' ? UPRIGHT : isTurned() ? 60 : 90);
@@ -130,7 +154,21 @@ export function createView(area, triangle) {
     const now = shows();
     at = { whole: arrangeWhole, close: arrangeClose, center: arrangeCenter, triangle: arrangeFolded }[now](...size);
     main.place(at, degrees(), now === 'close');
+    if (isNear()) placeSmall(...size);
     area.classList.toggle('triangle', now === 'triangle');
+  }
+
+  /** The whole flake in the corner, turned as the large one is, with the part that is in view marked. */
+  function placeSmall(width, height) {
+    const { size } = cornersOf(width, height);
+    area.style.setProperty('--corner', `${size}px`);
+    const [c, scale] = [size / 2, (size / 2 - 4) / 100];
+    const close = shows() === 'close';
+    small.place({ x: c, y: c, scale }, degrees(), close);
+    const seen = [[0, 0], ...(turned ? [[100, 60], [100, 120]] : [[100 * Math.cos(30 * DEG), 60], [100, 90], [100 * Math.cos(30 * DEG), 120]])
+      .map(([r, a]) => [r * Math.cos(a * DEG), r * Math.sin(a * DEG)])].map(([x, y]) => `${c + x * scale} ${c - y * scale}`);
+    const r = (Math.min(width / 2, at.y) / at.scale) * scale;
+    small.over('here', close ? `M${seen.join('L')}Z` : `M${c - r} ${c}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`);
   }
 
   /** Change what is shown. The paper is drawn anew, because it may be folded now, or open. */
@@ -152,16 +190,24 @@ export function createView(area, triangle) {
     /** What the large picture shows: the 'close' up of two panels, the 'center', the 'whole' flake, or the folded 'triangle'. */
     get shows() { return shows(); },
     get wide() { return wide; },
+    /** Whether that is the close-up or Center. */
+    get near() { return isNear(); },
     get turned() { return isTurned(); },
     /** Points on the screen for each mm. */
     get scale() { return at.scale; },
-    turn() {
+    /** What lies over the paper, as { place, r }. */
+    get covers() { return isNear() ? cornersOf(area.clientWidth, area.clientHeight).covers : []; },
+    rotate() {
       turned = !turned;
       move();
       place();
     },
     /** Go to the close-up, to Center or to the whole flake. */
     look(to) {
+      if (phone === 'triangle') {
+        show(() => { phone = to; });
+        return;
+      }
       phone = to;
       move();
       place();
@@ -210,6 +256,7 @@ export function createView(area, triangle) {
       // A tint on the folded paper looked like a part cut away.
       if (folded) main.paper(wedge, 0, UNCUT);
       else main.paper(open, centre);
+      small.paper(open, centre);
       drawTriangle(triangle, outline);
     },
     /**
@@ -224,6 +271,7 @@ export function createView(area, triangle) {
         wrong: wrong ? pathData([wrong], 0, false) : '',
       };
       main.ink(ink, shows() === 'triangle' ? 1 : PANELS);
+      small.ink(ink, PANELS);
       area.dataset.ink = kind;
     },
     /** The frame round a waiting shape, tied to its handle by a short line, or null. */

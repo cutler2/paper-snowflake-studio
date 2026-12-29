@@ -200,3 +200,11 @@ Each step is a commit with its own tests passing. Only the files named are run.
 8. **The slanted line, tried on the page** (stage 1 demo). With its end 8 mm from the far fold, it makes a hole at 0 and 3 mm off straight across and a small notch at 6. Both are shown in blue before Cut. The rule is as decided in 3.
 9. **The tip test looks onward from the last place it found** (stage 2). The dot and handle drags sit close to the 50 ms of `speed`, on `main` as well, and the quick look of 6 added up to a tenth to the slowest frames. The test now steps as far as it has room for, and searches on from the last side instead of from the first. The answers are the same, and judging takes about a quarter less time than on `main`.
 10. **`take` also holds what was last said about a splitting line and whether it was a computer** (stage 2). Without the first, "The outside falls away." would be said again after a replay. The second tells `put` that the window has changed size. A shape left waiting on a computer opens the Shapes sheet when the designer opens on a phone, also after Home.
+
+## The zoomed views, E1 to E6 (built 2026-12-29)
+1. **Zoom stays beside Folded while the paper is folded.** Part A shows only Folded there, but then Center is three taps away, and E-b allows two. Folded also keeps its place now.
+2. **The corners cover nothing in Top.** The close-up is 8 points lower and up to 3% smaller, though never below 2.5 points for each mm. The small flake and Rotate are the same size, 59 to 72 points on the phones tested, and grow or shrink with the drawing area.
+3. **A dot under a corner button** sends the dots to the copy of the line nearer the middle. In Center, one that is still under it counts as out of view, as beyond the edge.
+4. **The switch also shows with the Shapes sheet.** Opening the sheet still leads to Top. In Center a shape out of view gives the hint "Tap Top to see your shape".
+5. **The small flake turns with the large one,** so that the marked part points up in both.
+*Tests:* `zoomed` is new. `handle` also checks the corners.

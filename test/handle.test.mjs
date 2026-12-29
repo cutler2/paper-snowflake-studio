@@ -6,7 +6,7 @@ import { VALLEY, toPanel, unfold } from '../src/geometry.js';
 import { chooseHandle, handleOf, isOnHandle, sizeFor } from '../src/handle.js';
 import { middleOf, resize } from '../src/placing.js';
 import { newDesign, tryCut } from '../src/rules.js';
-import { arrangeClose, arrangeFolded, arrangeWhole } from '../src/view.js';
+import { arrangeClose, arrangeFolded, arrangeWhole, cornersOf } from '../src/view.js';
 import { openClose as open } from './browser.mjs';
 import { polar, turn } from './drawing.mjs';
 import { apart, computer } from './screen.mjs';
@@ -23,7 +23,7 @@ function views() {
   });
   return [
     ...PHONE_AREAS.flatMap((size) => [
-      ...[90, 60].map((degrees) => [`the close-up at ${size}, ${degrees}`, lie(arrangeClose(...size), degrees, size)]),
+      ...[90, 60].map((degrees) => [`the close-up at ${size}, ${degrees}`, lie(arrangeClose(...size), degrees, size, { covers: cornersOf(...size).covers })]),
       [`the whole flake at ${size}`, lie(arrangeWhole(...size), 90, size, { whole: true })],
       [`folded at ${size}`, lie(arrangeFolded(...size), 75, size, { half: true })],
     ]),
@@ -49,6 +49,7 @@ test('15: every shape at three sizes, anywhere on both creases, in 27 views: the
             const now = handleOf(cut, handle, lie);
             const { place, frame: [left, top, right, bottom] } = now;
             assert.ok(place.every((v, k) => v >= 22 && v <= lie.size[k] - 22), `${what()} is cut off`);
+            for (const one of lie.covers ?? []) assert.ok(Math.hypot(place[0] - one.place[0], place[1] - one.place[1]) >= 22 + one.r, `${what()} is under a corner`);
             assert.ok(Math.abs(Math.min(...[left, right].map((x) => Math.abs(place[0] - x))) - 14) < 1e-6 && Math.abs(Math.min(...[top, bottom].map((y) => Math.abs(place[1] - y))) - 14) < 1e-6, what());
             if (lie.half) assert.equal(handle.corner[0], edge === 'point' ? -1 : 1, `${what()} is on the paper side`);
             corners.add(String(handle.corner));

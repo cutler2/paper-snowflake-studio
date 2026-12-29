@@ -1,4 +1,4 @@
-// Turn, Zoom, and where things are at every size.
+// Rotate, Zoom, and where things are at every size.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { arrangeFolded } from '../src/view.js';
@@ -13,14 +13,14 @@ const heading = async (app) => app.page.evaluate(() => {
   return (Math.atan2(a.y - b.y, b.x - a.x) * 180) / Math.PI;
 });
 
-test('15: Turn takes the flake exactly 30 degrees clockwise and back, and changes nothing else', async () => {
+test('15: Rotate takes the flake exactly 30 degrees clockwise and back, and changes nothing else', async () => {
   const app = await open();
   await app.cut(DIAMOND);
   const [before, scale] = [await app.design(), await scaleOf(app)];
   for (const wanted of [60, 90, 60]) {
     await app.turn();
     assert.ok(Math.abs((await heading(app)) - wanted) < 1e-3);
-    assert.equal(await app.page.getAttribute('#turn', 'aria-label'), `Turn. The fold line ${wanted === 60 ? 'between two points' : 'to a point'} is in the center`);
+    assert.equal(await app.page.getAttribute('#rotate', 'aria-label'), `Rotate. The fold line ${wanted === 60 ? 'between two points' : 'to a point'} is in the center`);
     assert.equal(await app.design(), before);
     assert.ok(Math.abs((await scaleOf(app)) - scale) < 1e-6);
   }
@@ -34,11 +34,7 @@ test('15: a waiting line stays in view when the flake turns, and gives the same 
     await app.drag(DIAMOND.slice(0, 2));
     await app.drag(DIAMOND.slice(1));
     for (const one of act) {
-      if (one === 'turn') { // which steps aside while a line waits
-        for (let k = 0; k < 2; k++) await app.step('undo');
-        await app.turn();
-        for (let k = 0; k < 2; k++) await app.step('redo');
-      } else await app.view(one);
+      await (one === 'turn' ? app.turn() : app.view(one));
     }
     const dots = await app.dots();
     assert.equal(dots.length, 3);
@@ -59,7 +55,7 @@ test('16: Whole and Zoom swap the views, and Zoom comes back to the same turn', 
   const close = [await scaleOf(app), await app.place([50, 0])];
   await app.view('whole');
   assert.equal(await app.page.textContent('#zoom'), 'Zoom');
-  assert.ok(!(await app.page.isVisible('#turn')));
+  assert.ok(!(await app.page.isVisible('#rotate')));
   const area = await app.page.locator('#area').boundingBox();
   for (let a = 0; a < 360; a += 60) {
     const [x, y] = await app.place(polar(100, a));
@@ -68,7 +64,7 @@ test('16: Whole and Zoom swap the views, and Zoom comes back to the same turn', 
   await app.view('close');
   assert.deepEqual([await scaleOf(app), await app.place([50, 0])], close);
   assert.equal(await app.design(), before);
-  assert.ok(await app.page.isVisible('#turn'));
+  assert.ok(await app.page.isVisible('#rotate'));
 });
 
 test('the folded triangle is upright and as large as fits', () => {

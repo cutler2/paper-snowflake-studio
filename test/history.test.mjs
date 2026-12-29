@@ -57,10 +57,10 @@ test('17: with a line waiting, Undo and Redo step through its dots first', async
   assert.equal(await app.count(), 1);
 });
 
-test('17: a line brought back by Redo after a Turn has its dots near the middle of the view', async () => {
+test('17: a line brought back by Redo after a Rotate has its dots near the middle of the view', async () => {
   const app = await open();
   await app.tool('line');
-  await app.drag([[46, 0], [60, -13]]); // in the panel that Turn takes to the side
+  await app.drag([[46, 0], [60, -13]]); // in the panel that Rotate takes to the side
   await app.step('undo');
   await app.turn();
   await app.step('redo');
@@ -71,7 +71,7 @@ test('17: a line brought back by Redo after a Turn has its dots near the middle 
   for (const { at } of dots) assert.ok(Math.abs(at[0] - centre[0]) <= (centre[1] - at[1]) * Math.tan(Math.PI / 6) + 1, String(at));
 });
 
-test('a dot moved away and back adds no Undo step, in either view or after Turn, by finger or by key', async () => {
+test('a dot moved away and back adds no Undo step, in either view or after Rotate, by finger or by key', async () => {
   const app = await open();
   for (const [tool, stroke] of [['free', [[46, 0], [62, -13], [80, 0]]], ['line', [[46, 0], polar(60, -28)]]]) {
     await app.tool(tool === 'free' ? 'line' : 'free').then(() => app.tool(tool));

@@ -217,7 +217,7 @@ test('D-b: the meter is drawn as it was before this change, and is as wide with 
   assert.equal(await page.locator('#level :is(button, a, input, [tabindex], [role])').count(), 0);
 });
 
-test('D-c: the finish screen awards the level the meter had, in one word close under the flake, read out, and it is no control', () => Promise.all([
+test('D-c: the finish screen awards the level the meter had, in one plain word close under the flake, read out, and it is no control', () => Promise.all([
   ...[...PHONES, [844, 340], [667, 331]].map((size) => [size, phone(size, calm)]), ...COMPUTERS.map((size) => [size, computer(size, calm)]),
 ].map(async ([size, options]) => {
   const app = await openWhole(options);
@@ -241,7 +241,9 @@ test('D-c: the finish screen awards the level the meter had, in one word close u
       await page.waitForTimeout(350);
     }
   }
-  assert.equal(await page.locator('#finish :is(#bar, #count)').count(), 0);
+  assert.equal(await page.locator('#finish :is(#bar, #count), #award svg').count(), 0);
+  // E6: normal text, like any other.
+  assert.deepEqual(await page.evaluate(() => { const css = getComputedStyle(document.getElementById('achieved')); return [css.fontWeight, css.color, css.backgroundColor]; }), ['400', 'rgb(27, 49, 67)', 'rgba(0, 0, 0, 0)'], name);
   assert.deepEqual(await page.evaluate(() => { const e = document.getElementById('award'); return [e.tabIndex, e.querySelectorAll('button, a, [tabindex], [role]').length, getComputedStyle(e).cursor]; }), [-1, 0, 'auto']);
   // Tab goes round without stopping at it, and a press on it does nothing.
   for (let i = 0; i < 8; i++) {

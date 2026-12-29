@@ -17,11 +17,11 @@ const closed = (t, app) => {
 
 const CLOSE = 3.4; // screen points for each mm in the close-up of a 390 by 664 screen
 
-test('15: Turn takes at most a quarter of a second', async (t) => {
+test('15: Rotate takes at most a quarter of a second', async (t) => {
   const app = closed(t, await open());
   const times = await app.page.evaluate(() => new Promise((resolve) => {
     const began = performance.now();
-    document.getElementById('turn').click();
+    document.getElementById('rotate').click();
     const moving = document.querySelector('#main .spin').getAnimations({ subtree: true }).concat(document.getAnimations());
     const look = () => (document.getAnimations().length ? requestAnimationFrame(look) : resolve([moving.length, performance.now() - began]));
     look();

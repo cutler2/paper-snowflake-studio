@@ -184,7 +184,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   assert.deepEqual(sheet, [620, 620]);
   await frame.click('#cut-out');
   await frame.waitForFunction(() => /, 2 cuts$/.test(document.getElementById('said').textContent));
-  await frame.evaluate(() => { for (const id of ['zoom', 'turn']) document.getElementById(id).click(); });
-  assert.match(await frame.getAttribute('#turn', 'aria-label'), /between two points/);
+  await frame.evaluate(() => { for (const id of ['zoom', 'rotate']) document.getElementById(id).click(); });
+  assert.match(await frame.getAttribute('#rotate', 'aria-label'), /between two points/);
   assert.deepEqual(errors, []);
 });

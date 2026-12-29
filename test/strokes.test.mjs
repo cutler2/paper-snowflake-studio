@@ -105,7 +105,7 @@ test('a straight line across the middle makes the hole that was drawn, however f
           for (const ends of [[past, other], [other, past]]) {
             const { line, length, reach } = pastFolds(out, slant, ...ends);
             if (past > length - 1) continue; // about as much was drawn past the line as of it, so either can be meant
-            for (const middle of [0, 30]) { // both Turn positions
+            for (const middle of [0, 30]) { // both Rotate positions
               for (const scale of [CLOSE, 2 * CLOSE]) {
                 for (const shake of [0, 0.2]) {
                   const { design, falls } = cuts(wobbly(turn(line, middle), random, shake), scale);

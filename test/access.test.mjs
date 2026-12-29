@@ -42,10 +42,10 @@ test('25: with the keyboard alone: a Line with a corner, a Curve, moving a dot, 
   assert.equal(await app.count(), 1, await app.message());
   assert.equal(await active(page), 'stage');
 
-  // Turn and the whole flake, and back.
-  await tabTo(page, 'turn');
+  // Rotate and the whole flake, and back.
+  await tabTo(page, 'rotate');
   await press(page, 'Enter');
-  assert.match(await page.getAttribute('#turn', 'aria-label'), /between two points/);
+  assert.match(await page.getAttribute('#rotate', 'aria-label'), /between two points/);
   await press(page, 'Enter');
   await tabTo(page, 'zoom', 'Shift+Tab');
   await press(page, 'Enter');
@@ -179,7 +179,7 @@ test('26: both screens, their pictures and the choice have names for screen read
   assert.ok(!seen.some((name) => /Save picture|Fold in half|^switch/.test(name)));
 });
 
-test('26, S12: messages, the level, dots and Turn are there for screen readers, and every control has a name', async () => {
+test('26, S12: messages, the level, dots and Rotate are there for screen readers, and every control has a name', async () => {
   const app = await open();
   const { page } = app;
   const speaking = await page.evaluate(() => ['#message', '#said', '#scale-words', '#award'].map((one) => document.querySelector(one).getAttribute('role')));
@@ -225,7 +225,7 @@ test('26, S12: messages, the level, dots and Turn are there for screen readers, 
     const names = controls.map((n) => n.name.value);
     for (const name of wanted) assert.ok(names.some((one) => one.startsWith(name)), `${name} in ${names}`);
   };
-  await spoken('Title screen', 'Undo', 'Whole flake', 'Center', 'Turn. The fold line between two points is in the center', 'Line. Drawing tool: Line', 'Shapes', 'Done');
+  await spoken('Title screen', 'Undo', 'Show the whole flake', 'Whole flake', 'Top', 'Center', 'Rotate. The fold line between two points is in the center', 'Line. Drawing tool: Line', 'Shapes', 'Done');
   await app.step('undo');
   await spoken('Redo');
   await app.drag([polar(30, 0), polar(30, 30)]);
@@ -462,7 +462,7 @@ test('26, 39: on a computer too, text and controls stand out, and everything has
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
   let names = await tree();
   for (const name of ['radiogroup: Drawing tool', 'radio: Freehand', 'radio: Line', 'radio: Curve', 'group: Shapes', 'heading: Shapes', 'radiogroup: Shape set', 'radio: Basics', 'radiogroup: Shape', 'radio: Circle', 'application: Your snowflake']) assert.ok(names.includes(name), `${name} in ${names}`);
-  assert.ok(!names.some((name) => /Turn|Zoom|Whole|Folded|Close|dialog|Cut|Undo|Redo|Done|Unfold|Print/.test(name)), String(names));
+  assert.ok(!names.some((name) => /Rotate|Zoom|Whole|Folded|Close|dialog|Cut|Undo|Redo|Done|Unfold|Print/.test(name)), String(names));
   const order = [];
   for (let i = 0; i < 5; i++) {
     await press(page, 'Tab');
@@ -490,11 +490,11 @@ test('26: Center, Folded and a shape there by keyboard alone, with names, focus 
   const said = async () => { await page.waitForTimeout(80); return page.textContent('#said'); };
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value);
   const order = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 9; i++) {
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['home', 'stage', 'zoom', 'center', 'turn', 'tool', 'shapes']);
+  assert.deepEqual(order, ['home', 'stage', 'small', 'rotate', 'zoom', 'top', 'center', 'tool', 'shapes']);
   await tabTo(page, 'center', 'Shift+Tab');
   await press(page, 'Enter');
   assert.deepEqual([await active(page), await said(), await page.getAttribute('#center', 'aria-pressed')], ['center', 'Center, closer view.', 'true']);
@@ -503,16 +503,20 @@ test('26: Center, Folded and a shape there by keyboard alone, with names, focus 
   await press(page, ...times(20, 'Shift+ArrowUp'));
   const [point, area] = await Promise.all(['#main .point', '#area'].map((one) => page.locator(one).boundingBox()));
   assert.ok(point.y + point.height / 2 >= area.y - 1, 'the scissors point has left the view');
-  await tabTo(page, 'center');
+  await tabTo(page, 'top');
   await press(page, 'Enter');
-  assert.deepEqual([await active(page), await said()], ['center', 'Close-up.']);
+  assert.deepEqual([await active(page), await said(), await page.getAttribute('#top', 'aria-pressed')], ['top', 'Top, close-up.', 'true']);
+  // The small flake leads to the whole one, which has no such button, so the focus goes to the paper.
+  await tabTo(page, 'small', 'Shift+Tab');
+  await press(page, 'Enter');
+  assert.deepEqual([await active(page), await said()], ['stage', 'Whole flake.']);
+  await tabTo(page, 'zoom');
   await press(page, 'Enter');
   await said();
-  await tabTo(page, 'zoom', 'Shift+Tab');
   await press(page, 'Enter');
   assert.deepEqual([await active(page), await said()], ['zoom', 'Whole flake.']);
   await press(page, 'Enter');
-  assert.equal(await said(), 'Close-up.');
+  assert.equal(await said(), 'Top, close-up.');
   await press(page, 'Enter');
   await said();
 
@@ -537,10 +541,10 @@ test('26: Center, Folded and a shape there by keyboard alone, with names, focus 
   assert.deepEqual(app.errors, []);
 });
 
-test('26: with reduced motion, Turn is instant', async () => {
+test('26: with reduced motion, Rotate is instant', async () => {
   const app = await open({ reducedMotion: 'reduce' });
   const moving = await app.page.evaluate(() => {
-    document.getElementById('turn').click();
+    document.getElementById('rotate').click();
     return document.getAnimations().length;
   });
   assert.equal(moving, 0);
@@ -573,6 +577,7 @@ test('27: every button that can be pressed does something, and nothing names a l
     const chosen = new Set();
     return [...document.querySelectorAll('button')].filter((b) => {
       if (!b.getClientRects().length || getComputedStyle(b).visibility !== 'visible' || b.getAttribute('aria-disabled') === 'true' || b.closest('[inert]')) return false;
+      if (b.matches('#top[aria-pressed=true], #center[aria-pressed=true]')) return false; // the view that is shown
       if (!b.matches('[role=radio]')) return true;
       if (b.matches('[aria-checked=true]') || chosen.has(b.parentElement)) return false;
       return chosen.add(b.parentElement);

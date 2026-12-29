@@ -10,12 +10,6 @@ import { seeded } from './support.mjs';
 
 const MIDDLE = 'The blue part falls away';
 const names = async (app) => (await app.dots()).map((d) => d.name);
-/** Turn while a line is taken back, since the button steps aside while one waits. */
-async function turnUnder(app) {
-  await app.step('undo');
-  await app.turn();
-  await app.step('redo');
-}
 const flips = (app) => app.page.isVisible('#flip');
 /** Straight across both main panels, meeting the creases at their sides `r` from the center. */
 const across = (r) => [-33, 33].map((a) => [r * Math.cos(Math.PI / 6), r * Math.cos(Math.PI / 6) * Math.tan((a * Math.PI) / 180)]);
@@ -410,7 +404,7 @@ test('a waiting Freehand line keeps to its place when the view changes, and give
   for (const act of [[], ['whole'], ['whole', 'close'], ['turn'], ['turn', 'whole']]) {
     const app = await open();
     await app.drag(around(26), { steps: 1 });
-    for (const one of act) await (one === 'turn' ? turnUnder(app) : app.view(one));
+    for (const one of act) await (one === 'turn' ? app.turn() : app.view(one));
     const least = 28 - 0.1;
     const places = (await app.dots()).map((d) => d.at);
     places.forEach((a, i) => places.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= least)));

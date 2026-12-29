@@ -17,17 +17,10 @@ async function to(app, id) {
 const visible = (app, ids) => app.page.evaluate((all) => all.filter((id) => document.getElementById(id).getClientRects().length), ids);
 const round = (v) => Number(v.toFixed(6));
 /** What is seen of the view: the scale, a place, and what can be pressed. */
-const look = async (app) => [round(await scaleOf(app)), (await app.place([50, 0])).map(round), await app.page.textContent('#zoom'), await visible(app, ['zoom', 'fold', 'center', 'turn'])];
-/** Go in or out of Center while a line is taken back, since the button steps aside while one waits. */
-async function centerUnder(app) {
-  let n = 0;
-  for (; await app.can('undo'); n++) await app.step('undo');
-  await to(app, 'center');
-  for (; n; n--) await app.step('redo');
-}
+const look = async (app) => [round(await scaleOf(app)), (await app.place([50, 0])).map(round), await app.page.textContent('#zoom'), await visible(app, ['zoom', 'fold', 'top', 'center', 'rotate'])];
 const steps = async (app) => { const seen = []; while (await app.can('undo')) { seen.push(await app.page.getAttribute('#main .line', 'd')); await app.step('undo'); } return seen; };
 
-test('1, 5: at every phone size and turn, Center has the scale, the paper and the clear middle it needs, and pressed again restores the close-up', async () => {
+test('1, 5: at every phone size and turn, Center has the scale, the paper and the clear middle it needs, and Top restores the close-up', async () => {
   await Promise.all([...PHONES, [844, 340]].map(async (size) => {
     const app = await open(phone(size));
     for (const turned of [false, true]) {
@@ -42,7 +35,7 @@ test('1, 5: at every phone size and turn, Center has the scale, the paper and th
       const inside = [x - area.x, area.x + area.width - x, area.y + area.height - y].map((v) => v / scale);
       assert.ok(Math.min(...inside) >= 17 && (y - area.y) / scale >= 30, `${what}: ${inside} and ${(y - area.y) / scale} above`);
       assert.deepEqual([await faults(app.page), await app.page.getAttribute('#main .veil', 'd'), await app.ink()], [[], '', ''], what);
-      await to(app, 'center');
+      await to(app, 'top');
       assert.deepEqual(await look(app), before, what);
     }
     assert.deepEqual(app.errors, []);
@@ -56,7 +49,7 @@ test('1, 5: at every phone size and turn, Center has the scale, the paper and th
   }
 });
 
-test('2: in Center every tool makes a hole, and Swap sides, Turn, Undo and Redo work', async () => {
+test('2: in Center every tool makes a hole, and Swap sides, Rotate, Undo and Redo work', async () => {
   const app = await open();
   const { page } = app;
   await to(app, 'center');
@@ -134,7 +127,7 @@ test('3: a waiting line is the same after going in and out, flipped or not, with
       const app = await open();
       const { page } = app;
       await make(app);
-      for (const id of way) await (id === 'center' ? centerUnder(app) : to(app, id));
+      for (const id of way) await to(app, id);
       const now = [await page.getAttribute('#main .fall', 'd'), await page.getAttribute('#main .line', 'd'), await app.page.isVisible('#flip'), await app.can('undo')];
       if (way[0] === 'center') {
         // The dots left are all in view, by finger and by Tab, and there may be none.
@@ -160,7 +153,7 @@ test('with no dot in view, a finger in Center draws, and keys keep a dot where i
   const { page } = app;
   await app.tool('line');
   await app.drag([[62, 0], [70, 12]]);
-  await centerUnder(app);
+  await to(app, 'center');
   assert.deepEqual(await app.dots(), []);
   await app.drag([[20, 6], [24, 10]]);
   await app.view('whole');
@@ -219,7 +212,7 @@ test('keys never take a dot out of the view of Center, nor lose the focus', asyn
     await app.tool('line');
     await page.tap('#center');
     for (const turned of [0, 30]) {
-      if (turned) await page.tap('#turn');
+      if (turned) await page.tap('#rotate');
       for (const [key, times] of [['Shift+ArrowLeft', 12], ['Shift+ArrowUp', 12], ['Shift+ArrowRight', 12], ['Shift+ArrowDown', 12], ['ArrowLeft', 30]]) {
         const what = `${size}, turned ${turned}, ${key}`;
         await app.drag(turn([[20, 0], [26, 8]], turned));
@@ -247,14 +240,14 @@ test('in Center, a waiting line that is all out of view says where to find it', 
   await app.tool('line');
   await app.drag([[62, 0], [70, 12]]);
   assert.equal(await app.hint(), 'Tap Cut, or move the dots');
-  await centerUnder(app);
+  await to(app, 'center');
   assert.equal(await app.hint(), AWAY);
   await app.view('whole');
   assert.equal(await app.hint(), 'Tap Cut, or move the dots');
   await page.tap('#cancel');
   await app.view('close');
   await app.drag([polar(80, 0), polar(80, 30)]); // which splits the flake
-  await centerUnder(app);
+  await to(app, 'center');
   assert.equal(await app.hint(), AWAY);
   await page.tap('#cancel');
   assert.equal(await app.hint(), 'Draw on the paper');
@@ -264,13 +257,13 @@ test('in Center, a waiting line that is all out of view says where to find it', 
   // Both ends out of view, and what lies between them in it.
   await app.view('close');
   await app.drag([polar(70, 1), polar(8, 15)]);
-  await centerUnder(app);
+  await to(app, 'center');
   assert.notEqual(await app.hint(), AWAY);
   assert.deepEqual(app.errors, []);
   const mouse = await open({ mouse: true });
   await mouse.tool('line');
   await mouse.drag([[62, 0], [70, 12]]);
-  await centerUnder(mouse);
+  await to(mouse, 'center');
   assert.equal(await mouse.hint(), 'Click Whole to see your line');
 });
 
@@ -280,17 +273,19 @@ test('4, 5: every way out of Center, and where its button is not', async () => {
   const button = () => page.isVisible('#center');
   await app.cut(DIAMOND);
   const close = await look(app);
-  assert.deepEqual(close.slice(2), ['Whole', ['zoom', 'center', 'turn']]);
+  assert.deepEqual(close.slice(2), ['Whole', ['zoom', 'top', 'center', 'rotate']]);
   await page.tap('#center');
   const near = await look(app);
   assert.deepEqual(near.slice(2), close.slice(2));
   assert.notDeepEqual(near, close);
   await page.tap('#center');
-  assert.deepEqual(await look(app), close, 'Center again');
+  assert.deepEqual(await look(app), near, 'Center again changes nothing');
+  await page.tap('#top');
+  assert.deepEqual(await look(app), close, 'Top');
 
   await page.tap('#center');
   await app.shapes();
-  assert.deepEqual([(await look(app))[2], await button()], ['Whole', false]);
+  assert.deepEqual([await page.getAttribute('#top', 'aria-pressed'), await button()], ['true', true]);
   await page.tap('#close-shapes');
   await app.settle();
   assert.deepEqual(await look(app), close, 'Shapes');
@@ -312,7 +307,7 @@ test('4, 5: every way out of Center, and where its button is not', async () => {
   assert.deepEqual([await app.count(), (await look(app))[2]], [0, 'Zoom'], 'New flake opens whole');
 
   const wide = await open(computer());
-  assert.deepEqual(await visible(wide, ['center', 'turn', 'zoom', 'fold']), []);
+  assert.deepEqual(await visible(wide, ['top', 'center', 'rotate', 'small', 'zoom', 'fold']), []);
   assert.deepEqual(app.errors, []);
 });
 

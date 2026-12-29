@@ -91,7 +91,7 @@ for (const [where, [root, options, prepare]] of Object.entries(PLACES)) {
 const still = (app) => app.page.waitForFunction(AT_REST);
 const said = async (app) => { await app.page.waitForTimeout(80); return app.page.textContent('#said'); };
 /** What is seen of an open view. */
-const look = async (app) => [await scaleOf(app), await app.place([50, 0]), await app.place([50, 30]), await app.page.getAttribute('#app', 'data-view'), await app.page.isVisible('#turn')];
+const look = async (app) => [await scaleOf(app), await app.place([50, 0]), await app.place([50, 30]), await app.page.getAttribute('#app', 'data-view'), await app.page.isVisible('#rotate')];
 
 test('20: in Folded every tool and a shape of each set can be cut, and gives the flake that the open one does', async () => {
   const shape = (name, at) => async (app) => {
@@ -114,7 +114,7 @@ test('20: in Folded every tool and a shape of each set can be cut, and gives the
         await make(app);
         const id = await app.page.isVisible('#cut-out') ? 'cut-out' : 'cut';
         assert.ok(await app.ready(id), `${name}: ${await app.message()}`);
-        assert.deepEqual([(await app.copies()).length, await app.page.isVisible('#zoom')], isFolded ? [1, false] : [12, true], name);
+        assert.deepEqual([(await app.copies()).length, await app.page.isVisible('#zoom')], isFolded ? [1, !(await app.page.isVisible('#cut-out'))] : [12, true], name);
         await app.press(`#${id}`);
         assert.equal(await app.count(), 1, name);
         if (isFolded) {
@@ -122,7 +122,10 @@ test('20: in Folded every tool and a shape of each set can be cut, and gives the
           await app.press('#fold');
         }
         made.push(parsePath(await app.drawn()));
-        if (isFolded) await app.press('#fold');
+        if (isFolded) {
+          await app.page.waitForTimeout(350); // Folded keeps its place, so again at once is a double tap
+          await app.press('#fold');
+        }
         await app.step('undo');
         if (await app.page.textContent('#tool') !== 'Draw') await app.tool('free');
       }
@@ -142,15 +145,15 @@ test('A6, 21: Folded leads to the triangle and back to the whole flake, with wha
   const opened = await look(app);
   await app.press('#fold');
   assert.equal(await said(app), 'Folded triangle.');
-  assert.deepEqual([await viewButtons(), await page.getAttribute('#fold', 'aria-pressed'), await page.getAttribute('#stage', 'aria-label')], [['fold'], 'true', 'Folded triangle']);
+  assert.deepEqual([await viewButtons(), await page.getAttribute('#fold', 'aria-pressed'), await page.getAttribute('#stage', 'aria-label')], [['zoom', 'fold'], 'true', 'Folded triangle']);
   await app.tool('line');
   await app.drag([polar(44, 0), polar(56, 13)]);
   await app.drag([polar(56, 13), polar(70, 0)]);
   const line = await page.getAttribute('#main .line', 'd');
-  assert.deepEqual([(await app.dots()).length, (await app.copies()).length, await viewButtons()], [3, 1, ['fold']]);
+  assert.deepEqual([(await app.dots()).length, (await app.copies()).length, await viewButtons()], [3, 1, ['zoom', 'fold']]);
   await app.press('#fold');
   assert.equal(await said(app), 'Open flake.');
-  assert.deepEqual([await look(app), await page.getAttribute('#main .line', 'd'), (await app.dots()).length, (await app.copies()).length, await viewButtons()], [opened, line, 3, 12, ['zoom']]);
+  assert.deepEqual([await look(app), await page.getAttribute('#main .line', 'd'), (await app.dots()).length, (await app.copies()).length, await viewButtons()], [opened, line, 3, 12, ['zoom', 'fold']]);
   await app.view('close');
   assert.deepEqual([await scaleOf(app), await app.place([50, 0])], turned.slice(0, 2));
   // Its two steps are still two steps, in Folded too.
@@ -181,7 +184,7 @@ test('21: a waiting shape survives when a window that grows opens the paper, wit
   await app.settle();
   await page.setViewportSize({ width: 390, height: 664 });
   await app.settle();
-  assert.deepEqual([await app.waiting(), await page.isVisible('#shape-sheet'), await page.isVisible('#turn'), await page.locator('#size:visible').count()], [before, true, false, 1]);
+  assert.deepEqual([await app.waiting(), await page.isVisible('#shape-sheet'), await page.isVisible('#rotate'), await page.locator('#size:visible').count()], [before, true, false, 1]);
   await page.waitForTimeout(350);
   await app.press('#cut-out');
   assert.equal(await app.count(), 1, await app.message());
@@ -215,7 +218,7 @@ async function openFlake(app) {
 test('19: with the designer in Folded, neither it nor the title shows the open flake until Unfold, whatever is done and at every phone size', () => Promise.all([...PHONES, [844, 340]].map(async (size) => {
   const app = await open(phone(size, quiet));
   const { page } = app;
-  const hidden = async (what) => assert.deepEqual([await openFlake(app), await page.isVisible('#zoom')], [[], false], `${size}, ${what}`);
+  const hidden = async (what) => assert.deepEqual(await openFlake(app), [], `${size}, ${what}`);
   const tap = async (id) => { await page.tap(`#${id}`); await page.waitForTimeout(350); };
   await app.cut(DIAMOND);
   const seen = await openFlake(app);
@@ -263,10 +266,10 @@ test('19: with the designer in Folded, neither it nor the title shows the open f
   assert.deepEqual(app.errors, []);
 })));
 
-test('29: the triangle stands on its tip, upright, with no Turn or Center', async () => {
+test('29: the triangle stands on its tip, upright, with no Rotate or Center', async () => {
   const app = await folded();
   const { page } = app;
-  assert.deepEqual([await page.isVisible('#turn'), await page.isVisible('#center'), await app.ink(), await app.hint()], [false, false, '', 'Draw on the paper']);
+  assert.deepEqual([await page.isVisible('#rotate'), await page.isVisible('#center'), await page.isVisible('#small'), await app.ink(), await app.hint()], [false, false, false, '', 'Draw on the paper']);
   assert.deepEqual((await tree(app)).filter((name) => /application|radio|heading/.test(name)).sort(), ['application: Folded triangle', 'heading: Paper Snowflake Studio']);
   const [tip, right, left] = await Promise.all([[0, 0], polar(86.6, 0), polar(86.6, 30)].map(app.place));
   assert.ok(Math.abs(right[1] - left[1]) < 0.1 && Math.abs(right[0] + left[0] - 2 * tip[0]) < 0.1 && tip[1] > right[1] + 200);
@@ -515,7 +518,7 @@ test('38: by keyboard alone: into Folded, a Line with a corner, a dot that stops
   assert.equal(await active(), 'home');
   await press(...times(3, 'Tab'));
   assert.equal(await active(), 'fold');
-  await press('Enter', 'Shift+Tab');
+  await press('Enter', 'Shift+Tab', 'Shift+Tab');
   assert.equal(await active(), 'stage');
   // It starts in the middle of the paper, 60 from the center, and cannot leave the paper at the right fold.
   await press(...times(4, 'Shift+ArrowRight'), 'Enter');
@@ -536,7 +539,7 @@ test('38: by keyboard alone: into Folded, a Line with a corner, a dot that stops
   await page.focus('#stage');
   await press('Enter');
   assert.equal(await app.count(), 1, await app.message());
-  await press(...times(5, 'Tab')); // Folded, Undo, Redo, Draw
+  await press(...times(6, 'Tab')); // Zoom, Folded, Undo, Redo, Draw
   assert.equal(await active(), 'shapes');
   await page.waitForTimeout(350);
   await press('Enter', ...times(4, 'ArrowRight'), 'Tab', 'Tab', 'Space');
@@ -550,7 +553,7 @@ test('38: by keyboard alone: into Folded, a Line with a corner, a dot that stops
   assert.equal(await app.count(), 2, await app.message());
   assert.deepEqual(await openFlake(app), [], 'after keys');
   await page.waitForTimeout(350);
-  await press(...times(6, 'Tab'), 'Enter');
+  await press(...times(7, 'Tab'), 'Enter');
   assert.equal(await active(), 'finish-title');
   assert.deepEqual(app.errors, []);
 });

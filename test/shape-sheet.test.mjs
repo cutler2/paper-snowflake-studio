@@ -124,9 +124,9 @@ test('28: the sheet opens with nothing chosen, and Cut it out then says to choos
 });
 
 for (const size of PHONES) {
-  test(`28: at ${size.join(' by ')}, in both Turn positions and the whole view, a shape starts on the centered crease, is dragged to the other, resized and cut`, async () => {
+  test(`28: at ${size.join(' by ')}, in both Rotate positions and the whole view, a shape starts on the centered crease, is dragged to the other, resized and cut`, async () => {
     for (const [i, edge] of EDGES.entries()) {
-      for (const whole of i ? [false] : [false, true]) { // Turn counts only in the close-up
+      for (const whole of i ? [false] : [false, true]) { // Rotate counts only in the close-up
         const app = await open(phone(size));
         if (i) await app.turn();
         if (whole) await app.view('whole');
@@ -324,7 +324,7 @@ test('28: Close and Escape cut nothing, drop the shape, and leave the tool, the 
   await app.cut(DIAMOND);
   await app.tool('curve');
   await app.turn();
-  const now = async () => [await app.design(), await app.page.textContent('#tool'), await app.page.getAttribute('#turn', 'aria-label'), await app.place([50, 0]), await app.level(), await app.ink(), await app.hint()];
+  const now = async () => [await app.design(), await app.page.textContent('#tool'), await app.page.getAttribute('#rotate', 'aria-label'), await app.place([50, 0]), await app.level(), await app.ink(), await app.hint()];
   const before = await now();
   for (const close of [() => app.page.tap('#close-shapes'), () => app.page.keyboard.press('Escape')]) {
     await app.shapes('tree');

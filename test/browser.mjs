@@ -194,7 +194,7 @@ export async function open({ mouse = false, ...options } = {}) {
       return file;
     },
     async turn() {
-      await press('#turn');
+      await press('#rotate');
       await page.waitForFunction(AT_REST);
     },
     /** Go to 'whole', 'close', 'center' or 'triangle', by the buttons that lead there from here. */
@@ -203,8 +203,9 @@ export async function open({ mouse = false, ...options } = {}) {
         const now = await page.getAttribute('#app', 'data-view');
         if (now === to) return;
         if (k) await page.waitForTimeout(350); // the buttons have changed places, so a press this soon after another counts as a double tap
-        if (now === 'triangle' || (now === 'whole' && to === 'triangle')) await press('#fold');
-        else await press(now !== 'whole' && ['close', 'center'].includes(to) ? '#center' : '#zoom');
+        const zoomed = ['close', 'center'];
+        if (zoomed.includes(to)) await press(!zoomed.includes(now) ? '#zoom' : to === 'close' ? '#top' : '#center');
+        else await press(zoomed.includes(now) ? '#zoom' : '#fold');
         await page.waitForFunction(AT_REST);
       }
       throw new Error(`no way to ${to}`);

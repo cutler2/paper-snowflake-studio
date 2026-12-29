@@ -91,7 +91,7 @@ test('31: with reduced motion nothing moves', async () => {
   assert.ok(await app.page.isVisible('#opened') && await app.page.isVisible('#to-print'));
 });
 
-test('31: Keep designing and Escape return to the same view, Turn, tool, cuts and Undo, also while it opens', async () => {
+test('31: Keep designing and Escape return to the same view, Rotate, tool, cuts and Undo, also while it opens', async () => {
   const app = await open();
   const { page } = app;
   await app.cut(DIAMOND);
@@ -99,7 +99,7 @@ test('31: Keep designing and Escape return to the same view, Turn, tool, cuts an
   await app.step('undo');
   await app.tool('curve');
   await app.turn();
-  const now = async () => [await app.design(), await page.textContent('#tool'), await page.getAttribute('#turn', 'aria-label'), await page.textContent('#zoom'), await app.place([50, 0])];
+  const now = async () => [await app.design(), await page.textContent('#tool'), await page.getAttribute('#rotate', 'aria-label'), await page.textContent('#zoom'), await app.place([50, 0])];
   for (const whole of [false, true]) {
     if (whole) await app.view('whole');
     const before = await now();

@@ -137,7 +137,7 @@ test('16: the title is the ordinary one without a cut, also with a line waiting 
   assert.deepEqual(app.errors, []);
 });
 
-test('17: Keep going restores view, Turn, tool, Undo and a waiting line, and then Center and Folded', async () => {
+test('17: Keep going restores view, Rotate, tool, Undo and a waiting line, and then Center and Folded', async () => {
   const app = await start();
   const { page } = app;
   await app.cut(DIAMOND);
@@ -146,7 +146,7 @@ test('17: Keep going restores view, Turn, tool, Undo and a waiting line, and the
   await app.turn();
   await app.tool('line');
   await app.drag([[40, 0], [48, 8]]);
-  const look = async () => [await where(page), await app.design(), await app.dots(), await page.textContent('#zoom'), await page.getAttribute('#turn', 'aria-label'), await page.textContent('#tool')];
+  const look = async () => [await where(page), await app.design(), await app.dots(), await page.textContent('#zoom'), await page.getAttribute('#rotate', 'aria-label'), await page.textContent('#tool')];
   const before = await look();
   assert.equal(before[2].length, 2);
   await go(app, 'home');

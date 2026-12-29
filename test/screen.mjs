@@ -16,8 +16,8 @@ export const computer = ([width, height] = COMPUTERS[0], more) => ({ viewport: {
 /** Every message the line under the flake can hold. */
 export const CODES = ['off-paper', 'centre', 'tiny-middle', 'near-tip', 'joins', 'bridge', 'small', 'crosses', 'meets', 'most-lines', 'shape-off', 'shape-centre', 'shape-none', 'smallest', 'largest', 'as-tight', 'no-line', 'tidied', 'folded', 'left-paper', 'moved', 'too-many-lines', 'too-tight'];
 
-/** A stroke in the corner beside the paper, in the close-up on any phone. */
-export const OFF_PAPER = [[98, -40], [90, -48]];
+/** A stroke beside the paper and beside the button in the corner, in the close-up on any phone. */
+export const OFF_PAPER = [[100, -25], [92, -34]];
 
 /** Problems with the page as it stands. */
 export const faults = (page) => page.evaluate(() => {

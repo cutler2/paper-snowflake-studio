@@ -17,7 +17,8 @@ async function go(app, id) {
 const controls = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#app button, #level, #all-tools, #sets, #shape, #folded')]
   .filter((e) => e.getClientRects().length && !e.parentElement.closest('#all-tools, #sets, #shape'))
   .map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [e.id, { box: [x, y, width, height], text: e.matches('button') ? e.textContent.trim() : '' }]; })));
-const VIEWS = ['zoom', 'fold', 'center', 'turn', 'flip'];
+const VIEWS = ['zoom', 'fold', 'top', 'center'];
+const ZOOMED = ['small', 'rotate', 'zoom', 'top', 'center'];
 
 /** Holds each state to its controls, and every control to the place it had in the states before. */
 function table(app, what) {
@@ -29,11 +30,11 @@ function table(app, what) {
     assert.deepEqual(Object.keys(now).sort(), [...wanted].sort(), name);
     for (const [id, text] of Object.entries(words)) assert.equal(now[id].text, text, name);
     assert.deepEqual(await faults(page), [], name);
-    assert.equal(await page.evaluate(() => document.querySelectorAll('#area button').length), 0, `${name}: a button lies over the paper`);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#area button')].filter((e) => e.getClientRects().length).map((e) => e.id)), wanted.includes('top') ? ['small', 'rotate'] : [], `${name}: what lies over the paper`);
     now.area = { box: Object.values(await page.locator('#area').boundingBox()) };
     for (const [id, { box }] of Object.entries(now)) {
       // The view buttons share their row out. On an upright phone the sheet is taller than the rows it stands in, and the row above it goes up.
-      if (VIEWS.includes(id) || (sheet && ['area', 'undo', 'redo'].includes(id))) continue;
+      if (VIEWS.includes(id) || (sheet && ['area', 'undo', 'redo', 'small', 'rotate'].includes(id))) continue;
       if (!places.has(id)) places.set(id, box);
       assert.deepEqual(box, places.get(id), `${name}: ${id} has moved`);
     }
@@ -55,7 +56,7 @@ test('A1, A3, A6: at every phone size each state has its controls and no others,
   await pause(page);
   await is('blank', ['home', 'zoom', 'fold', ...TOOLS], { zoom: 'Zoom', fold: 'Folded', tool: 'Draw', shapes: 'Shapes' });
   await app.drag(DIAMOND);
-  await is('a line', ['home', 'zoom', ...WAITS], { cut: 'Cut' });
+  await is('a line', ['home', 'zoom', 'fold', ...WAITS], { cut: 'Cut' });
   await go(app, 'cut');
   await shows('whole');
   await is('a cut', ['home', 'level', 'undo', 'redo', 'zoom', 'fold', ...TOOLS, 'unfold'], { unfold: 'Done' });
@@ -63,24 +64,24 @@ test('A1, A3, A6: at every phone size each state has its controls and no others,
   await is('undone', ['home', 'undo', 'redo', 'zoom', 'fold', ...TOOLS]);
   await go(app, 'redo');
   await app.drag(SPLITS);
-  await is('a line that splits', ['home', 'level', 'undo', 'redo', 'zoom', 'flip', ...WAITS], { flip: 'Swap sides' });
+  await is('a line that splits', ['home', 'level', 'undo', 'redo', 'zoom', 'fold', 'flip', ...WAITS], { flip: 'Swap sides' });
   await go(app, 'zoom');
   await shows('close');
-  await is('zoomed, a line that splits', ['home', 'level', 'undo', 'redo', 'zoom', 'flip', ...WAITS], { zoom: 'Whole' });
+  await is('zoomed, a line that splits', ['home', 'level', 'undo', 'redo', ...ZOOMED, 'flip', ...WAITS], { zoom: 'Whole' });
   await go(app, 'cancel');
-  await is('zoomed', ['home', 'level', 'undo', 'redo', 'zoom', 'center', 'turn', ...TOOLS, 'unfold'], { center: 'Center', turn: 'Turn', unfold: 'Done' });
+  await is('zoomed', ['home', 'level', 'undo', 'redo', ...ZOOMED, ...TOOLS, 'unfold'], { top: 'Top', center: 'Center', rotate: 'Rotate', unfold: 'Done' });
   await app.drag([[24, 0], [30, 7], [36, 0]]);
-  await is('zoomed, a line', ['home', 'level', 'undo', 'redo', 'zoom', ...WAITS]);
+  await is('zoomed, a line', ['home', 'level', 'undo', 'redo', ...ZOOMED, ...WAITS]);
   await go(app, 'cut');
   await shows('close');
   await go(app, 'center');
   await shows('center');
-  await is('Center', ['home', 'level', 'undo', 'redo', 'zoom', 'center', 'turn', ...TOOLS, 'unfold'], { zoom: 'Whole' });
+  await is('Center', ['home', 'level', 'undo', 'redo', ...ZOOMED, ...TOOLS, 'unfold'], { zoom: 'Whole' });
   assert.equal(await page.getAttribute('#center', 'aria-pressed'), 'true');
-  await go(app, 'center');
+  await go(app, 'top');
   await shows('close');
   await app.shapes();
-  await is('zoomed, the sheet', ['home', 'level', 'undo', 'redo', 'zoom', 'turn', 'close-shapes', 'sets', 'shape', 'cut-out'], { 'cut-out': 'Cut it out' }, { sheet: upright });
+  await is('zoomed, the sheet', ['home', 'level', 'undo', 'redo', ...ZOOMED, 'close-shapes', 'sets', 'shape', 'cut-out'], { 'cut-out': 'Cut it out' }, { sheet: upright });
   await go(app, 'close-shapes');
   await go(app, 'zoom');
   await shows('whole');
@@ -89,12 +90,12 @@ test('A1, A3, A6: at every phone size each state has its controls and no others,
   await go(app, 'close-shapes');
   await go(app, 'fold');
   await shows('triangle');
-  await is('Folded', ['home', 'level', 'undo', 'redo', 'fold', ...TOOLS, 'unfold'], { unfold: 'Unfold' });
+  await is('Folded', ['home', 'level', 'undo', 'redo', 'zoom', 'fold', ...TOOLS, 'unfold'], { unfold: 'Unfold' });
   await app.drag([polar(60, 33), polar(66, 22), polar(72, 33)]);
-  await is('Folded, a line', ['home', 'level', 'undo', 'redo', 'fold', ...WAITS]);
+  await is('Folded, a line', ['home', 'level', 'undo', 'redo', 'zoom', 'fold', ...WAITS]);
   await go(app, 'cancel');
   await app.drag([polar(18, -8), polar(18, 38)]);
-  await is('Folded, a line that splits', ['home', 'level', 'undo', 'redo', 'fold', 'flip', ...WAITS]);
+  await is('Folded, a line that splits', ['home', 'level', 'undo', 'redo', 'zoom', 'fold', 'flip', ...WAITS]);
   await go(app, 'cancel');
   await go(app, 'fold');
   await shows('whole');

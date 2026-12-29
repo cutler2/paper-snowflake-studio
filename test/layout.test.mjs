@@ -21,7 +21,7 @@ for (const size of PHONES) {
     const least = { 390: 3.4, 375: 2.5, 360: 0, 412: 3.4 }[size[0]];
     const scale = await scaleOf(app);
     assert.ok(scale >= least, `${scale} points for each mm`);
-    // Both Turn positions, with 16 clear at the sides and nothing cut off above or below.
+    // Both Rotate positions, with 16 clear at the sides and nothing cut off above or below.
     for (let i = 0; i < 2; i++) {
       for (const p of i ? [[100, 0], [50, 86.6]] : [[100, 0], [75, 43.3], [75, -43.3], [0, 0]]) {
         const [x, y] = await app.place(p);
@@ -273,7 +273,6 @@ test('17: only the next step is filled, and what is chosen has a thick outline',
         await app.view(view);
         await is(['unfold'], `${id} is on`);
         assert.equal(await edge(id), '2px', `${id} is on`);
-        await app.press(`#${id}`);
         await app.view(view === 'center' ? 'close' : 'whole');
         assert.equal(await edge(id), '1px', `${id} is off`);
       }

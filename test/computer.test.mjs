@@ -193,7 +193,7 @@ test('a shape needs no sheet, the tools and shapes are out of reach while a line
   assert.equal(await page.evaluate(() => document.activeElement.value), 'line');
 });
 
-test('changing size keeps a waiting line, the design, and the view and Turn of the phone, and drops a stroke in progress', async () => {
+test('changing size keeps a waiting line, the design, and the view and Rotate of the phone, and drops a stroke in progress', async () => {
   const app = await open({ mouse: false, hasTouch: true, isMobile: false });
   const { page } = app;
   await app.view('close');
@@ -206,7 +206,7 @@ test('changing size keeps a waiting line, the design, and the view and Turn of t
     assert.deepEqual([await dots(), await page.getAttribute('#main .fall', 'd'), await app.can('undo')], [names, fall, true]);
     const area = await page.locator('#area').boundingBox();
     for (const { at: [x, y] } of await app.dots()) assert.ok(x > area.x && x < area.x + area.width && y > area.y && y < area.y + area.height);
-    if (size === PHONE) assert.match(`${await page.textContent('#zoom')} ${await page.getAttribute('#turn', 'aria-label')}`, /^Whole .*between two points/);
+    if (size === PHONE) assert.match(`${await page.textContent('#zoom')} ${await page.getAttribute('#rotate', 'aria-label')}`, /^Whole .*between two points/);
   }
   await cutTinted(app);
   const drawn = await app.drawn();

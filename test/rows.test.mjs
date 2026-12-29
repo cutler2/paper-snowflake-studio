@@ -31,7 +31,9 @@ test('D-a: Undo and Redo come with the first cut, at the right end of the view r
     assert.deepEqual(seen.map(({ id }) => id), wanted, what);
     for (const one of seen) assert.ok(one.room >= 6 && one.lines === 1 && one.height >= 44, `${what}: ${JSON.stringify(one)}`);
     const [views, home] = [await box('views'), await box('home')];
-    if (wide && seen.length) assert.ok(Math.abs((seen[0].left + seen.at(-1).right) / 2 - (views.x + views.width / 2)) < 0.6, `${what}: Swap sides is in the middle`);
+    if (wide && await page.isVisible('#flip')) { const [b, a] = [await box('flip'), await box('area')]; assert.ok(Math.abs(b.x + b.width / 2 - a.x - a.width / 2) < 6 && b.y >= a.y + a.height, `${what}: Swap sides is in the middle, under the paper`); }
+    if (!wide && await page.isVisible('#flip')) { const b = await box('flip'); assert.ok(b.y >= views.y + views.height && b.y - views.y - views.height <= 6 && b.height >= 44, `${what}: Swap sides is just under the view row`); }
+    if (!wide && !seen.length) assert.fail(`${what}: no view buttons`);
     if (!wide && seen.length) assert.equal(seen[0].left, home.x, `${what}: the view buttons are at the left end`);
     if (!steps) {
       assert.deepEqual([await page.isVisible('#undo'), await page.isVisible('#redo')], [false, false], what);
@@ -46,7 +48,7 @@ test('D-a: Undo and Redo come with the first cut, at the right end of the view r
   await pause(page);
   await row('blank', wide ? [] : ['zoom', 'fold'], null);
   await app.drag(DIAMOND);
-  await row('a first line', wide ? [] : ['zoom'], null);
+  await row('a first line', wide ? [] : ['zoom', 'fold'], null);
   // By key, Undo is there from the start.
   await page.keyboard.press('Control+z');
   assert.equal(await app.ink(), '');
@@ -76,18 +78,18 @@ test('D-a: Undo and Redo come with the first cut, at the right end of the view r
   await row('one brought back', wide ? [] : ['zoom', 'fold'], [true, true]);
   if (!wide) {
     await go(app, 'fold');
-    await row('folded', ['fold'], [true, true]);
+    await row('folded', ['zoom', 'fold'], [true, true]);
     await go(app, 'fold');
   }
   await app.drag([[35, -4], [33, 9], [28, 22]]); // from fold to fold
-  await row('it splits', wide ? ['flip'] : ['zoom', 'flip'], [true, true]);
+  await row('it splits', wide ? [] : ['zoom', 'fold'], [true, true]);
   if (!wide) {
     await go(app, 'zoom');
-    await row('it splits, zoomed', ['zoom', 'flip'], [true, true]);
+    await row('it splits, zoomed', ['zoom', 'top', 'center'], [true, true]);
     await go(app, 'cancel');
-    await row('zoomed', ['zoom', 'center', 'turn'], [true, true]);
+    await row('zoomed', ['zoom', 'top', 'center'], [true, true]);
     await go(app, 'center');
-    await row('Center', ['zoom', 'center', 'turn'], [true, true]);
+    await row('Center', ['zoom', 'top', 'center'], [true, true]);
   } else await go(app, 'cancel');
   await app.unfold();
   await go(app, 'new-flake');
@@ -116,14 +118,14 @@ test('A6: a double tap on Zoom, Whole or Folded counts once, and a quick press e
       assert.equal(await view(), to, `${id} from ${from}, ${part} of the way along`);
     }
   }
-  // Zoom, and at once Turn, or a line on the paper.
+  // Zoom, and at once Rotate, or a line on the paper.
   await app.view('whole');
   await pause(page);
-  const turned = await page.getAttribute('#turn', 'aria-label');
+  const turned = await page.getAttribute('#rotate', 'aria-label');
   await page.tap('#zoom');
-  const { x, y, width, height } = await page.locator('#turn').boundingBox();
+  const { x, y, width, height } = await page.locator('#rotate').boundingBox();
   await page.touchscreen.tap(x + width - 6, y + height / 2);
-  assert.deepEqual([await view(), await page.getAttribute('#turn', 'aria-label') === turned], ['close', false], 'Turn, just after Zoom');
+  assert.deepEqual([await view(), await page.getAttribute('#rotate', 'aria-label') === turned], ['close', false], 'Rotate, just after Zoom');
   await pause(page);
   await page.tap('#zoom');
   await app.drag(DIAMOND);
