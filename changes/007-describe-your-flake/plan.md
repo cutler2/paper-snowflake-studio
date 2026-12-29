@@ -103,6 +103,7 @@ After 17 more answers from Claude, 2026-12-29:
 After the review and the full test run, 2026-12-29:
 - **A picture nowhere wider than a stem** can't be given one, so it is only never used as paper. Before, it emptied every level.
 - **What waits behind Privacy** looks at the window's size when Privacy closes, and is forgotten if the description closes too.
+- **A window that gets smaller during a request** stays on the description, with the wait and Stop, also if the focus was in the old flakes. Before, Pick one opened over the wait with the old flakes, which could no longer be picked once the answer came. After Stop or a failure, See your flakes brings the old ones back.
 - **Each flake to pick is drawn to fill its place,** with 4 mm of air. Some are smaller since the composer changed, down to about 185 mm, and came out under 110 pt at one fixed scale. So a slightly smaller flake now looks as large as the others.
 - **The `needsKey` branches in `src/` are kept on purpose:** the private trial build swaps `ask.js` for one that needs no key.
 

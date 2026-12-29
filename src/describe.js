@@ -164,7 +164,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     draw();
     if (answer) drawFlakes();
     if (COMPUTER.matches && answer) fit(false);
-    else if (inFlakes) openFlakes();
+    else if (inFlakes && !request) openFlakes(); // the wait is with the description, and only Privacy may lie over that
     if (document.activeElement === focused || $('describe').inert) return;
     (focused.isConnected && focused.getClientRects().length ? focused : $(answer && COMPUTER.matches ? 'pick-title' : 'describe-heading')).focus({ preventScroll: true });
   }

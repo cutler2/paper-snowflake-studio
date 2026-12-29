@@ -626,3 +626,46 @@ test('27: turning a phone or resizing a window loses no words, flakes or request
   await app.go('#flakes button');
   assert.deepEqual([await where(page), app.asked.length, app.errors], [DESIGN, 1, []]);
 });
+
+test('27: a window that gets smaller during a second request keeps the wait, whatever ends it, and never leaves old flakes to press', async () => {
+  const second = { ...saved[0].answer, left_out: 'The second answer.' };
+  for (const [from, to] of [[[1280, 720], [390, 664]], [[1024, 768], [768, 1024]]]) {
+    for (const end of ['answer', 'failure', 'stop']) {
+      const at = `${from} to ${to}, ${end}`;
+      const app = await beta(computer(from));
+      const { page } = app;
+      await app.describe('Our dog');
+      const old = await app.names();
+      const release = app.hold(end === 'failure' ? refuses(529, errorOf('overloaded_error')) : answers(second));
+      await app.go('#design-it');
+      await page.focus('#flakes button');
+      await page.setViewportSize({ width: to[0], height: to[1] });
+      await page.waitForTimeout(150);
+      assert.deepEqual([await app.shows('pick'), await app.shows('stop-asking'), await app.shows('see-flakes'), await active(page)], [false, true, false, 'describe-heading'], at);
+      if (end === 'stop') await app.go('#stop-asking');
+      release();
+      if (end === 'answer') {
+        await page.waitForSelector('#pick:not([hidden])');
+        assert.deepEqual([await page.innerText('#left-out'), await active(page)], ['The second answer.', 'pick-title'], at);
+        await app.ready();
+        assert.notDeepEqual(await app.names(), old, at);
+        await app.go('#close-pick');
+      } else {
+        await page.waitForSelector('#design-it:not([hidden])');
+        await page.waitForTimeout(300);
+        assert.deepEqual([await app.shows('pick'), await active(page)], [false, 'design-it'], at);
+      }
+      // Nothing is left waiting for Privacy to close.
+      await app.go('#describe-privacy');
+      await app.go('#close-privacy');
+      await page.waitForTimeout(100);
+      assert.deepEqual([await app.shows('describe'), await app.shows('pick')], [true, false], at);
+      await app.go('#see-flakes');
+      const shown = await app.names();
+      if (end !== 'answer') assert.deepEqual(shown, old, at);
+      await app.go('#flakes button');
+      assert.deepEqual([await where(page), app.asked.length, app.faults()], [DESIGN, 2, []], at);
+      await app.context.close();
+    }
+  }
+});
