@@ -8,7 +8,7 @@ import { chooseHandle, handleOf, isOnHandle, sizeFor } from './handle.js';
 import { openMenu } from './menu.js';
 import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
 import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
-import { inWords } from './scale.js';
+import { createScale, inWords } from './scale.js';
 import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, inDesigner, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
 import { isNew as isDemoNew } from './seen.js';
@@ -56,6 +56,7 @@ let byMouse = matchMedia('(hover: hover) and (pointer: fine)').matches; // wheth
 let done = {}; // { key, at }: the key that would do more than was meant if pressed again so soon after a cut, or after closing a sheet
 
 const view = createView($('area'), $('folded').querySelector('svg'));
+const drawScale = createScale($('level'));
 
 const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach });
 const line = () => active?.line ?? waiting.line;
@@ -235,6 +236,8 @@ function drawHandle() {
 
 const enable = (id, yes) => $(id).setAttribute('aria-disabled', String(!yes));
 
+/** The scale as the flake is, and what the waiting cut would do to it. */
+const showScale = () => { if (scored.cuts) drawScale(scored, verdict?.ok && !active?.stroke ? score(verdict.design.outline) : null); };
 const announceScale = () => announce(inWords(scored));
 
 /**
@@ -282,7 +285,6 @@ function drawControls() {
     $(id).inert = locked;
   }
   $('app').dataset.view = shows;
-  $('level').textContent = scored.label;
   drawShapes();
   drawChoice('all-tools', sheet ? null : tool, tool);
   $('tool').textContent = TOOLS[tool].button;
@@ -323,6 +325,7 @@ function draw(again) {
   drawWords(again);
   drawControls();
   drawHandle();
+  showScale();
 }
 
 let frame = 0;
@@ -334,6 +337,7 @@ function drawSoon() {
     drawInk();
     drawHandle();
     drawWords();
+    showScale();
   });
 }
 

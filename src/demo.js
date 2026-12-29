@@ -5,11 +5,10 @@ import { newDesign, tryCut } from './rules.js';
 import { appeared, closeScreen, onPress, openScreen } from './screens.js';
 import { markSeen } from './seen.js';
 import { sheetSvg } from './sheet.js';
-import { CONE_TURN, openPaper } from './unfold.js';
+import { RESTS, folded, openPaper } from './unfold.js';
 
 const $ = (id) => document.getElementById(id);
 const CUT = [[42, 0], [60, 15], [80, 0]]; // half of the diamond, mm on the folded paper
-const MIDDLE = [43.3, -37.5]; // mm from where the opening has the folded paper to the middle of the picture
 const REST = 700; // ms that the open flake lies there before it is on a page
 
 const STEPS = [
@@ -26,7 +25,7 @@ export function createDemo(announce, design) {
   const { outline } = tryCut(newDesign(), { type: 'free', points: CUT }, { exact: true }).design;
   const half = CUT.map((p) => turn(p, 0, true)).reverse();
   const diamonds = [0, 1, 2, 3, 4, 5].map((k) => [...CUT, ...half.slice(1)].map((p) => turn(p, k)));
-  const cone = `<path class="cone" transform="translate(${MIDDLE.join(' ')})" d="${pathData([outline.map(({ p }) => p)], CONE_TURN)}"/>`;
+  const cone = folded(outline);
   let page = null; // the printed page as a picture, made when it is first wanted
   let step = 0;
   let stop = () => {};
@@ -49,7 +48,7 @@ export function createDemo(announce, design) {
       if (still) return;
       stop = openPaper(outline, picture.querySelector('.sections'), () => {
         picture.innerHTML = `<g class="folded">${cone}</g>`;
-      }, { from: MIDDLE, back: true });
+      }, { from: RESTS.from, back: true });
     },
     (still) => {
       const print = () => {
@@ -66,7 +65,7 @@ export function createDemo(announce, design) {
         flake(outline);
         const timer = setTimeout(print, REST);
         stop = () => clearTimeout(timer);
-      }, { from: MIDDLE });
+      }, { from: RESTS.from });
     },
   ];
 

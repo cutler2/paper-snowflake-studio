@@ -3,14 +3,15 @@ import { pathData, unfold } from './geometry.js';
 import { savePicture } from './picture.js';
 import { openPrint } from './print.js';
 import { message } from './rules.js';
-import { drawScale } from './scale.js';
+import { countOf, createScale } from './scale.js';
 import { score } from './score.js';
-import { appeared, closeScreen, isArrow, onPress, openScreen } from './screens.js';
+import { SECOND_TAP, appeared, closeScreen, isArrow, onPress, openScreen } from './screens.js';
 import { sheetSvg } from './sheet.js';
-import { openPaper } from './unfold.js';
+import { RESTS, folded, openPaper } from './unfold.js';
 import { flakeLayers } from './view.js';
 
 const $ = (id) => document.getElementById(id);
+const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const AGAIN = 600; // ms after a print or a save is done in which another press is the same one, as in a double tap
 
 /**
@@ -42,15 +43,46 @@ export function createFinish({ design, restart }) {
   // ---- Your snowflake ----
 
   let stop = () => {};
-  $('flake').innerHTML = `<circle class="ring" r="106"/><g id="opening"></g>
+  let isFolded = false; // which way it lies, or is on its way to
+  let moving = false;
+  const drawScale = createScale($('full-scale'));
+  $('flake').innerHTML = `<circle class="ring" r="106"/><g id="opening"></g><g id="closed" class="folded"></g>
     <g id="opened"><path class="shade" transform="translate(0 1) rotate(-90)" fill-rule="evenodd"/><g transform="rotate(-90)">${flakeLayers('finish-clip')}</g></g>`;
+
+  /** Show the paper lying still, open or folded. */
+  function rest() {
+    stop();
+    stop = () => {};
+    moving = false;
+    $('opening').innerHTML = '';
+    $('opened').style.display = isFolded ? 'none' : '';
+    $('closed').innerHTML = isFolded ? folded(design().outline) : '';
+  }
+
+  /** Fold the paper up, or open it again. Pressed on the way, it turns back from there. */
+  function fold() {
+    const at = moving ? stop() : isFolded ? 0 : 3;
+    isFolded = !isFolded;
+    drawFolded();
+    if (isCalm()) {
+      rest();
+      return;
+    }
+    $('opened').style.display = 'none';
+    $('closed').innerHTML = '';
+    moving = true;
+    stop = openPaper(design().outline, $('opening'), rest, { ...RESTS, back: isFolded, at });
+  }
+  function drawFolded() {
+    $('show-folded').setAttribute('aria-pressed', String(isFolded));
+    $('flake').setAttribute('aria-label', `The finished flake, ${isFolded ? 'folded' : 'unfolded'}`);
+  }
 
   /** Whether the paper is still opening. The buttons come when it lies flat. */
   function opening(on) {
     $('finish').classList.toggle('opening', on);
     if (on) return;
-    stop();
-    $('opening').innerHTML = '';
+    rest();
     appeared();
   }
 
@@ -58,11 +90,16 @@ export function createFinish({ design, restart }) {
     const { outline } = design();
     const d = pathData(unfold(outline));
     for (const name of ['shade', 'paper', 'clip', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', d);
-    drawScale(score(outline));
+    const scored = score(outline);
+    drawScale(scored);
+    $('count').textContent = countOf(scored.cuts);
+    isFolded = false;
+    drawFolded();
+    rest();
     say('saved');
     showSaving(false);
     save.renew();
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = isCalm();
     opening(!still);
     // Making the page to print takes a moment, which would hold up the opening.
     if (!still) {
@@ -102,6 +139,14 @@ export function createFinish({ design, restart }) {
   });
   onPress('save', save.press);
   onPress('to-print', showPrint);
+  let foldedAt = -Infinity;
+  onPress('show-folded', (event) => {
+    // A double tap, or a key held down, is one press.
+    if (event.timeStamp - foldedAt < SECOND_TAP) return;
+    foldedAt = event.timeStamp;
+    fold();
+  });
+  $('show-folded').addEventListener('keydown', (event) => { if (event.repeat && event.key === 'Enter') event.preventDefault(); });
 
   // ---- Print ----
 

@@ -50,7 +50,7 @@ test('40: nothing is left of the old screen, and no style, element or export is 
     const { page } = await open(options);
     const text = await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join());
     assert.doesNotMatch(text, /Start over|Difficulty|Free cut|Ideas|Keep the shape/i);
-    assert.equal(await page.locator('select, input:not(#size), #labels button').count(), 0, 'nothing chooses a level');
+    assert.equal(await page.locator('select, input:not(#size), #level button').count(), 0, 'nothing chooses a level');
   }
   // What change 003 took out: Smaller and Bigger, the fixed heights, sliding on resize, and dashed folds on the triangle.
   for (const [name, text] of Object.entries(src)) {
@@ -147,7 +147,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   assert.ok(low.slice(2).every((y) => y <= 620), String(low));
   await frame.click('#cut');
   assert.equal(await frame.isVisible('#level'), true);
-  assert.equal(await frame.textContent('#level'), 'Easy');
+  assert.equal(await frame.textContent('#level .now'), 'Easy');
   // Unfold and Print open and close, a blocked print is owned up to, and Back works or does no harm.
   await frame.waitForTimeout(350);
   await frame.click('#unfold');
@@ -166,7 +166,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   await frame.waitForTimeout(350);
   await frame.click('#keep-designing');
   assert.equal(await frame.isVisible('#level'), true);
-  assert.equal(await frame.textContent('#level'), 'Easy');
+  assert.equal(await frame.textContent('#level .now'), 'Easy');
   // So do the tool menu and the Shapes sheet, by button and by Back.
   for (const [button, layer] of [['tool', 'over'], ['shapes', 'shape-sheet']]) {
     await frame.waitForTimeout(350);

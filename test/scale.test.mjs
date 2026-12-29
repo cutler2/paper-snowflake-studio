@@ -1,8 +1,8 @@
-// The level in the designer, and the scale on the finish screen, S8 to S13 and A7 of the spec. And what waits, when a drag of it fails.
+// The meter in the designer, and the scale on the finish screen, S8 to S13, A7, C1a and C1b of the spec. And what waits, when a drag of it fails.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open as openWhole, openClose as open } from './browser.mjs';
-import { COMPUTERS, OFF_PAPER, computer, expert, phone } from './screen.mjs';
+import { COMPUTERS, OFF_PAPER, PHONES, computer, expert, faults, phone } from './screen.mjs';
 
 const TRIM = [[84, -20], [80, 0], [84, 20]];
 const ZIGZAG = [[46, 0], [50, 11], [55, 6], [61, 13], [66, 5], [72, 10], [76, 0]];
@@ -35,9 +35,9 @@ test('A7: the level is one right word, only once there is a cut, and goes up, do
   }
 });
 
-test('A7: while a line is refused, dashed, unfinished or drawn, or a shape waits, the level is that of the flake as it is', async () => {
+test('A7, C1b: while a line is refused, dashed, unfinished or drawn, the level is that of the flake as it is, and a waiting line or shape shows what it would do', async () => {
   const app = await open();
-  await app.cut(DIAMOND);
+  await app.cut(TRIM);
   const same = async (what) => assert.deepEqual([await app.level(), await app.count()], ['Easy', 1], what);
   await app.drag(OFF_PAPER);
   await same('refused');
@@ -54,13 +54,73 @@ test('A7: while a line is refused, dashed, unfinished or drawn, or a shape waits
   await same('while it is drawn');
   await app.lift();
   await app.settle();
-  await same('waiting');
+  const line = await app.meter();
+  assert.deepEqual([line.label, line.words], ['Medium', 'Easy, 1 cut. This cut would make it Medium.']);
+  assert.ok(line.by > 0.05 && line.full <= 0.25, JSON.stringify(line));
+  await app.page.tap('#cancel');
+  await same('dropped');
   await app.shapes('tree');
-  await same('a shape');
+  const shape = await app.meter();
+  assert.ok(shape.by > 0.05 && shape.label !== 'Easy' && Math.abs(shape.full - line.full) < 1e-6, JSON.stringify(shape));
   await app.page.tap('#cut-out');
   assert.equal(await app.count(), 2);
-  assert.notEqual(await app.level(), 'Easy');
+  const after = await app.meter();
+  assert.deepEqual([after.label, after.by], [shape.label, 0]);
+  assert.ok(Math.abs(after.full - shape.full - shape.by) < 1e-4, 'it did what was shown');
+  await app.page.waitForTimeout(350);
+  await app.drag([[36, -15], [36, 15]]); // it takes in what was cut nearer the center, or adds to it
+  const { full, by } = await app.meter();
+  await app.page.tap('#cut');
+  assert.ok(Math.abs((await app.meter()).full - full - Math.max(0, by)) < 1e-4);
+  const { label } = await app.meter();
+  await app.unfold();
+  assert.equal((await app.scale()).label, label);
 });
+
+test('C1b: a cut that takes others in shows, hollow, how much easier it would be', async () => {
+  const app = await open();
+  await app.cut(TRIM);
+  await app.cut(ZIGZAG);
+  await app.drag(ROUND_IT);
+  const { label, by, words } = await app.meter();
+  assert.ok(by < 0, String(by));
+  assert.deepEqual([label, words], ['Easy', 'Medium, 2 cuts. This cut would make it Easy.']);
+});
+
+test('C1a: at every size the meter is whole and legible, moves nothing, and is not there on the blank paper', () => Promise.all([
+  ...[...PHONES, [844, 340], [667, 331]].map((size) => [size, phone(size, calm)]), ...COMPUTERS.map((size) => [size, computer(size, calm)]),
+].map(async ([size, options]) => {
+  const app = await openWhole(options);
+  const { page } = app;
+  const name = size.join(' by ');
+  const places = () => page.evaluate(() => ['home', 'undo', 'area', 'notes', 'views', 'all-tools', 'tools'].map((id) => {
+    const { x, y, width, height } = document.getElementById(id).getBoundingClientRect();
+    return width ? [id, x, y, width, height].join() : null;
+  }));
+  assert.equal(await page.isVisible('#level'), false, name);
+  const blank = await places();
+  await app.cut(TRIM);
+  await app.drag(ZIGZAG);
+  for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
+    await page.evaluate((now) => { for (const e of document.querySelectorAll('#level .labels span')) e.classList.toggle('now', e.textContent === now); }, label);
+    assert.deepEqual(await faults(page), [], name);
+    const { meter, words, home, undo, type } = await page.evaluate(() => {
+      const box = (e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom }; };
+      const labels = [...document.querySelectorAll('#level .labels span')];
+      return { meter: box(document.querySelector('#level .meter')), words: labels.map(box), home: box(document.getElementById('home')), undo: box(document.getElementById('undo')),
+        type: Math.min(...labels.map((e) => parseFloat(getComputedStyle(e).fontSize))) };
+    });
+    assert.ok(type >= 11, name);
+    words.forEach((word, i) => {
+      assert.ok(word.left >= (words[i - 1]?.right ?? meter.left - 2) + (i ? 2 : 0) && word.right <= meter.right + 2, `${name}: ${label}, word ${i}`);
+    });
+    if (size[0] >= 1000) assert.ok(meter.top >= home.bottom, name);
+    else assert.ok(meter.left >= home.right && meter.right <= undo.left && meter.top >= home.top && meter.bottom <= home.bottom, name);
+  }
+  await app.press('#cut');
+  const now = await places();
+  blank.forEach((one, i) => { if (one && !one.startsWith('undo')) assert.equal(now[i], one, name); });
+})));
 
 test('a refused drawing again puts back the waiting cut, with its own tint and Cut', async () => {
   const app = await open();
@@ -139,14 +199,14 @@ test('A7, S12: the finish screen has the full scale, as wide with any number of 
     await app.unfold();
     const now = await app.scale();
     assert.deepEqual([now.label, now.count, now.words], [label, count, `${label}, ${count}`]);
-    assert.deepEqual(await page.locator('#labels span').allTextContents(), ['Easy', 'Medium', 'Hard', 'Expert']);
+    assert.deepEqual(await page.locator('#scale .labels span').allTextContents(), ['Easy', 'Medium', 'Hard', 'Expert']);
     fulls.push(now.full);
     if (label === 'Easy') await page.tap('#keep-designing');
   }
   assert.ok(fulls[0] > 0 && fulls[0] <= 0.25 && fulls[1] > 0.25 && fulls[1] <= 0.5, String(fulls));
   const wide = (text) => page.evaluate((words) => {
     if (words) document.getElementById('count').textContent = words;
-    return document.getElementById('bar').getBoundingClientRect().width;
+    return document.querySelector('#scale .bar').getBoundingClientRect().width;
   }, text);
   const first = await wide();
   for (const text of ['1 cut', '9 cuts', '12 cuts']) assert.equal(await wide(text), first, text);
@@ -192,7 +252,7 @@ test('S13: without color, the current label and the solid part can be told apart
   await app.cut(TRIM);
   await app.cut(ZIGZAG);
   await app.unfold();
-  const [solid, now, other] = [await grays('#full'), await grays('#labels .now'), await grays('#labels span:last-child')];
+  const [solid, now, other] = [await grays('#scale .full'), await grays('#scale .now'), await grays('#scale .labels span:last-child')];
   assert.ok(solid.inside > 0.95, `solid ${solid.inside}`);
   assert.ok(now.inside > 0.6 && other.inside < 0.4, `the label ${now.inside}, the others ${other.inside}`);
 });

@@ -47,7 +47,7 @@ test('15: the top row is home, the level, Undo and Redo and nothing else, whole 
   assert.deepEqual(row.map(({ id }) => id), ['home', 'level', 'undo', 'redo'], String(size));
   const [home, level, undo, redo] = row;
   for (const { y, width, height } of [home, undo, redo]) assert.deepEqual([y, width, height], [home.y, 44, 44], String(size));
-  assert.ok(home.y >= 0 && home.right <= level.x && level.right <= undo.x && undo.right <= redo.x && redo.x - undo.right <= 8, String(size));
+  assert.ok(home.y >= 0 && (wide ? home.bottom <= level.y : home.right <= level.x && level.right <= undo.x) && undo.right <= redo.x && redo.x - undo.right <= 8, String(size));
   // Home is at one end of the row and Redo at the other, in line with what is under them.
   if (wide) {
     const panel = await page.locator('#all-tools').boundingBox();

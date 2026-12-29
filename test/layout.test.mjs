@@ -73,7 +73,7 @@ for (const size of PHONES) {
     await fine('the tool menu');
     await page.keyboard.press('Escape');
     for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
-      await page.evaluate((name) => { document.getElementById('level').textContent = name; }, label);
+      await page.evaluate((name) => { for (const e of document.querySelectorAll('#level .labels span')) e.classList.toggle('now', e.textContent === name); }, label);
       await fine(label);
     }
     assert.deepEqual(await area(), start, 'the drawing area never moved');

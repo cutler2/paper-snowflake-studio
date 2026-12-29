@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { build } from 'esbuild';
 import { newDesign } from '../src/rules.js';
 import { DIAMOND, openClose as open, pdfPages, readPdf } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { A4, compare, foldAndCut } from './fold-checker.mjs';
-import { phone } from './screen.mjs';
+import { COMPUTERS, PHONES, computer, faults, phone } from './screen.mjs';
 import { turned } from './support.mjs';
 
 const ACROSS = [[24, -15], [24, 15]];
@@ -666,4 +667,89 @@ test('arrow keys on a choice leave the browser its shortcuts', async () => {
   assert.equal(await focused(), was);
   assert.equal(await press('#over [aria-checked=true]', { key: 'ArrowDown' }), false);
   assert.notEqual(await focused(), was);
+});
+
+/** How the paper lies on the finish page: what is there to see, and what the button says. */
+const lies = (page) => page.evaluate(() => ({
+  open: getComputedStyle(document.getElementById('opened')).display !== 'none', closed: document.querySelectorAll('#closed path').length,
+  moving: document.querySelectorAll('#opening path').length, on: document.getElementById('show-folded').getAttribute('aria-pressed'),
+}));
+const OPEN = { open: true, closed: 0, moving: 0, on: 'false' };
+const FOLDED = { open: false, closed: 1, moving: 0, on: 'true' };
+
+test('C2a: at every size Folded shows the triangle and opens it again, by touch and by key, and a double tap counts once', () => Promise.all([
+  ...[...PHONES, [844, 340], [667, 331]].map((size) => [size, phone(size, still)]), ...COMPUTERS.map((size) => [size, computer(size, still)]),
+].map(async ([size, options]) => {
+  const app = await open(options);
+  const { page } = app;
+  const name = size.join(' by ');
+  await app.cut(DIAMOND);
+  await app.unfold();
+  assert.deepEqual([await lies(page), await faults(page)], [OPEN, []], name);
+  const [flake, button] = await Promise.all(['#flake', '#show-folded'].map((id) => page.locator(id).boundingBox()));
+  if (size[0] < size[1] || size[0] >= 1000) assert.ok(button.y >= flake.y + flake.height && button.y <= flake.y + flake.height + 12, `${name}: just below`);
+  await app.press('#show-folded');
+  assert.deepEqual([await lies(page), await faults(page)], [FOLDED, []], name);
+  const cone = await page.locator('#closed path').boundingBox();
+  assert.ok(cone.x >= flake.x && cone.y >= flake.y && cone.x + cone.width <= flake.x + flake.width && cone.y + cone.height <= flake.y + flake.height, `${name}: whole`);
+  assert.deepEqual(await page.locator('#show-folded').boundingBox(), button, name);
+  await page.waitForTimeout(350);
+  for (const key of ['Enter', 'Space']) {
+    await page.focus('#show-folded');
+    await page.keyboard.press(key);
+    assert.deepEqual([await lies(page), await page.evaluate(() => document.activeElement.id)], [key === 'Enter' ? OPEN : FOLDED, 'show-folded'], `${name} ${key}`);
+    await page.waitForTimeout(350);
+  }
+  await twice(page, 'show-folded', 100);
+  assert.deepEqual(await lies(page), OPEN, `${name}: a double tap`);
+  await page.waitForTimeout(350);
+  await app.press('#show-folded');
+  await app.press('#keep-designing');
+  await app.unfold();
+  assert.deepEqual(await lies(page), OPEN, `${name}: each opening starts unfolded`);
+  assert.deepEqual(app.errors, []);
+})));
+
+test('C2a: with motion it folds up and unfolds, turns back from where it is if pressed on the way, and ends with the page', async () => {
+  const app = await open();
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await page.tap('#show-folded');
+  assert.deepEqual(await lies(page), { open: false, closed: 0, moving: 12, on: 'true' });
+  await page.waitForFunction(() => document.querySelector('#closed path'));
+  assert.deepEqual(await lies(page), FOLDED);
+  await page.tap('#show-folded');
+  assert.deepEqual(await lies(page), { open: false, closed: 0, moving: 12, on: 'false' });
+  await page.waitForTimeout(500);
+  await page.tap('#show-folded');
+  const began = Date.now();
+  await page.waitForFunction(() => document.querySelector('#closed path'));
+  assert.ok(Date.now() - began < 1300, 'it had not far to go');
+  await page.tap('#show-folded');
+  await page.waitForFunction(() => !document.querySelector('#opening path'));
+  assert.deepEqual(await lies(page), OPEN);
+  await page.tap('#show-folded');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#opening path').count(), 0, 'it has stopped');
+  assert.deepEqual(app.errors, []);
+});
+
+test('C2b: with Folded on, the design, the saved picture and the printed page are the same', async () => {
+  const app = await open(still);
+  const { page } = app;
+  await app.cut(DIAMOND);
+  const drawn = await app.drawn();
+  await app.unfold();
+  const all = async () => {
+    const download = page.waitForEvent('download');
+    await page.tap('#save');
+    const picture = await readFile(await (await download).path());
+    await page.waitForTimeout(700); // or the next press counts as this one
+    return [picture.toString('base64'), await page.innerHTML('#paper'), await app.drawn()];
+  };
+  const before = await all();
+  await page.tap('#show-folded');
+  assert.ok(isDeepStrictEqual(await all(), before));
+  assert.equal(before[2], drawn);
 });

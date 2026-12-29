@@ -28,7 +28,7 @@ export const faults = (page) => page.evaluate(() => {
   const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
   const covered = !document.getElementById('over').hidden;
   const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
-  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, h3, p, button, #flake, li > svg, #hearts, #meter)` : covered ? '#over button, #over h2, #over p' : '#app h2, #level, #app button, #area, #message, #hint, #keys, #folded > *')].filter((e) => shown(e) && !e.matches('.unseen'));
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, h3, p, button, #flake, li > svg, #hearts, #full-scale)` : covered ? '#over button, #over h2, #over p' : '#app h2, #level, #app button, #area, #message, #hint, #keys, #folded > *')].filter((e) => shown(e) && !e.matches('.unseen'));
   const boxes = all.map((e) => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();

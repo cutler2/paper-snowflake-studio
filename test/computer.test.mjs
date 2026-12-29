@@ -65,7 +65,7 @@ for (const size of COMPUTERS) {
     assert.ok(await page.isVisible('#keys') && await hasRoom(page), 'the key guide has room');
     await app.press('#cancel');
     for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
-      await page.evaluate((name) => { document.getElementById('level').textContent = name; }, label);
+      await page.evaluate((name) => { for (const e of document.querySelectorAll('#level .labels span')) e.classList.toggle('now', e.textContent === name); }, label);
       await fine(label);
     }
     assert.ok((await page.locator('#folded svg').boundingBox()).height >= 90, 'the folded picture is large enough');

@@ -127,7 +127,7 @@ test('A3, A10: at every computer size the panel has its controls in order, dimme
   const now = await controls(page);
   const tops = ['home', 'all-tools', 'sets', 'shape', 'folded', 'unfold'].map((id) => now[id].box[1]);
   assert.deepEqual(tops, [...tops].sort((a, b) => a - b), 'from top to bottom');
-  assert.ok(now.home.box[0] < now.level.box[0] && now.level.box[0] < now.undo.box[0]);
+  assert.ok(now.home.box[0] < now.undo.box[0] && now.level.box[1] >= now.home.box[1] + 44 && now.level.box[1] < now['all-tools'].box[1], 'the meter is under the top row');
   await app.drag(SPLITS);
   await is('a line that splits', ['home', 'level', 'undo', ...GROUP, 'folded', 'flip', 'cancel', 'cut'], { flip: 'Swap sides' });
   const [flip, hint, area] = await Promise.all(['#flip', '#notes', '#area'].map((id) => page.locator(id).boundingBox()));
