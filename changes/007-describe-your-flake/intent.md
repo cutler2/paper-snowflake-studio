@@ -54,6 +54,9 @@ What we don't promise:
 
 Before going live: all GitHub Pages sites under one account share the same browser storage, so another project's page there could read a kept key. The Keep box ships only if the product has a web address of its own. Otherwise it is left out, and every key is forgotten on close.
 
+## Marked as experimental
+The CEO asked on 2026-12-29 for a way to show this. The PM read it as Describe, not the whole site. A small "Experimental" tag sits by Describe on the opening screen and in the designer, and at the top of the Describe and key screens. The Describe screen also says "Some flakes may not look right." Screen readers hear the tag too. Both come off when the CEO says so.
+
 ## Switching Describe on
 The CEO asked on 2026-12-29 for a simple flag, so that the site can go live before Describe does. The details are the PM's.
 
