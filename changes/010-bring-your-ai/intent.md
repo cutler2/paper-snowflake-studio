@@ -11,6 +11,7 @@ Describe needs a Claude API key, which costs extra and is hard to get. Most peop
 1. Describe opens with the reason: "Designing with AI is new here and still an experiment. Please help by bringing your favorite AI: copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here." The CEO wrote the first version and asked for this revision. **(CEO)**
 2. Three steps: say what the flake is about and copy the request, paste it into an AI app, and paste the answer here. The site never shows the code. **(CEO)**
    - ChatGPT, Claude and Gemini each have a main button. On a phone it opens the app if it is there, and the website if not. On a computer it opens the website. **(CEO; computers are an assumption: only Claude documents a link to its computer app, and a browser can't tell whether an app is there.)**
+   - A Speak button on the description, only in browsers with speech recognition built in. Nothing separate is built for the others, where the keyboard's own microphone still works. The microphone is asked for only when Speak is tapped. **(CEO)**
 3. The pictures in the answer are shown, to select or unselect. Those of things the person named start selected. If there are none of those, all start selected. There is no other mark of where a picture came from. **(CEO)**
 4. A mix of up to six flakes made only from the selected pictures, each with its level, from the easiest to the hardest. No level is forced, and no two look alike. **(CEO)**
 5. Tapping a flake opens it in the designer, as today.
@@ -31,10 +32,12 @@ Only people with the special link, as today. Showing it to everyone is a separat
 - No spending, no server, no account with us, and no key.
 - What is pasted is not trusted. It is only ever read as shapes and plain text, as today.
 - On an iPhone, going to another app can reload the page. So the description and the answer are kept on the device until the page is closed, and Privacy says so. **(assumption)**
+- Some browsers send speech to a web service to turn it into text, so Privacy says so. Speech is recognized on the device where the browser offers it. **(assumption)**
 - Privacy says that the description goes to the AI app the person chose, under that app's terms.
 
 ## Not doing
 - An AI built into the site, a shared key or a server.
+- Speech recognition of our own.
 - A ChatGPT plugin, or links that fill in the text.
 - The waiting screen with a flake to spin, which copy and paste doesn't need.
 
