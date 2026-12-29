@@ -28,9 +28,9 @@ function outlineOf(n, count = FLAKES[n].length) {
 /**
  * `announce` says something to a screen reader. Returns `play`, `next`, which plays another flake, `show`, for coming back,
  * and `leave`. `show` is given the person's own flake, if there is one: its `outline`, and whether it is `folded`.
- * `design` opens the designer, for the button on How it works.
+ * `design` opens the designer and `demo` plays the demo, for the buttons on How it works.
  */
-export function createTitle(announce, design) {
+export function createTitle(announce, design, demo) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const picture = $('picture');
   let now = 0; // which flake it is
@@ -65,7 +65,7 @@ export function createTitle(announce, design) {
       stop = openPaper(stages[2], $('unfolding'), () => {
         settle();
         snow();
-      }, FROM);
+      }, { from: FROM });
     };
     const timers = [];
     const frame = requestAnimationFrame(() => {
@@ -132,10 +132,12 @@ export function createTitle(announce, design) {
     });
     onPress(close, closeScreen);
   }
-  onPress('start', () => {
-    closeScreen();
-    design();
-  });
+  for (const [id, act] of [['start', design], ['play-demo', demo]]) {
+    onPress(id, () => {
+      closeScreen();
+      act();
+    });
+  }
 
   calm.addEventListener('change', () => {
     if ($('unfolding')) settle(); // in mid-opening

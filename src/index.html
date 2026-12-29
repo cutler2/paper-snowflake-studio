@@ -91,8 +91,15 @@
   </ol>
   <p>You need a printer, paper and scissors.</p>
   <div id="ways">
+    <button type="button" id="play-demo">Play the demo</button>
     <button type="button" id="start" class="main">Start designing</button>
   </div>
+</section>
+<section id="demo" class="screen" role="dialog" aria-modal="true" aria-labelledby="demo-name" hidden>
+  <div class="top"><p><b id="demo-name">Demo</b> <span id="demo-count"></span></p><button type="button" id="skip-demo">Skip</button></div>
+  <p id="demo-note"></p>
+  <svg id="demo-picture" class="white" viewBox="-92 -104 184 208" aria-hidden="true"></svg>
+  <button type="button" id="demo-next" class="main"></button>
 </section>
 <section id="about" class="screen" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
   <div class="top"><h2 id="about-title" tabindex="-1">About</h2><button type="button" id="close-about">Close</button></div>

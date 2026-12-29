@@ -1,5 +1,6 @@
 // The page: turns touch, mouse and keys into cuts, waiting lines and waiting shapes, and says what is going on.
 import { DOTS_APART, SETS, SHAPES } from './config.js';
+import { createDemo } from './demo.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { dist, fromPanel, joinAt, lerp, pathData, toPanel } from './geometry.js';
@@ -10,6 +11,7 @@ import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.j
 import { inWords } from './scale.js';
 import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, inDesigner, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
+import { isNew as isDemoNew } from './seen.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
 import { createTitle } from './title.js';
@@ -932,7 +934,8 @@ document.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   if (key === 'escape' && event.repeat) return;
   if (key === 'escape' && screenOpen()) {
-    closeScreen();
+    if ($('demo').hidden) closeScreen();
+    else demo.end();
     done = { key: event.key, at: performance.now() };
   } else if (isCovered()) return;
   else if (key === 'escape') {
@@ -1047,8 +1050,9 @@ function openDesigner() {
   showWaitingShape();
 }
 
-const title = createTitle(announce, openDesigner);
-onNewPress('play-design', openDesigner);
+const demo = createDemo(announce, openDesigner);
+const title = createTitle(announce, openDesigner, () => demo.play($('to-how')));
+onNewPress('play-design', () => (isDemoNew() ? demo.play($('play-design')) : openDesigner()));
 onNewPress('keep-going', openDesigner);
 onNewPress('start-over', () => {
   restart();

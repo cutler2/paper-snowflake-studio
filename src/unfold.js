@@ -16,10 +16,10 @@ const times = (m, n) => [m[0] * n[0] + m[1] * n[2], m[0] * n[1] + m[1] * n[3], m
 /**
  * Open the wedge the way the real paper opens: fold C first, then fold B, then fold A. The flake
  * lies here as it lies on the printed sheet, so the cone starts at the bottom left. The layers are drawn
- * in `stage`, an SVG group. `from` is how far the cone starts from there, and it slides into place as it opens. Returns a
- * function that stops the animation.
+ * in `stage`, an SVG group. `from` is how far the cone starts from there, and it slides into place as it opens. With
+ * `back` it all runs backwards, so that the paper folds up. Returns a function that stops the animation.
  */
-export function openPaper(outline, stage, done, from = [0, 0]) {
+export function openPaper(outline, stage, done, { from = [0, 0], back = false } = {}) {
   let frame = 0;
   const own = outline.map((v) => v.p);
   const layers = [];
@@ -42,11 +42,12 @@ export function openPaper(outline, stage, done, from = [0, 0]) {
   const began = performance.now();
   const ease = (t) => (t <= 0 ? -1 : t >= 1 ? 1 : -Math.cos(Math.PI * t));
   const step = (now) => {
-    const t = Math.max(0, (now - began) / UNFOLD_MS) * 3;
-    if (t >= 3) {
+    const passed = Math.max(0, (now - began) / UNFOLD_MS) * 3;
+    if (passed >= 3) {
       done();
       return;
     }
+    const t = back ? 3 - passed : passed;
     const open = [ease(t), ease(t - 1), ease(t - 2)];
     layers.forEach(({ folds }, i) => {
       const [a, b, c, d] = folds(open);

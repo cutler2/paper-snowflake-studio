@@ -267,6 +267,42 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .wood { fill: #f0ddc0; }
 .glass { fill: var(--ice); }
 
+/* ---- The demo: a note, a picture as large as fits, and one button ---- */
+#demo {
+  gap: 10px; padding: 6px max(16px, calc(50vw - 260px)) max(14px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at var(--glow, 50% 52%), #a9c9e0, transparent 80vmin), linear-gradient(#edf4f9, #dfeaf3);
+}
+#demo .top { align-items: center; }
+#demo .top p { font-size: 17px; }
+#skip-demo { padding: 0 20px; font-size: 17px; }
+#demo-note { flex: none; display: grid; place-content: center; min-height: 2.4em; font-size: min(26px, 6.6vw); font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
+#demo-note, #demo .top { position: relative; }
+#demo-picture { flex: 1; min-height: 0; width: 100%; }
+#demo-next { flex: none; min-height: 58px; border-radius: 14px; font-size: 21px; font-weight: 600; box-shadow: 0 3px 8px rgb(27 49 67 / .18); }
+/* All six are drawn at once, and a dot leads the one at the top. Then what would fall away is tinted. It starts again every 5 seconds. */
+.tracing .drawn { stroke-width: 1.8; stroke-dasharray: 100 100; animation: trace 5s linear infinite; }
+.tracing .gone { animation: tint 5s linear infinite; }
+.tip { stroke: var(--live); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 0 200; animation: lead 5s linear infinite; }
+@keyframes trace { 0% { stroke-dashoffset: 100; opacity: 1; } 30%, 94% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes tint { 0%, 30% { opacity: 0; } 36%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes lead { 0% { stroke-dashoffset: 0; opacity: 1; } 30% { stroke-dashoffset: -100; opacity: 1; } 35%, 100% { stroke-dashoffset: -100; opacity: 0; } }
+/* The folded paper is small beside the open flake, so it comes nearer, once there is room for that. */
+.folded { transform: scale(1.7); }
+.folds { animation: nearer 1.5s ease-in-out both; }
+.unfolds { animation: nearer 1.5s ease-in-out reverse both; }
+@keyframes nearer { 0%, 55% { transform: none; } 100% { transform: scale(1.7); } }
+.falls { fill: #fff; stroke: #7391a7; stroke-width: .4; animation: drop .4s ease-in forwards; }
+/* The flake shrinks to the size it has on the page, and then the page comes up round it. */
+.page { transform: scale(var(--page)); animation: arrive .8s ease-in-out backwards; }
+.page rect { fill: #fff; }
+.printed .flake { opacity: 0; transform: scale(var(--page)); animation: leave .8s ease-in-out backwards; }
+@keyframes arrive { 0%, 45% { opacity: 0; } }
+@keyframes leave { 0% { transform: none; opacity: 1; } 55%, 90% { transform: scale(var(--page)); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tracing :is(.gone, .drawn, .tip), .page, .printed .flake { animation: none; }
+  .tip { opacity: 0; }
+}
+
 #hearts { flex: 1 1 110px; min-height: 110px; width: 100%; contain: size; } /* it takes the room that the story leaves */
 #story { flex: none; display: grid; gap: 10px; }
 #story p { font-size: 17px; line-height: 1.4; text-align: left; text-wrap: pretty; }
@@ -283,9 +319,9 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 }
 
 /* The paper, folded, opening and open, all in one look. */
-#cone, #falling, #unfolding path { stroke: #7391a7; stroke-width: .4; stroke-linejoin: round; }
-#unfolding path { fill: #fff; }
-#cone, #falling, #unfolding path:nth-child(even) { fill: #f3f7fa; }
+#cone, .cone, #falling, :is(#unfolding, .sections) path { stroke: #7391a7; stroke-width: .4; stroke-linejoin: round; }
+:is(#unfolding, .sections) path { fill: #fff; }
+#cone, .cone, #falling, :is(#unfolding, .sections) path:nth-child(even) { fill: #f3f7fa; }
 .white .outline { stroke: #7391a7; stroke-width: .4; }
 .white .creases { stroke: #7391a7; stroke-width: .4; stroke-dasharray: none; stroke-opacity: .5; }
 .white .facets { fill-opacity: .055; }
@@ -403,6 +439,12 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #ways button { padding: 0 32px; }
   #about { display: grid; grid-template: auto minmax(min-content, 1fr) / 1fr 1.25fr; column-gap: clamp(24px, 5vw, 72px); }
   #about .top { grid-column: 1 / -1; }
+  #demo { display: grid; grid-template: 44px 1fr auto auto 1.4fr / minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 clamp(24px, 5vw, 72px); padding: 8px max(20px, calc(50vw - 560px)); --glow: 29% 50%; }
+  #demo > .top { grid-area: 1 / 1 / 2 / 3; z-index: 1; }
+  #demo-count { display: block; }
+  #demo-note { grid-area: 3 / 2; min-height: 2.4em; font-size: 26px; text-align: left; }
+  #demo > #demo-picture { grid-area: 1 / 1 / -1 / 2; justify-self: end; width: calc(100% - 72px); height: 100%; } /* clear of the words in the corner */
+  #demo-next { grid-area: 4 / 2; justify-self: start; width: 100%; max-width: 380px; margin-top: 18px; }
   #hearts { grid-area: 2 / 1; height: 100%; }
   #story { grid-area: 2 / 2; align-self: center; gap: 8px; }
   #story p { font-size: 16px; line-height: 1.36; }
@@ -411,6 +453,9 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #name { font-size: 64px; }
   #title #what { margin-top: 18px; font-size: 20px; }
   #play { margin-top: 30px; }
+  #demo { padding-block: 24px; }
+  #demo-note { font-size: 40px; }
+  #demo-next { min-height: 64px; margin-top: 30px; font-size: 23px; }
   #how { gap: 32px; }
   #how li { gap: 14px; }
   #story { gap: 16px; }
