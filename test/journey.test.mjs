@@ -77,7 +77,7 @@ for (const [where, options] of Object.entries(PLACES)) {
     assert.equal(await page.getAttribute('#flake .paper', 'd'), drawn);
     // Print without the steps, and save.
     await app.printScreen();
-    await app.press('#steps');
+    await app.press('#pattern-only');
     assert.equal(await prints(page, () => app.press('#print')), '0');
     await app.press('#close');
     await wait(page);
@@ -160,8 +160,9 @@ for (const [where, options] of Object.entries(PLACES)) {
     }
     assert.equal(await shown(page), 'printing');
     await wait(page);
-    await tabTo(page, 'steps');
-    await press(page, 'Space');
+    await tabTo(page, 'with-steps');
+    await press(page, 'ArrowRight');
+    assert.equal(await active(page), 'pattern-only');
     await tabTo(page, 'print');
     await page.keyboard.press('Tab');
     await tabTo(page, 'print');

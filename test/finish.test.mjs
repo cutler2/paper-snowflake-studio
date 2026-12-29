@@ -189,7 +189,7 @@ test('33: cuts drawn with all three tools print, with and without steps, as the 
     const gap = compare(foldAndCut(readPdf(file)), turned(flake, 90));
     assert.ok(gap <= 0.5, `${gap} mm apart`);
     assert.equal(await page.locator('#paper [data-role=step]').count(), steps ? 6 : 0);
-    if (steps) await page.tap('#steps');
+    if (steps) await page.tap('#pattern-only');
   }
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[id]')].map((e) => e.id).filter((id, i, all) => all.indexOf(id) < i)), [], 'the page styles nothing on the printed sheet by a name both use');
   // The browser's own Print works from the drawing screen, for the design as it is now.
@@ -203,19 +203,20 @@ test('33: cuts drawn with all three tools print, with and without steps, as the 
   assert.deepEqual(app.errors, []);
 });
 
-test('32: Print shows both versions, and the switch and the pictures choose the same thing', async () => {
+test('29, 32: Print shows both versions, with the folding steps first and chosen, and the pictures are the only choice', async () => {
   const app = await open(still);
   const { page } = app;
   await app.cut(DIAMOND);
   await app.unfold();
   await app.printScreen();
-  const state = () => page.evaluate(() => [...['steps', 'with-steps', 'pattern-only'].map((id) => document.getElementById(id).getAttribute('aria-checked')),
+  const state = () => page.evaluate(() => [...['with-steps', 'pattern-only'].map((id) => document.getElementById(id).getAttribute('aria-checked')),
     document.querySelectorAll('#paper [data-role=step]').length].join());
   const pictures = await page.evaluate(() => [...document.querySelectorAll('#pages image')].map((e) => (decodeURIComponent(e.getAttribute('href')).match(/data-role="step"/g) ?? []).length));
   assert.deepEqual(pictures, [6, 0]);
-  const [on, off] = ['true,true,false,6', 'false,false,true,0'];
+  const [on, off] = ['true,false,6', 'false,true,0'];
   assert.equal(await state(), on);
-  for (const [id, after] of [['steps', off], ['steps', on], ['pattern-only', off], ['pattern-only', off], ['with-steps', on]]) {
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#printing button')].map((e) => e.textContent)), ['Close', 'With folding steps', 'Pattern only', 'Print']);
+  for (const [id, after] of [['pattern-only', off], ['pattern-only', off], ['with-steps', on]]) {
     await page.tap(`#${id}`);
     assert.equal(await state(), after, id);
   }
@@ -224,6 +225,12 @@ test('32: Print shows both versions, and the switch and the pictures choose the 
   assert.deepEqual([await state(), await page.evaluate(() => document.activeElement.id)], [off, 'pattern-only']);
   const outlined = await page.evaluate(() => ['with-steps', 'pattern-only'].map((id) => getComputedStyle(document.getElementById(id)).borderTopColor));
   assert.deepEqual(outlined, ['rgba(0, 0, 0, 0)', 'rgb(27, 90, 135)']);
+  // The last choice is kept.
+  await page.waitForTimeout(350);
+  await page.tap('#close');
+  await page.waitForTimeout(350);
+  await app.printScreen();
+  assert.equal(await state(), off);
 });
 
 test('the page kept for the browser’s own Print never holds an old flake, also where it does not say that it prints', async () => {
@@ -375,7 +382,7 @@ test('34: the message about printing goes at the next action', async () => {
   await app.unfold();
   await app.printScreen();
   await page.evaluate(() => { window.print = () => {}; });
-  for (const id of ['steps', 'with-steps']) {
+  for (const id of ['pattern-only', 'with-steps']) {
     await page.tap('#print');
     await page.waitForFunction(() => document.getElementById('printed').textContent);
     await page.tap(`#${id}`);

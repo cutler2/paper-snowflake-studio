@@ -143,14 +143,14 @@ test('25: Unfold, Print and back by keyboard alone, with focus kept in the open 
   await press(page, 'Enter');
   assert.equal(await active(page), 'print-title');
   const order = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     await press(page, 'Tab');
     order.push(await active(page));
   }
-  assert.deepEqual(order, ['close', 'with-steps', 'steps', 'print']);
-  await tabTo(page, 'steps', 'Shift+Tab');
-  await press(page, 'Space');
-  assert.equal(await page.getAttribute('#steps', 'aria-checked'), 'false');
+  assert.deepEqual(order, ['close', 'with-steps', 'print']);
+  await tabTo(page, 'with-steps', 'Shift+Tab');
+  await press(page, 'ArrowDown');
+  assert.deepEqual([await active(page), await page.getAttribute('#with-steps', 'aria-checked')], ['pattern-only', 'false']);
   await press(page, 'Escape');
   assert.equal(await active(page), 'to-print');
   await press(page, 'Escape');
@@ -163,7 +163,7 @@ test('25: Unfold, Print and back by keyboard alone, with focus kept in the open 
   assert.equal(await app.count(), 1);
 });
 
-test('26: both screens, their pictures, the switch and the choice have names for screen readers', async () => {
+test('26: both screens, their pictures and the choice have names for screen readers', async () => {
   const app = await open({ reducedMotion: 'reduce' });
   await app.cut(DIAMOND);
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
@@ -174,8 +174,8 @@ test('26: both screens, their pictures, the switch and the choice have names for
   assert.ok(!seen.some((name) => /Undo|Unfold$/.test(name)), 'the drawing is out of reach');
   await app.printScreen();
   seen = await tree();
-  for (const name of ['dialog: Print', 'radiogroup: What to print', 'radio: With steps', 'radio: Pattern only', 'switch: Include folding steps', 'button: Print', 'button: Close']) assert.ok(seen.includes(name), `${name} in ${seen}`);
-  assert.ok(!seen.some((name) => /Save picture|Fold in half/.test(name)));
+  for (const name of ['dialog: Print', 'radiogroup: What to print', 'radio: With folding steps', 'radio: Pattern only', 'button: Print', 'button: Close']) assert.ok(seen.includes(name), `${name} in ${seen}`);
+  assert.ok(!seen.some((name) => /Save picture|Fold in half|^switch/.test(name)));
 });
 
 test('26, S12: messages, the scale, dots and Turn are there for screen readers, and every control has a name', async () => {

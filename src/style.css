@@ -237,12 +237,6 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #pages rect { fill: #fff; stroke: var(--edge); stroke-width: 1.5; }
 #pages [aria-checked="true"] { border-color: var(--blue); background: #fff; }
 #printing .choices { grid-template-columns: 1fr; }
-#steps { display: flex; justify-content: space-between; align-items: center; padding: 0 14px; }
-#steps::after {
-  content: ""; width: 48px; height: 28px; border-radius: 14px; border: 2px solid var(--edge);
-  background: radial-gradient(circle at 12px 50%, var(--edge) 9px, #fff 10px);
-}
-#steps[aria-checked="true"]::after { border-color: var(--blue); background: radial-gradient(circle at 32px 50%, #fff 9px, var(--blue) 10px); }
 .said { display: grid; align-items: center; min-height: 44px; }
 .said p { grid-area: 1 / 1; }
 .said .message:not(:empty) + p { visibility: hidden; }

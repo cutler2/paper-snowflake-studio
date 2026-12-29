@@ -139,7 +139,6 @@ export function createFinish({ design, restart }) {
   function choose(on) {
     say('printed');
     steps = on;
-    $('steps').setAttribute('aria-checked', String(steps));
     for (const [id, chosen] of [['with-steps', steps], ['pattern-only', !steps]]) {
       $(id).setAttribute('aria-checked', String(chosen));
       $(id).tabIndex = chosen ? 0 : -1;
@@ -147,7 +146,6 @@ export function createFinish({ design, restart }) {
     prepare();
   }
 
-  onPress('steps', () => choose(!steps));
   onPress('with-steps', () => choose(true));
   onPress('pattern-only', () => choose(false));
   $('pages').addEventListener('keydown', (event) => {
