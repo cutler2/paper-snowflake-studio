@@ -92,7 +92,8 @@ test('D-a: Undo and Redo come with the first cut, at the right end of the view r
     await row('Center', ['zoom', 'top', 'center'], [true, true]);
   } else await go(app, 'cancel');
   await app.unfold();
-  await go(app, 'new-flake');
+  await app.newFlake();
+  await pause(app.page);
   await row('a new flake', wide ? [] : ['zoom', 'fold'], [true, false]);
   assert.deepEqual(app.errors, []);
 })));

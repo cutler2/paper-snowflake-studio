@@ -777,6 +777,7 @@ document.addEventListener('pointerdown', (event) => {
   if (byMouse !== (event.pointerType === 'mouse')) {
     byMouse = !byMouse;
     drawWords();
+    finish.drawHint();
   }
   if (active && event.pointerId !== active.id) interrupted();
   forget();
@@ -1042,7 +1043,7 @@ function restart() {
   announce('New flake.');
   announceScale();
 }
-const finish = createFinish({ design: () => state.design, restart });
+const finish = createFinish({ design: () => state.design, restart, forHand });
 function unfold() {
   unfolded = state.design;
   finish.unfold();

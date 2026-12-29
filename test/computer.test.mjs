@@ -231,7 +231,7 @@ test('changing size keeps a waiting line, the design, and the view and Rotate of
   await app.unfold();
   await resize(app, PHONE);
   assert.ok(await page.isVisible('#finish'));
-  await page.tap('#keep-designing');
+  await page.tap('#edit');
   assert.equal(await active(app), 'unfold');
   assert.deepEqual(app.errors, []);
 });

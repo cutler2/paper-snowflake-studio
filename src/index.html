@@ -132,7 +132,7 @@
   <p>Last updated: December 29, 2026</p>
   <p>Your snowflakes stay on your device. There is no sign-in, no ads and no tracking.</p>
   <div id="policy">
-    <section><h3>What you make</h3><p>Your designs are never sent to us. A design is gone when you close the page, unless you print it or save a picture.</p></section>
+    <section><h3>What you make</h3><p>Your designs are never sent to us. A design is gone when you close the page, unless you print it, or share or download a picture.</p></section>
     <section><h3>What stays on your device</h3><p>The app remembers that you have seen the demo, so that it doesn't play every time. You can remove this by clearing your browser's data for this site. The app doesn't use cookies.</p></section>
     <section><h3>Who runs the website</h3><p>GitHub hosts this site. It records each visitor's IP address, a number that identifies an internet connection, for security. We don't receive those records. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer" aria-label="GitHub's privacy statement (opens in a new tab)">GitHub's privacy statement</a> says more.</p></section>
     <section><h3>Children</h3><p>This app is made for families. We don't ask anyone for a name, an email address or any other personal information.</p></section>
@@ -152,20 +152,33 @@
 <p id="said" class="unseen" role="status"></p>
 <div id="over" hidden></div>
 <section id="finish" class="screen" role="dialog" aria-modal="true" aria-labelledby="finish-title" aria-describedby="award" hidden>
-  <h2 id="finish-title" tabindex="-1">Your snowflake</h2>
-  <svg id="flake" class="picture" viewBox="-108 -108 216 216" role="img" aria-label="The finished flake, unfolded"></svg>
+  <div id="sky" aria-hidden="true"></div>
+  <div class="top">
+    <button type="button" id="edit">Edit</button>
+    <h2 id="finish-title" tabindex="-1">Your snowflake</h2>
+    <button type="button" id="new-flake" aria-haspopup="dialog">New flake</button>
+  </div>
+  <p id="award"><span class="unseen">Level: </span><span id="achieved"></span></p>
+  <div class="picture">
+    <svg id="flake" viewBox="-108 -108 216 216" role="img" aria-label="The finished flake, unfolded"></svg>
+    <button type="button" id="show-folded"></button>
+  </div>
   <div class="said">
     <p id="saved" class="message" role="status"></p>
-    <p id="award"><span class="unseen">Level: </span><span id="achieved"></span></p>
+    <p id="tap-hint" aria-hidden="true"></p>
   </div>
-  <div id="finish-view"><button type="button" id="show-folded" aria-pressed="false">Folded</button></div>
   <div class="choices">
     <button type="button" id="to-print" class="main">Print</button>
-    <button type="button" id="save">Save picture</button>
-    <button type="button" id="keep-designing">Keep designing</button>
-    <button type="button" id="new-flake">New flake</button>
+    <button type="button" id="share">Share</button>
   </div>
 </section>
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title" hidden>
+  <div>
+    <h2 id="ask-title">Start a new flake?</h2>
+    <button type="button" id="keep-flake">Keep this one</button>
+    <button type="button" id="start-new" class="main">New flake</button>
+  </div>
+</div>
 <section id="printing" class="screen" role="dialog" aria-modal="true" aria-labelledby="print-title" hidden>
   <div class="top"><h2 id="print-title" tabindex="-1">Print</h2><button type="button" id="close">Close</button></div>
   <div id="pages" class="picture" role="radiogroup" aria-label="What to print">
@@ -180,6 +193,11 @@
     <button type="button" id="print" class="main">Print</button>
   </div>
 </section>
+<div id="fall" hidden>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <p id="pun" role="status"></p>
+  <button type="button" id="stop-fall"></button>
+</div>
 <div id="paper" aria-hidden="true"></div>
 <script>
 /* SCRIPT */

@@ -32,7 +32,7 @@ test('nothing is requested after loading, and nothing is stored but that the dem
   await app.step('undo');
   await app.turn();
   await app.unfold();
-  await Promise.all([app.page.waitForEvent('download'), app.page.tap('#save')]);
+  await Promise.all([app.page.waitForEvent('download'), app.page.tap('#share')]);
   await app.printScreen();
   await app.page.tap('#pattern-only');
   await app.page.tap('#print');
@@ -81,6 +81,10 @@ test('40: nothing is left of the old screen, and no style, element or export is 
   // What change 003 took out: Smaller and Bigger, the fixed heights, sliding on resize, and dashed folds on the triangle.
   for (const [name, text] of Object.entries(src)) {
     assert.doesNotMatch(text, /[">'](smaller|bigger|sizes)["<']|#sizes|heightFrom|resizeToFit|shape-none-small|LIMITS\.heights|\bheights:|snow ?crystal|candy ?cane/i, name);
+  }
+  // What change 006 took out: Save picture, Keep designing and the old Folded button of the finish page.
+  for (const [name, text] of Object.entries(src)) {
+    assert.doesNotMatch(text, /Save picture|Keep designing|keep-designing|Saving|#save\b|["']save["']|savePicture|show-folded[^;]*aria-pressed/, name);
   }
   const html = src['index.html'];
   const code = Object.entries(src).filter(([name]) => name.endsWith('.js'));
@@ -179,8 +183,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   await frame.click('#unfold');
   await frame.waitForSelector('#to-print');
   await frame.waitForTimeout(350);
-  await frame.click('#save');
-  await frame.waitForFunction(() => document.getElementById('save').textContent === 'Save picture');
+  await frame.click('#share');
+  await frame.waitForFunction(() => document.getElementById('share').textContent === 'Download');
   await frame.click('#to-print');
   await frame.waitForTimeout(350);
   const fits = await frame.evaluate(() => [document.getElementById('print').getBoundingClientRect().bottom <= innerHeight, document.documentElement.scrollHeight]);
@@ -190,7 +194,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   await back();
   await frame.waitForSelector('#printing', { state: 'hidden' });
   await frame.waitForTimeout(350);
-  await frame.click('#keep-designing');
+  await frame.click('#edit');
   assert.equal(await frame.isVisible('#level'), true);
   assert.equal(await frame.textContent('#labels .now'), 'Easy');
   // So do the tool menu and the Shapes sheet, by button and by Back.
