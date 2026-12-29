@@ -1,6 +1,6 @@
 # Intent: Describe your flake
 
-Status: approved by CEO on 2026-12-29, with the layout, on the condition that Describe only starts a new flake. The build waits for change 005 to merge. Added later the same day at the CEO's request: the reassurances on the key screen and the section "The key: promises and protections". Using people's own keys is still not approved.
+Status: approved by CEO on 2026-12-29, with the layout, on the condition that Describe only starts a new flake. The build waits for change 005 to merge. Added later the same day at the CEO's request: the reassurances on the key screen and the section "The key: promises and protections". On 2026-12-29 the CEO also chose that people use their own Claude key. Going live is still a separate approval.
 
 The screens are sketched in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected.
 
@@ -28,7 +28,7 @@ An exploration on 2026-12-29 showed that this can work. The AI draws a few pictu
 Everyone sees Describe. Only adults with access to Claude can use it, and everything else works for everyone without it. **(assumption)** A grown-up does the describing, because Anthropic asks for extra safeguards, such as age checks, when children use its AI directly: https://support.claude.com/en/articles/9307344. The screen says that an AI makes the design.
 
 ## Constraints
-- No spending by the project. The proposal is that each person uses their own Claude API key, handled as described below. This is **not approved**. The alternative is that the project pays, with a monthly cap, which would need a server and its own privacy wording.
+- No spending by the project. Each person uses their own Claude API key, handled as described below. **(CEO, 2026-12-29)**
 - The description goes to Anthropic and nowhere else, under Anthropic's own terms. The project keeps no copy.
 - The app's own rules decide what can be cut and how hard it is, never the AI.
 - Built after change 005, whose designer it extends.
@@ -54,17 +54,8 @@ What we don't promise:
 
 Before going live: all GitHub Pages sites under one account share the same browser storage, so another project's page there could read a kept key. The Keep box ships only if the product has a web address of its own. Otherwise it is left out, and every key is forgotten on close.
 
-## Proposed: a small test paid for by the CEO
-On 2026-12-29 the CEO asked whether one key of theirs could serve a few testers, and prefers to stay on GitHub. **Nothing here is approved yet.**
-
-- A hidden shared key can't work on GitHub alone. GitHub Pages only serves files, so the key would be in the page for anyone to copy. GitHub Actions can hold a secret, but its terms rule out using it as the server behind an app.
-- **Recommended:** no shared key and no server. The CEO invites each tester to their Claude Console account, in a workspace with a monthly spend limit, and each tester makes a key there. They paste it like anyone else, the CEO pays, and keys and descriptions still go straight to Anthropic. Nothing extra is built.
-- For these testers "We never see it" is not fully true: the CEO pays, owns the account and can see its usage. Whether the Console's Logs page also shows what they typed is not confirmed, so assume it may. Before they start, testers get this note: "This test runs in Carl's Claude account. Carl pays, can see your usage, and may be able to see what you type." Check the Logs page with a made-up description before inviting anyone.
-- Testers need the Workspace Limited Developer role, the narrowest one that can make a key, in a workspace used for nothing else. The role may still show them other things in that workspace, including each other's work.
-- Handing out one key is not recommended: Anthropic says not to share keys.
-- **Later, if pasting a key loses too many people:** a small server on another host, with the key as its secret setting, a test link and daily limits. Descriptions would then pass through our server, and the privacy policy would have to say so.
-
 ## Not doing
+- A shared key, a server of our own, or testers using the CEO's account. GitHub alone can't keep a shared key hidden, and the CEO chose people's own keys instead (2026-12-29).
 - Describing a change to a flake that already has cuts, or adding to one by describing.
 - Photos, names, letters or numbers.
 - Moving, resizing, swapping or removing a picture in the flake. The CEO found it more complex than needed for now (2026-12-29).
@@ -78,10 +69,11 @@ On 2026-12-29 the CEO asked whether one key of theirs could serve a few testers,
 - A set of tricky descriptions, both unsuitable and merely sad, is handled as above.
 
 ## Open questions
-1. Do people use their own key, or does the project pay, with a monthly cap? Their own key is the step most likely to lose people.
+1. Is Describe for adults only? Proposed above, and not confirmed by the CEO.
 2. Should Expert flakes that go past the top of the scale be offered?
 
 ## Known risks
+- Pasting a key is the step most likely to lose people.
 - The live AI step has not been tried by the change lead, only with stand-in answers.
 - Styled flakes are mostly Expert, and Easy sometimes has nothing to offer.
 - One cut can have at most 8 parts today. AI pictures need more, or have to be split into several cuts.
