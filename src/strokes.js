@@ -147,7 +147,8 @@ function nearestCrossed(ring) {
 function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   const { outline } = design;
   // Quick, because a line that waits is judged again, with the place where it fails. That is slow to find.
-  const attempt = (points) => tryCut(design, { type: 'free', points }, { ...sizes, quick: true, falls });
+  const memo = new Map();
+  const attempt = (points) => tryCut(design, { type: 'free', points }, { ...sizes, quick: true, falls, memo });
   const folded = flat ? line.map((p) => ({ p, panel: 0 })) : foldStroke(line);
   const all = stretches(places(folded), outline, closed);
   if (!all.length) {

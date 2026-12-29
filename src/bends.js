@@ -2,7 +2,7 @@
 // else a quadratic Bezier that passes through `via` half way. Such a curve bends one way only and
 // always turns less than half a circle.
 import { FLAT, ON_EDGE } from './config.js';
-import { dist, distToLine, lerp, simplify } from './geometry.js';
+import { dist, distToLine, isShorter, lerp, simplify } from './geometry.js';
 
 export const toPieces = (points, via = []) => points.slice(1).map((b, i) => ({ a: points[i], b, via: via[i] ?? null }));
 
@@ -97,6 +97,26 @@ export function between(pieces, from, to) {
 
 const MOST_JOINS = 22; // places where pieces may meet, which sets how long the search takes
 const SAMPLES = 32; // places on a stretch where its distance is measured
+const ROUNDS = 3; // times a bend is fitted, each with a better guess of where on it the drawn places belong
+
+/** Of a few places on a bend about a fraction `from` along, the one nearest p. This runs more often than anything else, so it makes no lists. */
+function nearestBy(p, piece, from) {
+  const { a, b } = piece;
+  const c = control(piece);
+  let [u, v, least, at] = [Infinity, Infinity, Infinity, from];
+  for (let j = -4; j <= 4; j++) {
+    const t = Math.min(1, Math.max(0, from + j * 0.03));
+    const s = 1 - t;
+    const x = p[0] - (s ** 2 * a[0] + 2 * t * s * c[0] + t * t * b[0]);
+    const y = p[1] - (s ** 2 * a[1] + 2 * t * s * c[1] + t * t * b[1]);
+    if (!isShorter(x, y, u, v, least)) continue;
+    u = x;
+    v = y;
+    least = x * x + y * y;
+    at = t;
+  }
+  return at;
+}
 
 /** The bend from the first point to the last that is closest to those between: { via, stray }. */
 function fitBend(points, radius) {
@@ -105,7 +125,7 @@ function fitBend(points, radius) {
   for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + dist(points[i], points[i - 1]));
   let at = lengths.map((l) => l / lengths.at(-1));
   let best = { via: null, stray: Infinity };
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; round < ROUNDS; round++) {
     // Least squares for the control point, with each drawn point held to its own place on the curve.
     let weight = 0;
     const sum = [0, 0];
@@ -118,27 +138,28 @@ function fitBend(points, radius) {
     const via = [0, 1].map((k) => sum[k] / weight / 2 + (a[k] + b[k]) / 4);
     const piece = loosen({ a, b, via }, radius);
     const line = flatten([piece]);
-    const stray = Math.max(...points.map((p) => distToLine(p, line)));
+    let stray = 0;
+    for (let i = 0; i < points.length && stray < best.stray; i++) stray = Math.max(stray, distToLine(points[i], line));
     if (stray < best.stray) best = { via: piece.via, stray };
-    const curve = path(piece);
-    at = points.map((p, i) => {
-      if (i === 0 || i === points.length - 1) return at[i];
-      let [near, t] = [Infinity, at[i]];
-      for (let j = -4; j <= 4; j++) {
-        const tried = Math.min(1, Math.max(0, at[i] + j * 0.03));
-        const d = dist(p, curve(tried));
-        if (d < near) [near, t] = [d, tried];
-      }
-      return t;
-    });
+    if (round < ROUNDS - 1) at = points.map((p, i) => (i === 0 || i === points.length - 1 ? at[i] : nearestBy(p, piece, at[i])));
   }
   return best;
 }
 
 /** The straight line or bend for one stretch of the drawn line: { via, stray }. */
-function fitPiece(drawn, from, to, wobble, radius) {
+function fitPiece(drawn, from, to, wobble, radius, memo) {
   const n = Math.min(SAMPLES, to - from);
   const points = Array.from({ length: n + 1 }, (_, k) => drawn[Math.round(from + ((to - from) * k) / n)]);
+  const key = `${points[0]} ${points[n]}`;
+  const old = memo.get(key);
+  if (old?.points.length === n + 1 && old.points.every(([x, y], i) => x === points[i][0] && y === points[i][1])) return old.piece;
+  const piece = fitPoints(points, wobble, radius);
+  memo.set(key, { points, piece });
+  return piece;
+}
+
+function fitPoints(points, wobble, radius) {
+  const n = points.length - 1;
   const straight = { via: null, stray: Math.max(...points.map((p) => distToLine(p, [points[0], points[n]]))) };
   if (straight.stray <= wobble || n < 2) return straight;
   const bend = fitBend(points, radius);
@@ -148,8 +169,9 @@ function fitPiece(drawn, from, to, wobble, radius) {
 /**
  * The fewest straight lines and bends that stay within `wobble` of a drawn line, or the closest
  * `max` of them if that is not enough. A straight line is used wherever it is within `wobble`.
+ * `memo` is a Map that keeps what was fitted, for lines that are the same but for their ends, with the same `wobble` and `radius`.
  */
-export function fit(line, max, wobble, radius) {
+export function fit(line, max, wobble, radius, memo = new Map()) {
   if (line.length - 1 <= max && !wobble) return toPieces(line);
   // A quick finger leaves its points far apart, so measure between them too.
   const drawn = [line[0], ...line.slice(1).flatMap((b, i) => {
@@ -165,7 +187,7 @@ export function fit(line, max, wobble, radius) {
   /** The best single piece from join i to join j. Fitting a bend is the slow part, so only when asked. */
   const piece = (i, j) => {
     const key = i * joins.length + j;
-    if (!known.has(key)) known.set(key, fitPiece(drawn, place[i], place[j], wobble, radius));
+    if (!known.has(key)) known.set(key, fitPiece(drawn, place[i], place[j], wobble, radius, memo));
     return known.get(key);
   };
   // best[j] is the closest path to join j with the pieces used so far.

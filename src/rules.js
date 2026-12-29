@@ -183,8 +183,9 @@ function onUncutFold(outline, { shape, edge, at, height }) {
   const [from, to] = [half[0], half.at(-1)].map(([u]) => at + u * height);
   const outAt = ({ p }) => Math.hypot(...p);
   return outline.some((v, i) => {
+    if (v.edge !== edge) return false;
     const [a, b] = [outAt(v), outAt(outline[(i + 1) % outline.length])];
-    return v.edge === edge && Math.min(a, b) <= from + ON_EDGE && to <= Math.max(a, b) + ON_EDGE;
+    return Math.min(a, b) <= from + ON_EDGE && to <= Math.max(a, b) + ON_EDGE;
   });
 }
 
@@ -313,7 +314,7 @@ function asWritten(cut, outline, exact) {
  * Make a line drawn by hand into a cut that runs from edge to edge in few enough lines and bends:
  * { cut, adjusted }, or { code, spot }.
  */
-function tidy(points, outline, { wobble, reach, tidied }) {
+function tidy(points, outline, { wobble, reach, tidied, memo }) {
   const { maxLines, minRadius, minOpening } = LIMITS;
   const drawn = mergeClose(points);
   if (drawn.length < 2) return { code: 'small', spot: drawn.length ? circle(drawn[0]) : null };
@@ -332,7 +333,7 @@ function tidy(points, outline, { wobble, reach, tidied }) {
   const joined = bothEnds(dropAlongEdge(entered, outline), (way) => startAtEdge(way, outline, wobble));
   const line = flatten(joined);
 
-  let pieces = fit(line, maxLines, wobble, minRadius);
+  let pieces = fit(line, maxLines, wobble, minRadius, memo);
   // A fitted piece can bulge over an edge, so it ends there instead.
   const onPaper = stretchesOnPaper(flatten(pieces), outline).sort((a, b) => lengthOf(b.line) - lengthOf(a.line))[0];
   if (!onPaper) return { code: 'small', spot: circle(line[0]) };
@@ -362,8 +363,9 @@ function tidy(points, outline, { wobble, reach, tidied }) {
  * `falls` is which piece of a splitting line was asked for by hand. Without it, the smaller one
  * goes. A loaded cut says so itself, and keeps the centre if it says nothing.
  * `quick` is for asking whether a cut fits, not where it fails.
+ * `memo` is a Map to share between tries of one line with other ends, as `fit` says.
  */
-export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, falls, quick = false } = {}) {
+export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, falls, quick = false, memo } = {}) {
   const { outline, cuts } = design;
   let result = { cut: null, removed: null, splits: false, falls: null };
   const refuse = (code, spot = null) => ({ ok: false, code, message: message(code), spot, ...result });
@@ -378,7 +380,7 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
     if (!onUncutFold(outline, cut) || !run || lengthOf(run.line) < lengthOf(line) - 1e-4) return refuse(offCentre(outline, cut) ? 'shape-centre' : 'shape-off', line);
   } else {
     if (!strict && !exact) {
-      const drawn = tidy(cut.points, outline, { wobble, reach, tidied });
+      const drawn = tidy(cut.points, outline, { wobble, reach, tidied, memo });
       if (drawn.code) return refuse(drawn.code, drawn.spot);
       made = drawn.cut;
       ({ adjusted } = drawn);

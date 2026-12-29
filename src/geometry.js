@@ -28,22 +28,47 @@ export function freshOutline() {
 export const area = (pts) =>
   pts.reduce((sum, p, i) => sum + cross(p, pts[(i + 1) % pts.length]), 0) / 2;
 
+// Most of the time in judging a line goes on finding what is nearest, so what follows is written to be quick: it makes no
+// lists, and as Math.hypot is slow, it compares squares. Only two that differ by no more than rounding are measured.
+const ROUNDING = 1 + 1e-12;
+/** Whether [x, y] is shorter than [u, v], whose square is `least`. */
+export function isShorter(x, y, u, v, least) {
+  const square = x * x + y * y;
+  return square * ROUNDING < least || (square <= least * ROUNDING && Math.hypot(x, y) < Math.hypot(u, v));
+}
+
+/** How far along a segment the place nearest to p is. */
+function nearestAlong(p, a, b) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len2 = dx * dx + dy * dy;
+  return len2 ? Math.min(1, Math.max(0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2)) : 0;
+}
+
 function nearestOnSegment(p, a, b) {
-  const d = sub(b, a);
-  const len2 = d[0] * d[0] + d[1] * d[1];
-  const t = len2 ? Math.min(1, Math.max(0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / len2)) : 0;
+  const t = nearestAlong(p, a, b);
   const point = lerp(a, b, t);
   return { point, t, dist: dist(p, point) };
 }
 
 /** Nearest place on the outline: { point, dist, index, t }. */
 export function nearestOnOutline(p, outline) {
-  let best = { dist: Infinity };
-  outline.forEach(({ p: a }, index) => {
-    const near = nearestOnSegment(p, a, outline[(index + 1) % outline.length].p);
-    if (near.dist < best.dist) best = { ...near, index };
-  });
-  return best;
+  let [u, v, least] = [Infinity, Infinity, Infinity];
+  let best = null;
+  for (let index = 0; index < outline.length; index++) {
+    const a = outline[index].p;
+    const b = outline[index + 1 === outline.length ? 0 : index + 1].p;
+    const t = nearestAlong(p, a, b);
+    const x = p[0] - (a[0] + (b[0] - a[0]) * t);
+    const y = p[1] - (a[1] + (b[1] - a[1]) * t);
+    if (!isShorter(x, y, u, v, least)) continue;
+    u = x;
+    v = y;
+    least = x * x + y * y;
+    best = { a, b, t, index };
+  }
+  const { a, b, t, index } = best;
+  return { point: lerp(a, b, t), t, dist: Math.hypot(u, v), index };
 }
 
 /** Where a cut that ends near `p` joins the outline: { p, index, t, dist }, with any corner within MERGE taking it. */
@@ -64,11 +89,21 @@ export function straightToEdge([from, next], outline) {
   return stops.length ? lerp(from, far, Math.min(...stops)) : null;
 }
 
-export const distToLine = (p, line) => {
-  let best = Infinity;
-  for (let i = 0; i + 1 < line.length; i++) best = Math.min(best, nearestOnSegment(p, line[i], line[i + 1]).dist);
-  return best;
-};
+export function distToLine(p, line) {
+  let [u, v, least] = [Infinity, Infinity, Infinity];
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i];
+    const b = line[i + 1];
+    const t = nearestAlong(p, a, b);
+    const x = p[0] - (a[0] + (b[0] - a[0]) * t);
+    const y = p[1] - (a[1] + (b[1] - a[1]) * t);
+    if (!isShorter(x, y, u, v, least)) continue;
+    u = x;
+    v = y;
+    least = x * x + y * y;
+  }
+  return Math.hypot(u, v);
+}
 
 export function inPolygon(p, pts) {
   let inside = false;
@@ -83,14 +118,19 @@ export function inPolygon(p, pts) {
 
 /** Where segment ab meets segment cd, as a fraction along ab, or null. */
 function meet(a, b, c, d) {
-  const r = sub(b, a);
-  const s = sub(d, c);
-  const denom = cross(r, s);
+  const rx = b[0] - a[0];
+  const ry = b[1] - a[1];
+  const sx = d[0] - c[0];
+  const sy = d[1] - c[1];
+  const denom = rx * sy - ry * sx;
   if (Math.abs(denom) < 1e-12) return null;
-  const t = cross(sub(c, a), s) / denom;
-  const u = cross(sub(c, a), r) / denom;
+  const x = c[0] - a[0];
+  const y = c[1] - a[1];
   const slack = 1e-9;
-  return t >= -slack && t <= 1 + slack && u >= -slack && u <= 1 + slack ? Math.min(1, Math.max(0, t)) : null;
+  const t = (x * sy - y * sx) / denom;
+  if (!(t >= -slack && t <= 1 + slack)) return null;
+  const u = (x * ry - y * rx) / denom;
+  return u >= -slack && u <= 1 + slack ? Math.min(1, Math.max(0, t)) : null;
 }
 
 /** Whether a line from a to b goes back along itself to c, which would cut nothing but a slit with no width. */
