@@ -1,0 +1,42 @@
+// The composer itself: what stands, and how it is started, paused and stopped.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { readAnswer } from '../src/answer.js';
+import { compose, standing } from '../src/compose.js';
+import { toData } from '../src/design.js';
+import { seeded } from './support.mjs';
+
+const saved = JSON.parse(await readFile(new URL('answers.json', import.meta.url), 'utf8'));
+const { pictures } = readAnswer(saved[0].answer);
+const at24 = (half) => half.map((p) => p.map((v) => v / 24));
+
+test('a picture stands on one foot or on two that close above the gap, and on nothing else', () => {
+  const [trunk, door] = [[[0, 0], [0, 2], [10, 2], [12, 9], [24, 0]], [[9, 0], [9, 3.5], [0, 3.5], [0, 9.5], [12, 9.5], [24, 0]]].map((half) => standing(at24(half)));
+  assert.equal(trunk.door, null);
+  assert.deepEqual(trunk.outer[0], [0, 2 / 24]);
+  assert.deepEqual(door.outer[0], [0, 9.5 / 24]);
+  assert.deepEqual(door.door, at24([[9, 0], [9, 3.5], [0, 3.5]]));
+  // Four legs, feet that are points, and nothing that reaches down beside the gap.
+  assert.equal(standing(at24([[12, 0], [12, 3], [0, 5], [0, 8], [6, 9], [6, 14], [0, 14], [0, 18], [24, 0]])), null);
+  assert.equal(standing(at24([[5, 0], [0, 7.5], [9.3, 5.3], [15.5, 12.5], [16, 3.5], [24, 0]])), null);
+});
+
+test('the same chances give the same flake, and no pictures give none', async () => {
+  const make = (seed) => compose({ pictures, style: 'geometric', level: 'Easy', random: seeded(seed) });
+  assert.deepEqual(toData((await make(3)).design), toData((await make(3)).design));
+  assert.equal(await compose({ pictures: [], style: 'natural', level: 'Easy' }), null);
+});
+
+test('it rests often, and stops at once if resting throws', async () => {
+  let [last, longest, rests] = [performance.now(), 0, 0];
+  const rest = () => {
+    longest = Math.max(longest, performance.now() - last);
+    rests++;
+    last = performance.now();
+  };
+  await compose({ pictures, style: 'natural', level: 'Hard', random: seeded(1), rest });
+  assert.ok(rests > 5, `${rests} rests`);
+  assert.ok(longest < 200, `${Math.round(longest)} ms without a rest`); // about 30 on a quiet machine. `speed` has the real limit
+  await assert.rejects(compose({ pictures, style: 'natural', level: 'Hard', random: seeded(1), rest: () => { throw new Error('stopped'); } }), /stopped/);
+});

@@ -6,8 +6,8 @@ Status: approved by change lead, 2026-12-29
 New, in `src/`:
 - `ask.js`: the only file that talks to Anthropic. `ask(words, key, signal)` makes one request and gives back the answer as plain data, or throws one of the reasons in the spec's table. `needsKey` is beside it. A trial build swaps this one file, as earlier trials swapped `print.js`.
 - `answer.js`: the instructions, the schema, and `readAnswer`, which checks every value and gives pictures, the sentence and whether it was declined. It knows nothing of the network or the page.
-- `compose.js`: `compose({ pictures, style, level, random, rest, used })` gives one flake or null: `{ design, level, parts }`, where each part has a name, `paper` and a place inside it.
-- `lines.js`: what a style looks like: outer edges, branches, ornaments, and how a picture's outline is straightened or rounded.
+- `compose.js`: `compose({ pictures, style, level, random, rest, used })` gives one flake or null: `{ design, level, parts }`, where each part has a name, `paper`, a place inside it, and `picture`, which is false for an ornament.
+- `lines.js`: what a style looks like: outer edges, what sticks out between paper pictures, frames, ornaments, and how a picture's outline is straightened or rounded.
 - `describe.js`: the key, the description, the wait, the choices, the messages, and what is kept until the page closes.
 
 Changed:
@@ -18,7 +18,7 @@ Changed:
 - `index.html`, `style.css`: the button in both places, `#key`, `#get-key`, `#describe`, `#pick`, and the added Privacy lines, all hidden without the flag.
 - `build.mjs`: the policy. `site-pictures.mjs`: `bypassCSP`, because it adds a script of its own.
 - `package.json` stays. No new dependency.
-- `test/`: `ask`, `answer`, `describe`, `describe-layout`, `policy` and `composed-1` to `-3` are new, with `answers.json`. `rules`, `page`, `site`, `privacy`, `title`, `computer`, `screen` and `speed` are extended.
+- `test/`: `ask`, `answer`, `describe`, `describe-layout`, `policy` and `compose` and `composed-1` to `-3` are new, with `answers.json`. `rules`, `page`, `site`, `privacy`, `title`, `computer`, `screen` and `speed` are extended.
 
 ## How it works
 **The request.** As agreed: plain `fetch`, streamed, `claude-opus-5-6`, medium effort, 20,000 tokens at most. A small reader puts lines together across chunks, takes `text_delta`, ignores events it does not know, and needs `message_stop`. Only `end_turn` is read further. One `AbortController` serves Stop, Close, Back, Remove, leaving the page and the 3 minutes. The answer is ignored if a later press or a stop came first.
@@ -36,9 +36,18 @@ Changed:
 | Anything else, such as 404 | something went wrong |
 
 **The composer.** For each level, in order:
-1. **Try.** Pick a layout: pictures as holes on one or both folds, paper pictures at the six points with holes between, or paper on both folds. Then pick pictures, sizes and places by chance. Cheap checks come first, then `tryCut` strict for every cut, a strip of 4.3 mm or more, and the app's own score.
-2. **Rate** each one that fits: size of the pictures, a penalty for any under 18 mm, how many different things it shows, the widest stretch of bare paper, how near it is to half paper, and whether it is in its level. Pictures already used at an earlier level count less, so that the four differ. (That last point was not in the trial. The rest was.)
-3. **Finish** the best three with ornaments, the largest that fits first, never inside a paper picture. Rate again. The best one wins. One whose label is not that of its place is never offered.
+1. **Try.** Pick a layout and pictures by chance. Then each picture is made as large as fits, and not a size by chance. A hole may lie either way up, as many pictures are widest at the bottom and so is the paper far from the center. Quick checks of the air round it come first, then `tryCut` strict for every cut, and a strip of 4.3 mm or more.
+2. **Rate** each one that fits: size of the pictures, a penalty for any under 18 mm, a second picture, the widest stretch of bare paper, how near it is to a little over half paper, whether it is in its level, and whether other levels already show its pictures.
+3. **Finish** the best three with one or two kinds of ornament, the largest that fits first, never inside a paper picture. Rate again. The best one wins. One whose label is not that of its place is never offered. If none of the three is of its level, up to eight are finished.
+
+The layouts are what makes the levels differ:
+
+| Level | Layouts |
+|---|---|
+| Easy | One bold picture as a hole, six times, in a plain edge. Now and then as paper |
+| Medium | Holes on one or both folds, or paper pictures at the points |
+| Hard | Paper pictures at the six points, standing on a clean body with holes in it |
+| Expert | Paper pictures standing in framed holes with other holes between, or a ring of twelve paper pictures |
 
 **What is better than in the exploration:**
 
@@ -48,7 +57,9 @@ Changed:
 | Bare middles | The widest bare stretch counts against a flake, and Easy gets up to two ornaments |
 | Ornaments cut into the paper pictures | They stay out, so the silhouettes read |
 | Easy kept every corner of a picture, so few fitted | Easy also tries plainer outlines, by up to 2.2 mm |
-| Facing pairs could be made paper, which broke them | Only a picture that stands on a foot 3.4 mm wide or more at 24 mm is |
+| Facing pairs could be made paper, which broke them | Only a picture that stands is: on one foot, thickened to 4.8 mm if it is thin, or on two that close above a gap, such as a doorway, which is then cut out as well |
+| Ragged nibbles beside the paper pictures | They stand on a plain edge, and what sticks out between them starts 5 mm away or is left out |
+| The same pictures at several levels | One already shown counts against a flake, most of all as its main picture |
 
 ## Order of work
 Tests come with each step. Each step leaves the checks passing.
@@ -59,7 +70,18 @@ Tests come with each step. Each step leaves the checks passing.
 5. Privacy, layout at every size, keyboard and speech.
 6. `npm run check`, then the trial build.
 
+## Changes made while building
+Steps 1 and 2, 2026-12-29:
+- **Layouts, sizes and feet** are as described above, and no longer as in the trial. Pictures of chance sizes came out small, and the levels looked alike. Seen on sheets of the five usable answers of seven that Claude gave unaided.
+- **Easy and Medium keep sharp corners** in Natural, because each rounded corner costs points. The outer edge and the curves in the pictures carry the style there.
+- **Fewer tries are needed:** a level stops at 30 good ones or 260 tries, or at 4 good ones after 3 seconds.
+- **Measured again:** 0 of 300 places empty, over 5 answers, 3 styles, 4 levels and 5 seeds. In Chromium slowed 4 times, four levels took 5 to 12 s, and the longest stretch without a pause was 59 ms. The longest line had 124 places.
+- **`answers.json` holds 5 answers** to the earlier instructions. The rest come with answers to the final ones.
+- **For step 3:** the API can also end with `stop_reason: "schema_enforcement_failed"`, and `max_tokens`. Both are an unusable answer.
+
 ## Risks
+The table is from the trial, before the build.
+
 Measured on 2026-12-29 in scratch copies, in Node 22 and in Chromium with the processor slowed 4 times. The pictures were 18 drawn by Claude earlier, in 3 sets of 6.
 
 | Question | Result |
@@ -103,7 +125,7 @@ Measured on 2026-12-29 in scratch copies, in Node 22 and in Chromium with the pr
 ## Decisions
 - **A cut of its own type, `composed`,** and not a higher limit or splitting. It may have up to 200 parts, and passes everything else in `tryCut` unchanged. Only the strict path reads it. What a hand draws goes through `tidy`, which always makes a `free` cut of at most 8 parts, so there is no way round. Splitting would need every half-made step to be a sound flake by itself. An option on `tryCut` would make designs that `fromData` then refuses. The format becomes version 5, and older ones still load.
 - **The main thread with pauses,** not a worker. It keeps up as measured. A worker would need the policy to allow `blob:` scripts, a second copy of the cutting rules in the file, and a frame that allows it, which the CEO's private demo may not.
-- **Effort before time.** A level stops at 16 good tries or 1,200 tries. After 3 seconds it stops at 4 good ones. So a slow phone gets fewer to choose from, never none because of time.
+- **Effort before time.** A level stops at 30 good tries or 260 tries. After 3 seconds it stops at 4 good ones. So a slow phone gets fewer to choose from, never none because of time.
 - **Chance is handed in.** `compose` takes `random`, and the page passes `Math.random`. Tests pass a seed, or set `Math.random` before the page loads.
 - **The policy** is `default-src 'none'`, the script by its hash, `style-src 'unsafe-inline'`, `img-src 'self' data: blob:`, `connect-src https://api.anthropic.com`, `base-uri` and `form-action 'none'`. Inline styles stay allowed, because the sheet and the menu set them. `'self'` is for the site's icon.
 - **On a computer** the style choices and the flakes move into the description's screen, and on a phone into `#pick`. They are the same elements, so there is one set, and turning or resizing loses nothing.
