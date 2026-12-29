@@ -25,7 +25,7 @@ An exploration on 2026-12-29 showed that this can work. The AI draws a few pictu
 | **Removed** | Nothing. |
 
 ## Who it affects
-Everyone sees Describe. Only adults with access to Claude can use it, and everything else works for everyone without it. **(assumption)** A grown-up does the describing, because Anthropic asks for extra safeguards, such as age checks, when children use its AI directly: https://support.claude.com/en/articles/9307344. The screen says that an AI makes the design.
+Everyone sees Describe. Only adults with access to Claude can use it, and everything else works for everyone without it. **(CEO, 2026-12-29)** A grown-up does the describing, because Anthropic asks for extra safeguards, such as age checks, when children use its AI directly: https://support.claude.com/en/articles/9307344. The screen says that an AI makes the design.
 
 ## Constraints
 - No spending by the project. Each person uses their own Claude API key, handled as described below. **(CEO, 2026-12-29)**
@@ -69,8 +69,7 @@ Before going live: all GitHub Pages sites under one account share the same brows
 - A set of tricky descriptions, both unsuitable and merely sad, is handled as above.
 
 ## Open questions
-1. Is Describe for adults only? Proposed above, and not confirmed by the CEO.
-2. Should Expert flakes that go past the top of the scale be offered?
+1. Should Expert flakes that go past the top of the scale be offered?
 
 ## Known risks
 - Pasting a key is the step most likely to lose people.
