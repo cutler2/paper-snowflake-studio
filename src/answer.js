@@ -65,9 +65,6 @@ export const SCHEMA = recordOf({
   left_out: text,
 });
 
-/** How many pictures are finished in an answer that is still being written. Only the outline of a picture ends in two brackets. */
-export const finishedIn = (text) => text.match(/\]\s*\]/g)?.length ?? 0;
-
 const MOST_PICTURES = 12;
 const MOST_PARTS = 40;
 const LONGEST = { name: 30, idea: 60, leftOut: 160 }; // characters

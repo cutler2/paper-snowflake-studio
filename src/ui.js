@@ -101,7 +101,7 @@ const placed = (keys) => keys.replace('closes', 'drops it'); // on a computer th
 const CHOOSE = 'Choose a shape';
 
 /** Words for a finger, or for a mouse if that is what is used. */
-const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace(/^Tap\b/, 'Click').replace(/^Swipe\b/, 'Drag').replace('Lift your finger', 'Let go') : text);
+const forHand = (text) => (byMouse ? text.replace(/\btap\b/, 'click').replace(/^Tap\b/, 'Click').replace('Lift your finger', 'Let go') : text);
 
 function hint() {
   if (active?.held) return 'Bigger or smaller, to any size that fits';

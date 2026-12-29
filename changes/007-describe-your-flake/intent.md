@@ -87,8 +87,3 @@ Settled by the CEO on 2026-12-29: a flag in the link shows beta features, and De
 - The live AI step has not been tried by the change lead, only with stand-in answers.
 - Styled flakes are mostly Expert, and Easy sometimes has nothing to offer.
 - One cut can have at most 8 parts today. AI pictures need more, or have to be split into several cuts.
-
-## Added by the CEO on 2026-12-29, after the first demo
-- **New:** during the wait, a larger screen with a paper flake to spin and flip by swiping, and a ring round it that shows progress.
-- **Replaced and removed:** the small swaying flake and the Stop button inside the description.
-- **Stays:** everything else.

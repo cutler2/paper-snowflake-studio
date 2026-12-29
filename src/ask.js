@@ -50,10 +50,9 @@ const parse = (text, why) => {
 
 /**
  * Ask for pictures of `words`. Gives the answer as it came, for `readAnswer`, or throws an error whose message is only one
- * of these: 'key', 'limit', 'turned-down', 'not-allowed', 'busy', 'offline', 'declined', 'unusable' or 'other'. `onText` gets
- * all of the answer that is there so far, each time there is more.
+ * of these: 'key', 'limit', 'turned-down', 'not-allowed', 'busy', 'offline', 'declined', 'unusable' or 'other'.
  */
-export async function ask(words, key, signal, onText = () => {}) {
+export async function ask(words, key, signal) {
   if (!/^[!-~]+$/.test(key)) throw failed('key'); // no header can hold it
   const response = await fetch(API, {
     method: 'POST',
@@ -82,10 +81,7 @@ export async function ask(words, key, signal, onText = () => {}) {
   for await (const data of eventsIn(response.body)) {
     const event = parse(data, 'other');
     if (event.type === 'error') throw failed(IN_STREAM[event.error?.type] ?? 'other');
-    if (event.type === 'content_block_delta' && event.delta?.type === 'text_delta') {
-      text += event.delta.text;
-      onText(text);
-    }
+    if (event.type === 'content_block_delta' && event.delta?.type === 'text_delta') text += event.delta.text;
     if (event.type === 'message_delta') stopped = event.delta?.stop_reason ?? stopped;
     if (event.type !== 'message_stop') continue;
     if (stopped === 'refusal') throw failed('declined');

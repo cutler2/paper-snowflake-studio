@@ -173,22 +173,16 @@
       </div>
     </div>
     <p id="describe-message" class="message"></p>
+    <div id="wait" hidden>
+      <svg class="white sways" viewBox="-104 -104 208 208" aria-hidden="true"></svg>
+      <p>Claude is drawing your pictures. This can take a minute.</p>
+    </div>
     <button type="button" id="design-it" class="main">Design it</button>
+    <button type="button" id="stop-asking" hidden>Stop</button>
     <button type="button" id="see-flakes" hidden>See your flakes</button>
     <div class="links"><button type="button" id="remove-key" data-key>Remove my key</button><button type="button" id="describe-privacy">Privacy</button></div>
   </div>
   <svg id="describe-picture" class="white" viewBox="-104 -104 208 208" aria-hidden="true"></svg>
-</section>
-<section id="wait" class="screen" role="dialog" aria-modal="true" aria-label="Describe" data-beta hidden>
-  <div id="room">
-    <div id="toy" tabindex="0" role="application" aria-label="Paper flake. Turn it with the arrow keys.">
-      <svg id="ring" viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48"/><circle id="done-so-far" r="48" pathLength="100"/></svg>
-      <div id="toy-shade"><svg viewBox="-100 -100 200 200" aria-hidden="true"><filter id="soft"><feGaussianBlur stdDeviation="2.2"/></filter><path transform="rotate(-90)" fill-rule="evenodd" filter="url(#soft)"/></svg></div>
-      <div id="toy-flake"><svg class="white" viewBox="-100 -100 200 200" aria-hidden="true"></svg><svg class="white" viewBox="-100 -100 200 200" aria-hidden="true"></svg></div>
-    </div>
-  </div>
-  <div id="wait-words"><p id="drawing-pictures">Claude is drawing your pictures. This can take a minute.</p><p id="spin-hint"></p></div>
-  <button type="button" id="stop-asking">Stop</button>
 </section>
 <section id="pick" class="screen" role="dialog" aria-modal="true" aria-labelledby="pick-title" data-beta hidden>
   <div class="top"><h2 id="pick-title" tabindex="-1">Pick one</h2><button type="button" id="close-pick">Back</button></div>

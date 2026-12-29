@@ -41,16 +41,16 @@ function enter(id, at) {
   show(id, true);
   $(id).scrollTop = 0;
   at?.scrollIntoView();
-  (at ?? $(id).querySelector('#home, #demo-next, #toy, #stop-fall, #keep-flake, h2[tabindex], [aria-checked="true"]')).focus({ preventScroll: true });
+  (at ?? $(id).querySelector('#home, #demo-next, #stop-fall, #keep-flake, h2[tabindex], [aria-checked="true"]')).focus({ preventScroll: true });
   appeared({ byPress: true });
 }
 
-/** Put a screen in the place of the one on top, with no step of its own for Back. `back` gets the focus when it closes, or else what would have. */
-export function swapScreen(id, closed, back) {
+/** Put a screen in the place of the one on top, with no step of its own for Back. */
+export function swapScreen(id, closed) {
   const top = open.at(-1);
   show(top.id, false);
   top.closed();
-  Object.assign(top, { id, closed, back: back ?? top.back });
+  Object.assign(top, { id, closed });
   enter(id);
 }
 
