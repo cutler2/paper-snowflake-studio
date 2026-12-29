@@ -175,7 +175,7 @@ Both make a waiting line with dots. It is mirrored in all panels, and the paper 
 **Choosing.** The first tool button opens a menu of Freehand, Line and Curve. It reads "Draw", "Line" or "Curve", with an arrow. A tap outside closes the menu and draws nothing. The choice lasts until the page closes.
 
 ### Undo and Redo
-Undo and Redo step through cuts and New flake, and the scale follows. While a line waits, they first step through its dots. A new cut or New flake clears Redo. Neither changes the view, Turn or tool.
+Undo and Redo step through cuts, and the scale follows. While a line waits, they first step through its dots. A new cut clears Redo. New flake clears both, so nothing brings the old flake back. Neither changes the view, Turn or tool.
 
 ### When a stroke is refused
 The design, count and Undo stay as they were. The stroke stays as a dashed line in the panel where it was drawn, with the problem spot outlined, until the next touch or key. Its mirrored copies go. The person can draw again at once.
@@ -238,7 +238,7 @@ If several apply to a cut that was made, only the lowest one in the table shows.
 - A screen reader calls the drawing area "Folded triangle", and says of a shape that it is "on the right fold line" or "on the left fold line".
 
 ### Unfold, Print and Save (Stage 2)
-- **Unfold** opens "Your snowflake": the existing animation, at most 2 seconds, or none with reduced motion. One quiet line of text gives the label and cuts, such as "Medium, 3 cuts", with no bar. **Keep designing** and Escape return to the mode, view and tool the person left. **New flake** returns to an uncut flake in the same mode. One Undo brings the old one back. It replaces Start over.
+- **Unfold** opens "Your snowflake": the existing animation, at most 2 seconds, or none with reduced motion. One quiet line of text gives the label and cuts, such as "Medium, 3 cuts", with no bar. **Keep designing** and Escape return to the mode, view and tool the person left. **New flake** returns to an uncut flake in the same mode, with nothing to undo. It replaces Start over.
 - **Print** shows small pictures of both versions, the chosen one outlined, and one switch, **Include folding steps**, on at first. Tapping a picture sets the switch too. **Print** opens the device's own print window. **Close** goes back.
 - **Pattern only** drops the six steps. It keeps the fold lines and letters, cut lines, hatching, center dot and the two short notes at the top, because one of them is about needing a grown-up. Nothing else on the page moves.
 - **Save picture** is unchanged from spec 001. Neither the printed page nor the picture mentions difficulty.
@@ -356,7 +356,7 @@ Keep the current paper, background and type. Every control has a touch area of a
 
 **Unfold, print, save**
 
-31. Unfold plays in at most 2 seconds and ends on the flake designed, with its label and cuts in one line, the same as on the scale. With reduced motion there is no animation. Keep designing returns to the same mode, view, tool, cuts and Undo. After New flake, one Undo restores the design.
+31. Unfold plays in at most 2 seconds and ends on the flake designed, with its label and cuts in one line, the same as on the scale. With reduced motion there is no animation. Keep designing returns to the same mode, view, tool, cuts and Undo. After New flake, neither Undo nor Redo brings the design back.
 32. With steps, the printed page is the same as before this change for the same design. Pattern only has no steps, and its fold lines, letters, cut lines and hatching are identical in place and size. Both are one page on Letter and on A4.
 33. The fold-and-cut check in criterion 20 passes for both printed versions, for designs that mix shapes, Freehand, Line and Curve.
 34. **[Phone]** Print opens the phone's print window with one page, and Save picture gives a picture the person can find and open.

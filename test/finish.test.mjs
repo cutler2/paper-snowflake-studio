@@ -7,7 +7,7 @@ import { build } from 'esbuild';
 import { DIAMOND, openClose as open, pdfPages, readPdf } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { A4, compare, foldAndCut } from './fold-checker.mjs';
-import { COMPUTERS, PHONES, computer, faults, phone } from './screen.mjs';
+import { COMPUTERS, PHONES, back, computer, faults, isTitle, phone, startsAfresh } from './screen.mjs';
 import { turned } from './support.mjs';
 
 const ACROSS = [[24, -15], [24, 15]];
@@ -115,17 +115,38 @@ test('31: Edit and Escape return to the same view, Rotate, tool, cuts and Undo, 
   }
 });
 
-test('31: New flake is uncut, and one Undo restores the design', async () => {
+test('31: New flake is uncut, and nothing brings the design back', async () => {
   const app = await open(still);
-  const { page } = app;
   await app.cut(DIAMOND);
   await app.cut([[26, 0], [32, 9], [38, 0]]);
-  const drawn = await app.drawn();
   await app.unfold();
   await app.newFlake();
   assert.deepEqual([await shown(app), await app.count(), await app.level(), (await app.flake()).length], ['', 0, null, 1]);
-  await app.step('undo');
-  assert.deepEqual([await app.drawn(), await app.count()], [drawn, 2]);
+  await startsAfresh(app);
+  assert.deepEqual(app.errors, []);
+});
+
+test('31: after New flake, the browser’s Back and Forward do not bring the old flake back either', async () => {
+  const app = await open(still);
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await app.newFlake();
+  await page.waitForTimeout(350);
+  const forward = async () => {
+    await page.evaluate(() => history.forward());
+    await page.waitForTimeout(350);
+  };
+  await forward();
+  assert.deepEqual([await shown(app), await page.isVisible('#ask'), await app.count()], ['', false, 0]);
+  await back(page);
+  assert.deepEqual([await isTitle(page), await page.isVisible('#yours'), await page.isVisible('#play-design')], [true, false, true]);
+  await forward();
+  assert.deepEqual([await isTitle(page), await page.isVisible('#yours')], [true, false]);
+  await app.press('#play-design');
+  await page.waitForTimeout(350);
+  await startsAfresh(app);
+  assert.deepEqual(app.errors, []);
 });
 
 test('31: New flake clears Redo, also of a line that was taken back', async () => {
@@ -136,7 +157,7 @@ test('31: New flake clears Redo, also of a line that was taken back', async () =
   assert.ok(await app.can('redo'));
   await app.unfold();
   await app.newFlake();
-  assert.deepEqual([await app.can('redo'), await app.can('undo')], [false, true]);
+  await startsAfresh(app);
 });
 
 test('18: with no cuts there is no next step. Done comes with the first cut, and gives way to X and Cut while a line waits', async () => {

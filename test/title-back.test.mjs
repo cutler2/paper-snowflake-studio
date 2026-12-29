@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { DIAMOND, open, openClose } from './browser.mjs';
-import { COMPUTERS, DESIGN, PHONES, active, back, computer, faults, isTitle, phone, press, tabTo, where } from './screen.mjs';
+import { COMPUTERS, DESIGN, PHONES, active, back, computer, faults, isTitle, phone, press, startsAfresh, tabTo, where } from './screen.mjs';
 
 const calm = { reducedMotion: 'reduce' };
 const SIZES = [...[...PHONES, [844, 340]].map((size) => [size, phone(size, calm)]), ...COMPUTERS.map((size) => [size, computer(size, calm)])];
@@ -186,27 +186,73 @@ test('17: an open sheet closes and drops its shape, which a computer keeps', asy
   await go(wide, 'keep-going');
   assert.deepEqual(await wide.copies(), line);
   await go(wide, 'home');
-  await go(wide, 'start-over');
+  await wide.newFlake('start-over');
+  await pause(wide.page);
   await go(wide, 'play-design');
   assert.deepEqual([await wide.page.locator('#shape [aria-checked=true]').count(), await wide.ink(), wide.errors, app.errors], [0, '', [], []], 'New flake drops it');
 });
 
-test('18: New flake shows the ordinary title and plays the opening, and one Undo brings the old flake back', async () => {
-  const app = await start({ reducedMotion: 'no-preference' });
-  const { page } = app;
+/** The title with your flake and a line that waits, for New flake. */
+async function toTitle(options) {
+  const app = await start(options);
   await app.cut(DIAMOND);
   await app.drag([[26, 0], [32, 9], [38, 0]]);
-  const drawn = await app.drawn();
+  await pause(app.page);
+  const line = await app.dots();
   await go(app, 'home');
-  await page.tap('#start-over');
-  assert.deepEqual([await words(page), await yours(page), await active(page), await page.locator('#cone').count()], [ORDINARY, null, 'name', 1]);
+  return { ...app, line };
+}
+
+test('18: once confirmed, New flake shows the ordinary title and plays the opening, and nothing brings the old flake back', async () => {
+  const app = await toTitle({ reducedMotion: 'no-preference' });
+  const { page } = app;
+  await app.newFlake('start-over');
+  assert.deepEqual([await isTitle(page), await words(page), await yours(page), await active(page), await page.locator('#cone').count()], [true, ORDINARY, null, 'name', 1]);
   await page.waitForTimeout(100);
   assert.equal(await reads(page), 'New flake. No cuts yet');
+  await page.keyboard.press('Control+z');
   await page.waitForSelector('#picture .outline', { state: 'attached' });
+  await page.evaluate(() => history.forward());
+  await pause(page);
+  assert.deepEqual([await isTitle(page), await words(page), await page.isVisible('#ask')], [true, ORDINARY, false]);
   await go(app, 'play-design');
-  assert.deepEqual([await app.count(), await app.dots()], [0, []]);
-  await go(app, 'undo');
-  assert.deepEqual([await app.count(), await app.drawn(), app.errors], [1, drawn, []]);
+  await startsAfresh(app);
+  await back(page);
+  assert.deepEqual([await isTitle(page), await words(page), app.errors], [true, ORDINARY, []]);
+});
+
+test('18: New flake on the title asks first, over the title, and each way to keep the flake leaves everything as it was, at every size', () => Promise.all(SIZES.map(async ([size, options]) => {
+  const app = await toTitle(options);
+  const { page } = app;
+  const look = async () => [await isTitle(page), await words(page), await yours(page), await app.design(), await app.ink()];
+  const before = await look();
+  const ways = {
+    'Keep this one': () => app.press('#keep-flake'),
+    Escape: () => page.keyboard.press('Escape'),
+    Back: () => back(page),
+    'a tap outside': () => (options.mouse ? page.mouse.click(8, 8) : page.touchscreen.tap(8, 8)),
+  };
+  for (const [way, keep] of Object.entries(ways)) {
+    await go(app, 'start-over');
+    assert.deepEqual([await page.isVisible('#ask'), await active(page), await look(), await page.evaluate(() => document.getElementById('title').inert), await faults(page)], [true, 'keep-flake', before, true, []], `${size} ${way}`);
+    await app.press('#ask-title');
+    assert.ok(await page.isVisible('#ask'), 'a tap on the question itself keeps it open');
+    await keep();
+    await pause(page);
+    assert.deepEqual([await page.isVisible('#ask'), await active(page), await look(), await page.evaluate(() => [document.getElementById('title').inert, history.state?.screens ?? 0])], [false, 'start-over', before, [false, 0]], `${size} ${way}`);
+  }
+  await go(app, 'keep-going');
+  assert.deepEqual(await app.dots(), app.line, `${size}, the line still waits`);
+  assert.ok(app.line.length > 1, String(size));
+  await go(app, 'cancel');
+  assert.deepEqual([await app.can('undo'), await app.count(), app.errors], [true, 1, []], String(size));
+})));
+
+test('18: under the question on the title, a screen reader finds nothing else', async () => {
+  const app = await toTitle();
+  await go(app, 'start-over');
+  const tree = (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value && /^(dialog|heading|button|image|img)$/.test(n.role.value)).map((n) => `${n.role.value}: ${n.name.value}`);
+  assert.deepEqual(tree, ['dialog: Start a new flake?', 'heading: Start a new flake?', 'button: Keep this one', 'button: New flake']);
 });
 
 test('19: left in Folded, the title shows the folded triangle, and the open flake only when Unfold was pressed on it as it is', async () => {
@@ -278,8 +324,25 @@ test('21: where history throws or does nothing, the home button, Keep going and 
     await go(app, 'keep-going');
     assert.deepEqual(await where(page), DESIGN);
     await go(app, 'home');
-    await go(app, 'start-over');
+    for (const keep of [() => go(app, 'keep-flake'), () => page.keyboard.press('Escape')]) {
+      await go(app, 'start-over');
+      assert.ok(await page.isVisible('#ask'));
+      await keep();
+      assert.deepEqual([await isTitle(page), await words(page), await page.isVisible('#ask')], [true, YOURS, false]);
+      await pause(page);
+    }
+    await app.newFlake('start-over');
+    await pause(page);
     assert.deepEqual([await words(page), app.errors], [ORDINARY, []]);
+    await go(app, 'play-design');
+    await startsAfresh(app);
+    // And from the finish page.
+    await app.cut(DIAMOND);
+    await app.unfold();
+    await app.newFlake();
+    await pause(page);
+    await startsAfresh(app);
+    assert.deepEqual(app.errors, []);
   }
 });
 
@@ -300,8 +363,16 @@ test('22: a double tap on home, Keep going or New flake does the same as one tap
     await twice('keep-going');
     assert.deepEqual([await where(page), await app.design(), await app.ink(), await page.isVisible('#over')], [DESIGN, before, '', false], String(size));
     await twice('home');
+    const asks = async () => [await isTitle(page), await words(page), await page.isVisible('#ask'), await app.design()];
     await twice('start-over');
-    assert.deepEqual([await isTitle(page), await words(page)], [true, ORDINARY], String(size));
+    assert.deepEqual(await asks(), [true, YOURS, true, before], `${size}, it only asks`);
+    await twice('keep-flake');
+    assert.deepEqual(await asks(), [true, YOURS, false, before], String(size));
+    await twice('start-over');
+    const drawn = page.evaluate(() => new Promise((done) => { document.getElementById('start-new').addEventListener('click', () => setTimeout(() => done(document.querySelector('#picture .outline').getAttribute('d')))); }));
+    await twice('start-new');
+    assert.deepEqual((await asks()).slice(0, 3), [true, ORDINARY, false], String(size));
+    assert.equal(await page.getAttribute('#picture .outline', 'd'), await drawn, `${size}, and the flake under it is not pressed`);
     assert.deepEqual(app.errors, []);
   }
 });
@@ -358,7 +429,22 @@ test('23: by keyboard alone, home, Keep going and New flake, with focus where it
   assert.deepEqual([await where(page), await active(page)], [DESIGN, 'home']);
   await press(page, 'Escape', 'Escape');
   assert.deepEqual(await where(page), DESIGN);
-  for (const key of ['Enter', 'Tab', 'Tab', 'Enter']) await page.keyboard.press(key);
+  for (const key of ['Enter', 'Tab', 'Tab']) await page.keyboard.press(key);
+  /** Whether the question is there after each repeat of a key held down. */
+  const hold = async () => {
+    const asked = [];
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.down('Enter');
+      asked.push(await page.isVisible('#ask'));
+    }
+    await page.keyboard.up('Enter');
+    return asked;
+  };
+  assert.deepEqual([await hold(), await active(page)], [Array(4).fill(true), 'keep-flake'], 'held down, it asks once');
+  assert.deepEqual([await hold(), await active(page)], [Array(4).fill(false), 'start-over'], 'and is answered once');
+  await press(page, 'Enter', 'Tab');
+  assert.equal(await active(page), 'start-new');
+  await page.keyboard.press('Enter');
   assert.deepEqual([await active(page), await words(page)], ['name', ORDINARY]);
   await page.keyboard.press('Tab');
   assert.equal(await active(page), 'play-design');
@@ -456,7 +542,8 @@ test('20: Back leads from each page to the title, and after Start designing or K
   assert.deepEqual([await where(page), await app.count(), await page.getAttribute('#fold', 'aria-pressed')], [DESIGN, 1, 'true'], 'as it was left');
   await back(page);
   assert.ok(await isTitle(page));
-  await go(app, 'start-over');
+  await app.newFlake('start-over');
+  await pause(page);
   await go(app, 'to-how');
   assert.deepEqual(await wordsOf(page, 'how'), [...HOW, 'Play the demo', 'Start designing']);
   assert.deepEqual(app.errors, []);

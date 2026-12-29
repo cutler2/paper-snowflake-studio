@@ -128,7 +128,7 @@ The old screen keeps working through step A, so `npm run check` stays whole.
 
 **One path for every tool.** Freehand calls `strokes.js`. What it proposes, and Line and Curve, send their exact pieces through the same rules in exact mode, where nothing is tidied or moved. The dots' own limits live in `draft.js`.
 
-**Undo.** Cuts and New flake are one history with Redo. A waiting line has its own steps, used first, so dropping it leaves Redo for cuts alone.
+**Undo.** Cuts are one history with Redo, and New flake starts it afresh. A waiting line has its own steps, used first, so dropping it leaves Redo for cuts alone.
 
 **Built differently from the plan above, and why:**
 - **The old screen went in the third commit of step B, not the first**, so that every commit has a page that works.

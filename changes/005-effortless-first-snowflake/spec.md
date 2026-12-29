@@ -40,7 +40,7 @@ Bold is marked as on. Undo and Redo are there in every state once they have come
 - They cover no part of the two main panels in Top, in either rotation. A stroke may pass under them without stopping.
 - A waiting line's dots, and a shape's handle, are not under them. If a dot would be, the dots go to a copy of the line where all can be taken. In Center there may be no such copy. The line then stays where it was drawn, and a dot under a corner is not shown, like one out of view. A line with only one dot never moves for this. When the drawing area changes size, as when a phone is turned, the copy is chosen again.
 
-**Undo and Redo** are a pair, each a round, curved arrow with no straight tail, bending over to the left for Undo. They come together with the first cut and stay from then on, also after undoing every cut and after New flake. The one with nothing to do is greyed out and cannot be pressed, but keeps its place. The keys for Undo work from the start.
+**Undo and Redo** are a pair, each a round, curved arrow with no straight tail, bending over to the left for Undo. They come together with the first cut and stay from then on, also after undoing every cut. New flake starts afresh, so they come again with its first cut. The one with nothing to do is greyed out and cannot be pressed, but keeps its place. The keys for Undo work from the start.
 
 **The meter** looks as it did before this change (`origin/main`): the bar, the four level names, the dark marker and the count of cuts, at the same size. It comes with the first cut, its space is kept before that, and it shows what a waiting line or shape would do. The spoken sentence after each cut stays.
 

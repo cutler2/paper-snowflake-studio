@@ -38,7 +38,7 @@ function single(action) {
 }
 
 /**
- * `design` gives the design as it is now, `restart` puts an uncut one in place, and `forHand` turns words for a finger into
+ * `design` gives the design as it is now, `restart` starts an uncut one, and `forHand` turns words for a finger into
  * words for what is used. Returns what Unfold does, `outdated`, to call when the design changes, and `drawHint`, for when a mouse
  * is used after a finger, or the other way round.
  */
@@ -340,13 +340,13 @@ export function createFinish({ design, restart, forHand }) {
   onPress('share', share.press);
   onPress('edit', closeScreen);
 
-  // ---- A new flake, once that is sure ----
+  // ---- A new flake, once that is sure. The title asks the same ----
 
-  onPress('new-flake', () => openScreen('ask', $('new-flake')));
+  for (const id of ['new-flake', 'start-over']) onPress(id, () => openScreen('ask', $(id)));
   onPress('keep-flake', closeScreen);
   onPress('start-new', () => {
     closeScreen();
-    closeScreen();
+    if (!$('finish').hidden) closeScreen();
     restart();
   });
   // On the click, not the touch before it, so that the rest of the tap lands on nothing.
@@ -360,7 +360,7 @@ export function createFinish({ design, restart, forHand }) {
     foldedAt = event.timeStamp;
     fold();
   });
-  for (const id of ['show-folded', 'new-flake', 'ask']) {
+  for (const id of ['show-folded', 'new-flake', 'start-over', 'ask']) {
     $(id).addEventListener('keydown', (event) => { if (event.repeat && event.key === 'Enter') event.preventDefault(); });
   }
 

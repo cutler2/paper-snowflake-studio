@@ -18,12 +18,12 @@ export const isCovered = () => !inDesigner() || open.slice(1).some(({ beside }) 
 
 /**
  * Show a layer, or hide it. The designer is never hidden, only covered by the title, so that its drawing area keeps its size.
- * The title is hidden under anything else, which also stops what moves on it.
+ * The title is hidden under anything else, which also stops what moves on it. Only the question before a new flake leaves it in view.
  */
 function show(id, on) {
   if (id === 'app') $('app').inert = !on;
   else $(id).hidden = !on;
-  $('title').hidden = open.length > 0;
+  $('title').hidden = open.some((one) => one.id !== 'ask');
 }
 
 /**
