@@ -91,7 +91,8 @@ The words stay, nothing is tried again by itself, and one of these is shown abov
 | Declined by the AI's own check, or by Anthropic's safety stop | "We can't make a snowflake from that. Try a person, a pet, a place or a favorite memory." |
 | Offline, or no connection | "Can't reach Claude. Check your connection and try again." |
 | Busy: 429, 5xx or 529 | "Claude is busy. Try again in a minute." |
-| 402, or a 400 or 429 about credit or a spend limit | "Your Claude account is out of credit or has reached its limit. Check it in the Claude Console." |
+| 402, or a 429 about a spend limit | "Your Claude account is out of credit or has reached its limit. Check it in the Claude Console." |
+| 400, which is also how Anthropic reports a limit the person set | "Claude didn't take this. Check your credit and limit in the Claude Console." |
 | 403 | "Your key isn't allowed to do this. Check it in the Claude Console." |
 | An unusable answer, or no picture that can be cut | "Claude's answer can't be made into a flake. Try again, or change your words." |
 | No full answer 3 minutes after the press | "Claude took too long. Try again." |
