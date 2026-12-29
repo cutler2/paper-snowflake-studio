@@ -119,16 +119,18 @@ export function createTitle(announce, design, demo) {
     appeared({ byPress: true });
   }
 
-  // ---- How it works and About ----
+  // ---- How it works, About and Privacy ----
 
   for (const [id, link, close, draw] of [
     ['how', 'to-how', 'close-how', () => drawSteps($('how').querySelectorAll('li > svg'), outlineOf(2))],
     ['about', 'to-about', 'close-about', () => drawOpen($('hearts'), outlineOf(3), 'about-clip')],
+    ['privacy', 'to-privacy', 'close-privacy', () => {}],
   ]) {
     onPress(link, () => {
       draw();
       if (!$('hero').hidden) settle(); // the opening is over
       openScreen(id, $(link), snow);
+      $(id).scrollTop = 0;
     });
     onPress(close, closeScreen);
   }
