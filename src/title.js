@@ -143,7 +143,7 @@ export function createTitle(announce, design, demo, describe) {
       describe($('describe-title'), snow);
     });
   }
-  const openPrivacy = (back, closed) => openScreen('privacy', back, closed, { at: $('about-describe') });
+  const openPrivacy = (back) => openScreen('privacy', back, undefined, { at: $('about-describe') });
   for (const [id, act] of [['start', design], ['play-demo', demo]]) {
     onPress(id, () => {
       closeScreen();

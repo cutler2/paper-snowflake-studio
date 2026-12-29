@@ -61,11 +61,16 @@ Below them: "Each design costs less than 50 cents, paid to Anthropic." The reque
 - **Phone:** while the words are the ones the last flakes were made for, "See your flakes" stands under Design it and opens the choices again. Design it always asks Claude anew.
 
 ### The wait
-- One press of Design it makes one request. The field is read-only, and "Stop" takes the place of Design it.
-- The words are "Claude is drawing your pictures. This can take a minute." Above them a small paper flake sways, and is still with reduced motion. There is no percentage.
-- Stop ends the request and gives the description back as it was. Close, Back, Escape, Remove my key and picking an earlier flake end it too. An answer that comes later is ignored.
-- When the answer comes, the choices open with "Fitting them into flakes." Each flake appears in its place when it is ready and can be picked at once. The words go when the last is done. Earlier flakes stay until a new answer replaces them.
-- If Privacy lies over the description when the answer comes, it stays, and the choices are there when it closes.
+Changed at the CEO's wish on 2026-12-29, after the first demo: something to play with, and a ring that shows progress.
+- One press of Design it makes one request, and opens the wait, a screen of its own over the whole description at every size.
+- In the middle is a large paper flake, open and whole, with a ring round it. Under them are "Claude is drawing your pictures. This can take a minute.", "Swipe to spin the flake" ("Drag to spin the flake" with a mouse) and "Stop". Nothing else is there, and nothing on the screen has to be used.
+- **The flake** turns in space under the finger. Across turns it like a door, up and down flips it over, and along its edge spins it flat like a wheel. Let go in a swipe, it goes on turning and slows down by itself. It has a back, a little darker, and is never lost edge-on: at rest it always comes to show a face. Until it is first touched it turns slowly by itself. The arrow keys turn it too. Nothing is counted or won.
+- **Reduced motion:** it does not turn by itself or go on turning, but still follows the finger and the keys.
+- **The ring** starts empty and only ever grows. The time an answer takes can't be known, so the ring follows the usual time and gets slower the longer it takes, without ever standing still or being full. When Claude starts to write, it moves ahead with each picture that is finished. When the answer is there, it closes, and then the choices open. There is no number, and no words claim to know the time. After an answer, the next wait in the same visit goes by the time that one took.
+- If a finger holds the flake when the answer comes, the choices wait until it lets go, 3 seconds at most.
+- Stop ends the request and gives the description back as it was. Back, Escape and leaving the page end it too. An answer that comes later is ignored. A failure closes the wait and shows its message with the description.
+- When the answer comes, the choices open with "Fitting them into flakes." Each flake appears in its place when it is ready and can be picked at once. The words go when the last is done.
+- Privacy and earlier flakes can't be reached during the wait.
 
 ### The choices
 - **Phone:** a screen over the description, with "Pick one", "Back", the style choices, the flakes two by two, and "Tap the one you like", or "Click" for a mouse. On its side, the four are in one row.
@@ -132,7 +137,7 @@ At the end of Children, a paragraph, and at the end of the Terms list, two items
 ### Looks, keyboard and speech
 - The screens use the look of How it works and Privacy, the tag is a small outlined pill, and the flakes are white paper. Fields have text of at least 16 pt, so that a phone does not zoom in.
 - Each screen opens with the focus on its heading. Close, Back and Escape close the one on top, and the focus returns to what opened it, or to the flake if that is gone. The double-tap guard covers every button that appears where another was, Stop and the flakes included.
-- On Design it the focus goes to Stop, and after Stop or a failure to Design it. When the answer comes, it goes to "Pick one". After picking, it goes to the flake in the designer, and the scale is spoken as after a cut, such as "Hard, 9 cuts".
+- On Design it the focus goes to the flake of the wait, whose name is "Paper flake. Turn it with the arrow keys.", and after Stop or a failure to Design it. When the answer comes, it goes to "Pick one". After picking, it goes to the flake in the designer, and the scale is spoken as after a cut, such as "Hard, 9 cuts".
 - Spoken once each: the two waiting lines, then "3 flakes. Pick one." with what was left out, and every message. Single flakes arriving are not spoken. The counter is spoken at 40, 20 and 10 left and on going over, not at every key.
 
 ## Acceptance criteria
@@ -148,7 +153,10 @@ At the end of Children, a paragraph, and at the end of the Terms list, two items
 8. How to get a key shows the four steps and the cost. The longest answer the request allows, at the published price of the model, costs less than 50 cents. Its links have the addresses above and open one new tab each, and a half-typed key is still there on return.
 9. At 159 characters there is no counter, at 160 it says 40 left, at 200 it says 0 left and the description can be sent, and at 201 it says "1 character too long." and cannot. Spaces at the ends do not count. Empty or only spaces gives "Write something first."
 10. Opening, typing, changing the style and picking make no request. Each press of Design it that is allowed makes exactly one, not counting the browser's own preflight, and a double tap makes one.
-11. During the wait the words and Stop are there. Stop, Close, Back and Escape each end the request, and the description is as typed. A late answer changes nothing.
+11. During the wait the flake, the ring, the words and Stop are there. Stop, Back and Escape each end the request, and the description is as typed. A late answer changes nothing.
+    - Across, up and down, along the edge and the arrow keys each turn the flake as described. After a swipe it goes on and comes to rest showing a face. With reduced motion it only follows the finger and keys. A swipe on it never scrolls the page, goes Back or presses anything.
+    - The ring never shrinks and is never full before the answer, also after 3 minutes. It moves ahead with each finished picture, and is full before the choices open.
+    - The flake is at least 200 pt across at every size, and as large as the window allows up to 420.
 12. With flakes made slowly for the test, each appears in its own place without moving the others, and the first can be picked before the last is ready.
 13. The choices show at most one flake for each level, in order. Each button's name is its level and pictures. The level is the label the designer's scale then shows.
 14. A new style makes no request. Going back to a finished one shows the same flakes within a second. A level with nothing, and a style with nothing, show their lines.
