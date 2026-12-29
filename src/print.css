@@ -4,11 +4,12 @@
 @page { size: portrait; margin: 0; }
 @media print {
   body > :not(#paper) { display: none !important; } /* whatever the screen's own styles say */
-  html, body { height: auto; overflow: visible; background: none; }
+  /* As tall as the page, with #paper in the flow: Safari counts pages from the document's height, and prints a blank one if it is 0. */
+  html, body { height: 100%; overflow: visible; background: none; }
   /* Centred on the first page, whatever its size. A page too short for the pattern, which is a browser
      that prints landscape all the same, gets a smaller one. Nothing is ever hidden: if a browser does not
      know the size of its page, the pattern keeps its own size and runs on. */
-  #paper { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: safe center; position: absolute; inset: 0; }
+  #paper { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: safe center; height: 100%; }
   #paper p { padding: 25mm; font-size: 16pt; text-align: center; }
   /* 25, not the full margin of 26, because browsers round the size of an A4 page. */
   #sheet { display: block; max-width: calc(100% - 25mm); max-height: calc(100% - 25mm); }
