@@ -105,3 +105,6 @@ Flakes and sizes share pages where they can. The aim is under a minute added to 
 - **Departure: the frame that ends the scene** is held to 50 ms (F25) and not 16 (F24), because the scene is over by then and the opening begins. It took up to 21 ms.
 - The 0.5 s wait for the hint is kept as a way out, though with the opening running the trials never needed it. With reduced motion it should take about 0.3 s, which is reckoned and not tried.
 - The grain of the paper is drawn into the sharp picture, so that nothing changes at the tap. The trial had none.
+
+## Left for later
+- A tap on the flake while the paper opens again after a scene takes the focus from the title, so it does not go to the flake. Nothing shows, and the next Tab key reaches the flake (found by QA).
