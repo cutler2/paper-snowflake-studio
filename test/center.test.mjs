@@ -70,7 +70,7 @@ test(`the middle can go from ${tip} mm out, and stay from ${centre}`, () => {
   assert.equal(try1(tip - 0.05, 'center').message, 'That is too close to the center. Move the line further out.');
   assert.ok(try1(centre + 0.05, 'outside').ok, try1(centre + 0.05, 'outside').code);
   assert.equal(try1(centre - 0.05, 'outside').code, 'tiny-middle');
-  // A loaded design has no Flip cut to be told about.
+  // A loaded design has no Swap sides to be told about.
   assert.equal(tryCut(newDesign(), free(at(centre - 0.05)), { strict: true }).code, 'centre');
   // With a hole, what is left between it and the line still has to be a flake worth keeping.
   const holed = cut(newDesign(), at(tip + 0.05));

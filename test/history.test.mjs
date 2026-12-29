@@ -1,15 +1,15 @@
 // Undo and Redo on the page.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { open } from './browser.mjs';
+import { openClose as open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 
 const CUTS = [[[60, 0], [70, 11], [82, 0]], [[30, 0], [38, 9], [48, 0]], [polar(55, 30), polar(63, 21), polar(72, 30)]];
 const names = async (app) => (await app.dots()).map((d) => d.name);
 
-test('17: three undos reach the uncut flake, three redos bring the cuts back with the scale and count, and a new cut clears redo', async () => {
+test('17: three undos reach the uncut flake, three redos bring the cuts back with the level, and a new cut clears redo', async () => {
   const app = await open();
-  const look = async () => [await app.drawn(), await app.count(), await app.scale()];
+  const look = async () => [await app.drawn(), await app.count(), await app.level()];
   const seen = [await look()];
   for (const stroke of CUTS) {
     await app.cut(stroke);
@@ -71,16 +71,16 @@ test('17: a line brought back by Redo after a Turn has its dots near the middle 
   for (const { at } of dots) assert.ok(Math.abs(at[0] - centre[0]) <= (centre[1] - at[1]) * Math.tan(Math.PI / 6) + 1, String(at));
 });
 
-test('a dot moved away and back adds no Undo step, after Turn, in the whole view, by finger or by key', async () => {
+test('a dot moved away and back adds no Undo step, in either view or after Turn, by finger or by key', async () => {
   const app = await open();
   for (const [tool, stroke] of [['free', [[46, 0], [62, -13], [80, 0]]], ['line', [[46, 0], polar(60, -28)]]]) {
     await app.tool(tool === 'free' ? 'line' : 'free').then(() => app.tool(tool));
-    for (const look of [async () => {}, app.turn, () => app.page.tap('#small'), async () => { await app.page.tap('#undo'); await app.turn().catch(() => {}); await app.page.tap('#redo'); }]) {
+    for (const look of [async () => {}, () => app.view('whole'), async () => { await app.page.tap('#undo'); await app.turn(); await app.page.tap('#redo'); }]) {
       if (await app.page.isVisible('#cancel')) await app.page.tap('#cancel');
-      if (!(await app.page.isVisible('#turn'))) await app.page.tap('#small');
+      await app.view('close');
       await app.drag(stroke);
       await look();
-      const line = await app.copies('main');
+      const line = await app.copies();
       const [{ at }] = await app.dots();
       await app.drag([at, [at[0] + 9, at[1] + 12], at], { onPage: true });
       await app.page.tap('#undo');
@@ -88,7 +88,7 @@ test('a dot moved away and back adds no Undo step, after Turn, in the whole view
       await app.page.tap('#redo');
       await app.page.locator('.dot').first().focus();
       for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown']) await app.page.keyboard.press(key);
-      assert.deepEqual([(await app.copies('main')).length, (await names(app)).length > 1], [line.length, true]);
+      assert.deepEqual([(await app.copies()).length, (await names(app)).length > 1], [line.length, true]);
       await app.page.tap('#undo');
       assert.deepEqual(await names(app), [], `${tool}, by key: the one step takes back the line`);
     }

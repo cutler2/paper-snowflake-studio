@@ -2,11 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { message } from '../src/rules.js';
-import { DIAMOND, open, pdfPages, readPdf, run } from './browser.mjs';
+import { DIAMOND, open, pdfPages, run } from './browser.mjs';
 import { mirror, polar, turn } from './drawing.mjs';
-import { compare, foldAndCut } from './fold-checker.mjs';
 import { CODES, COMPUTERS, apart, computer, cutTinted, faults, hasRoom, phone, refused, scaleOf } from './screen.mjs';
-import { turned } from './support.mjs';
 
 const still = { reducedMotion: 'reduce' };
 const PHONE = { width: 390, height: 664 };
@@ -28,10 +26,10 @@ for (const size of COMPUTERS) {
     const area = () => page.locator('#area').boundingBox();
     const start = await area();
     await fine('start');
-    assert.deepEqual(await shown(app, 'turn', 'small', 'tools', 'close-shapes', 'cut-out', 'cancel', 'unfold', 'show-print'), Array(8).fill(false));
-    assert.deepEqual(await shown(app, 'stage', 'undo', 'redo', 'all-tools', 'sets', 'shape', 'folded', 'cut'), Array(8).fill(true));
+    assert.deepEqual(await shown(app, 'turn', 'zoom', 'tools', 'close-shapes', 'cut-out', 'level', 'undo', 'redo', 'folded', 'cancel', 'cut', 'unfold'), Array(12).fill(false));
+    assert.deepEqual(await shown(app, 'home', 'stage', 'all-tools', 'sets', 'shape'), Array(5).fill(true));
     const scale = await scaleOf(app);
-    assert.ok(scale >= { 1280: 3.1, 1024: 3.4, 1000: 2.5 }[size[0]], `${scale} points for each mm`);
+    assert.ok(scale >= { 1280: 2.9, 1024: 3.1, 1000: 2.3 }[size[0]], `${scale} points for each mm`);
     const inView = async (places, state) => {
       for (const p of places) {
         const [x, y] = await app.place(p);
@@ -55,10 +53,10 @@ for (const size of COMPUTERS) {
     await app.tool('line');
     await app.drag([[30, 0], [36, 10]]);
     await fine('a waiting line');
-    for (const { name, width, height } of await app.dots()) assert.deepEqual([width, height], [44, 44], name);
+    for (const { name, width, height } of await app.dots()) assert.deepEqual([width, height].map(Math.round), [44, 44], name);
     await app.tool('free');
     await app.drag([[30, -18], [30, 18]]);
-    assert.deepEqual(await shown(app, 'cancel', 'flip', 'cut', 'unfold', 'show-print'), [true, true, true, false, false]);
+    assert.deepEqual(await shown(app, 'cancel', 'flip', 'cut', 'unfold'), [true, true, true, false]);
     await fine('three buttons');
     for (const code of CODES) await say('message', code);
     await page.focus('#stage');
@@ -67,17 +65,14 @@ for (const size of COMPUTERS) {
     assert.ok(await page.isVisible('#keys') && await hasRoom(page), 'the key guide has room');
     await app.press('#cancel');
     for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
-      await page.evaluate((name) => {
-        document.getElementById('count').textContent = '12 cuts';
-        for (const one of document.getElementById('labels').children) one.classList.toggle('now', one.textContent === name);
-      }, label);
-      await fine(`12 cuts, ${label}`);
+      await page.evaluate((name) => { document.getElementById('level').textContent = name; }, label);
+      await fine(label);
     }
     assert.ok((await page.locator('#folded svg').boundingBox()).height >= 90, 'the folded picture is large enough');
     for (const name of ['circle', 'skates', 'stockings', 'nativity', 'dog', 'bird']) { // one of each set
       await app.shapes(name);
       await fine(name);
-      assert.deepEqual(await shown(app, 'cancel', 'flip', 'cut', 'unfold', 'show-print'), [true, false, true, false, false]);
+      assert.deepEqual(await shown(app, 'cancel', 'flip', 'cut', 'unfold'), [true, false, true, false]);
     }
     await page.focus('#stage');
     await page.keyboard.press('ArrowDown');
@@ -114,7 +109,7 @@ test('36: the same stroke in any of the twelve panels gives the same flake', asy
   }
 });
 
-test('36: every tool, Flip cut and all three shapes cut just what is tinted, and the folded triangle follows each cut', async () => {
+test('36: every tool, Swap sides and all three shapes cut just what is tinted, and the folded triangle follows each cut', async () => {
   const app = await open(computer());
   const { page } = app;
   const triangle = () => page.getAttribute('#folded .paper', 'd');
@@ -155,15 +150,20 @@ test('36: every tool, Flip cut and all three shapes cut just what is tinted, and
   assert.deepEqual(app.errors, []);
 });
 
-test('a shape needs no sheet: it takes the place of a line, and Cancel, Escape, a tool or a cut ends it, with no step for Back', async () => {
+test('a shape needs no sheet, the tools and shapes are out of reach while a line waits, and X, Escape, a tool or a cut ends it, with no step for Back', async () => {
   const app = await open(computer());
   const { page } = app;
   const steps = () => page.evaluate(() => history.length);
   const before = await steps();
-  const now = async () => [await chosen(app, 'shape'), await chosen(app, 'all-tools'), (await app.copies('main')).length, await page.textContent('#cut')];
+  const now = async () => [await chosen(app, 'shape'), await chosen(app, 'all-tools'), (await app.copies()).length, await page.textContent('#cut')];
   await app.drag(DIAMOND);
   assert.equal((await app.dots()).length, 3);
+  const inert = () => page.evaluate(() => ['all-tools', 'shape-sheet'].map((id) => document.getElementById(id).inert));
+  assert.deepEqual(await inert(), [true, true]);
+  await app.press('#cancel');
+  assert.deepEqual(await inert(), [false, false]);
   await app.shapes('house');
+  assert.deepEqual(await inert(), [false, false], 'a shape can be changed for another');
   assert.deepEqual([await now(), (await app.dots()).length], [['house', null, 12, 'Cut it out'], 0]);
   assert.equal(await app.hint(), 'Drag it to move, or the corner to resize');
   await app.press('#cancel');
@@ -193,41 +193,10 @@ test('a shape needs no sheet: it takes the place of a line, and Cancel, Escape, 
   assert.equal(await page.evaluate(() => document.activeElement.value), 'line');
 });
 
-test('Print opens from the drawing, for the flake as it is, and Close, Escape and Back return there', async () => {
-  const app = await open(computer());
-  const { page } = app;
-  assert.equal(await page.isVisible('#show-print'), false, 'not before there is a cut');
-  await app.cut(DIAMOND);
-  const drawn = await app.drawn();
-  for (const close of [() => app.press('#close'), () => page.keyboard.press('Escape'), () => page.goBack()]) {
-    await wait(app);
-    await app.press('#show-print');
-    assert.deepEqual(await shown(app, 'printing', 'finish'), [true, false]);
-    await wait(app);
-    await close();
-    await page.waitForSelector('#printing', { state: 'hidden' });
-    assert.deepEqual([await active(app), await app.drawn()], ['show-print', drawn]);
-  }
-  // Both versions, folded and cut, also after another cut, and where the browser does not say that it prints.
-  await app.cut([[24, -15], [24, 15]]);
-  await page.evaluate(() => { addEventListener('beforeprint', (event) => event.stopImmediatePropagation(), true); });
-  await wait(app);
-  await app.press('#show-print');
-  await wait(app);
-  const flake = turned(await app.flake(), 90);
-  for (const steps of [6, 0]) {
-    const file = await app.pdf({ format: 'Letter' });
-    assert.equal(pdfPages(file), 1);
-    assert.equal(await page.locator('#paper [data-role=step]').count(), steps);
-    assert.ok(compare(foldAndCut(readPdf(file)), flake) <= 0.5);
-    if (steps) await app.press('#pattern-only');
-  }
-  assert.deepEqual(app.errors, []);
-});
-
 test('changing size keeps a waiting line, the design, and the view and Turn of the phone, and drops a stroke in progress', async () => {
   const app = await open({ mouse: false, hasTouch: true, isMobile: false });
   const { page } = app;
+  await app.view('close');
   await app.turn();
   await app.drag([polar(46, 30), polar(62, 42), polar(78, 30)]);
   const dots = async () => (await app.dots()).map((d) => d.name);
@@ -237,7 +206,7 @@ test('changing size keeps a waiting line, the design, and the view and Turn of t
     assert.deepEqual([await dots(), await page.getAttribute('#main .fall', 'd'), await app.ready('undo')], [names, fall, true]);
     const area = await page.locator('#area').boundingBox();
     for (const { at: [x, y] } of await app.dots()) assert.ok(x > area.x && x < area.x + area.width && y > area.y && y < area.y + area.height);
-    if (size === PHONE) assert.match(await page.getAttribute('#turn', 'aria-label'), /between two points/);
+    if (size === PHONE) assert.match(`${await page.textContent('#zoom')} ${await page.getAttribute('#turn', 'aria-label')}`, /^Whole .*between two points/);
   }
   await cutTinted(app);
   const drawn = await app.drawn();
@@ -245,10 +214,10 @@ test('changing size keeps a waiting line, the design, and the view and Turn of t
   await resize(app, PHONE);
   assert.deepEqual([await app.drawn(), await app.count(), await app.ink(), await dots()], [drawn, 1, '', []]);
   await app.lift();
-  await page.tap('#small');
+  await app.view('whole');
   await resize(app, COMPUTER);
   await resize(app, PHONE);
-  assert.equal(await page.getAttribute('#small', 'aria-label'), 'Show close-up', 'the whole view is still chosen');
+  assert.equal(await page.textContent('#zoom'), 'Zoom', 'the whole view is still chosen');
   // The tool menu belongs to the phone. Focus goes to the flake when its button is gone.
   await page.tap('#tool');
   await resize(app, COMPUTER);
@@ -274,21 +243,23 @@ test('a window that grows ends Center and Folded, and what waits stays', async (
   const press = (id) => app.press(`#${id}`);
   await app.drag([polar(24, 0), polar(32, 15), polar(38, 0)]);
   const line = await now();
-  for (const [way, after] of [[['center'], 'Show whole flake'], [['fold'], 'Show whole flake'], [['small', 'fold'], 'Show close-up']]) {
-    for (const id of way) await press(id);
-    await page.focus(`#${way.at(-1)}`);
+  await press('undo');
+  for (const [way, after] of [['center', 'Whole'], ['triangle', 'Zoom']]) {
+    await app.view(way);
+    await press('redo');
+    await page.focus('#undo');
     await resize(app, COMPUTER);
-    assert.deepEqual([await now(), await active(app), (await app.dots()).length > 1, ...await shown(app, 'center', 'fold', 'small')], [line, 'stage', true, false, false, false], String(way));
-    assert.equal((await app.copies('main')).length, 12, 'the open flake');
+    assert.deepEqual([await now(), await active(app), (await app.dots()).length > 1, ...await shown(app, 'center', 'fold', 'zoom')], [line, 'undo', true, false, false, false], way);
+    assert.equal((await app.copies()).length, 12, 'the open flake');
     await resize(app, PHONE);
-    assert.deepEqual([await now(), await page.getAttribute('#small', 'aria-label'), await page.getAttribute('#fold', 'aria-pressed')], [line, after, 'false'], String(way));
-    if (after === 'Show close-up') await press('small');
+    assert.deepEqual([await now(), await page.textContent('#zoom'), await page.getAttribute('#fold', 'aria-pressed')], [line, after, 'false'], way);
+    await press('undo');
   }
-  await press('fold');
+  await app.view('triangle');
   await app.shapes('leaf');
   const shape = await now();
   await resize(app, COMPUTER);
-  assert.deepEqual([await now(), await chosen(app, 'shape'), (await app.copies('main')).length], [shape, 'leaf', 12]);
+  assert.deepEqual([await now(), await chosen(app, 'shape'), (await app.copies()).length], [shape, 'leaf', 12]);
   assert.deepEqual(app.errors, []);
 });
 
@@ -312,7 +283,7 @@ test('changing size keeps a waiting shape, whose sheet opens and closes with it'
   await resize(app, PHONE);
   await page.goBack();
   await page.waitForSelector('#shape-sheet', { state: 'hidden' });
-  assert.equal((await app.copies('main')).length, 0);
+  assert.equal((await app.copies()).length, 0);
   // A sheet with nothing chosen is only closed.
   await app.shapes();
   await resize(app, COMPUTER);
@@ -374,9 +345,9 @@ test('nothing but the sheet is printed, on a phone, on its side and on a compute
       await page.keyboard.press('Escape');
     }
     if (!wide) {
-      await app.press('#fold');
+      await app.view('triangle');
       await check('Folded');
-      await app.press('#fold');
+      await app.view('whole');
     }
     await app.unfold();
     await check('Your snowflake');
@@ -413,30 +384,14 @@ test('a computer prints the same page as a phone, from the drawing and from Prin
   });
 });
 
-test('Print opened from the drawing gives the focus to the flake when the window has shrunk and its button is gone', async () => {
-  const app = await open(computer());
-  const { page } = app;
-  await app.cut(DIAMOND);
-  for (const close of [() => app.press('#close'), () => page.keyboard.press('Escape'), () => page.goBack()]) {
-    await resize(app, COMPUTER);
-    await wait(app);
-    await app.press('#show-print');
-    await resize(app, PHONE);
-    await wait(app);
-    await close();
-    await page.waitForSelector('#printing', { state: 'hidden' });
-    assert.equal(await active(app), 'stage');
-  }
-});
-
 test('a window that changes size while it prints is fitted when that ends', async () => {
   const app = await open(computer());
   const { page } = app;
-  const look = async () => [...await shown(app, 'all-tools', 'tools', 'show-print'), await page.isVisible('#close-shapes')];
+  const look = async () => [...await shown(app, 'all-tools', 'tools'), await page.isVisible('#close-shapes')];
   await app.cut(DIAMOND);
   await app.shapes('house');
   const line = await page.getAttribute('#main .line', 'd');
-  for (const [size, wanted] of [[PHONE, [false, false, false, true]], [COMPUTER, [true, false, false, false]]]) {
+  for (const [size, wanted] of [[PHONE, [false, false, true]], [COMPUTER, [true, false, false]]]) {
     await page.emulateMedia({ media: 'print' });
     await app.settle();
     await resize(app, size);
@@ -451,13 +406,13 @@ test('a window that changes size while it prints is fitted when that ends', asyn
 test('the hints speak of a mouse or a finger, whichever was used last', async () => {
   const mouse = await open(computer());
   await mouse.drag([[24, -15], [24, 15]]);
-  assert.equal(await mouse.hint(), 'The blue part falls away. Flip it, or click Cut');
+  assert.equal(await mouse.hint(), 'The blue part falls away');
   await mouse.slide(DIAMOND);
   await mouse.settle();
   assert.equal(await mouse.hint(), 'Let go to see the cut');
   await mouse.lift();
   await mouse.settle();
-  assert.equal(await mouse.hint(), 'Move the dots, draw it again, or click Cut');
+  assert.equal(await mouse.hint(), 'Click Cut, or move the dots');
 
   // A tablet on its side, with a mouse that comes and goes.
   const tablet = await open({ viewport: { width: 1024, height: 768 } });
@@ -467,14 +422,14 @@ test('the hints speak of a mouse or a finger, whichever was used last', async ()
   assert.equal(await tablet.hint(), 'Lift your finger to see the cut');
   await tablet.lift();
   await tablet.settle();
-  assert.equal(await tablet.hint(), 'Move the dots, draw it again, or tap Cut');
+  assert.equal(await tablet.hint(), 'Tap Cut, or move the dots');
   await tablet.page.mouse.click(1010, 560); // beside the triangle, where nothing is
-  assert.equal(await tablet.hint(), 'Move the dots, draw it again, or click Cut');
+  assert.equal(await tablet.hint(), 'Click Cut, or move the dots');
   await tablet.page.touchscreen.tap(1010, 560);
-  assert.equal(await tablet.hint(), 'Move the dots, draw it again, or tap Cut');
+  assert.equal(await tablet.hint(), 'Tap Cut, or move the dots');
 });
 
-test('the second half of a double click on Cut or Cut it out does not press Unfold or Print, which have just appeared', async () => {
+test('the second half of a double click on Cut or Cut it out does not press Done, which has just appeared', async () => {
   for (const shape of [false, true]) {
     const app = await open(computer());
     if (shape) await app.shapes('house');

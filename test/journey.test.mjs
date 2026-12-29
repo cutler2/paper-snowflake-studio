@@ -69,7 +69,7 @@ for (const [where, options] of Object.entries(PLACES)) {
     await app.cut([polar(30, -5), polar(36, 13), polar(42, -5)]);
     assert.equal(await app.count(), 3, await app.message());
     await app.unfold();
-    assert.equal(await page.textContent('#judged'), await page.textContent('#scale-words'));
+    assert.match((await app.scale()).words, /^(Easy|Medium|Hard), 3 cuts$/);
     await app.press('#keep-designing');
     if (folds) await app.press('#fold');
     const drawn = await app.drawn();
@@ -149,15 +149,13 @@ for (const [where, options] of Object.entries(PLACES)) {
       await press(page, 'Enter');
     }
     const drawn = await app.drawn();
-    // Print without the steps: on a computer, straight from the drawing.
+    // Print without the steps.
     await wait(page);
-    await tabTo(page, wide ? 'show-print' : 'unfold');
+    await tabTo(page, 'unfold');
     await press(page, 'Enter');
-    if (!wide) {
-      await wait(page);
-      await tabTo(page, 'to-print');
-      await press(page, 'Enter');
-    }
+    await wait(page);
+    await tabTo(page, 'to-print');
+    await press(page, 'Enter');
     assert.equal(await shown(page), 'printing');
     await wait(page);
     await tabTo(page, 'with-steps');
@@ -168,12 +166,7 @@ for (const [where, options] of Object.entries(PLACES)) {
     await tabTo(page, 'print');
     assert.equal(await prints(page, () => page.keyboard.press('Enter')), '0');
     await press(page, 'Escape');
-    if (wide) {
-      assert.equal(await active(page), 'show-print');
-      await wait(page);
-      await tabTo(page, 'unfold', 'Shift+Tab');
-      await press(page, 'Enter');
-    }
+    assert.equal(await active(page), 'to-print');
     await wait(page);
     await tabTo(page, 'save');
     await saves(page, () => page.keyboard.press('Enter'));

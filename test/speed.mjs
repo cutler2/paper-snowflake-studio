@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { SHAPES } from '../src/config.js';
 import { newDesign } from '../src/rules.js';
 import { cutStroke } from '../src/strokes.js';
-import { open } from './browser.mjs';
+import { openClose as open } from './browser.mjs';
 import { circle, polar, randomStroke } from './drawing.mjs';
 import { computer, expert } from './screen.mjs';
 import { seeded } from './support.mjs';
@@ -144,9 +144,9 @@ async function keepsUp(app, t, what, from) {
     window.requestAnimationFrame = (f) => real((now) => {
       const began = performance.now();
       f(now);
-      document.getElementById('bar').getBoundingClientRect();
+      document.querySelector('#main .line').getBoundingClientRect();
       took.push(performance.now() - began);
-      if (document.getElementById('scale-words').textContent.includes('This cut')) could++;
+      if (document.getElementById('area').dataset.ink === 'live') could++;
     });
     send('pointerdown', 0);
     for (let i = 0; i < 120; i++) {
@@ -162,7 +162,7 @@ async function keepsUp(app, t, what, from) {
   assert.ok(usual < 50, `${usual} ms`);
 }
 
-for (const strokes of [16, 25]) test(`a dot dragged on a frilly Expert flake of ${strokes} strokes keeps up with the scale, on a processor 4 times slower`, async (t) => {
+for (const strokes of [16, 25]) test(`a dot dragged on a frilly Expert flake of ${strokes} strokes keeps up, on a processor 4 times slower`, async (t) => {
   const app = closed(t, await expert({ more: strokes - 12 }));
   // A notch in the outer edge, between the frills, that stays ready to cut, so that every step runs every test.
   await app.tool('line');
@@ -179,7 +179,7 @@ for (const strokes of [16, 25]) test(`a Line that stops short of every edge keep
   await keepsUp(app, t, `${strokes} strokes`, (await app.dots())[1].at);
 });
 
-test('a shape dragged on a frilly Expert flake keeps up with the scale, on a processor 4 times slower', async (t) => {
+test('a shape dragged on a frilly Expert flake keeps up, on a processor 4 times slower', async (t) => {
   // With room beside one kind of crease, so that most steps run every test.
   const spared = ([x, y]) => {
     const [r, a] = [Math.hypot(x, y), Math.abs((Math.atan2(y, x) * 180) / Math.PI)];
@@ -222,7 +222,7 @@ test('14: on a flake with ten cuts and a processor 4 times slower, the outline f
         const began = performance.now();
         send('pointermove', by(i));
         await new Promise(requestAnimationFrame);
-        document.getElementById('bar').getBoundingClientRect();
+        document.querySelector('#main .line').getBoundingClientRect();
         waits.push(performance.now() - began);
         sizes.add(document.querySelector('#main .line').getAttribute('d'));
         inks.add(ink());
@@ -247,7 +247,7 @@ for (const strokes of [16, 25]) test(`a shape finds its place, and then that the
     const ms = await app.page.evaluate((value) => {
       const began = performance.now();
       document.querySelector(`#shape [value=${value}]`).click();
-      document.getElementById('bar').getBoundingClientRect();
+      document.querySelector('#main .line').getBoundingClientRect();
       return performance.now() - began;
     }, name);
     await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });

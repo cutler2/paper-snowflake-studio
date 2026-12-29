@@ -104,7 +104,7 @@ test('4: a window that changes between phone and computer size on the title is f
   assert.deepEqual([await isTitle(page), await page.evaluate(() => document.getElementById('shape-sheet').inert)], [true, false]);
   await app.press('#play-design');
   await app.settle();
-  assert.deepEqual([await where(page), await page.isVisible('#close-shapes'), (await app.copies('main')).length, app.errors], [DESIGN, true, 12, []]);
+  assert.deepEqual([await where(page), await page.isVisible('#close-shapes'), (await app.copies()).length, app.errors], [DESIGN, true, 12, []]);
 });
 
 test('6: a double tap on Design does the same as one tap, whatever has appeared under the finger', async () => {

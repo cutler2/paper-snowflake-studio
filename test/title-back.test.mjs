@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { DIAMOND, open } from './browser.mjs';
+import { DIAMOND, open, openClose } from './browser.mjs';
 import { COMPUTERS, DESIGN, PHONES, active, back, computer, faults, isTitle, phone, press, tabTo, where } from './screen.mjs';
 
 const calm = { reducedMotion: 'reduce' };
@@ -18,7 +18,7 @@ async function go(app, id) {
 }
 /** Open at the designer, once a first press counts. */
 async function start(options) {
-  const app = await open({ ...calm, ...options });
+  const app = await openClose({ ...calm, ...options });
   await pause(app.page);
   return app;
 }
@@ -31,30 +31,35 @@ const yours = (page) => page.evaluate(() => {
 });
 const reads = (page) => page.evaluate(() => document.getElementById('said').textContent);
 
-test('15: the top row is home, Undo and Redo and nothing else, whole and 44 points at every size, and home leads to a title where nothing is cut off', () => Promise.all(SIZES.map(async ([size, options]) => {
+test('15: the top row is home, the level, Undo and Redo and nothing else, whole and 44 points at every size, and home leads to a title where nothing is cut off', () => Promise.all(SIZES.map(async ([size, options]) => {
   const app = await start(options);
   const { page } = app;
-  const { row, count, bar, names } = await page.evaluate(() => {
-    const box = (id) => { const { x, y, right, bottom, width, height } = document.getElementById(id).getBoundingClientRect(); return { x, y, right, bottom, width, height }; };
-    return { row: ['home', 'undo', 'redo'].map(box), count: box('count'), bar: box('bar'), names: [...document.querySelectorAll('#app header button:not([hidden])')].map((e) => e.id) };
-  });
-  const [home, undo, redo] = row;
-  assert.deepEqual(names, ['home', 'undo', 'redo']);
-  for (const { y, width, height } of row) assert.deepEqual([y, width, height], [home.y, 44, 44], String(size));
-  assert.ok(home.y >= 0 && home.right <= undo.x && undo.right <= redo.x && undo.x - redo.right <= 8, String(size));
+  const top = () => page.evaluate(() => [...document.querySelectorAll('#app header > :not(.unseen)')].filter((e) => e.getClientRects().length).map((e) => {
+    const { x, y, right, bottom, width, height } = e.getBoundingClientRect();
+    return { id: e.id, x, y, right, bottom, width, height };
+  }));
   const wide = size[0] >= 1000;
+  assert.deepEqual((await top()).map(({ id }) => id), ['home'], String(size));
+  await app.cut([[26, 0], [32, 9], [38, 0]]);
+  await app.cut(DIAMOND);
+  await go(app, 'undo');
+  const row = await top();
+  assert.deepEqual(row.map(({ id }) => id), ['home', 'level', 'undo', 'redo'], String(size));
+  const [home, level, undo, redo] = row;
+  for (const { y, width, height } of [home, undo, redo]) assert.deepEqual([y, width, height], [home.y, 44, 44], String(size));
+  assert.ok(home.y >= 0 && home.right <= level.x && level.right <= undo.x && undo.right <= redo.x && redo.x - undo.right <= 8, String(size));
   // Home is at one end of the row and Redo at the other, in line with what is under them.
-  if (wide) assert.deepEqual([home.x, redo.right], [bar.x, bar.right], String(size));
-  else {
+  if (wide) {
+    const panel = await page.locator('#all-tools').boundingBox();
+    assert.deepEqual([home.x, redo.right], [panel.x, panel.x + panel.width], String(size));
+  } else {
     const area = await page.locator('#area').boundingBox();
     assert.equal(size[0] - redo.right, home.x - (size[1] === 340 ? area.width : 0), String(size));
   }
-  assert.equal(count.x >= home.right && count.right <= undo.x && Math.abs((count.y + count.bottom) / 2 - (home.y + home.bottom) / 2) < 1, wide, 'only a computer has the count in it');
-  await app.cut(DIAMOND);
-  await pause(page);
+  await go(app, 'redo');
   assert.deepEqual(await faults(page), []);
   for (const view of wide ? ['open'] : ['open', 'folded']) {
-    if (view === 'folded') await go(app, 'fold');
+    if (view === 'folded') await app.view('triangle');
     await go(app, 'home');
     assert.deepEqual([await isTitle(page), await words(page)], [true, YOURS], String(size));
     const found = await page.evaluate(() => {
@@ -132,7 +137,7 @@ test('16: the title is the ordinary one without a cut, also with a line waiting 
   assert.deepEqual(app.errors, []);
 });
 
-test('17: Keep going restores view, Turn, tool, Undo, Redo and a waiting line', async () => {
+test('17: Keep going restores view, Turn, tool, Undo and a waiting line, and then Center and Folded', async () => {
   const app = await start();
   const { page } = app;
   await app.cut(DIAMOND);
@@ -141,7 +146,7 @@ test('17: Keep going restores view, Turn, tool, Undo, Redo and a waiting line', 
   await app.turn();
   await app.tool('line');
   await app.drag([[40, 0], [48, 8]]);
-  const look = async () => [await where(page), await app.design(), await app.dots(), await page.getAttribute('#turn', 'aria-label'), await page.textContent('#tool')];
+  const look = async () => [await where(page), await app.design(), await app.dots(), await page.textContent('#zoom'), await page.getAttribute('#turn', 'aria-label'), await page.textContent('#tool')];
   const before = await look();
   assert.equal(before[2].length, 2);
   await go(app, 'home');
@@ -151,8 +156,8 @@ test('17: Keep going restores view, Turn, tool, Undo, Redo and a waiting line', 
   await go(app, 'center');
   await go(app, 'home');
   await go(app, 'keep-going');
-  assert.equal(await page.getAttribute('#center', 'aria-label'), 'Back to the close-up');
-  await go(app, 'fold');
+  assert.equal(await page.getAttribute('#center', 'aria-pressed'), 'true');
+  await app.view('triangle');
   await go(app, 'home');
   await go(app, 'keep-going');
   assert.deepEqual([await where(page), await active(page), await page.getAttribute('#fold', 'aria-pressed')], [DESIGN, 'home', 'true']);
@@ -168,15 +173,15 @@ test('17: an open sheet closes and drops its shape, which a computer keeps', asy
   await page.waitForTimeout(350);
   assert.equal(await page.evaluate(() => history.state?.screens ?? 0), 0);
   await go(app, 'keep-going');
-  assert.deepEqual([await page.isVisible('#shape-sheet'), await app.copies('main'), await where(page)], [false, [], DESIGN]);
+  assert.deepEqual([await page.isVisible('#shape-sheet'), await app.copies(), await where(page)], [false, [], DESIGN]);
 
   const wide = await start(computer());
   await wide.cut(DIAMOND);
   await wide.shapes('heart');
-  const line = await wide.copies('main');
+  const line = await wide.copies();
   await go(wide, 'home');
   await go(wide, 'keep-going');
-  assert.deepEqual(await wide.copies('main'), line);
+  assert.deepEqual(await wide.copies(), line);
   await go(wide, 'home');
   await go(wide, 'start-over');
   await go(wide, 'play-design');
@@ -196,7 +201,7 @@ test('18: New flake shows the ordinary title and plays the opening, and one Undo
   assert.equal(await reads(page), 'New flake. No cuts yet');
   await page.waitForSelector('#picture .outline', { state: 'attached' });
   await go(app, 'play-design');
-  assert.deepEqual([await app.count().catch(() => 0), await app.dots()], [0, []]);
+  assert.deepEqual([await app.count(), await app.dots()], [0, []]);
   await go(app, 'undo');
   assert.deepEqual([await app.count(), await app.drawn(), app.errors], [1, drawn, []]);
 });
@@ -204,7 +209,7 @@ test('18: New flake shows the ordinary title and plays the opening, and one Undo
 test('19: left in Folded, the title shows the folded triangle, and the open flake only when Unfold was pressed on it as it is', async () => {
   const app = await start();
   const { page } = app;
-  await go(app, 'fold');
+  await app.view('triangle');
   await app.cut(DIAMOND);
   await pause(page);
   const triangle = await app.drawn();

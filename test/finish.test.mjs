@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { build } from 'esbuild';
 import { newDesign } from '../src/rules.js';
-import { DIAMOND, open, pdfPages, readPdf } from './browser.mjs';
+import { DIAMOND, openClose as open, pdfPages, readPdf } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { A4, compare, foldAndCut } from './fold-checker.mjs';
 import { phone } from './screen.mjs';
@@ -98,9 +98,9 @@ test('31: Keep designing and Escape return to the same view, Turn, tool, cuts an
   await page.tap('#undo');
   await app.tool('curve');
   await app.turn();
-  const now = async () => [await app.design(), await page.textContent('#tool'), await page.getAttribute('#turn', 'aria-label'), await page.getAttribute('#small', 'aria-label'), await app.place([50, 0])];
+  const now = async () => [await app.design(), await page.textContent('#tool'), await page.getAttribute('#turn', 'aria-label'), await page.textContent('#zoom'), await app.place([50, 0])];
   for (const whole of [false, true]) {
-    if (whole) await page.tap('#small');
+    if (whole) await app.view('whole');
     const before = await now();
     await app.unfold();
     await page.tap('#keep-designing');
@@ -123,9 +123,9 @@ test('31: New flake is uncut, and one Undo restores the design', async () => {
   const drawn = await app.drawn();
   await app.unfold();
   await page.tap('#new-flake');
-  assert.deepEqual([await shown(app), await page.textContent('#count'), (await app.scale()).label, (await app.flake()).length], ['', '0 cuts', null, 1]);
+  assert.deepEqual([await shown(app), await app.count(), await app.level(), (await app.flake()).length], ['', 0, null, 1]);
   await page.tap('#undo');
-  assert.deepEqual([await app.drawn(), await page.textContent('#count')], [drawn, '2 cuts']);
+  assert.deepEqual([await app.drawn(), await app.count()], [drawn, 2]);
 });
 
 test('31: New flake clears Redo, also of a line that was taken back', async () => {
@@ -139,14 +139,11 @@ test('31: New flake clears Redo, also of a line that was taken back', async () =
   assert.deepEqual([await app.ready('redo'), await app.ready('undo')], [false, true]);
 });
 
-test('18: with no cuts there is no Unfold, and Cut says to draw a line. Unfold comes with the first cut, and gives way to Cancel and Cut while a line waits', async () => {
+test('18: with no cuts there is no next step. Done comes with the first cut, and gives way to X and Cut while a line waits', async () => {
   const app = await open();
   const { page } = app;
   const none = async (what) => {
-    assert.deepEqual([await page.isVisible('#unfold'), await page.isVisible('#show-print'), await page.isVisible('#cut'), await app.ready()], [false, false, true, false], what);
-    const before = await app.design();
-    await page.locator('#cut').tap({ force: true });
-    assert.deepEqual([await app.message(), await shown(app), await app.design()], ['Draw a line first.', '', before], what);
+    assert.deepEqual([await page.isVisible('#unfold'), await page.isVisible('#cut'), await page.isVisible('#cancel')], [false, false, false], what);
   };
   await none('at first');
   await app.drag(DIAMOND);

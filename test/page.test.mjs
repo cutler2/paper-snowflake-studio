@@ -15,9 +15,9 @@ test('nothing is requested after loading, and nothing is stored', async () => {
   await app.drag([[50, 6], [60, 40]]); // refused
   await app.tool('line');
   await app.drag(DIAMOND.slice(0, 2));
-  await app.page.tap('#turn');
-  await app.page.tap('#small');
+  await app.page.tap('#zoom');
   await app.page.tap('#undo');
+  await app.turn();
   await app.unfold();
   await Promise.all([app.page.waitForEvent('download'), app.page.tap('#save')]);
   await app.printScreen();
@@ -127,6 +127,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   const seen = await frame.evaluate(() => [innerHeight, document.getElementById('app').getBoundingClientRect().height, document.documentElement.scrollHeight]);
   assert.deepEqual(seen, [520, 520, 520]);
   // As the CEO sees it, with a splitting line waiting: nothing scrolls and all three buttons are in view.
+  assert.ok(await frame.isVisible('#demo'), 'with nowhere to note that it was seen, the demo plays');
+  await frame.evaluate(() => document.getElementById('skip-demo').click());
   await page.setViewportSize({ width: 390, height: 620 });
   await page.evaluate(() => { document.querySelector('iframe').style.height = '620px'; });
   await frame.waitForFunction(() => innerHeight === 620);
@@ -144,7 +146,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   assert.deepEqual(low.slice(0, 2), [620, 390]);
   assert.ok(low.slice(2).every((y) => y <= 620), String(low));
   await frame.click('#cut');
-  assert.equal(await frame.textContent('#count'), '1 cut');
+  assert.equal(await frame.isVisible('#level'), true);
+  assert.equal(await frame.textContent('#level'), 'Easy');
   // Unfold and Print open and close, a blocked print is owned up to, and Back works or does no harm.
   await frame.waitForTimeout(350);
   await frame.click('#unfold');
@@ -162,7 +165,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   await frame.waitForSelector('#printing', { state: 'hidden' });
   await frame.waitForTimeout(350);
   await frame.click('#keep-designing');
-  assert.equal(await frame.textContent('#count'), '1 cut');
+  assert.equal(await frame.isVisible('#level'), true);
+  assert.equal(await frame.textContent('#level'), 'Easy');
   // So do the tool menu and the Shapes sheet, by button and by Back.
   for (const [button, layer] of [['tool', 'over'], ['shapes', 'shape-sheet']]) {
     await frame.waitForTimeout(350);
@@ -179,8 +183,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   const sheet = await frame.evaluate(() => [document.getElementById('shape-sheet').getBoundingClientRect().bottom, document.documentElement.scrollHeight]);
   assert.deepEqual(sheet, [620, 620]);
   await frame.click('#cut-out');
-  assert.equal(await frame.textContent('#count'), '2 cuts');
-  await frame.evaluate(() => { document.getElementById('turn').click(); });
+  await frame.waitForFunction(() => /, 2 cuts$/.test(document.getElementById('said').textContent));
+  await frame.evaluate(() => { for (const id of ['zoom', 'turn']) document.getElementById(id).click(); });
   assert.match(await frame.getAttribute('#turn', 'aria-label'), /between two points/);
   assert.deepEqual(errors, []);
 });

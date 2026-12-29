@@ -12,7 +12,7 @@ Built for an early trial of the design section with the same name in `spec.md`. 
 **Departures from the spec**
 | Spec | Built | Why |
 |---|---|---|
-| A3: the paper's area never moves | On an upright phone it is about 50 pt shorter while the Shapes sheet is open, and the view row moves with it | The sheet has three rows in the place of two. Keeping that space always would make the flake smaller all the time |
+| A3: the paper's area never moves | On an upright phone it is about 40 pt shorter while the Shapes sheet is open, and the view row moves with it | The sheet has three rows in the place of two. Keeping that space always would make the flake smaller all the time |
 | Zoom goes to the piece nearest the line | It always shows the top piece, with the line and its dots on it | All pieces are the same, so the picture is too |
 
 **A short stroke is not taken for a line right across.** On the whole flake a finger's reach is 6 mm on paper, so both ends of a small hook could be near opposite folds, or go on straight to them, before the rule of three was asked. Now, if a line came out from fold to fold and an end can be seen to have stopped short (5 points, held between 1.5 and 3 mm), the ways are compared as in `joinEnds`. It still crosses if that is much the shorter way, or the only one that can be cut.
@@ -29,11 +29,27 @@ This changes criterion 10 of the older spec for exactly such strokes: 10 of the 
 - **It opens from the title and closes before the designer opens,** as Start designing does, so Back from either is one step to the title.
 - **The trace** takes 1.5 seconds and repeats every 5. On step 3 the open flake rests for 0.7 seconds between unfolding and the page.
 - **Start designing** on How it works never plays the demo, because Play the demo is beside it. Design still does the first time.
-- `demo` proves B1 to B4, and `rows` the exceptions under A3.
+- `demo` proves B1 to B4.
 
-**Still to do**
-- **Tests that need new expectations or helpers:** `access`, `computer`, `draw`, `finer`, `finish`, `folded`, `history`, `journey`, `layout`, `lines`, `page`, `print`, `propose`, `scale`, `shape-sheet`, `title`, `title-back`, `view`, the browser half of `handle`, `speed.mjs`, and the shared `browser.mjs` and `screen.mjs`. They still look for the small flake, the scale in the designer, Cancel's word, or the old hints. None has been run since this change, so `npm run check` does not pass yet.
-- **New tests** for A1 to A10.
+**Undo and Redo** have fixed places, so nothing needs to guard against a double tap there.
+
+**Tests**
+- **New:** `designer` proves A1, A3 to A6 and A8 to A10. A2 is in `draw` and `finer`, and A7 in `scale`. `rows` holds the view row and Undo.
+- **Helpers:** `openClose` in `browser.mjs` opens zoomed, for tests about the close-up, and `view` goes to any view by its buttons. `count` reads the cuts off the drawn paper, because the designer no longer shows a number.
+- **Deleted,** because what they prove is gone:
+  - `computer`: Print opened from the drawing, and its focus after the window shrinks. Printing is still proven from the finish screen.
+  - `draw`: passing under the small flake and Turn. A stroke that begins off the paper is kept.
+  - `folded`: the small flake hides in Folded. What was cut there showing on the open flake is still in the tests for 20, 21 and 30.
+  - `layout`: Folded stays in its place over the paper. `designer` has the places now.
+  - `scale`: what a waiting line or shape would add, S8 and S9, and the look of that. What waits coming back after a failed drag is kept.
+  - `view`: the round buttons clear of the paper. Nothing lies over it now.
+- **Limits that follow the new rows:** the flake on a computer is a little smaller, because the row for Swap sides is below it. Folded at 390 by 664 has 3.7 points for each mm, not 3.8. On the shortest phones the finished flake is 77% of the width, not 85%, because the scale is on that screen.
+
+**Found by the tests and fixed**
+- The Shapes sheet was 168 pt tall, over the 158 of spec 003. It is 158 again.
+- On the shortest phones the close-up was under the 2.5 points for each mm of spec 002, so the rows there are closer together.
+- The outline of the view buttons was under 3 to 1 against the page.
+- A window that grew to a computer's size and shrank again lost the close-up.
 
 Status: approved by change lead, 2026-12-28
 

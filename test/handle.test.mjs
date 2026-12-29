@@ -7,7 +7,7 @@ import { chooseHandle, handleOf, isOnHandle, sizeFor } from '../src/handle.js';
 import { middleOf, resize } from '../src/placing.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { arrangeClose, arrangeFolded, arrangeWhole } from '../src/view.js';
-import { open } from './browser.mjs';
+import { openClose as open } from './browser.mjs';
 import { polar, turn } from './drawing.mjs';
 import { apart, computer } from './screen.mjs';
 import { sizesOf } from './support.mjs';
@@ -76,9 +76,9 @@ test('a near miss takes the handle outside the frame only', () => {
 });
 
 const WAYS = {
-  'the close-up by touch': [{}],
-  'the whole flake by touch': [{}, (app) => app.press('#small')],
-  'Folded by touch': [{}, (app) => app.press('#fold')],
+  'the close-up by touch': [{}, (app) => app.view('close')],
+  'the whole flake by touch': [{}, (app) => app.view('whole')],
+  'Folded by touch': [{}, (app) => app.view('triangle')],
   'a computer by mouse': [computer()],
 };
 Object.entries(WAYS).forEach(([where, [options, prepare]], way, { length }) => {

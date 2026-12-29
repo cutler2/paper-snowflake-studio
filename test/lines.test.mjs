@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LIMITS } from '../src/config.js';
 import { bendAt, measure } from './bend-checker.mjs';
-import { open } from './browser.mjs';
+import { AT_REST, openClose as open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { inside, nearest, sidesOf } from './fold-checker.mjs';
 import { apart, cutTinted, refused, scaleOf } from './screen.mjs';
@@ -28,20 +28,20 @@ async function lineOf(corners = CORNERS, options) {
   return app;
 }
 
-test('10: a line with a corner, dot by dot, is only cut by Cut, and Cancel drops it', async () => {
+test('10: a line with a corner, dot by dot, is only cut by Cut, and X drops it', async () => {
   const app = await open();
   const before = await app.drawn();
   await app.tool('line');
   assert.equal(await app.page.textContent('#tool'), 'Line');
-  assert.equal(await app.hint(), 'Draw a line anywhere');
-  assert.deepEqual([await app.page.isVisible('#cut'), await app.ready()], [true, false]);
+  assert.equal(await app.hint(), 'Draw on the paper');
+  assert.deepEqual([await app.page.isVisible('#cut'), await app.page.isVisible('#cancel')], [false, false]);
   await app.drag([[46, 2], [60, 13]]);
   assert.deepEqual(await names(app), ['Start dot, on a fold line', 'End dot, not on an edge']);
-  assert.equal(await app.hint(), 'Drag on to add a corner, or tap Cut');
+  assert.equal(await app.hint(), 'Tap Cut, or move the dots');
   assert.ok(await app.ready(), 'it can be cut as it is, or go on');
   await app.drag([[60, 13], [78, 3]]);
   assert.deepEqual(await names(app), ['Start dot, on a fold line', 'Corner dot 1', 'End dot, on a fold line']);
-  assert.equal(await app.hint(), 'Move the dots, then tap Cut');
+  assert.equal(await app.hint(), 'Tap Cut, or move the dots');
   assert.equal(await app.ink(), 'live');
   assert.deepEqual([await app.drawn(), await app.count()], [before, 0]);
   // A tap off the dots does nothing now.
@@ -76,17 +76,17 @@ test('11: dots of a Line and a Curve can be dragged, the copies follow, and Cut 
   for (const [make, moves] of [[() => lineOf(), [[42, 0], [58, 15], [80, 0]]], [curve, [[40, 0], [58, 13], [72, 0]]]]) {
     const app = await make();
     for (const [i, to] of moves.entries()) {
-      const [line, tint] = [await app.copies('small'), await app.copies('main', 'fall')];
+      const [line, tint] = [await app.copies(), await app.copies('fall')];
       await pull(app, i, to);
       assert.ok(gap((await app.dots())[i].at, await app.place(to)) < 2.5, `dot ${i} is where it was put`);
-      const now = await app.copies('small');
+      const now = await app.copies();
       assert.equal(now.length, 12);
       now.forEach((copy, n) => assert.notDeepEqual(copy, line[n]));
-      assert.notDeepEqual(await app.copies('main', 'fall'), tint);
+      assert.notDeepEqual(await app.copies('fall'), tint);
     }
     assert.ok(await app.ready());
     // Compare the tint with the paper that goes, place by place.
-    const [old, falls] = [await app.flake(), await app.copies('main', 'fall')];
+    const [old, falls] = [await app.flake(), await app.copies('fall')];
     assert.equal(falls.length, 12);
     const back = await app.page.evaluate(() => { const m = document.querySelector('#main .paper').getScreenCTM().inverse(); return [m.a, m.b, m.c, m.d, m.e, m.f]; });
     const tinted = falls.map((loop) => loop.map(([x, y]) => [back[0] * x + back[2] * y + back[4], -(back[1] * x + back[3] * y + back[5])]));
@@ -117,7 +117,7 @@ test('13: a Line and a Curve that stop well short of every edge are drawn on to 
     const dots = (await app.dots()).filter(({ name }) => /not on an edge/.test(name));
     assert.equal(dots.length, 2);
     for (const [i, p] of ends.entries()) assert.ok(gap(dots[i].at, await app.place(p)) < 1);
-    const reach = Math.min(...(await app.copies('main')).map((copy) => gap(copy[0], dots[0].at)));
+    const reach = Math.min(...(await app.copies()).map((copy) => gap(copy[0], dots[0].at)));
     assert.ok(reach > 20, 'the line goes on from its first dot');
     if (tool === 'line') {
       await app.drag([ends[1], [52, 9]]);
@@ -134,7 +134,7 @@ test('14: the same Line in Center and in the close-up gives the same flake', asy
     await app.tool('line');
     if (near) {
       await app.press('#center');
-      await app.page.waitForFunction(() => !document.querySelector('.turning'));
+      await app.page.waitForFunction(AT_REST);
     }
     await app.drag([[36, 9], [44, 13]]);
     await app.press('#cut');
@@ -208,7 +208,7 @@ test('14: a curve goes through its middle dot, which stops at the tightest bend 
   for (const pulled of [[56, 5], [56, 28]]) {
     await pull(app, 1, pulled);
     const [a, middle, b] = (await app.dots()).map((d) => d.at);
-    const copy = (await app.copies('main')).find((line) => gap(line[0], a) < 1 && gap(line[24], middle) < 2);
+    const copy = (await app.copies()).find((line) => gap(line[0], a) < 1 && gap(line[24], middle) < 2);
     assert.ok(copy && gap(copy[24], middle) / scale <= 0.5, 'the curve passes through its dot');
     const { radius } = measure(bendAt(...[a, middle, b].map((p) => p.map((v) => v / scale))));
     assert.ok(radius >= minRadius - 0.1, `radius ${radius}`);
@@ -230,7 +230,7 @@ test('a curve bends to either side of its crease', async () => {
   }
 });
 
-test('a second finger puts a dot back, and another tool drops the line', async () => {
+test('a second finger puts a dot back, and a tap outside the tool menu only closes it', async () => {
   const app = await lineOf();
   const before = await app.dots();
   await pull(app, 1, [66, 20], { lift: false });
@@ -239,10 +239,10 @@ test('a second finger puts a dot back, and another tool drops the line', async (
   await app.lift();
   await app.settle();
   assert.deepEqual(await app.dots(), before);
+  assert.equal(await app.page.isVisible('#tools'), false, 'the tools step aside while it waits');
+  await app.page.tap('#cancel');
+  assert.equal((await app.dots()).length, 0);
   await app.page.tap('#tool');
   await app.page.touchscreen.tap(300, 200); // outside the menu: closes it and draws nothing
-  assert.ok(!(await app.page.isVisible('#over')));
-  assert.deepEqual(await app.dots(), before);
-  await app.tool('free');
-  assert.equal((await app.dots()).length, 0);
+  assert.deepEqual([await app.page.isVisible('#over'), await app.ink()], [false, '']);
 });

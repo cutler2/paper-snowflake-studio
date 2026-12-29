@@ -1,15 +1,21 @@
-// Every cut is proposed first: Freehand's dots, drawing again, and Flip cut, with real touches.
+// Every cut is proposed first: Freehand's dots, drawing again, and Swap sides, with real touches.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import { DIAMOND, open } from './browser.mjs';
+import { DIAMOND, open as openWhole, openClose as open } from './browser.mjs';
 import { circle, polar, randomStroke, trace, wobbly } from './drawing.mjs';
 import { inside } from './fold-checker.mjs';
 import { OFF_PAPER, PHONES, apart, covers, cutTinted, phone, refused, tinted } from './screen.mjs';
 import { seeded } from './support.mjs';
 
-const MIDDLE = 'The blue part falls away. Flip it, or tap Cut';
+const MIDDLE = 'The blue part falls away';
 const names = async (app) => (await app.dots()).map((d) => d.name);
+/** Turn while a line is taken back, since the button steps aside while one waits. */
+async function turnUnder(app) {
+  await app.page.tap('#undo');
+  await app.turn();
+  await app.page.tap('#redo');
+}
 const flips = (app) => app.page.isVisible('#flip');
 /** Straight across both main panels, meeting the creases at their sides `r` from the center. */
 const across = (r) => [-33, 33].map((a) => [r * Math.cos(Math.PI / 6), r * Math.cos(Math.PI / 6) * Math.tan((a * Math.PI) / 180)]);
@@ -35,7 +41,7 @@ for (const size1 of PHONES) {
   });
 }
 
-test('C2: 80 mm out the outside goes first, and Flip cut moves the tint and what Cut removes', async () => {
+test('C2: 80 mm out the outside goes first, and Swap sides moves the tint and what Cut removes', async () => {
   for (const [r, first] of [[24, 'middle'], [70, 'outside'], [80, 'outside'], [84, 'outside']]) {
     for (const flipped of [false, true]) {
       const app = await open();
@@ -59,13 +65,13 @@ test('C2: 80 mm out the outside goes first, and Flip cut moves the tint and what
   }
 });
 
-test('C3: a bite, a notch and a trimmed corner have no Flip cut', async () => {
+test('C3: a bite, a notch and a trimmed corner have no Swap sides', async () => {
   const app = await open();
   for (const stroke of [DIAMOND, [[60, 5], [66, 14], [104, 20]], [[104, -20], [84, 0], [104, 20]]]) {
     await app.drag(stroke);
     assert.ok(await app.ready(), await app.message());
     assert.equal(await flips(app), false);
-    assert.equal((await app.copies('main', 'fall')).length, 12);
+    assert.equal((await app.copies('fall')).length, 12);
   }
 });
 
@@ -141,7 +147,7 @@ test('C7: Line and Curve split the flake too, move their dots, flip and cut', as
   }
 });
 
-test('C7: by keyboard, Flip cut is a Tab away, and which piece falls away is said', async () => {
+test('C7: by keyboard, Swap sides is a Tab away, and which piece falls away is said', async () => {
   const app = await open({ hasTouch: false, isMobile: false });
   const { page } = app;
   const said = async () => { await page.waitForTimeout(80); return page.textContent('#said'); };
@@ -160,9 +166,11 @@ test('C7: by keyboard, Flip cut is a Tab away, and which piece falls away is sai
   assert.equal(await said(), 'The outside falls away.');
   await press('Space');
   assert.equal(await said(), 'The middle falls away.');
+  await press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'cancel', 'X comes before Cut');
   await press('Tab', 'Enter');
   assert.deepEqual([await app.count(), round(await app.flake()), await page.evaluate(() => document.activeElement.id)], [1, 1, 'stage']);
-  // If the line goes while Flip cut has focus, the flake takes it.
+  // If the line goes while Swap sides has focus, the flake takes it.
   await press('Control+z', 'Enter', ...Array(3).fill('Shift+ArrowLeft'), 'Enter');
   assert.ok(await flips(app), String(await names(app)));
   await page.focus('#flip');
@@ -171,8 +179,7 @@ test('C7: by keyboard, Flip cut is a Tab away, and which piece falls away is sai
 });
 
 test('C9: a circle round the center in the whole view is one centered hole', async () => {
-  const app = await open();
-  await app.page.tap('#small');
+  const app = await openWhole();
   await app.cut(circle([0, 0], 24, 0.1), { steps: 1 });
   const flake = await app.flake();
   assert.deepEqual([await app.count(), flake.length, round(flake)], [1, 2, 1]);
@@ -180,8 +187,7 @@ test('C9: a circle round the center in the whole view is one centered hole', asy
 });
 
 test('C9: a large circle round the center waits with the middle tinted too, and can be flipped', async () => {
-  const app = await open();
-  await app.page.tap('#small');
+  const app = await openWhole();
   await app.drag(circle([0, 0], 45, 0.1), { steps: 1 });
   const middleGoes = async () => { const tint = await tinted(app); return [[5, 1], [85, 3]].map((p) => covers(tint, p)); };
   assert.deepEqual([await middleGoes(), await app.hint(), await app.ready()], [[true, false], MIDDLE, true]);
@@ -209,7 +215,7 @@ test('flipped to keep only a tiny middle, a line says to flip it back', async ()
   await app.drag(across(8));
   assert.ok(await app.ready());
   await app.page.tap('#flip');
-  await refused(app, 'That would leave only a tiny middle. Flip the cut to make a hole.', () => app.page.locator('#cut').tap({ force: true }));
+  await refused(app, 'That would leave only a tiny middle. Swap sides to make a hole.', () => app.page.locator('#cut').tap({ force: true }));
   await app.page.tap('#flip');
   assert.ok(await app.ready());
 });
@@ -232,14 +238,14 @@ test('C11: Freehand dots are never closer than 28 points, moving any of them cha
         for (const other of places.slice(i + 1)) least = Math.min(least, Math.hypot(at[0] - other.at[0], at[1] - other.at[1]));
       });
       for (const { name } of places) {
-        const line = await app.copies('main');
+        const line = await app.copies();
         const { at } = (await app.dots()).find((dot) => dot.name === name) ?? {};
         if (!at) continue;
         const centre = await app.place([0, 0]);
         const inward = [0, 1].map((k) => at[k] + ((centre[k] - at[k]) * 22) / Math.hypot(centre[0] - at[0], centre[1] - at[1]));
         await app.drag([at, inward], { onPage: true });
         // A middle dot at its limit can only stay, and an end dot taken inland is a new stroke, which may be refused. Both say so.
-        const same = isDeepStrictEqual(await app.copies('main'), line);
+        const same = isDeepStrictEqual(await app.copies(), line);
         if (same) assert.match(await app.message(), /^(That is as tight as scissors can turn|That is too small|The line crosses itself)/, name);
         else await app.page.tap('#undo');
       }
@@ -261,14 +267,14 @@ test('C12: with a line waiting, a new stroke takes its place in all three tools,
     const [first, second] = tool === 'free' ? [DIAMOND, [[30, 0], [38, -10], [50, 0]]] : [[[40, 0], polar(46, 28)], [[60, 0], polar(52, -28)]];
     const before = await app.drawn();
     await app.drag(first);
-    const old = [await app.copies('main'), await app.dots()];
+    const old = [await app.copies(), await app.dots()];
     await app.drag(second);
-    assert.notDeepEqual(await app.copies('main'), old[0], tool);
+    assert.notDeepEqual(await app.copies(), old[0], tool);
     assert.ok((await app.dots()).length >= 2);
     await app.page.tap('#undo');
-    assert.deepEqual([await app.copies('main'), await app.dots()], old, `${tool}: back where it was`);
+    assert.deepEqual([await app.copies(), await app.dots()], old, `${tool}: back where it was`);
     await app.page.tap('#redo');
-    assert.notDeepEqual(await app.copies('main'), old[0]);
+    assert.notDeepEqual(await app.copies(), old[0]);
     assert.deepEqual([await app.count(), await app.drawn()], [0, before]);
     await app.page.tap('#cut');
     assert.equal(await app.count(), 1);
@@ -316,8 +322,7 @@ test('C12: drawn again from an end dot, a line is a new stroke, and slid along i
   const onPage = (app, line) => Promise.all(line.map(app.place));
   const tries = 40;
   for (const whole of [false, true]) {
-    const app = await open();
-    if (whole) await app.page.tap('#small');
+    const app = await (whole ? openWhole : open)();
     const grabs = { redrawn: 0, slid: 0 };
     for (let i = 0; i < tries; i++) {
       const shape = sketch();
@@ -343,7 +348,7 @@ test('C12: drawn again from an end dot, a line is a new stroke, and slid along i
 test('C12: a stroke begun on an end dot keeps the whole path, shows live, and one Undo brings the old line back', async () => {
   const app = await open();
   await app.drag(DIAMOND);
-  const old = [await app.copies('main'), await app.dots()];
+  const old = [await app.copies(), await app.dots()];
   const { at } = old[1][0];
   const from = [at[0] - 6, at[1] + 5];
   const line = [[0, 0], [15, 8], [34, 30], [44, 70], [30, 110], [4, 140]].map(([x, y]) => [from[0] + x, from[1] - y]);
@@ -356,17 +361,17 @@ test('C12: a stroke begun on an end dot keeps the whole path, shows live, and on
   await app.slide(line, { onPage: true });
   await app.settle();
   assert.deepEqual([await app.hint(), (await app.dots()).length], ['Lift your finger to see the cut', 0]);
-  const live = await app.copies('main');
+  const live = await app.copies();
   assert.ok(live.some((copy) => Math.hypot(copy[0][0] - from[0], copy[0][1] - from[1]) < 1), 'from where the finger went down');
   // Dropped, the old line is back.
   await app.touch('touchCancel');
   await app.settle();
-  assert.deepEqual([await app.copies('main'), await app.dots()], old);
+  assert.deepEqual([await app.copies(), await app.dots()], old);
   await app.drag(line, { onPage: true });
-  assert.notDeepEqual(await app.copies('main'), old[0]);
+  assert.notDeepEqual(await app.copies(), old[0]);
   assert.ok(await app.ready(), await app.message());
   await app.page.tap('#undo');
-  assert.deepEqual([await app.copies('main'), await app.dots()], old);
+  assert.deepEqual([await app.copies(), await app.dots()], old);
 });
 
 test('a redraw that is dropped leaves the old dots in their panel', async () => {
@@ -391,10 +396,10 @@ test('a redraw that is dropped leaves the old dots in their panel', async () => 
 test('a refused stroke leaves the waiting line as it was, and shows beside it', async () => {
   const app = await open();
   await app.drag(DIAMOND);
-  const old = [await app.copies('main'), await app.dots()];
+  const old = [await app.copies(), await app.dots()];
   await refused(app, 'Draw on the paper.', () => app.drag(OFF_PAPER));
-  assert.deepEqual([await app.copies('main'), await app.dots()], old);
-  assert.equal((await app.copies('main', 'wrong')).length, 1);
+  assert.deepEqual([await app.copies(), await app.dots()], old);
+  assert.equal((await app.copies('wrong')).length, 1);
   assert.ok(await app.ready());
   await app.page.tap('#cut');
   assert.equal(await app.count(), 1);
@@ -402,10 +407,10 @@ test('a refused stroke leaves the waiting line as it was, and shows beside it', 
 
 test('a waiting Freehand line keeps to its place when the view changes, and gives the same cut', async () => {
   const flakes = [];
-  for (const act of [[], ['turn'], ['#small'], ['turn', '#small']]) {
+  for (const act of [[], ['whole'], ['whole', 'close'], ['turn'], ['turn', 'whole']]) {
     const app = await open();
     await app.drag(around(26), { steps: 1 });
-    for (const one of act) await (one === 'turn' ? app.turn() : app.page.tap(one));
+    for (const one of act) await (one === 'turn' ? turnUnder(app) : app.view(one));
     const least = 28 - 0.1;
     const places = (await app.dots()).map((d) => d.at);
     places.forEach((a, i) => places.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) >= least)));

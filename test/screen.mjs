@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newDesign } from '../src/rules.js';
 import { score } from '../src/score.js';
 import { cutStroke } from '../src/strokes.js';
-import { open } from './browser.mjs';
+import { openClose } from './browser.mjs';
 import { mirror, smallStroke, turn } from './drawing.mjs';
 import { inside, nearest, sidesOf, worstGap } from './fold-checker.mjs';
 import { seeded } from './support.mjs';
@@ -28,7 +28,7 @@ export const faults = (page) => page.evaluate(() => {
   const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
   const covered = !document.getElementById('over').hidden;
   const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
-  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, h3, p, button, #flake, li > svg, #hearts)` : covered ? '#over button, #over h2, #over p' : '#app h2, #count, #labels span, #app button, #area, #message, #hint, #keys, #folded > *')].filter(shown);
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, h3, p, button, #flake, li > svg, #hearts, #meter)` : covered ? '#over button, #over h2, #over p' : '#app h2, #level, #app button, #area, #message, #hint, #keys, #folded > *')].filter((e) => shown(e) && !e.matches('.unseen'));
   const boxes = all.map((e) => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();
@@ -48,7 +48,7 @@ export const faults = (page) => page.evaluate(() => {
     if (cut && !b.width) return;
     if (b.left < 0 || b.top < 0 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5) found.push(`${name} is off the screen`);
     if (e.matches('button') && !cut && (b.width < 44 || b.height < 44)) found.push(`${name} is ${b.width} by ${b.height}`);
-    if (e.matches('button') && e.scrollWidth > e.clientWidth + 1 && e.id !== 'small') found.push(`${name} is clipped`);
+    if (e.matches('button') && e.scrollWidth > e.clientWidth + 1) found.push(`${name} is clipped`);
     for (const other of boxes.slice(i + 1)) {
       if (e.id === 'area' && document.getElementById('area').contains(other.e)) continue;
       const o = other.b;
@@ -114,7 +114,7 @@ export async function scaleOf(app) {
 
 /** The tinted paper in every panel, as loops on the flake. */
 export async function tinted(app) {
-  const falls = await app.copies('main', 'fall');
+  const falls = await app.copies('fall');
   const m = await app.page.evaluate(() => { const { a, b, c, d, e, f } = document.querySelector('#main .paper').getScreenCTM().inverse(); return [a, b, c, d, e, f]; });
   return falls.map((loop) => loop.map(([x, y]) => [m[0] * x + m[2] * y + m[4], -(m[1] * x + m[3] * y + m[5])]));
 }
@@ -155,7 +155,7 @@ const tooth = (from, i) => {
 
 /** An Expert flake, drawn by touch: `teeth` separate cuts, then `more` strokes anywhere that leave at least `cuts`, so that edges turn frilly. None goes to a place that is `spared`. */
 export async function expert({ teeth = 12, more = 0, cuts = 10, spared = () => false, ...options } = {}) {
-  const app = await open(options);
+  const app = await openClose(options);
   const scale = await scaleOf(app);
   const drawn = Array.from({ length: teeth }, (_, i) => tooth(24 + 5.3 * i, i)).filter((stroke) => !stroke.some(spared));
   let design = drawn.reduce((d, stroke) => cutStroke(d, stroke, scale).design, newDesign());
@@ -175,7 +175,7 @@ export async function expert({ teeth = 12, more = 0, cuts = 10, spared = () => f
     assert.deepEqual([await app.message(), await app.page.isVisible('#over')], ['', false]);
   }
   const { cuts: count, label } = score(design.outline);
-  assert.deepEqual([await app.count(), (await app.scale()).label], [count, label]);
+  assert.deepEqual([await app.count(), await app.level()], [count, label]);
   assert.equal(label, 'Expert');
   return app;
 }

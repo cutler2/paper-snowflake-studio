@@ -253,7 +253,7 @@ test('C11: moving a dot of a Freehand line takes the bends beside it along, no t
   assert.ok(stopped > 20);
 });
 
-test('C6: the piece chosen by Flip cut stays with the line, and only counts while it splits the flake', () => {
+test('C6: the piece chosen by Swap sides stays with the line, and only counts while it splits the flake', () => {
   const line = { ...make('line', [[30, 0], polar(30, 30)]), falls: 'outside' };
   assert.deepEqual([draft.judge(fresh, line).falls, draft.judge(fresh, { ...line, falls: null }).falls], ['outside', 'center']);
   const { line: moved } = draft.move(line, dot(line, 'end'), polar(34, 30), on(fresh));
