@@ -29,7 +29,7 @@ function anySize(random, shape) {
   return Math.round((smallest + (largest - smallest) * random() * (random() < 0.5 ? 0.4 : 1)) * 10) / 10;
 }
 
-function randomCut(random, { outline }) {
+export function randomCut(random, { outline }) {
   if (random() < 0.35) {
     const shape = pick(random, Object.keys(SHAPES));
     return { type: 'shape', shape, edge: pick(random, ['point', 'valley']), at: LIMITS.centre + Math.round(random() * 100) / 2, height: anySize(random, shape) };

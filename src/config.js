@@ -200,6 +200,7 @@ export const SETS = {
 // Sizes that matter to a finger: points on the screen, held between two sizes on paper.
 export const ON_SCREEN = {
   reach: { points: 16, least: 4, most: 6 }, // how near an end must be to an edge to join it
+  short: { points: 5, least: 1.5, most: 3 }, // an end this far from every edge can be seen to have stopped before one
   leave: { points: 20, least: 5, most: 8 }, // an end dot taken this far inland is a new stroke instead
   wobble: { points: 3, least: 0.7, most: 1.5 }, // how far a line may stray before that counts
   tidied: { points: 5, least: 1 }, // a cut this far from what was drawn says so
@@ -209,6 +210,11 @@ export const ON_SCREEN = {
 // `shift` is how far from its middle it may lie on the fold it moves to, as a part of its width.
 // If it crosses a crease, and its middle is within `near` of its half width of it, it is centered there.
 export const LOOP = { length: 12, gap: 0.25, shift: 0.2, near: 0.5 };
+
+// A line that stops short of an edge is taken on to one. `across` is how many times longer a way from fold to fold counts, and
+// `mark` the shortest line, in mm, that is taken on at all. A line that spans less than `spans` of the way between the folds
+// only runs across if it cannot be cut any other way.
+export const JOIN = { across: 3, mark: 6, spans: 0.5 };
 
 export const DOTS_APART = 28; // points between two dots on a Freehand line, or a finger cannot tell which it has
 

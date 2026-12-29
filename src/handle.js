@@ -1,6 +1,7 @@
 // The handle that resizes the waiting shape: where it goes, which touches it takes, and what size a finger asks for.
 // Places are in points in the drawing area, with y down. `at` says how the flake lies there: { toArea, size, whole,
-// half }, where `whole` is whether all of it is in view, and `half` whether it is folded, so that half a shape shows.
+// half, covers }, where `whole` is whether all of it is in view, `half` whether it is folded, so that half a shape shows, and
+// `covers` the round buttons over the paper, as { place, r }.
 import { dist, toPanel } from './geometry.js';
 import { middleOf } from './placing.js';
 import { shapeLine } from './rules.js';
@@ -32,23 +33,32 @@ export function handleOf(cut, { copy, corner }, at) {
 
 /**
  * Which copy of a shape has the handle, and at which corner: { copy, corner }. It is the copy nearest the middle of the
- * view, or the top if the whole flake shows. `now` wins a tie. `covers` are the round buttons, as { place, r }.
+ * view, or the top if the whole flake shows. `now` wins a tie. If the handle has no room there, it is the next one that has.
  */
-export function chooseHandle(cut, at, covers, now = 0) {
-  const { size, whole, half } = at;
+export function chooseHandle(cut, at, now = 0) {
+  const { size, whole, half, covers = [] } = at;
   const off = (copy) => {
     const middle = middleAt(cut, copy, at);
     return whole ? middle[1] : dist(middle, size.map((v) => v / 2));
   };
-  const copy = half ? 0 : Array.from({ length: 12 }, (_, n) => n).reduce((best, n) => (off(n) < off(best) - 1e-6 ? n : best), now);
+  const nearest = (copies) => copies.reduce((best, n) => (off(n) < off(best) - 1e-6 ? n : best));
+  const copies = half ? [0] : [now, ...Array.from({ length: 12 }, (_, n) => n).filter((n) => n !== now)];
   // Folded, the paper lies on one side of the fold only.
   const inwards = cut.edge === 'point' ? -1 : 1;
   const corners = half ? [...CORNERS].sort((a, b) => inwards * (b[0] - a[0])) : CORNERS;
-  const isClear = (corner) => {
+  const isFree = (copy, corner) => {
     const { place } = handleOf(cut, { copy, corner }, at);
-    return place.every((v, k) => v >= TOUCH && v <= size[k] - TOUCH) && covers.every((one) => dist(place, one.place) >= TOUCH + one.r);
+    return covers.every((one) => dist(place, one.place) >= TOUCH + one.r);
   };
-  return { copy, corner: corners.find(isClear) ?? corners[0] };
+  const isClear = (copy, corner) => handleOf(cut, { copy, corner }, at).place.every((v, k) => v >= TOUCH && v <= size[k] - TOUCH) && isFree(copy, corner);
+  const first = nearest(copies);
+  for (let left = copies; left.length;) {
+    const copy = nearest(left);
+    const corner = corners.find((one) => isClear(copy, one));
+    if (corner) return { copy, corner };
+    left = left.filter((n) => n !== copy);
+  }
+  return { copy: first, corner: corners.find((one) => isFree(first, one)) ?? corners[0] };
 }
 
 /** Whether a touch is for the handle, and not for the shape. */

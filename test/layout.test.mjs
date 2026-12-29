@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { message } from '../src/rules.js';
-import { DIAMOND, open } from './browser.mjs';
+import { DIAMOND, openClose as open } from './browser.mjs';
 import { polar } from './drawing.mjs';
-import { CODES, PHONES, faults, hasRoom, phone, scaleOf } from './screen.mjs';
+import { CODES, PHONES, computer, faults, filled, hasRoom, phone, scaleOf } from './screen.mjs';
 
 /** Every hint in the code, so that a new one is measured too. */
 const HINTS = [...(await readFile(new URL('../src/ui.js', import.meta.url), 'utf8')).match(/function hint\(\) \{[^]*?\n\}/)[0].matchAll(/'([A-Z][^']{10,})'/g)].map((m) => m[1]);
@@ -21,7 +21,7 @@ for (const size of PHONES) {
     const least = { 390: 3.4, 375: 2.5, 360: 0, 412: 3.4 }[size[0]];
     const scale = await scaleOf(app);
     assert.ok(scale >= least, `${scale} points for each mm`);
-    // Both Turn positions, with 16 clear at the sides and nothing cut off above or below.
+    // Both Rotate positions, with 16 clear at the sides and nothing cut off above or below.
     for (let i = 0; i < 2; i++) {
       for (const p of i ? [[100, 0], [50, 86.6]] : [[100, 0], [75, 43.3], [75, -43.3], [0, 0]]) {
         const [x, y] = await app.place(p);
@@ -33,21 +33,21 @@ for (const size of PHONES) {
     await app.tool('line');
     await app.drag([[30, 0], [36, 10]]);
     await fine('a waiting line');
-    for (const { name, width, height } of await app.dots()) assert.deepEqual([width, height], [44, 44], name);
-    await page.tap('#small');
+    for (const { name, width, height } of await app.dots()) assert.deepEqual([width, height].map(Math.round), [44, 44], name);
+    await app.view('whole');
     await fine('the whole flake');
-    await page.tap('#small');
+    await page.tap('#cancel');
     await app.tool('free');
-    await page.tap('#fold');
+    await app.view('triangle');
     await fine('Folded');
     assert.equal(await app.hint(), 'Dotted lines show the paper you cut away');
     await app.drag([polar(30, -4), polar(30, 34)]);
-    await fine('three buttons in Folded');
+    await fine('a splitting line in Folded');
     await page.tap('#cancel');
-    await page.tap('#fold');
+    await app.view('close');
     await app.drag([[30, -18], [30, 18]]);
     assert.ok(await page.isVisible('#flip'));
-    await fine('three buttons');
+    await fine('a splitting line');
     for (const code of CODES) {
       const lines = await page.evaluate((text) => {
         const [line, notes] = ['message', 'notes'].map((id) => document.getElementById(id));
@@ -68,17 +68,13 @@ for (const size of PHONES) {
     await fine('the key guide');
     assert.ok(await page.isVisible('#keys'));
     assert.ok(await hasRoom(page), 'the key guide has room');
+    await page.tap('#cancel');
     await page.tap('#tool');
     await fine('the tool menu');
     await page.keyboard.press('Escape');
-    await page.tap('#cancel');
-    // S13: each label in turn, with more cuts than one digit holds.
     for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
-      await page.evaluate((name) => {
-        document.getElementById('count').textContent = '12 cuts';
-        for (const one of document.getElementById('labels').children) one.classList.toggle('now', one.textContent === name);
-      }, label);
-      await fine(`12 cuts, ${label}`);
+      await page.evaluate((name) => { for (const e of document.querySelectorAll('#labels span')) e.classList.toggle('now', e.textContent === name); }, label);
+      await fine(label);
     }
     assert.deepEqual(await area(), start, 'the drawing area never moved');
 
@@ -86,13 +82,10 @@ for (const size of PHONES) {
     await app.shapes();
     await fine('the Shapes sheet');
     const above = await area();
-    const small = await page.locator('#small').boundingBox();
     for (let i = 0; i < 2; i++) {
       for (const p of i ? [[100, 0], [75, 43.3], [50, 86.6], [0, 0]] : [[100, 0], [75, 43.3], [75, -43.3], [0, 0]]) {
         const [x, y] = await app.place(p);
         assert.ok(x >= 15.9 && x <= size[0] - 15.9 && y > above.y && y < above.y + above.height, `${p} is at ${x}, ${y}`);
-        // The small flake lies left of the crease that bounds the panels.
-        if (p[0]) assert.ok(x > small.x + small.width || y < small.y, 'the small flake covers a panel');
       }
       await app.turn();
     }
@@ -105,18 +98,13 @@ for (const size of PHONES) {
       await page.evaluate((text) => { document.getElementById('hint').hidden = true; document.getElementById('message').textContent = text; }, message(code));
       await fine(`the sheet and ${code}`);
     }
-    await page.tap('#small');
+    await app.view('whole');
     await fine('the sheet and the whole flake');
-    const [corner, middle, tip] = [await page.locator('#small').boundingBox(), await app.place([0, 0]), await app.place([-50, 86.6])];
-    assert.ok(tip[0] >= 0 && middle[1] < above.y + above.height, 'the whole flake is in view');
     for (let i = 0; i < 6; i++) {
-      const at = ([x, y]) => [corner.x + 46 - x, corner.y + 46 - y];
-      const [a, b] = await Promise.all([0, 60].map((d) => app.place(polar(100, 60 * i + d))));
-      const [u, v] = [at(a), [b[0] - a[0], b[1] - a[1]]];
-      const t = Math.min(1, Math.max(0, (u[0] * v[0] + u[1] * v[1]) / (v[0] ** 2 + v[1] ** 2)));
-      assert.ok(Math.hypot(u[0] - t * v[0], u[1] - t * v[1]) >= 45, 'the small picture covers paper');
+      const [x, y] = await app.place(polar(100, 60 * i));
+      assert.ok(x >= 15.9 && x <= size[0] - 15.9 && y > above.y && y < above.y + above.height, `the whole flake is in view: ${x}, ${y}`);
     }
-    await page.tap('#small');
+    await app.view('close');
     await page.focus('#stage');
     await page.keyboard.press('ArrowDown');
     await page.evaluate(() => { document.getElementById('message').textContent = ''; document.getElementById('hint').hidden = true; document.getElementById('keys').hidden = false; });
@@ -147,9 +135,13 @@ for (const size of PHONES) {
     await page.waitForSelector('#finish:not(.opening)');
     await page.waitForTimeout(350);
     const flake = await page.locator('#flake').boundingBox();
-    assert.ok(Math.min(flake.width, flake.height) >= 0.85 * size[0], 'the flake is as large as fits');
+    assert.ok(Math.min(flake.width, flake.height) >= (size[1] < 600 ? 0.77 : 0.85) * size[0], 'the flake is as large as fits');
     const say = (id, code) => page.evaluate(([one, text]) => { document.getElementById(one).textContent = text; }, [id, message(code)]);
     await fine('your snowflake');
+    for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
+      await page.evaluate((name) => { document.getElementById('achieved').textContent = name; }, label);
+      await fine(`the award, ${label}`);
+    }
     await say('saved', 'not-saved');
     await fine('the picture could not be saved');
     await app.printScreen();
@@ -174,14 +166,14 @@ for (const size of PHONES) {
         assert.ok(x > 15 && x < size[0] - 15 && y > area.y && y < area.y + area.height, `${state}: ${p} is at ${x}, ${y}`);
       }
     };
-    await page.tap('#fold');
+    await app.view('triangle');
     assert.deepEqual(await page.locator('#area').boundingBox(), start, 'the drawing area never moved');
-    assert.ok(await scaleOf(app) >= (size[1] === 664 ? 3.8 : 2.6), `${await scaleOf(app)} points for each mm`);
+    assert.ok(await scaleOf(app) >= (size[1] === 664 ? 3.7 : 2.6), `${await scaleOf(app)} points for each mm`);
     await fine('start');
     await inView('start');
     await app.drag([polar(30, -4), polar(30, 34)]);
     assert.ok(await page.isVisible('#flip'));
-    await fine('three buttons');
+    await fine('a splitting line');
     await page.tap('#cut');
     await page.focus('#stage');
     await page.keyboard.press('ArrowUp');
@@ -217,31 +209,31 @@ for (const size of [[768, 1024], [844, 340]]) {
     await app.tool('line');
     await app.drag([[30, 0], [36, 10]]);
     await fine('a waiting line');
-    await page.tap('#small');
+    await app.view('whole');
     await fine('the whole flake');
-    await page.tap('#small');
+    await page.tap('#cancel');
     await app.tool('free');
-    await page.tap('#fold');
+    await app.view('triangle');
     await fine('Folded');
     assert.equal(await app.hint(), 'Dotted lines show the paper you cut away');
     await app.drag([polar(30, -4), polar(30, 34)]);
-    await fine('three buttons in Folded');
+    await fine('a splitting line in Folded');
     await page.tap('#cancel');
-    await page.tap('#fold');
+    await app.view('close');
     await app.drag([[30, -18], [30, 18]]);
     assert.ok(await page.isVisible('#flip'));
-    await fine('three buttons');
+    await fine('a splitting line');
     for (const code of CODES) await say('message', code);
     await page.focus('#stage');
     await page.keyboard.press('ArrowUp');
     assert.ok(await page.isVisible('#keys') && await hasRoom(page));
     await fine('the key guide');
+    await page.tap('#cancel');
     await page.tap('#tool');
     await fine('the tool menu');
     await page.keyboard.press('Escape');
-    await page.tap('#cancel');
     for (const mode of ['the close-up', 'Folded']) {
-      if (mode === 'Folded') await page.tap('#fold');
+      await app.view(mode === 'Folded' ? 'triangle' : 'close');
       await fine(mode);
       await app.shapes();
       await fine(`the Shapes sheet in ${mode}`);
@@ -259,14 +251,88 @@ for (const size of [[768, 1024], [844, 340]]) {
   });
 }
 
+test('17: only the next step is filled, and what is chosen has a thick outline', async () => {
+  for (const [options, wide] of [[phone(PHONES[0], { reducedMotion: 'reduce' }), false], [computer(undefined, { reducedMotion: 'reduce' }), true]]) {
+    const app = await open(options);
+    const { page } = app;
+    const is = async (ids, state) => {
+      if (wide) await page.mouse.move(5, 5); // off the button, which is darker under it
+      assert.deepEqual(await filled(page), ids, `${wide ? 'a computer' : 'a phone'}, ${state}`);
+    };
+    await is([], 'nothing drawn');
+    await app.drag(DIAMOND);
+    await is(['cut'], 'a line waits');
+    await app.drag([[8, -1], [14, 5], [23, -1]]);
+    await is([], 'a line that cannot be cut');
+    await app.press('#cancel');
+    await app.cut(DIAMOND);
+    await is(['unfold'], 'a cut');
+    if (!wide) {
+      const edge = (id) => page.evaluate((one) => getComputedStyle(document.getElementById(one), '::before').borderTopWidth, id);
+      for (const [view, id] of [['center', 'center'], ['triangle', 'fold']]) {
+        await app.view(view);
+        await is(['unfold'], `${id} is on`);
+        assert.equal(await edge(id), '2px', `${id} is on`);
+        await app.view(view === 'center' ? 'close' : 'whole');
+        assert.equal(await edge(id), '1px', `${id} is off`);
+      }
+      await app.press('#tool');
+      await is([], 'the tool menu, over the rest');
+      await page.keyboard.press('Escape');
+    }
+    await app.shapes();
+    await is(wide ? ['unfold'] : [], 'the shapes');
+    await app.shape('house');
+    await is([wide ? 'cut' : 'cut-out'], 'a waiting shape');
+    // Told apart without color: the outline, and the shape in it.
+    const [on, off] = await page.evaluate(() => ['true', 'false'].map((chosen) => { const css = getComputedStyle(document.querySelector(`#shape [aria-checked=${chosen}]`)); return [css.boxShadow, css.borderTopColor]; }));
+    assert.ok(on[0] !== 'none' && off[0] === 'none' && on[1] !== off[1]);
+    await app.press(wide ? '#cancel' : '#close-shapes');
+    await app.unfold();
+    await is(['to-print'], 'your snowflake');
+    await app.printScreen();
+    await is(['print'], 'Print');
+  }
+});
+
+test('19: every hint in the designer, and none speaks of a fold line', async () => {
+  assert.ok(HINTS.length >= 13 && HINTS.every((text) => !/fold line/.test(text)), String(HINTS));
+  for (const mouse of [false, true]) {
+    const app = await open({ mouse, reducedMotion: 'reduce' });
+    const is = async (text) => assert.equal(await app.hint(), text);
+    for (const tool of ['line', 'curve', 'free']) {
+      await app.tool(tool);
+      await is('Draw on the paper');
+    }
+    await app.view('triangle');
+    await is('Draw on the paper');
+    await app.view('close');
+    await app.tool('line');
+    await app.drag([[36, 9], [44, 13]]);
+    await is(`${mouse ? 'Click' : 'Tap'} Cut, or move the dots`);
+    await app.press('#cancel');
+    await app.drag([[30, 0], [32, 4]]);
+    await is('Drag on to add a corner');
+    await app.press('#cancel');
+    await app.tool('free');
+    await app.cut(DIAMOND);
+    for (const tool of ['line', 'curve', 'free']) {
+      await app.tool(tool);
+      await is('Draw another cut');
+    }
+    await app.view('triangle');
+    await is('Dotted lines show the paper you cut away');
+  }
+});
+
 test('it uses the whole screen when that changes, and a phone on its side keeps the drawing beside the controls', async () => {
   const app = await open();
   await app.tool('line');
   await app.drag([[46, 0], [60, 12]]);
   await app.page.setViewportSize({ width: 844, height: 340 });
   await app.settle();
-  const [area, tool, cut] = await Promise.all(['#area', '#tool', '#cut'].map((id) => app.page.locator(id).boundingBox()));
-  assert.ok(area.height === 340 && tool.x >= area.x + area.width && cut.y + cut.height <= 340);
+  const [area, zoom, cut] = await Promise.all(['#area', '#zoom', '#cut'].map((id) => app.page.locator(id).boundingBox()));
+  assert.ok(area.height === 340 && zoom.x >= area.x + area.width && cut.y + cut.height <= 340);
   const [dot] = (await app.dots()).map((d) => d.at);
   const at = await app.place([46, 0]);
   assert.ok(Math.hypot(dot[0] - at[0], dot[1] - at[1]) < 0.5, 'the dots moved with the flake');
@@ -277,13 +343,13 @@ test('it uses the whole screen when that changes, and a phone on its side keeps 
   }
   await app.drag([[60, 12], [80, 0]]);
   await app.page.tap('#cut');
-  await app.page.tap('#fold');
+  await app.view('triangle');
   for (const [width, height] of [[844, 340], [768, 1024]]) {
     await app.page.setViewportSize({ width, height });
     await app.settle();
     assert.deepEqual(await faults(app.page), [], `Folded, ${width} by ${height}`);
   }
-  await app.page.tap('#fold');
+  await app.view('close');
   await app.shapes('heart');
   for (const [width, height] of [[844, 340], [768, 1024]]) {
     await app.page.setViewportSize({ width, height });

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after } from 'node:test';
 import { SETS } from '../src/config.js';
+import { SEEN } from '../src/seen.js';
 import { fromData } from '../src/design.js';
 import { sheetSvg } from '../src/sheet.js';
 import { LETTER, parsePath } from './fold-checker.mjs';
@@ -51,8 +52,13 @@ function pressDesign() {
   });
 }
 
-async function start({ title, before, ...options }) {
+/** Whether the view has come to rest, for a page to answer. On a busy machine the turning can go on after its class has gone. */
+export const AT_REST = () => !document.querySelector('.turning') && ![...document.querySelectorAll('.spin')].some((e) => e.getAnimations().length);
+
+async function start({ title, demo, before, ...options }) {
   const context = await browser.newContext(options);
+  // Where there is no storage, as in a sandboxed frame, the demo plays all the same.
+  if (!demo) await context.addInitScript((key) => { try { localStorage.setItem(key, 'yes'); } catch { /* none */ } }, SEEN);
   if (!title) await context.addInitScript(pressDesign);
   const page = await context.newPage();
   const errors = [];
@@ -68,8 +74,11 @@ async function start({ title, before, ...options }) {
 /** The first cut to try, on the centered crease: criterion 3 of the spec. */
 export const DIAMOND = [[46, 0], [62, 13], [80, 0]];
 
-/** The page, on a phone and by touch unless told otherwise, at the designer, or with `title` at the title. `before` is done before
- * it loads. Places are mm on the open flake, the point crease along x and y up. */
+/**
+ * The page, on a phone and by touch unless told otherwise, at the designer, or with `title` at the title. The demo has been
+ * seen, unless `demo` says otherwise. `before` is done before it loads. Places are mm on the open flake, the point crease
+ * along x and y up.
+ */
 export async function open({ mouse = false, ...options } = {}) {
   const app = await start({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, ...options });
   const { page, context } = app;
@@ -111,20 +120,24 @@ export async function open({ mouse = false, ...options } = {}) {
     /** Draw a stroke and, if it left a line waiting, tap Cut. */
     async cut(places, how) {
       await this.drag(places, how);
-      if (await page.isVisible('#cut')) await press('#cut', { force: true });
+      if ((await this.copies()).length) await press('#cut', { force: true });
       await settle();
     },
     async tap(p) {
       await page.touchscreen.tap(...(await place(p)));
       await settle();
     },
+    /** Take another tool. While a line waits the tools step aside, so that is dropped first. */
     async tool(name) {
+      if (await page.isVisible('#cancel')) await press('#cancel');
       if (await isWide()) return press(`#all-tools [value=${name}]`);
       await press('#tool');
+      await page.waitForTimeout(350); // on a phone on its side the menu lies over its button
       return press(`#over button[value=${name}]`);
     },
     /** Open the Shapes sheet, where there is one, and if a shape is named, choose it. A press soon after another counts as a double tap. */
     async shapes(name) {
+      if (await page.isVisible('#cancel')) await press('#cancel'); // a waiting line, as in `tool`
       await page.waitForTimeout(350);
       if (!(await isWide())) {
         await press('#shapes');
@@ -164,7 +177,7 @@ export async function open({ mouse = false, ...options } = {}) {
       const along = places.flatMap((x, i) => (i % 2 ? [] : [x * on[0] + places[i + 1] * on[1]]));
       return { at: Math.min(...along), height: Math.round((Math.max(...along) - Math.min(...along)) * 100) / 100 };
     }),
-    /** Press Unfold and wait until the paper lies flat. A press this soon after another counts as a double tap. */
+    /** Press Done, or Unfold, and wait until the paper lies flat. A press this soon after another counts as a double tap. */
     async unfold() {
       await page.waitForTimeout(350);
       await press('#unfold');
@@ -181,38 +194,62 @@ export async function open({ mouse = false, ...options } = {}) {
       return file;
     },
     async turn() {
-      await press('#turn');
-      await page.waitForFunction(() => !document.querySelector('.turning'));
+      await press('#rotate');
+      await page.waitForFunction(AT_REST);
     },
-    count: async () => Number((await page.textContent('#count')).match(/^(\d+) cuts?$/)[1]),
+    /** Go to 'whole', 'close', 'center' or 'triangle', by the buttons that lead there from here. */
+    async view(to) {
+      for (let k = 0; k < 4; k++) {
+        const now = await page.getAttribute('#app', 'data-view');
+        if (now === to) return;
+        if (k) await page.waitForTimeout(350); // the buttons have changed places, so a press this soon after another counts as a double tap
+        const zoomed = ['close', 'center'];
+        if (zoomed.includes(to)) await press(!zoomed.includes(now) ? '#zoom' : to === 'close' ? '#top' : '#center');
+        else await press(zoomed.includes(now) ? '#zoom' : '#fold');
+        await page.waitForFunction(AT_REST);
+      }
+      throw new Error(`no way to ${to}`);
+    },
+    /** How many separate cuts the folded paper has, as it is drawn. */
+    count: async () => cutsIn(await page.getAttribute('#folded .paper', 'd')),
+    /** The level marked on the meter of the designer, or null while there is none. */
+    level: () => page.evaluate(() => { const e = document.getElementById('level'); return e.hidden ? null : e.querySelector('.now').textContent; }),
+    /** The meter of the designer: its label, how much of it is solid, what a waiting cut would change, both as parts of the whole, the number beside it, and what is read out. */
+    meter: () => page.evaluate(() => {
+      const [full, change, now, count, words] = ['#full', '#change', '#labels .now', '#count', '#scale-words'].map((name) => document.querySelector(name));
+      const by = change.hidden ? 0 : (parseFloat(change.style.width) / 100) * (change.matches('.adds') ? 1 : -1);
+      return { label: now.textContent, full: parseFloat(full.style.width) / 100, by, count: count.textContent, words: words.textContent };
+    }),
     message: async () => {
       await page.waitForTimeout(60); // the same message again comes after a short gap
       return page.textContent('#message');
     },
     hint: () => page.evaluate(() => { const e = document.getElementById('hint'); return e.hidden ? null : e.textContent; }),
-    /** The scale: its label, how much is solid, and what a waiting cut would change, both as parts of the whole. */
-    scale: () => page.evaluate(() => {
-      const wide = (id) => { const e = document.getElementById(id); return e.hidden ? 0 : parseFloat(e.style.width) / 100; };
-      const change = document.getElementById('change');
-      return {
-        label: document.querySelector('#labels .now')?.textContent ?? null, full: wide('full'), change: wide('change') && change.className,
-        by: wide('change'), words: document.getElementById('scale-words').textContent,
-      };
-    }),
-    ready: async (id = 'cut') => (await page.getAttribute(`#${id}`, 'aria-disabled')) !== 'true',
+    /** The level that the finish screen awards. */
+    award: () => page.textContent('#achieved'),
+    /** Press Undo or Redo. Before the first cut they are only there by key. */
+    step: async (id) => {
+      if (await page.isVisible('#steps')) await press(`#${id}`);
+      else await page.keyboard.press(id === 'undo' ? 'Control+z' : 'Control+y');
+      await settle();
+    },
+    /** Whether Undo or Redo has a step, also before the buttons are there. */
+    can: async (id) => (await page.getAttribute(`#${id}`, 'aria-disabled')) !== 'true',
+    /** Whether a button is there and can be pressed. */
+    ready: async (id = 'cut') => await page.isVisible(`#${id}`) && (await page.getAttribute(`#${id}`, 'aria-disabled')) !== 'true',
     /** The flake on screen as loops, y up, and as text to compare. */
     flake: async () => parsePath(await page.getAttribute('#main .paper', 'd')),
     drawn: () => page.getAttribute('#main .paper', 'd'),
     /** Everything a refusal or a waiting line must leave alone. */
-    design: () => page.evaluate(() => [document.querySelector('#main .paper').getAttribute('d'), document.getElementById('count').textContent,
-      ...['undo', 'redo'].map((id) => document.getElementById(id).getAttribute('aria-disabled'))].join()),
+    design: () => page.evaluate(() => [document.querySelector('#main .paper').getAttribute('d'),
+      ...['level', 'steps'].map((id) => document.getElementById(id).hidden), ...['undo', 'redo'].map((id) => document.getElementById(id).getAttribute('aria-disabled'))].join()),
     /** The middle of each dot, on the page. */
     dots: () => page.evaluate(() => [...document.querySelectorAll('.dot')].map((e) => {
       const { x, y, width, height } = e.getBoundingClientRect();
       return { name: e.getAttribute('aria-label'), at: [x + width / 2, y + height / 2], width, height };
     })),
-    /** A copy of the live line in each panel, in points on the page, from 'main' or 'small'. */
-    copies: (picture, name = 'line') => page.evaluate(([id, kind]) => [...document.querySelectorAll(`#${id} .${kind}`)].flatMap((path) => {
+    /** A copy of the live line in each panel, in points on the page. Or of its tint and the like, by name. */
+    copies: (name = 'line') => page.evaluate((kind) => [...document.querySelectorAll(`#main .${kind}`)].flatMap((path) => {
       const d = path.getAttribute('d');
       if (!d) return [];
       const m = path.getScreenCTM();
@@ -220,9 +257,27 @@ export async function open({ mouse = false, ...options } = {}) {
         const p = new DOMPoint(...pair.split(' ').map(Number)).matrixTransform(m);
         return [p.x, p.y];
       })];
-    }), [picture, name]),
+    }), name),
     ink: () => page.getAttribute('#area', 'data-ink'),
   };
+}
+
+/** The same in the close-up, which Zoom leads to and where a finger has twice the room. A computer has none. */
+export async function openClose(options) {
+  const app = await open(options);
+  // As a screen reader presses it, so that what is pressed next is no double tap.
+  if (!options?.title && await app.page.isVisible('#zoom')) await app.page.evaluate(() => document.getElementById('zoom').click());
+  await app.page.waitForFunction(AT_REST);
+  return app;
+}
+
+/** How many unbroken runs of cut edge a folded triangle has: sides that lie on neither fold, nor on the outside of the paper. */
+function cutsIn(d) {
+  const [loop] = parsePath(d);
+  const [c, s] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+  const lines = [([, y]) => y, ([x, y]) => x * s - y * c, ([x, y]) => x * c + y * s - 100 * c]; // the two folds and the outside
+  const cut = loop.map((p, i) => !lines.some((off) => [p, loop[(i + 1) % loop.length]].every((q) => Math.abs(off(q)) < 0.01)));
+  return cut.filter((yes, i) => yes && !cut.at(i - 1)).length;
 }
 
 export const run = (command, ...args) => execFileSync(command, args, { maxBuffer: 1e9 });

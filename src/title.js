@@ -4,17 +4,17 @@ import { FLAKES } from './flakes.js';
 import { pathData, unfold } from './geometry.js';
 import { BLADE, drawOpen, drawSteps } from './pictures.js';
 import { appeared, closeScreen, onPress, openScreen } from './screens.js';
-import { CONE_TURN, openPaper } from './unfold.js';
+import { CONE_TURN, RESTS, openPaper } from './unfold.js';
 import { drawTriangle } from './view.js';
 
 const $ = (id) => document.getElementById(id);
-const FROM = [43.3, -37.5]; // mm from where the unfolding has the cone to the middle of the picture
 const SNIPS = [860, 1260]; // ms after the start. The scissors in `style.css` close then
 const UNFOLD = 1500;
 
 /** Half of the scissors. One half lies behind the paper and the other in front. */
 const half = (name) => `<g class="scissors"><g class="${name}">${BLADE}</g></g>`;
-const FOLDED = `<g id="unfolding"></g>${half('under')}<path id="cone" transform="translate(${FROM.join(' ')})"/><g id="falling" transform="translate(${FROM.join(' ')})"></g>
+const THERE = `transform="translate(${RESTS.from.join(' ')})"`;
+const FOLDED = `<g id="unfolding"></g>${half('under')}<path id="cone" ${THERE}/><g id="falling" ${THERE}></g>
   ${half('over')}<circle class="scissors pivot" r="1.6"/>`;
 
 const outlines = new Map(); // each worked out when it is first wanted
@@ -28,9 +28,9 @@ function outlineOf(n, count = FLAKES[n].length) {
 /**
  * `announce` says something to a screen reader. Returns `play`, `next`, which plays another flake, `show`, for coming back,
  * and `leave`. `show` is given the person's own flake, if there is one: its `outline`, and whether it is `folded`.
- * `design` opens the designer, for the button on How it works.
+ * `design` opens the designer and `demo` plays the demo, for the buttons on How it works.
  */
-export function createTitle(announce, design) {
+export function createTitle(announce, design, demo) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const picture = $('picture');
   let now = 0; // which flake it is
@@ -65,7 +65,7 @@ export function createTitle(announce, design) {
       stop = openPaper(stages[2], $('unfolding'), () => {
         settle();
         snow();
-      }, FROM);
+      }, { from: RESTS.from });
     };
     const timers = [];
     const frame = requestAnimationFrame(() => {
@@ -132,10 +132,12 @@ export function createTitle(announce, design) {
     });
     onPress(close, closeScreen);
   }
-  onPress('start', () => {
-    closeScreen();
-    design();
-  });
+  for (const [id, act] of [['start', design], ['play-demo', demo]]) {
+    onPress(id, () => {
+      closeScreen();
+      act();
+    });
+  }
 
   calm.addEventListener('change', () => {
     if ($('unfolding')) settle(); // in mid-opening

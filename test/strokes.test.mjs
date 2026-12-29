@@ -28,7 +28,7 @@ const sameFlake = (a, b) => Math.max(worstGap(flake(a), flake(b)), worstGap(flak
 const DIAMOND = through([46, 0], [62, 13], [80, 0]);
 
 test('sizes on paper follow the scale of the screen, within their limits', () => {
-  assert.deepEqual(onPaper(16 / 5), { reach: 5, leave: 6.25, wobble: 0.9375, tidied: 1.5625, other: 3 });
+  assert.deepEqual(onPaper(16 / 5), { reach: 5, short: 1.5625, leave: 6.25, wobble: 0.9375, tidied: 1.5625, other: 3 });
   assert.deepEqual([onPaper(1).reach, onPaper(9).reach, onPaper(1).wobble, onPaper(9).wobble], [6, 4, 1.5, 0.7]);
   assert.deepEqual([onPaper(1).leave, onPaper(9).leave], [8, 5]);
 });
@@ -105,7 +105,7 @@ test('a straight line across the middle makes the hole that was drawn, however f
           for (const ends of [[past, other], [other, past]]) {
             const { line, length, reach } = pastFolds(out, slant, ...ends);
             if (past > length - 1) continue; // about as much was drawn past the line as of it, so either can be meant
-            for (const middle of [0, 30]) { // both Turn positions
+            for (const middle of [0, 30]) { // both Rotate positions
               for (const scale of [CLOSE, 2 * CLOSE]) {
                 for (const shake of [0, 0.2]) {
                   const { design, falls } = cuts(wobbly(turn(line, middle), random, shake), scale);
@@ -200,23 +200,22 @@ test('6: a loop that cannot be cut at the middle of its crease is cut where it w
   assert.equal(fell, 5, `only ${fell} in ${tried}`);
 });
 
-test('6: a loop that does not fit on one fold tries the other, and one that fits nowhere is refused', () => {
+test('6: a loop that does not fit on one fold tries the other, and one that fits nowhere is refused with the reason there', () => {
   const taken = tryCut(newDesign(), { type: 'shape', shape: 'house', edge: 'point', at: 52, height: 18 }).design;
   const moved = cutStroke(taken, circle(polar(62, 14.9), 4), CLOSE);
   assert.deepEqual([moved.ok, moved.notice], [true, 'moved']);
   const onSideCrease = holes(moved.design).filter((loop) => loop.every((p) => gap(p, [[[0, 0], polar(100, 30)]]) < 6));
   assert.equal(onSideCrease.length, 1);
   const none = cutStroke(newDesign(), circle(polar(60, 14), 2), CLOSE);
-  assert.deepEqual([none.ok, none.code], [false, 'no-edge']);
+  assert.deepEqual([none.ok, none.code], [false, 'small']);
 });
 
-test('7: an end within reach of an edge joins it, and one further off is refused', () => {
+test('7: an end within reach of an edge joins it, and so does one further off', () => {
   for (const scale of [2.5, 3.4, 3.8]) {
     const short = (by) => through([46, by], [62, 16], [80, 0]);
     const { design } = cuts(short(14 / scale), scale);
     assert.equal(design.cuts[0].points.filter((p) => Math.abs(p[1]) < 1e-9).length, 2);
-    const refused = cutStroke(newDesign(), short(7), scale);
-    assert.deepEqual([refused.ok, refused.code], [false, 'no-edge']);
+    assert.ok(Math.abs(cuts(short(7), scale).design.cuts[0].points[0][1]) < 1e-9);
   }
 });
 
@@ -271,7 +270,6 @@ test('9, 19: strokes that are refused say why, name their panel, and change noth
   const design = newDesign();
   const before = JSON.stringify(design);
   const cases = {
-    'no-edge': through([50, 9], [70, 12]),
     centre: through([8, -1], [14, 5], [23, -1]),
     bridge: through([35, 0], [35, 19], [60, 19], [60, 0]),
     small: through([50, 0], [52, 5], [54, 0]),
@@ -287,7 +285,7 @@ test('9, 19: strokes that are refused say why, name their panel, and change noth
     }
   }
   assert.equal(JSON.stringify(design), before);
-  assert.equal(cutStroke(design, through([120, 0], [120, 30]), CLOSE).code, 'no-edge', 'off the paper');
+  assert.equal(cutStroke(design, through([120, 0], [120, 30]), CLOSE).code, 'off-paper');
   assert.equal(cutStroke(design, [[50, 5]], CLOSE).ok, false, 'a single place');
   assert.equal(cutStroke(design, [[50, 5], [50, 5]], CLOSE).ok, false);
 });
@@ -323,6 +321,8 @@ test('C11: the line a stroke proposes is judged just as the stroke was, and cuts
       continue;
     }
     const shown = judge(design, propose(result.cut, result.asked), {});
+    // With a corner on an edge, the reason for a line that is too small is the corner, because that is what to move.
+    if (shown.code === 'meets' && result.code === 'small') continue;
     assert.deepEqual([shown.ok, shown.code, shown.falls, shown.removed], [result.ok, result.code, result.falls, result.removed]);
     if (!result.ok) refused++;
     else {
@@ -365,7 +365,7 @@ test('29: beside the folded paper there is nothing to cut, so a flat stroke cuts
   assert.ok(points.filter((p) => p[1] < 1e-6).every((p, i) => Math.abs(p[0] - on[i]) < 1.5));
   // Out over the fold and in again, one part is cut and the other is owned up to.
   assert.equal(flat(through([40, -4], [50, 13], [62, -5], [72, 9], [80, -4])).notice, 'left-paper');
-  assert.equal(flat(through([130, 10], [140, 40])).code, 'no-edge');
+  assert.equal(flat(through([130, 10], [140, 40])).code, 'off-paper');
 });
 
 test('29: flat, a loop inside the paper moves to a fold, one across a fold is cut where it is, and one round the tip makes a hole', () => {

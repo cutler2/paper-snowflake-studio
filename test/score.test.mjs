@@ -94,7 +94,7 @@ test('S3: the same outline made in another order, or in more cuts, gives the sam
   assert.ok(reordered >= 40 && split >= 40, `${reordered} reordered, ${split} split`);
 });
 
-test('S4: the same cut in any panel, in either Turn position or the whole view, gives the same points, label and count', () => {
+test('S4: the same cut in any panel, in either Rotate position or the whole view, gives the same points, label and count', () => {
   const strokes = [through(...DIAMOND.points), trace((t) => [45 + 25 * t, 12 * Math.sin(Math.PI * t)]), turn(through([40, 0], [44, 12], [52, 5], [60, 0]), 30)];
   for (const stroke of strokes) {
     const all = [];

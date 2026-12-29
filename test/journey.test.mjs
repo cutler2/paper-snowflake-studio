@@ -32,7 +32,7 @@ async function saves(page, act) {
 /** Nothing went wrong, and nothing was asked of a network or kept. */
 async function clean({ page, context, errors, requests }) {
   assert.deepEqual([errors, requests.filter((url) => !/^(data|blob):/.test(url)), await context.cookies()], [[], [page.url()], []]);
-  assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [0, 0]);
+  assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length]), [1, 0], 'only that the demo was seen');
 }
 
 for (const [where, options] of Object.entries(PLACES)) {
@@ -49,8 +49,8 @@ for (const [where, options] of Object.entries(PLACES)) {
       await app.press(end);
     }
     assert.equal(await app.count(), 1, await app.message());
-    await app.press('#undo');
-    await app.press('#redo');
+    await app.step('undo');
+    await app.step('redo');
     assert.equal(await app.count(), 1);
     // A shape: chosen, slid along, taken to the next fold line, resized and cut.
     await app.shapes('house');
@@ -68,8 +68,10 @@ for (const [where, options] of Object.entries(PLACES)) {
     await app.tool('free');
     await app.cut([polar(30, -5), polar(36, 13), polar(42, -5)]);
     assert.equal(await app.count(), 3, await app.message());
+    const { label, words } = await app.meter();
+    assert.match(words, /^(Easy|Medium|Hard), 3 cuts$/);
     await app.unfold();
-    assert.equal(await page.textContent('#judged'), await page.textContent('#scale-words'));
+    assert.equal(await app.award(), label);
     await app.press('#keep-designing');
     if (folds) await app.press('#fold');
     const drawn = await app.drawn();
@@ -77,14 +79,14 @@ for (const [where, options] of Object.entries(PLACES)) {
     assert.equal(await page.getAttribute('#flake .paper', 'd'), drawn);
     // Print without the steps, and save.
     await app.printScreen();
-    await app.press('#steps');
+    await app.press('#pattern-only');
     assert.equal(await prints(page, () => app.press('#print')), '0');
     await app.press('#close');
     await wait(page);
     await saves(page, () => app.press('#save'));
     await app.press('#new-flake');
     assert.equal(await app.count(), 0);
-    await app.press('#undo');
+    await app.step('undo');
     assert.deepEqual([await app.count(), await app.drawn()], [3, drawn]);
     await clean(app);
   });
@@ -149,30 +151,24 @@ for (const [where, options] of Object.entries(PLACES)) {
       await press(page, 'Enter');
     }
     const drawn = await app.drawn();
-    // Print without the steps: on a computer, straight from the drawing.
+    // Print without the steps.
     await wait(page);
-    await tabTo(page, wide ? 'show-print' : 'unfold');
+    await tabTo(page, 'unfold');
     await press(page, 'Enter');
-    if (!wide) {
-      await wait(page);
-      await tabTo(page, 'to-print');
-      await press(page, 'Enter');
-    }
+    await wait(page);
+    await tabTo(page, 'to-print');
+    await press(page, 'Enter');
     assert.equal(await shown(page), 'printing');
     await wait(page);
-    await tabTo(page, 'steps');
-    await press(page, 'Space');
+    await tabTo(page, 'with-steps');
+    await press(page, 'ArrowRight');
+    assert.equal(await active(page), 'pattern-only');
     await tabTo(page, 'print');
     await page.keyboard.press('Tab');
     await tabTo(page, 'print');
     assert.equal(await prints(page, () => page.keyboard.press('Enter')), '0');
     await press(page, 'Escape');
-    if (wide) {
-      assert.equal(await active(page), 'show-print');
-      await wait(page);
-      await tabTo(page, 'unfold', 'Shift+Tab');
-      await press(page, 'Enter');
-    }
+    assert.equal(await active(page), 'to-print');
     await wait(page);
     await tabTo(page, 'save');
     await saves(page, () => page.keyboard.press('Enter'));

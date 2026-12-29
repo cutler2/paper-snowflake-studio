@@ -6,19 +6,19 @@ Owned by the PM.
 - `changes/001-design-print-cut/`: the first version. Design, print, cut and save a picture.
 - `changes/002-draw-on-the-flake/`: draw on the snowflake itself, on a phone or a computer, with a scale that rates the flake.
 - `changes/003-finer-drawing-more-shapes/`: a close-up of the center, drag to resize, a folded view on phones, and 24 shapes in six sets.
+- `changes/004-splash-screen/`: the title screen, How it works and About. Surprise is no longer a mode (CEO, 2026-12-28); Folded keeps the reveal.
+- `changes/005-effortless-first-snowflake/`: a short demo that can be skipped, a calmer designer that starts on the whole flake, and any line becomes a cut.
 
 All are on `main`. No website is live.
 
 ## Next
-2. Random flakes by style (geometric, nature, Christmas), different each time, made with free built-in rules and no AI.
-3. The animation: the flake unfolds, sways down in 3D, lands, melts into a puddle and evaporates.
+1. `changes/006-falling-snowflake/`: the finished flake falls, lands and melts. Intent approved (CEO).
+2. `changes/008-privacy-page/`: a privacy page, before any public website. Intent approved (CEO).
+3. `changes/007-describe-your-flake/`: describe your flake to an AI. Intent approved (CEO).
+4. Random flakes by style (geometric, nature, Christmas), different each time, made with free built-in rules and no AI. Not placed against the three above by the CEO.
 
 ## Later
 - Ready-made center stars and circles, and keeping a shape in the paper while cutting around it. Not placed in the order yet.
-- Describe your flake to an AI, after random flakes. The CEO is fine with people paying for AI through their own Claude account or API key (2026-12-28).
-  - The PM's plan: an optional field on the website for a person's own Claude API key, kept on their device and sent only to Anthropic. A published Claude page is tested as another route. Early trials run on the CEO's own plan, in a private link.
-  - Anthropic does not permit other sites to offer Claude.ai login (https://code.claude.com/docs/en/legal-and-compliance.md).
-  - Still needs its own approval, including a privacy decision.
 - A public website is the main home of the product (CEO, 2026-12-28). Going live needs its own approval.
 - Share a flake by link. Needs CEO approval to publish publicly.
 - Hooks, CI, automated PR review, evals.

@@ -42,13 +42,18 @@ test('a line from fold to fold splits the flake, and takes the nearer piece unle
   }
 });
 
-test('the first choice goes by the whole line, and by the edge of the hole once there is one', () => {
+test('C3: the first choice is the smaller part of the paper there is, wherever the ends of the line are, also once there is a hole', () => {
   // One end is near the center, but most of the line is not.
-  assert.equal(exact(fresh, [[22, 0], [70, 14], polar(70, 30)]).falls, 'outside');
+  assert.equal(exact(fresh, [[22, 0], [80, 14], polar(80, 30)]).falls, 'outside');
+  assert.equal(exact(fresh, [[22, 0], [70, 14], polar(70, 30)]).falls, 'center');
   assert.equal(exact(fresh, [[60, 0], [24, 5], polar(20, 30)]).falls, 'center');
   const holed = cut(fresh, across(30), { falls: 'center' });
-  assert.equal(exact(fresh, across(50)).falls, 'outside');
-  assert.equal(exact(holed, across(50)).falls, 'center');
+  // Of the whole paper, the middle is less than half as far as 65.8 mm out, where the two are the same, and with a hole a little further.
+  for (const [design, r, falls] of [[fresh, 50, 'center'], [fresh, 65, 'center'], [fresh, 67, 'outside'], [holed, 50, 'center'], [holed, 67, 'center'], [holed, 75, 'outside']]) {
+    const result = exact(design, across(r));
+    assert.equal(result.falls, falls, `${r}`);
+    assert.ok(Math.abs(area(result.removed)) <= paper(design) / 2, `${r}`);
+  }
 });
 
 test('C3: bites, notches and trimmed corners have only one piece that can go', () => {
@@ -70,7 +75,7 @@ test(`the middle can go from ${tip} mm out, and stay from ${centre}`, () => {
   assert.equal(try1(tip - 0.05, 'center').message, 'That is too close to the center. Move the line further out.');
   assert.ok(try1(centre + 0.05, 'outside').ok, try1(centre + 0.05, 'outside').code);
   assert.equal(try1(centre - 0.05, 'outside').code, 'tiny-middle');
-  // A loaded design has no Flip cut to be told about.
+  // A loaded design has no Swap sides to be told about.
   assert.equal(tryCut(newDesign(), free(at(centre - 0.05)), { strict: true }).code, 'centre');
   // With a hole, what is left between it and the line still has to be a flake worth keeping.
   const holed = cut(newDesign(), at(tip + 0.05));
@@ -163,8 +168,11 @@ test('C9: a loop round the center starts with the middle falling away, whatever 
   // Also when that is refused, so that it waits with the middle tinted.
   const thin = cutStroke(newDesign(), circle([0, 0], 84), 1.79);
   assert.deepEqual([thin.code, thin.falls, thin.asked], ['bridge', 'center', 'center']);
-  const line = cutStroke(fresh, trace((t) => polar(60, 200 * t)), 1.79);
-  assert.deepEqual([line.falls, line.asked], ['outside', null]);
+  // A line only half of the way round starts with whichever part is smaller.
+  for (const [r, falls] of [[60, 'center'], [75, 'outside']]) {
+    const line = cutStroke(fresh, trace((t) => polar(r, 200 * t)), 1.79);
+    assert.deepEqual([line.falls, line.asked], [falls, null], `${r}`);
+  }
   assert.equal(cutStroke(fresh, circle([62, 0], 12), 1.79).asked ?? null, null);
 });
 

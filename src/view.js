@@ -1,24 +1,21 @@
 // Where the flake is on the screen, and how it is drawn. Lengths on the flake are mm with y up; on the
 // screen they are points with y down, measured in the drawing area.
 //
-// Two pictures show the same flake: the large one to draw on, and the small one in the corner. One shows
-// the close-up while the other shows the whole. Each has two layers: the paper, redrawn only when it
-// changes, and the ink over it, which follows the finger.
-//
-// Center is the close-up at twice the size, with the middle of the flake raised off the bottom. Folded, the large picture
-// is the triangle that is really cut, and the small one is hidden, because folded paper does not show the
-// flake. The triangle lies in panel 0, where places on the flake and on the wedge are the same.
-//
-// On a computer there is room for the whole flake, upright, and the small picture is not shown.
+// On a phone the picture is the whole flake, its close-up, which is the two panels at the top, or Center. That is the
+// close-up at twice the size, with the middle of the flake raised off the bottom. Folded, it is the triangle that is really
+// cut. The triangle lies in panel 0, where places on the flake and on the wedge are the same. On a computer it is always
+// the whole flake. In the close-up and Center a small whole flake stands in a corner. Each has two layers: the paper, redrawn only when it changes, and the ink over it, which follows the finger.
 import { LIMITS } from './config.js';
 import { betweenFolds, freshOutline, hasHole, pathData, toPanel, unfold } from './geometry.js';
 
 const PANELS = 12;
 const UPRIGHT = 75; // degrees the folded triangle is turned, so that its middle points up
-const SMALL = 92; // the small picture is a circle this wide, 6 from the corner
-const GAP = 6;
 const CLEAR = 16; // points kept clear at the sides of the flake
 const EDGE = 12; // and above and below it
+const LOW = 4; // and below the close-up, where only the middle of the flake is
+const CORNER = { most: 72, least: 48, in: 2, clear: 7 }; // points across the round buttons in the corners, from the sides, and to the paper, for half a dot
+const LESS = 0.97; // how much smaller the close-up may be to make room for them
+const FINGER = 2.5; // points for each mm, below which it is not made smaller for that
 const CENTER = 17; // mm round the center that all show in Center, 2 points clear of the bottom
 const TURN_MS = 220;
 const DEG = Math.PI / 180;
@@ -28,36 +25,35 @@ const spin = ([x, y], by) => {
   return [x * c - y * s, x * s + y * c];
 };
 
-/** The small picture must not cover the whole flake, whichever way that is turned. */
-function wholeFlake(width, height) {
-  const r = SMALL / 2;
-  const half = Math.cos(30 * DEG);
-  for (let reach = Math.min(width - 2 * CLEAR, height - 2 * EDGE) / 2; ; reach--) {
-    const y = EDGE + reach;
-    const down = height - GAP - r - y;
-    // How far left of the flake's middle the small picture has to be. Two sides of the flake face it.
-    const across = [[0.5, half], [half, 0.5]].map(([along, by]) => (half * reach + r - by * down) / along);
-    const x = Math.max(width / 2, GAP + r + Math.max(...across));
-    if (x + reach + EDGE <= width || reach < 40) return { x, y, scale: reach / 100 };
+/** How large the round buttons in the corners can be beside the two panels of a close-up, which reach furthest out when it is rotated. */
+function cornerBeside({ x, y, scale }) {
+  const [px, py] = [x - 50 * scale, y - 100 * scale * Math.cos(30 * DEG)]; // the outer end of the panel on the left
+  for (let size = CORNER.most; size > CORNER.least; size--) {
+    const c = CORNER.in + size / 2;
+    if (Math.hypot(Math.max(0, px - c), py - c) >= size / 2 + CORNER.clear) return size;
   }
+  return CORNER.least;
 }
-
-/** Where both pictures go in a drawing area of this size: the flake's centre, and points for each mm. */
-export function arrange(width, height, whole) {
-  const near = { x: width / 2, y: height - EDGE, scale: Math.min(width - 2 * CLEAR, height - 2 * EDGE) / 100 };
-  return whole
-    ? { main: wholeFlake(width, height), small: { x: SMALL / 2, y: SMALL - 11, scale: 0.7 } }
-    : { main: near, small: { x: SMALL / 2, y: SMALL / 2, scale: 0.42 } };
+/** Where the picture goes in a drawing area of this size: the flake's centre, and points for each mm. This is the close-up. */
+export function arrangeClose(width, height) {
+  const at = { x: width / 2, y: height - LOW, scale: Math.min(width - 2 * CLEAR, height - 2 * EDGE) / 100 };
+  return cornerBeside(at) < CORNER.most ? { ...at, scale: Math.max(LESS * at.scale, Math.min(at.scale, FINGER)) } : at;
+}
+/** The round buttons in the corners, in the close-up and Center: how far across they are, and where, as { place, r }. */
+export function cornersOf(width, height) {
+  const size = cornerBeside(arrangeClose(width, height));
+  const c = CORNER.in + size / 2;
+  return { size, covers: [c, width - c].map((x) => ({ place: [x, c], r: size / 2 })) };
 }
 
 /** The close-up at twice the size. */
 export function arrangeCenter(width, height) {
-  const scale = 2 * arrange(width, height, false).main.scale;
+  const scale = 2 * arrangeClose(width, height).scale;
   return { x: width / 2, y: height - 2 - CENTER * scale, scale };
 }
 
-/** The same for the whole flake alone, on a computer. */
-export function arrangeWide(width, height) {
+/** The same for the whole flake, as large as fits. */
+export function arrangeWhole(width, height) {
   const across = 2 * Math.cos(30 * DEG); // for each mm from the center to a point, which is up
   return { x: width / 2, y: height / 2, scale: Math.min((width - 2 * CLEAR) / across, (height - 2 * EDGE) / 2) / 100 };
 }
@@ -99,7 +95,7 @@ const layers = (id) => `
   <svg class="paper-layer" aria-hidden="true">
     <g class="low"><g class="spin"><path class="shade" fill-rule="evenodd"/></g></g>
     <g class="spin"><path class="uncut"/>${flakeLayers(`${id}-clip`)}</g>
-    <path class="veil" fill-rule="evenodd"/>
+    <path class="veil" fill-rule="evenodd"/><path class="here"/>
   </svg>
   <svg class="ink-layer" aria-hidden="true">
     <g class="spin"><g>${copies('fall')}</g><g>${copies('line')}</g><path class="spot"/><path class="wrong"/></g>
@@ -143,13 +139,12 @@ export function createView(area, triangle) {
   const main = makePicture(area.querySelector('#main'));
   const small = makePicture(area.querySelector('#small'));
   let wide = false; // a computer
-  // What a phone shows, which is kept for it meanwhile: 'close', 'center', 'whole' or 'folded'. `back` is where that goes
-  // back to, 'close' or 'whole'.
-  let phone = { shows: 'close', back: 'close' };
+  let phone = 'whole'; // what a phone shows: 'whole', 'close', 'center' or 'triangle'
   let turned = false; // which counts only in the close-up and Center
   let [design, at, still] = [];
-  const shows = () => (wide ? 'whole' : phone.shows === 'folded' ? 'triangle' : phone.shows);
-  const isTurned = () => turned && ['close', 'center'].includes(shows());
+  const shows = () => (wide ? 'whole' : phone);
+  const isNear = () => ['close', 'center'].includes(shows());
+  const isTurned = () => turned && isNear();
 
   /** How far the flake is turned anticlockwise from its point crease lying to the right. */
   const degrees = () => (shows() === 'triangle' ? UPRIGHT : isTurned() ? 60 : 90);
@@ -157,11 +152,23 @@ export function createView(area, triangle) {
   function place() {
     const size = [area.clientWidth, area.clientHeight];
     const now = shows();
-    const both = arrange(...size, now === 'whole');
-    at = now === 'triangle' ? arrangeFolded(...size) : wide ? arrangeWide(...size) : now === 'center' ? arrangeCenter(...size) : both.main;
+    at = { whole: arrangeWhole, close: arrangeClose, center: arrangeCenter, triangle: arrangeFolded }[now](...size);
     main.place(at, degrees(), now === 'close');
-    if (!wide) small.place(both.small, degrees(), now === 'whole');
+    if (isNear()) placeSmall(...size);
     area.classList.toggle('triangle', now === 'triangle');
+  }
+
+  /** The whole flake in the corner, turned as the large one is, with the part that is in view marked. */
+  function placeSmall(width, height) {
+    const { size } = cornersOf(width, height);
+    area.style.setProperty('--corner', `${size}px`);
+    const [c, scale] = [size / 2, (size / 2 - 4) / 100];
+    const close = shows() === 'close';
+    small.place({ x: c, y: c, scale }, degrees(), close);
+    const seen = [[0, 0], ...(turned ? [[100, 60], [100, 120]] : [[100 * Math.cos(30 * DEG), 60], [100, 90], [100 * Math.cos(30 * DEG), 120]])
+      .map(([r, a]) => [r * Math.cos(a * DEG), r * Math.sin(a * DEG)])].map(([x, y]) => `${c + x * scale} ${c - y * scale}`);
+    const r = (Math.min(width / 2, at.y) / at.scale) * scale;
+    small.over('here', close ? `M${seen.join('L')}Z` : `M${c - r} ${c}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`);
   }
 
   /** Change what is shown. The paper is drawn anew, because it may be folded now, or open. */
@@ -178,42 +185,47 @@ export function createView(area, triangle) {
     clearTimeout(still);
     still = setTimeout(() => area.classList.remove('turning'), TURN_MS + 30);
   }
-  /** Center and Folded end. */
-  const leave = () => { phone = { ...phone, shows: { center: 'close', folded: phone.back }[phone.shows] ?? phone.shows }; };
-
   const view = {
     place,
     /** What the large picture shows: the 'close' up of two panels, the 'center', the 'whole' flake, or the folded 'triangle'. */
     get shows() { return shows(); },
     get wide() { return wide; },
+    /** Whether that is the close-up or Center. */
+    get near() { return isNear(); },
     get turned() { return isTurned(); },
     /** Points on the screen for each mm. */
     get scale() { return at.scale; },
-    turn() {
+    /** What lies over the paper, as { place, r }. */
+    get covers() { return isNear() ? cornersOf(area.clientWidth, area.clientHeight).covers : []; },
+    rotate() {
       turned = !turned;
       move();
       place();
     },
-    /** Go into Center, or back to the close-up. */
-    center() {
-      phone = { ...phone, shows: phone.shows === 'center' ? 'close' : 'center' };
+    /** Go to the close-up, to Center or to the whole flake. */
+    look(to) {
+      if (phone === 'triangle') {
+        show(() => { phone = to; });
+        return;
+      }
+      phone = to;
       move();
       place();
     },
-    /** What the small flake does: swap the close-up and the whole flake. */
-    swap() {
-      show(() => { phone = { ...phone, shows: phone.shows === 'whole' ? 'close' : 'whole' }; });
+    /** A new flake begins whole. */
+    reset() {
+      show(() => { [phone, turned] = ['whole', false]; });
     },
-    /** Fold the paper, or open it again as it was. */
+    /** Fold the paper, or open it again. */
     fold() {
-      show(() => {
-        if (phone.shows === 'folded') leave();
-        else phone = { shows: 'folded', back: phone.shows === 'whole' ? 'whole' : 'close' };
-      });
+      show(() => { phone = phone === 'triangle' ? 'whole' : 'triangle'; });
     },
     /** Take the shape for a computer, or for a phone. */
     widen(yes) {
-      show(() => { wide = yes; if (yes) leave(); });
+      show(() => {
+        wide = yes;
+        if (yes) phone = { center: 'close', triangle: 'whole' }[phone] ?? phone;
+      });
     },
     /** The nearest place where a dot can be. Beside the folded triangle there is no paper to fold onto it. */
     hold: (p) => (shows() === 'triangle' ? betweenFolds(p) : p),
@@ -223,8 +235,11 @@ export function createView(area, triangle) {
       const [x, y] = spin(p, degrees());
       return [at.x + x * at.scale, at.y - y * at.scale];
     },
-    /** The panel whose copy of these wedge places is nearest the middle of the view. `now` wins a tie. */
-    middlePanel(places, now) {
+    /**
+     * The panel whose copy of these wedge places is nearest the middle of the view. `now` wins a tie. With `fits`, only
+     * panels that pass it count when zoomed, and it is null if none does.
+     */
+    middlePanel(places, now, fits = () => true) {
       if (shows() === 'triangle') return 0;
       if (shows() === 'whole') return now; // all are equally near
       const off = (panel) => {
@@ -232,7 +247,7 @@ export function createView(area, triangle) {
         const [across, up] = spin([x, y], degrees());
         return Math.hypot(at.x + across * at.scale - area.clientWidth / 2, at.y - up * at.scale - area.clientHeight / 2);
       };
-      return Array.from({ length: PANELS }, (_, n) => n).reduce((best, n) => (off(n) < off(best) - 1e-6 ? n : best), now);
+      return [now, ...Array.from({ length: PANELS }, (_, n) => n)].filter(fits).reduce((best, n) => (best === null || off(n) < off(best) - 1e-6 ? n : best), null);
     },
     drawPaper(now) {
       design = now;

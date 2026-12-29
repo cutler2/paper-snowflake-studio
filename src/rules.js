@@ -13,9 +13,9 @@ import {
 export const newDesign = () => ({ cuts: [], outline: freshOutline() });
 
 const MESSAGES = {
-  'no-edge': 'Scissors have to start and finish at an edge. Take the line to an edge.',
+  'off-paper': 'Draw on the paper.',
   centre: 'The center holds the flake together. Cut right across it to make a hole, or stay further out.',
-  'tiny-middle': 'That would leave only a tiny middle. Flip the cut to make a hole.',
+  'tiny-middle': 'That would leave only a tiny middle. Swap sides to make a hole.',
   'near-tip': 'That is too close to the center. Move the line further out.',
   joins: 'That would cut the flake into pieces. Stop before the center hole.',
   bridge: 'That leaves a strip too thin to survive. Leave more paper here.',
@@ -24,7 +24,7 @@ const MESSAGES = {
   'shape-off': 'A shape needs uncut fold behind it. Slide it along.',
   'shape-centre': 'The center holds the flake together. Slide the shape away from it.',
   'shape-none': 'There is no room left for this shape. Undo a cut to make room.',
-  'no-cuts': 'Make a cut first.',
+  'no-line': 'Draw a line first.',
   'not-saved': 'The picture could not be saved. Try again.',
   'not-printed': 'The print window did not open. Try Print in your browser\u2019s own menu.',
   meets: 'The line meets an edge part way. Move a dot.',
@@ -33,10 +33,11 @@ const MESSAGES = {
   smallest: 'That is as small as scissors can manage.',
   largest: 'That is as large as this shape goes.',
   tidied: 'Tidied your cut so scissors can follow it. Move the dots or draw it again if it is not what you wanted.',
-  folded: 'Your line crossed a fold, so one part was cut and the folds repeat it. Move the dots or draw it again if it is not what you wanted.',
+  folded: 'Your line crossed a fold, so only one part of it is used.',
   'left-paper': 'Your line left the paper, so one part was cut. Move the dots or draw it again if it is not what you wanted.',
   moved: 'Scissors can only cut out a whole shape at a fold, so yours moved there.',
-  // Only a loaded design can meet these. By hand, lines are tidied and shapes stay within their sizes.
+  // Only a loaded design can meet these. By hand, lines are joined and tidied, and shapes stay within their sizes.
+  'no-edge': 'That cut stops short of an edge. Each cut runs from one edge to the next.',
   leaves: 'That line leaves the paper, or touches an edge, part way. Each cut runs from one edge to the next.',
   slit: 'That cut runs so close to an edge that it leaves a thin slit scissors cannot follow. Start or finish it where it turns away from the edge.',
   'too-many-lines': `That cut has too many corners. One cut can have up to ${LIMITS.maxLines} lines or bends.`,
@@ -102,24 +103,37 @@ function plainlyNoTip(edges, shrunk, half) {
   const STEP = 0.5;
   const within = MAX_SLIVER - half - STEP;
   const sides = shrunk.map(({ p }, i) => [p, shrunk[(i + 1) % shrunk.length].p]);
-  let hit = 0; // the next place along an edge is usually near the same side
+  let hit = 0; // the next place along an edge is usually near the same side, or one soon after it
   return edges.every((line) => line.slice(1).every((b, i) => {
     const a = line[i];
-    const n = Math.ceil(dist(a, b) / STEP);
-    return Array.from({ length: n + 1 }, (_, k) => lerp(a, b, k / n)).every((p) => {
-      if (distToLine(p, sides[hit]) > within) hit = Math.max(0, sides.findIndex((side) => distToLine(p, side) <= within));
-      return distToLine(p, sides[hit]) <= within;
-    });
+    const long = dist(a, b);
+    for (let at = 0; ;) {
+      const p = lerp(a, b, long && at / long);
+      let far = distToLine(p, sides[hit]);
+      for (let tried = 1; far > within; tried++) {
+        if (tried === sides.length) return false;
+        hit = (hit + 1) % sides.length;
+        far = distToLine(p, sides[hit]);
+      }
+      if (at === long) return true;
+      at = Math.min(long, at + STEP + within - far); // no place on the way there is further than STEP past `within`
+    }
   }));
 }
+
+/** A quick way to be sure that a new cut leaves too thin a strip, which spares many the slow one: another edge is nearer than a bridge. */
+const plainlyThin = (edges, line, bridge) => line.length > 1 && edges.some((edge) =>
+  distToLine(line[0], edge) > MERGE && distToLine(line.at(-1), edge) > MERGE
+    && [[line, edge], [edge, line]].some(([from, to]) => from.some((p) => distToLine(p, to) < bridge - 2 * LIMIT_SLACK)));
 
 /**
  * The bridge test. Returns null if the flake is strong enough, or the weak area on the wedge.
  * `quick` returns the new cut's own line instead of looking for that area.
  */
 function weakSpot(outline, bridge, near, quick) {
-  const paper = toInts([outline.map((v) => v.p)]);
   const edges = openEdges(outline);
+  if (quick && plainlyThin(edges, near, bridge)) return near;
+  const paper = toInts([outline.map((v) => v.p)]);
   const shrunk = real(without(paper, offset(toInts(edges), (bridge - LIMIT_SLACK) / 2, ClipperLib.EndType.etOpenRound)));
   const left = asOutline(shrunk);
   const strong = left && countLoops(left) === countLoops(outline) &&
@@ -169,8 +183,9 @@ function onUncutFold(outline, { shape, edge, at, height }) {
   const [from, to] = [half[0], half.at(-1)].map(([u]) => at + u * height);
   const outAt = ({ p }) => Math.hypot(...p);
   return outline.some((v, i) => {
+    if (v.edge !== edge) return false;
     const [a, b] = [outAt(v), outAt(outline[(i + 1) % outline.length])];
-    return v.edge === edge && Math.min(a, b) <= from + ON_EDGE && to <= Math.max(a, b) + ON_EDGE;
+    return Math.min(a, b) <= from + ON_EDGE && to <= Math.max(a, b) + ON_EDGE;
   });
 }
 
@@ -299,7 +314,7 @@ function asWritten(cut, outline, exact) {
  * Make a line drawn by hand into a cut that runs from edge to edge in few enough lines and bends:
  * { cut, adjusted }, or { code, spot }.
  */
-function tidy(points, outline, { wobble, reach, tidied }) {
+function tidy(points, outline, { wobble, reach, tidied, memo }) {
   const { maxLines, minRadius, minOpening } = LIMITS;
   const drawn = mergeClose(points);
   if (drawn.length < 2) return { code: 'small', spot: drawn.length ? circle(drawn[0]) : null };
@@ -318,7 +333,7 @@ function tidy(points, outline, { wobble, reach, tidied }) {
   const joined = bothEnds(dropAlongEdge(entered, outline), (way) => startAtEdge(way, outline, wobble));
   const line = flatten(joined);
 
-  let pieces = fit(line, maxLines, wobble, minRadius);
+  let pieces = fit(line, maxLines, wobble, minRadius, memo);
   // A fitted piece can bulge over an edge, so it ends there instead.
   const onPaper = stretchesOnPaper(flatten(pieces), outline).sort((a, b) => lengthOf(b.line) - lengthOf(a.line))[0];
   if (!onPaper) return { code: 'small', spot: circle(line[0]) };
@@ -345,11 +360,12 @@ function tidy(points, outline, { wobble, reach, tidied }) {
  * `reach` how far its ends may be from an edge, and `tidied` how much change is worth a message.
  * `strict` takes a cut as it is written, as when loading, and refuses what a hand could never send.
  * `exact` does the same for a waiting line, whose ends are already on an edge.
- * `falls` is which piece of a splitting line was asked for by hand. Without it, the line decides. A
- * loaded cut says so itself, and keeps the centre if it says nothing.
+ * `falls` is which piece of a splitting line was asked for by hand. Without it, the smaller one
+ * goes. A loaded cut says so itself, and keeps the centre if it says nothing.
  * `quick` is for asking whether a cut fits, not where it fails.
+ * `memo` is a Map to share between tries of one line with other ends, as `fit` says.
  */
-export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, falls, quick = false } = {}) {
+export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, falls, quick = false, memo } = {}) {
   const { outline, cuts } = design;
   let result = { cut: null, removed: null, splits: false, falls: null };
   const refuse = (code, spot = null) => ({ ok: false, code, message: message(code), spot, ...result });
@@ -364,7 +380,7 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
     if (!onUncutFold(outline, cut) || !run || lengthOf(run.line) < lengthOf(line) - 1e-4) return refuse(offCentre(outline, cut) ? 'shape-centre' : 'shape-off', line);
   } else {
     if (!strict && !exact) {
-      const drawn = tidy(cut.points, outline, { wobble, reach, tidied });
+      const drawn = tidy(cut.points, outline, { wobble, reach, tidied, memo });
       if (drawn.code) return refuse(drawn.code, drawn.spot);
       made = drawn.cut;
       ({ adjusted } = drawn);
@@ -414,7 +430,7 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
 /**
  * What a line does to the paper: { kept, removed, splits, falls }. If only one piece can make a flake,
  * that one stays. If both can, `splits` is true, and `falls` is the one that comes away: 'center' or
- * 'outside', as asked for, or else whichever the line lies nearer to. `kept` is null if neither can.
+ * 'outside', as asked for, or else the one with less paper. `kept` is null if neither can.
  */
 function divide(outline, line, asked) {
   const [middle, rest] = split(outline, line);
@@ -422,26 +438,9 @@ function divide(outline, line, asked) {
     const [stays, goes] = middle.whole ? [middle, rest] : [rest, middle];
     return { kept: stays.whole, removed: stays.whole && goes.p, splits: false, falls: null };
   }
-  const falls = asked ?? (nearerMiddle(line, outline) ? 'center' : 'outside');
+  const falls = asked ?? (Math.abs(area(middle.p)) < Math.abs(area(rest.p)) ? 'center' : 'outside');
   const [stays, goes] = falls === 'center' ? [rest, middle] : [middle, rest];
   return { kept: stays.whole, removed: goes.p, splits: true, falls };
-}
-
-/** Whether a line lies, on average, nearer to the centre or the hole's edge than to the outside. */
-function nearerMiddle(line, outline) {
-  const edges = openEdges(outline);
-  const from = (side) => edges.find((edge) => sideOf(edge[0]) === side && sideOf(edge.at(-1)) !== side);
-  const [outside, middle] = [from('point'), from('valley') ?? [[0, 0], [0, 0]]];
-  let sum = 0;
-  line.slice(1).forEach((b, i) => {
-    // Its middle, for each short part, weighed by how long that is.
-    const n = Math.ceil(dist(line[i], b));
-    for (let k = 0; k < n; k++) {
-      const p = lerp(line[i], b, (k + 0.5) / n);
-      sum += (dist(line[i], b) / n) * (distToLine(p, outside) - distToLine(p, middle));
-    }
-  });
-  return sum > 0;
 }
 
 /** How much paper a line would take, or 0 if it cannot be a cut, and whether it splits the flake in two. */

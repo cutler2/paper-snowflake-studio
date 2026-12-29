@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { unfold } from '../src/geometry.js';
 import { dragTo, resize } from '../src/placing.js';
 import { firstFit, newDesign, tryCut } from '../src/rules.js';
-import { DIAMOND, open } from './browser.mjs';
+import { DIAMOND, openClose as open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { PHONES, apart, computer, cutTinted, phone, refused, scaleOf } from './screen.mjs';
 
@@ -15,7 +15,7 @@ const isOpen = (app) => app.page.isVisible('#shape-sheet');
 const pressed = (app, name) => app.page.getAttribute(`#shape [value=${name}]`, 'aria-checked');
 const wait = (app) => app.page.waitForTimeout(350); // a press this soon after another counts as a double tap
 /** Everything about a waiting shape that can be seen. */
-const look = async (app) => [await app.copies('main'), await app.copies('main', 'fall'), await app.ink(), await app.scale(), await app.ready('cut-out')];
+const look = async (app) => [await app.copies(), await app.copies('fall'), await app.ink(), await app.level(), await app.ready('cut-out')];
 /** The same flake as the engine makes with this cut. */
 async function isFlake(app, cut, design = newDesign()) {
   const made = tryCut(design, cut);
@@ -66,7 +66,7 @@ test('8, 10: six sets hold the 24 shapes in order, it opens on Basics and later 
     await tab(app, 'Faith');
     await page.keyboard.press('Escape');
     await app.shapes();
-    assert.deepEqual([(await inSheet(app)).chosen, await names(), await app.ink()], ['Faith', LISTED.Faith, options.mouse ? 'start' : '']);
+    assert.deepEqual([(await inSheet(app)).chosen, await names(), await app.ink()], ['Faith', LISTED.Faith, '']);
     await page.reload();
     await app.shapes();
     assert.equal((await inSheet(app)).chosen, 'Basics');
@@ -106,7 +106,7 @@ test('9: at every phone size the tabs slide under a finger, the chosen one comes
 test('28: the sheet opens with nothing chosen, and Cut it out then says to choose', async () => {
   const app = await open();
   const { page } = app;
-  assert.equal(await page.textContent('#tools'), '\n    Draw\n    Shapes\n    Folded\n  ');
+  assert.equal(await page.textContent('#tools'), '\n    Draw\n    Shapes\n  ');
   await app.shapes();
   assert.deepEqual(await page.locator('#shape [aria-checked=true]').count(), 0);
   assert.deepEqual([await app.hint(), await app.ink(), await page.isVisible('#size'), await app.ready('cut-out')], [CHOOSE, '', false, false]);
@@ -116,21 +116,21 @@ test('28: the sheet opens with nothing chosen, and Cut it out then says to choos
   // Neither a tap nor a drag does anything until there is a shape.
   await app.drag(DIAMOND);
   await app.tap([60, 0]);
-  assert.deepEqual([await app.count(), await app.ink(), await app.hint(), await app.ready('undo')], [0, '', CHOOSE, false]);
+  assert.deepEqual([await app.count(), await app.ink(), await app.hint(), await app.can('undo')], [0, '', CHOOSE, false]);
   await app.shape('house');
   assert.deepEqual([await app.hint(), await app.ink(), await app.ready('cut-out'), await app.count()], [DRAG, 'live', true, 0]);
-  assert.deepEqual([(await app.copies('main')).length, (await app.copies('small')).length], [12, 12]);
+  assert.equal((await app.copies()).length, 12);
   assert.deepEqual(app.errors, []);
 });
 
 for (const size of PHONES) {
-  test(`28: at ${size.join(' by ')}, in both Turn positions and the whole view, a shape starts on the centered crease, is dragged to the other, resized and cut`, async () => {
+  test(`28: at ${size.join(' by ')}, in both Rotate positions and the whole view, a shape starts on the centered crease, is dragged to the other, resized and cut`, async () => {
     for (const [i, edge] of EDGES.entries()) {
-      for (const whole of [false, true]) {
+      for (const whole of i ? [false] : [false, true]) { // Rotate counts only in the close-up
         const app = await open(phone(size));
         if (i) await app.turn();
-        if (whole) await app.page.tap('#small');
-        const name = OLD[(i + Number(whole)) % 3];
+        if (whole) await app.view('whole');
+        const name = OLD[i + 2 * Number(whole)];
         await app.shapes(name);
         let cut = firstFit(newDesign(), name, 24, edge);
         const crease = i ? 30 : 0;
@@ -179,8 +179,8 @@ test('16: a slow drag of the handle gives any size, stops at both ends with a me
       await app.settle();
       const { at: now, height } = await app.waiting();
       assert.ok(Math.abs(now + height / 2 - at - 12) < 0.02, 'the middle has moved');
-      const all = (await app.copies('main')).concat(await app.copies('small'));
-      assert.equal(all.length, 24);
+      const all = await app.copies();
+      assert.equal(all.length, 12);
       return height;
     };
     await app.touch('touchStart', [x, y]);
@@ -306,16 +306,16 @@ test('28: Undo and Redo step through cuts while a shape waits, which is judged a
   await app.drag([polar(60, 30), polar(62, 0)]);
   const before = await look(app);
   assert.deepEqual([before[2], before[4]], ['waiting', false]);
-  await app.page.tap('#undo');
-  assert.deepEqual([await app.count(), await app.ink(), await app.ready('cut-out'), await isOpen(app), await app.ready('undo')], [0, 'live', true, true, false]);
-  assert.deepEqual(await app.copies('main'), before[0], 'and it has not moved');
-  await app.page.tap('#redo');
+  await app.step('undo');
+  assert.deepEqual([await app.count(), await app.ink(), await app.ready('cut-out'), await isOpen(app), await app.can('undo')], [0, 'live', true, true, false]);
+  assert.deepEqual(await app.copies(), before[0], 'and it has not moved');
+  await app.step('redo');
   assert.deepEqual([await app.count(), await look(app)], [1, before]);
   await app.page.keyboard.press('Control+z');
   assert.equal(await app.count(), 0);
   await app.page.tap('#cut-out');
-  assert.deepEqual([await app.count(), await app.ready('redo')], [1, false]);
-  await app.page.tap('#undo');
+  assert.deepEqual([await app.count(), await app.can('redo')], [1, false]);
+  await app.step('undo');
   assert.equal(await app.count(), 0);
 });
 
@@ -324,7 +324,7 @@ test('28: Close and Escape cut nothing, drop the shape, and leave the tool, the 
   await app.cut(DIAMOND);
   await app.tool('curve');
   await app.turn();
-  const now = async () => [await app.design(), await app.page.textContent('#tool'), await app.page.getAttribute('#turn', 'aria-label'), await app.place([50, 0]), await app.scale(), await app.ink(), await app.hint()];
+  const now = async () => [await app.design(), await app.page.textContent('#tool'), await app.page.getAttribute('#rotate', 'aria-label'), await app.place([50, 0]), await app.level(), await app.ink(), await app.hint()];
   const before = await now();
   for (const close of [() => app.page.tap('#close-shapes'), () => app.page.keyboard.press('Escape')]) {
     await app.shapes('tree');
@@ -338,21 +338,23 @@ test('28: Close and Escape cut nothing, drop the shape, and leave the tool, the 
   assert.equal(await app.page.locator('#shape [aria-checked=true]').count(), 0, 'it opens with nothing chosen again');
 });
 
-test('28: a waiting line stays until a shape is chosen, without its dots, and choosing drops it', async () => {
+test('28: a line that Redo brings back under the open sheet stays until a shape is chosen, without its dots, and choosing drops it', async () => {
   const app = await open();
   await app.drag([[8, -1], [14, 5], [23, -1]]); // which cannot be cut
   const line = () => app.page.getAttribute('#main .line', 'd');
   const [drawn, message, dots] = [await line(), await app.message(), await app.dots()];
   assert.ok(message && dots.length);
-  await app.shapes();
+  const under = async () => { await app.step('undo'); await app.shapes(); await app.step('redo'); };
+  await under();
   assert.deepEqual([await line(), await app.dots(), await app.message(), await app.hint()], [drawn, [], '', CHOOSE]);
   await app.page.tap('#close-shapes');
   await app.settle();
   assert.deepEqual([await line(), await app.dots(), await app.message()], [drawn, dots, message]);
-  await app.shapes('heart');
+  await under();
+  await app.shape('heart');
   assert.notEqual(await line(), drawn);
   await app.page.tap('#close-shapes');
-  assert.deepEqual([await app.ink(), await app.dots(), await app.count(), await app.ready('undo')], ['start', [], 0, false]);
+  assert.deepEqual([await app.ink(), await app.dots(), await app.count(), await app.can('undo')], ['', [], 0, false]);
 });
 
 test('19, 28: every reason a shape cannot be cut is shown and said again by Cut it out, and changes nothing', async () => {
@@ -394,19 +396,19 @@ test('19: a shape gets the largest size that fits, then none, and Undo brings it
   assert.deepEqual([sizes[0], sizes.at(-1)], [24, 14]);
   const count = await app.count();
   assert.deepEqual([await app.message(), await app.ink(), await app.ready('cut-out'), await app.page.isVisible('#size'), await pressed(app, 'heart')], [NONE, '', false, false, 'true']);
-  assert.deepEqual(await app.copies('main'), []);
+  assert.deepEqual(await app.copies(), []);
   await refused(app, NONE, () => app.page.locator('#cut-out').tap({ force: true }));
   await app.drag([polar(60, 0), polar(40, 0)]); // there is nothing to drag
   assert.equal(await app.message(), NONE);
   // When Undo makes room, the shape that appears is said, as when it is chosen.
-  await app.page.tap('#undo');
+  await app.step('undo');
   assert.deepEqual([await app.message(), await app.ink()], ['', 'live']);
   assert.match(await said(), /Heart, 14 mm, on a fold line (to a point|between two points)$/);
-  await app.page.tap('#redo');
+  await app.step('redo');
   await app.page.locator('#cut-out').tap({ force: true });
   assert.equal(await app.count(), count, 'back on the cut it would repeat');
   // The size wanted is still the 24 mm of the first shape, not the last one that fitted.
-  for (let n = 0; n < count; n++) await app.page.tap('#undo');
+  for (let n = 0; n < count; n++) await app.step('undo');
   await app.page.tap('#close-shapes');
   await app.shapes('house');
   assert.match(await said(), /^House, 24 mm/);
@@ -418,7 +420,8 @@ test('28: a first shape is Easy, on both creases', async () => {
       const app = await open();
       if (i) await app.turn();
       await app.shapes(name);
-      assert.match((await app.scale()).words, /make it Easy\.$/, `${name} ${EDGES[i]}`);
+      await app.page.tap('#cut-out');
+      assert.deepEqual([await app.count(), await app.level()], [1, 'Easy'], `${name} ${EDGES[i]}`);
       await app.context.close();
     }
   }
@@ -427,7 +430,7 @@ test('28: a first shape is Easy, on both creases', async () => {
 test('16, 17: growing into a cut or past the outside turns a shape dashed with the reason, never slides it, and shrinking brings it back', async () => {
   const app = await open();
   await app.shapes('house');
-  const ends = async () => { const y = (await app.copies('main')).flat().map((p) => p[1]); return [Math.min(...y), Math.max(...y)]; };
+  const ends = async () => { const y = (await app.copies()).flat().map((p) => p[1]); return [Math.min(...y), Math.max(...y)]; };
   const middle = async () => { const b = await app.page.evaluate(() => { const r = document.querySelector('#main .line').getBoundingClientRect(); return [r.top, r.bottom]; }); return (b[0] + b[1]) / 2; };
   assert.equal(await app.ink(), 'live');
   const [start, before] = [await middle(), await ends()];

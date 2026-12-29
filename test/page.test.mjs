@@ -15,9 +15,9 @@ test('nothing is requested after loading, and nothing is stored', async () => {
   await app.drag([[50, 6], [60, 40]]); // refused
   await app.tool('line');
   await app.drag(DIAMOND.slice(0, 2));
-  await app.page.tap('#turn');
-  await app.page.tap('#small');
-  await app.page.tap('#undo');
+  await app.page.tap('#zoom');
+  await app.step('undo');
+  await app.turn();
   await app.unfold();
   await Promise.all([app.page.waitForEvent('download'), app.page.tap('#save')]);
   await app.printScreen();
@@ -27,7 +27,7 @@ test('nothing is requested after loading, and nothing is stored', async () => {
   assert.deepEqual(app.requests.filter((url) => !/^(data|blob):/.test(url)), [app.page.url()]);
   assert.deepEqual(await app.context.cookies(), []);
   const stored = await app.page.evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).length]);
-  assert.deepEqual(stored, [0, 0, 0]);
+  assert.deepEqual(stored, [1, 0, 0], 'only that the demo was seen');
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
   assert.deepEqual(html.match(/(src|href)="https?:[^"]*"|url\(["']?https?:|fetch\(|XMLHttpRequest|sendBeacon|WebSocket/g), null);
 });
@@ -50,7 +50,7 @@ test('40: nothing is left of the old screen, and no style, element or export is 
     const { page } = await open(options);
     const text = await page.evaluate(() => document.body.innerText + [...document.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join());
     assert.doesNotMatch(text, /Start over|Difficulty|Free cut|Ideas|Keep the shape/i);
-    assert.equal(await page.locator('select, input:not(#size), #labels button').count(), 0, 'nothing chooses a level');
+    assert.equal(await page.locator('select, input:not(#size), #level button').count(), 0, 'nothing chooses a level');
   }
   // What change 003 took out: Smaller and Bigger, the fixed heights, sliding on resize, and dashed folds on the triangle.
   for (const [name, text] of Object.entries(src)) {
@@ -127,6 +127,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   const seen = await frame.evaluate(() => [innerHeight, document.getElementById('app').getBoundingClientRect().height, document.documentElement.scrollHeight]);
   assert.deepEqual(seen, [520, 520, 520]);
   // As the CEO sees it, with a splitting line waiting: nothing scrolls and all three buttons are in view.
+  assert.ok(await frame.isVisible('#demo'), 'with nowhere to note that it was seen, the demo plays');
+  await frame.evaluate(() => document.getElementById('skip-demo').click());
   await page.setViewportSize({ width: 390, height: 620 });
   await page.evaluate(() => { document.querySelector('iframe').style.height = '620px'; });
   await frame.waitForFunction(() => innerHeight === 620);
@@ -144,7 +146,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   assert.deepEqual(low.slice(0, 2), [620, 390]);
   assert.ok(low.slice(2).every((y) => y <= 620), String(low));
   await frame.click('#cut');
-  assert.equal(await frame.textContent('#count'), '1 cut');
+  assert.equal(await frame.isVisible('#level'), true);
+  assert.equal(await frame.textContent('#labels .now'), 'Easy');
   // Unfold and Print open and close, a blocked print is owned up to, and Back works or does no harm.
   await frame.waitForTimeout(350);
   await frame.click('#unfold');
@@ -162,7 +165,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   await frame.waitForSelector('#printing', { state: 'hidden' });
   await frame.waitForTimeout(350);
   await frame.click('#keep-designing');
-  assert.equal(await frame.textContent('#count'), '1 cut');
+  assert.equal(await frame.isVisible('#level'), true);
+  assert.equal(await frame.textContent('#labels .now'), 'Easy');
   // So do the tool menu and the Shapes sheet, by button and by Back.
   for (const [button, layer] of [['tool', 'over'], ['shapes', 'shape-sheet']]) {
     await frame.waitForTimeout(350);
@@ -179,8 +183,8 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   const sheet = await frame.evaluate(() => [document.getElementById('shape-sheet').getBoundingClientRect().bottom, document.documentElement.scrollHeight]);
   assert.deepEqual(sheet, [620, 620]);
   await frame.click('#cut-out');
-  assert.equal(await frame.textContent('#count'), '2 cuts');
-  await frame.evaluate(() => { document.getElementById('turn').click(); });
-  assert.match(await frame.getAttribute('#turn', 'aria-label'), /between two points/);
+  await frame.waitForFunction(() => /, 2 cuts$/.test(document.getElementById('said').textContent));
+  await frame.evaluate(() => { for (const id of ['zoom', 'rotate']) document.getElementById(id).click(); });
+  assert.match(await frame.getAttribute('#rotate', 'aria-label'), /between two points/);
   assert.deepEqual(errors, []);
 });
