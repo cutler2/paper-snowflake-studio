@@ -7,10 +7,23 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DIAMOND, open } from './browser.mjs';
+import { SEEN } from '../src/seen.js';
 import { computer } from './screen.mjs';
 
-test('nothing is requested after loading, and nothing is stored', async () => {
-  const app = await open();
+test('nothing is requested after loading, and nothing is stored but that the demo was seen, whatever is opened', async () => {
+  const app = await open({ title: true, demo: true, reducedMotion: 'reduce' });
+  const go = async (id) => {
+    await app.press(`#${id}`);
+    await app.page.waitForTimeout(350); // a press this soon after another counts as a double tap
+  };
+  for (const id of ['how', 'about', 'privacy']) {
+    await go(`to-${id}`);
+    assert.ok(await app.page.isVisible(`#${id}`));
+    await go(`close-${id}`);
+  }
+  await go('play-design');
+  assert.ok(await app.page.isVisible('#demo'));
+  for (let i = 0; i < 3; i++) await go('demo-next');
   await app.cut(DIAMOND);
   await app.drag([[50, 6], [60, 40]]); // refused
   await app.tool('line');
@@ -26,10 +39,23 @@ test('nothing is requested after loading, and nothing is stored', async () => {
   // data: and blob: addresses are the page's own memory and never reach a network.
   assert.deepEqual(app.requests.filter((url) => !/^(data|blob):/.test(url)), [app.page.url()]);
   assert.deepEqual(await app.context.cookies(), []);
-  const stored = await app.page.evaluate(async () => [localStorage.length, sessionStorage.length, (await indexedDB.databases()).length]);
-  assert.deepEqual(stored, [1, 0, 0], 'only that the demo was seen');
+  // Caches and service workers need a site with an address of its own, so from a file there may be none to ask about.
+  const stored = await app.page.evaluate(async () => [Object.keys(localStorage), sessionStorage.length, (await indexedDB.databases()).length, await caches.keys().catch(() => []), (await navigator.serviceWorker?.getRegistrations().catch(() => [])) ?? []]);
+  assert.deepEqual(stored, [[SEEN], 0, 0, [], []], 'only that the demo was seen');
+  assert.deepEqual(app.errors, []);
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
-  assert.deepEqual(html.match(/(src|href)="https?:[^"]*"|url\(["']?https?:|fetch\(|XMLHttpRequest|sendBeacon|WebSocket/g), null);
+  assert.deepEqual(html.match(/(src|href)="\/\/|url\(["']?(https?:)?\/\/|fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|serviceWorker|caches\.|document\.cookie|indexedDB|sessionStorage/g), null);
+});
+
+test('the only web addresses in the built file are the two that the Privacy page and Send feedback link to', async () => {
+  const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
+  const found = new Set(html.match(/(https?|wss?):\/\/[^\s"'`<>]+/gi));
+  found.delete('http://www.w3.org/2000/svg'); // the name of a format, which nothing opens
+  assert.deepEqual([...found].sort(), [
+    'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
+    'https://github.com/cutler2/paper-snowflake-studio/issues',
+  ]);
+  assert.doesNotMatch(html, /we collect nothing about you/i);
 });
 
 test('the built file carries the licences of the code inside it, in full', async () => {
