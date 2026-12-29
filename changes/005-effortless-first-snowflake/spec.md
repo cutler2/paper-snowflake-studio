@@ -71,6 +71,18 @@ These win over part A, C1 and C2.
 
 Criteria: **D-a** at every size and in every state of the table, the row fits with all its buttons, nothing overlaps or is clipped, and Undo and Redo never move once shown. **D-b** the meter is the same picture as on `origin/main` for the same flake, but for its width. **D-c** the badge names the same level as the meter, is read out, and cannot be focused.
 
+### Added on 2026-12-29, the zoomed views
+From the CEO's answers. These win over part A and C and D.
+
+- **E1. One switch while zoomed.** On a phone, Zoom (first) and Folded (beside it) give way to one joined switch in the same place: **Whole, Top, Center**, the one in view marked. Zoom opens Top. Whole brings Zoom and Folded back. Undo and Redo do not move.
+- **E2. The whole flake stays in view.** While zoomed, a small whole flake stands in the top left corner of the paper area, about 72 pt wide, or smaller on low screens. It shows every cut and the waiting line or shape at once, and marks the part in view: the two panels in Top, turned as they are, or a ring in Center. Tapping it leads to the whole flake. It is named "Show the whole flake". It is not there in the whole view or in Folded, and never on a computer.
+- **E3. Turn is now Rotate,** in every word people see or hear. It is a round button in the top right corner of the paper area, in Top and Center, never elsewhere.
+- **E4. The corners stay out of the way.** They cover no more than the last few points of the two main panels in Top, in either rotation. A stroke may pass under them without stopping. The waiting line's dots, and a shape's handle, are never under them.
+- **E5. The view row never changes while a line waits.** Swap sides stands in the empty place of the tool bar instead, just under it, on a phone. On a computer it stays under the paper.
+- **E6. The finish page shows the level as one plain word,** in normal text, with no picture, badge or star.
+
+Criteria: **E-a** at every phone size, in Top and Center, both rotations, blank, with cuts, with a waiting line and with a shape, E1 to E4 hold and nothing is clipped. **E-b** from any view, any other is at most two taps away. **E-c** the small flake matches the large one after a cut, Undo, Redo, a moved dot and a dragged shape. **E-d** "Turn" is nowhere in the words or names.
+
 ### B. The demo
 - **A screen of its own,** not the designer: a plain picture, not paper to draw on. It cannot touch the person's flake.
 - **Always there:** "Demo" and "1 of 3" at the top left, **Skip** at the top right. A note above the picture, one large filled button below it. Nothing else.
