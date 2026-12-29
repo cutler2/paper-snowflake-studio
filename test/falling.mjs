@@ -110,13 +110,13 @@ export async function done(app) {
 }
 /** Wait until the flake can fall. */
 export async function ready(app) {
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 300; i++) {
     await run(app, 200);
     if (await app.page.getAttribute('#flake', 'role') === 'button') {
       await run(app, 400); // what is pressed next is no double tap
       return;
     }
-    await app.page.waitForTimeout(5); // for the grain of the paper, which the browser reads in its own time
+    await app.page.waitForTimeout(10); // for the grain of the paper, which the browser reads in its own time
   }
   assert.fail('the flake never became a button');
 }

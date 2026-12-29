@@ -299,11 +299,11 @@ test('4, 5: every way out of Center, and where its button is not', async () => {
 
   await page.tap('#center');
   await app.unfold();
-  await page.tap('#keep-designing');
+  await page.tap('#edit');
   await page.waitForTimeout(350);
   assert.deepEqual(await look(app), near, 'Unfold');
   await app.unfold();
-  await page.tap('#new-flake');
+  await app.newFlake();
   assert.deepEqual([await app.count(), (await look(app))[2]], [0, 'Zoom'], 'New flake opens whole');
 
   const wide = await open(computer());

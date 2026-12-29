@@ -223,7 +223,7 @@ test('19: left in Folded, the title shows the folded triangle, and the open flak
   assert.equal(await page.evaluate(() => document.querySelector('#yours').getAnimations().length), 0, 'and it is still');
   await go(app, 'keep-going');
   await app.unfold();
-  await go(app, 'keep-designing');
+  await go(app, 'edit');
   await go(app, 'home');
   const { name, folded: isFolded, d } = await yours(page);
   assert.deepEqual([name, isFolded, d === triangle], ['Your snowflake', false, false]);
@@ -306,7 +306,7 @@ test('22: a double tap on home, Keep going or New flake does the same as one tap
   }
 });
 
-test('22: a quick press of home counts just after Cut or Keep designing', async () => {
+test('22: a quick press of home counts just after Cut. After Edit, which stands where home then is, it is the second half of a double tap', async () => {
   const app = await start();
   const { page } = app;
   const both = (...ids) => page.evaluate((names) => {
@@ -338,7 +338,10 @@ test('22: a quick press of home counts just after Cut or Keep designing', async 
   await pause(page);
   await go(app, 'keep-going');
   await app.unfold();
-  await both('keep-designing', 'home');
+  await both('edit', 'home');
+  assert.deepEqual(await where(page), DESIGN, 'one more press than Edit needs does not leave the designer');
+  await pause(page);
+  await go(app, 'home');
   assert.deepEqual([await isTitle(page), app.errors], [true, []]);
 });
 

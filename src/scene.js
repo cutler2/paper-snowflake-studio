@@ -159,7 +159,7 @@ function drawFlake(ctx, shape, { scale, grain }) {
   ctx.stroke(shape);
 }
 
-/** Three passes of a running mean, each way, are close to a smooth blur. It stops after each of the six. */
+/** Three passes of a running mean, each way, are close to a smooth blur. It stops four times in each of the six. */
 function* blur(from, radius) {
   const { size } = FIELD;
   const spare = [new Float32Array(size * size), new Float32Array(size * size)];
@@ -174,9 +174,9 @@ function* blur(from, radius) {
         if (i > radius) sum -= a[start + (i - radius - 1) * step];
         if (i >= 0) b[start + i * step] = sum / (2 * radius + 1);
       }
+      if ((start / line + 1) % (size / 4) === 0) yield;
     }
     a = b;
-    yield;
   }
   return a;
 }
@@ -305,6 +305,7 @@ export function createScene(canvas, { lost, restored }) {
       const finer = gl.getExtension('EXT_texture_filter_anisotropic');
       if (finer) gl.texParameterf(gl.TEXTURE_2D, finer.TEXTURE_MAX_ANISOTROPY_EXT, 4);
       kit.textures = true;
+      yield;
     }
     while (grain && !grain.complete) yield;
     const shape = new Path2D(d);

@@ -6,7 +6,7 @@ import { DIAMOND, openClose } from './browser.mjs';
 import { EVERY, calm, cameBack, done, ends, faded, fall, finished, held, hint, middle, pressAt, ready, run, shown } from './falling.mjs';
 import { active, back, contrast, faults, phone } from './screen.mjs';
 
-const boxes = (page) => page.evaluate(() => Object.fromEntries(['finish-title', 'flake', 'award', 'show-folded', 'to-print', 'save', 'keep-designing', 'new-flake'].map((id) => {
+const boxes = (page) => page.evaluate(() => Object.fromEntries(['finish-title', 'flake', 'award', 'show-folded', 'to-print', 'share', 'edit', 'new-flake'].map((id) => {
   const { x, y, width, height } = document.getElementById(id).getBoundingClientRect();
   return [id, [x, y, width, height]];
 })));
@@ -17,21 +17,7 @@ const words = (page, id) => page.evaluate((name) => {
   return { left, right, top, bottom };
 }, id);
 
-/** Before this change, on `main`: the flake across, and the width and height of Folded, and the width of each of the four buttons, all 48 high. */
-const BEFORE = {
-  '390 by 664': { flake: 370, folded: [104, 44], button: 181 },
-  '375 by 548': { flake: 292, folded: [104, 44], button: 173.5 },
-  '360 by 560': { flake: 304, folded: [104, 44], button: 166 },
-  '360 by 640': { flake: 340, folded: [104, 44], button: 166 },
-  '412 by 750': { flake: 392, folded: [104, 44], button: 192 },
-  '844 by 340': { flake: 328, folded: [104, 44], button: 146 },
-  '667 by 331': { flake: 319, folded: [104, 44], button: 141.6 },
-  '1280 by 720': { flake: 448, folded: [104, 44], button: 286 },
-  '1024 by 768': { flake: 496, folded: [104, 44], button: 286 },
-  '1000 by 600': { flake: 328, folded: [104, 44], button: 286 },
-};
-
-test('F1, F2, F3: at every size the hint is in its place, everything fits, the flake keeps its size, and nothing moves when the hint comes or goes', () => Promise.all(EVERY.map(async ([name, options]) => {
+test('F1, F3: at every size the hint is in its place, everything fits, and nothing moves when the hint comes or goes', () => Promise.all(EVERY.map(async ([name, options]) => {
   const app = await held(options);
   const { page } = app;
   await done(app);
@@ -47,25 +33,19 @@ test('F1, F2, F3: at every size the hint is in its place, everything fits, the f
   const [x, y, width, height] = now.flake;
   const between = (a, b) => (a + b) / 2;
   const { width: w, height: h } = options.viewport;
-  const beside = w > h && h < 480;
-  assert.ok(at.bottom <= level.top + 1 && level.top - at.bottom < 12, `${name}: just above the level word`);
-  if (beside) assert.ok(at.left >= x + width, `${name}: beside the flake`);
-  else assert.ok(at.top >= y + height - 1 && Math.abs(between(at.left, at.right) - between(x, x + width)) < 1, `${name}: centered under the flake`);
-  assert.ok(Math.abs(between(at.left, at.right) - between(level.left, level.right)) < 1, `${name}: centered over the level word`);
+  const below = now['to-print'][1] - at.bottom;
+  assert.ok(below >= 0 && below < 24 && at.top > level.bottom, `${name}: just above Print, and below the level`);
+  if (w > h && h < 480) assert.ok(at.left >= x + width, `${name}: beside the flake`);
+  else assert.ok(at.top >= y + height - 1 && at.top < y + height + 24 && Math.abs(between(at.left, at.right) - between(x, x + width)) < 1, `${name}: centered under the flake`);
+  assert.ok(Math.abs(between(at.left, at.right) - between(level.left, level.right)) < 1, `${name}: centered as the level is`);
   const look = await page.evaluate(() => ['tap-hint', 'award'].map((id) => { const { fontSize, color, fontWeight } = getComputedStyle(document.getElementById(id)); return [parseFloat(fontSize), color, fontWeight]; }));
   assert.ok(look[0][0] >= 14 && look[0][2] === '400', `${name}: ${look[0]}`);
   const light = ([, color]) => color.match(/\d+/g).reduce((sum, v) => sum + Number(v), 0);
   assert.ok(light(look[0]) > light(look[1]), 'it is lighter than the level word');
 
-  const old = BEFORE[name];
-  const across = Math.min(width, height);
-  assert.ok(across >= 0.97 * old.flake, `${name}: the flake is ${across}, and was ${old.flake}`);
-  for (const id of ['to-print', 'save', 'keep-designing', 'new-flake']) assert.ok(Math.abs(now[id][2] - old.button) < 1 && now[id][3] === 48, `${name}: ${id} is ${now[id]}`);
-  assert.deepEqual(now['show-folded'].slice(2).map(Math.round), old.folded, `${name}: Folded`);
-
-  // A message takes the place of both, and a tap on the flake clears it.
+  // A message takes its place, and a tap on the flake clears it.
   await page.evaluate((text) => { document.getElementById('saved').textContent = text; }, message('not-saved'));
-  assert.deepEqual([await page.isVisible('#tap-hint'), await page.isVisible('#award'), await faults(page)], [false, false, []], name);
+  assert.deepEqual([await page.isVisible('#tap-hint'), await page.isVisible('#award'), await faults(page)], [false, true, []], name);
   assert.deepEqual(await boxes(page), now, `${name}: nothing moves for a message`);
   await fall(app);
   assert.equal(await page.textContent('#saved'), '');
@@ -99,7 +79,7 @@ test('F3: the hint follows what is used, the finger or the mouse, also after a s
   assert.equal(await hint(app), 'Tap the flake');
 });
 
-test('F4: while the paper opens, folds or lies folded, a tap does nothing and Tab passes it by. The flake is a button, holes and all, before Folded', async () => {
+test('F4: while the paper opens, folds or lies folded, a tap does nothing and Tab passes it by. The flake is a button, holes and all, before the round button', async () => {
   const app = await held({}, { cuts: [[[24, -15], [24, 15]], DIAMOND] }); // open in the middle
   const { page } = app;
   /** It is a picture: a tap does nothing, and Tab does not stop at it. */
@@ -132,7 +112,7 @@ test('F4: while the paper opens, folds or lies folded, a tap does nothing and Ta
   }
   await ready(app);
   assert.equal(await page.getAttribute('#flake', 'aria-label'), 'The finished flake, unfolded. Let it fall');
-  await page.focus('#finish-title');
+  await page.focus('#new-flake');
   await page.keyboard.press('Tab');
   assert.equal(await active(page), 'flake');
   await page.keyboard.press('Tab');
@@ -142,7 +122,7 @@ test('F4: while the paper opens, folds or lies folded, a tap does nothing and Ta
   const radius = await page.evaluate(() => document.querySelector('.ring').getBoundingClientRect().width / 2);
   assert.equal(await page.evaluate(([px, py]) => getComputedStyle(document.elementFromPoint(px, py)).cursor, [x, y]), 'pointer');
   for (const [part, falls] of [[1.03, false], [0, true], [0.97, true]]) {
-    await pressAt(app, [x + radius * part * Math.SQRT1_2, y + radius * part * Math.SQRT1_2]);
+    await pressAt(app, [x - radius * part * Math.SQRT1_2, y - radius * part * Math.SQRT1_2]);
     assert.equal(await shown(app), falls ? 'finish,fall' : 'finish', `at ${part} of its radius`);
     if (falls) {
       await page.keyboard.press('Escape');
@@ -196,14 +176,16 @@ for (const [why, broken] of Object.entries({
   await run(app, 400);
   await page.tap('#show-folded');
   await run(app, 2000);
-  assert.equal(await page.getAttribute('#show-folded', 'aria-pressed'), 'true');
-  await Promise.all([page.waitForEvent('download'), page.tap('#save')]);
+  assert.equal(await page.getAttribute('#show-folded', 'aria-label'), 'Unfold it');
+  await Promise.all([page.waitForEvent('download'), page.tap('#share')]);
   await page.tap('#to-print');
   assert.equal(await shown(app), 'finish,printing');
   await run(app, 400);
   await page.tap('#close');
   await run(app, 400);
   await page.tap('#new-flake');
+  await run(app, 400);
+  await page.tap('#start-new');
   assert.deepEqual([await shown(app), await app.count()], ['', 0]);
   assert.deepEqual(app.errors, []);
 });

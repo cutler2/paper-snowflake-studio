@@ -277,13 +277,26 @@ function noteFrames() {
     const work = performance.now() - began;
     const last = window.frames.at(-1);
     const over = !document.querySelector('.opening, .falling'); // what was moving
-    if (last?.now === now) Object.assign(last, { work: last.work + work, over });
-    else window.frames.push({ now, work, over, long: last ? now - last.now : 0, done: performance.now() });
+    const ended = document.getElementById('fall').hidden; // the scene, if it had begun
+    if (last?.now === now) Object.assign(last, { work: last.work + work, over, ended });
+    else window.frames.push({ now, work, over, ended, long: last ? now - last.now : 0, done: performance.now() });
   });
 }
 
 for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) test(`006, F24 and F25: the most detailed flake opens smoothly while its scene is made ready, falls within 200 ms of the tap, and takes at most 16 ms of each frame, on a processor 4 times slower, on ${where}`, async (t) => {
-  const app = closed(t, await expert({ more: 13, ...options }));
+  // It can share a picture, so that one is made ahead.
+  const before = (one) => one.addInitScript(() => {
+    Navigator.prototype.canShare = () => true;
+    Navigator.prototype.share = async () => {};
+    window.made = [];
+    const { toBlob } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.toBlob = function give(done, ...rest) {
+      const mark = { asked: performance.now() };
+      window.made.push(mark);
+      toBlob.call(this, (blob) => { mark.done = performance.now(); done(blob); }, ...rest);
+    };
+  });
+  const app = closed(t, await expert({ more: 13, before, ...options }));
   const { page, cdp } = app;
   await page.waitForTimeout(350);
   await page.evaluate(noteFrames);
@@ -304,20 +317,27 @@ for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) te
   });
   const [long, work] = ['long', 'work'].map((one) => opening.frames.map((frame) => frame[one]));
   t.diagnostic(`the opening: ${long.length} frames, 95% at most ${of(long, 0.95)} ms, worst ${of(long, 1)}; the page's own work, worst ${of(work, 1)}; flat after ${opening.flat.toFixed(0)} ms, and the hint after ${opening.hint.toFixed(0)}`);
-  await page.waitForTimeout(400);
 
-  const { first, frames } = await page.evaluate(async () => {
+  const { first, frames, waited, closing } = await page.evaluate(async () => {
+    // The flake is tapped at the worst moment, just as the picture for Share is on its way.
+    const from = performance.now();
+    while (!window.made.length) await new Promise((ok) => { setTimeout(ok, 2); });
+    const waited = window.made[0].asked - from;
     window.frames.length = 0;
     const began = performance.now();
     document.querySelector('#flake .ring').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     while (!document.getElementById('fall').hidden) await new Promise((ok) => { setTimeout(ok, 50); });
     document.getElementById('finish').classList.remove('opening');
-    return { first: window.frames[0].done - began, frames: window.frames.slice(0, window.frames.findIndex(({ over }) => over)) };
+    // The frame that ends it already lays out the folded paper, and belongs to the opening that follows.
+    const last = window.frames.findIndex(({ ended }) => ended);
+    return { waited, first: window.frames[0].done - began, frames: window.frames.slice(0, last), closing: window.frames[last].work };
   });
   const own = frames.map((frame) => frame.work);
-  t.diagnostic(`the scene: it moves ${first.toFixed(0)} ms after the tap; ${own.length} frames, 95% within ${of(own, 0.95)} ms, worst ${of(own, 1)}`);
+  t.diagnostic(`the scene: it moves ${first.toFixed(0)} ms after the tap; ${own.length} frames, 95% within ${of(own, 0.95)} ms, worst ${of(own, 1)}, and ${closing.toFixed(1)} to end it; the picture for Share was begun ${waited.toFixed(0)} ms after the hint, and took ${(await page.evaluate(() => window.made[0].done - window.made[0].asked)).toFixed(0)}`);
+  assert.ok(waited > 700, 'the picture waits until the opening is long over');
   assert.ok(opening.frames.length > 30 && Math.max(...long) <= 50, `a frame of ${of(long, 1)} ms in the opening`);
   assert.ok(opening.hint - opening.flat <= 500, `the hint came ${opening.hint - opening.flat} ms after the buttons`);
   assert.ok(first <= 200, `${first} ms`);
   assert.ok(own.length > 50 && Math.max(...own) <= 16, `${of(own, 1)} ms`);
+  assert.ok(closing <= 50, `${closing} ms to end it`);
 });

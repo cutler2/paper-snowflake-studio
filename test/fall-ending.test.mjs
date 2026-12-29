@@ -108,7 +108,7 @@ for (const still of [false, true]) test(`F14: a tap that ends the scene presses 
   const app = await finished(still ? calm : {});
   const { page } = app;
   const design = await app.design();
-  const places = await page.evaluate(() => ['to-print', 'save', 'keep-designing', 'new-flake', 'show-folded', 'flake', 'finish-title'].map((id) => {
+  const places = await page.evaluate(() => ['to-print', 'share', 'edit', 'new-flake', 'show-folded', 'flake', 'finish-title'].map((id) => {
     const { x, y, width, height } = document.getElementById(id).getBoundingClientRect();
     return [id, [x + width / 2, y + height / 2]];
   }));
@@ -122,7 +122,7 @@ for (const still of [false, true]) test(`F14: a tap that ends the scene presses 
         await pressAt(app, at);
       }
       await page.waitForTimeout(70); // a picture would be on its way
-      assert.deepEqual([await shown(app), await page.textContent('#save'), await page.getAttribute('#show-folded', 'aria-pressed'), await app.design()], ['finish', 'Save picture', 'false', design], id);
+      assert.deepEqual([await shown(app), await page.textContent('#share'), await page.getAttribute('#show-folded', 'aria-label'), await page.isVisible('#ask'), await app.design()], ['finish', 'Download', 'Fold it up', false, design], id);
       await ready(app);
     }
   }
@@ -212,7 +212,7 @@ test('F17: with the graphics lost during the scene the page comes back. The next
   await graphics(app, 'restoreContext');
   await ready(app);
   // Lost in the designer, and back at the next Done or not.
-  await page.tap('#keep-designing');
+  await page.tap('#edit');
   await graphics(app, 'loseContext');
   await run(app, 400);
   await done(app);
@@ -318,18 +318,19 @@ for (const still of [false, true]) test(`F21: one thing can be reached during th
 });
 
 test('F23: the design, Undo, the saved picture and the printed page are the same before and after a scene, and a page printed during it too', async () => {
-  const app = await held({}, { cuts: [DIAMOND, [[26, 0], [32, 9], [38, 0]]] });
+  const cuts = [DIAMOND, [[26, 0], [32, 9], [38, 0]]];
+  const [app, other] = [await held({}, { cuts }), await finished({}, { cuts })]; // two pages, because a picture is made only once
   const { page } = app;
   const design = await app.design();
   await done(app);
   await ready(app);
-  const save = async () => {
-    const [file] = await Promise.all([page.waitForEvent('download'), page.tap('#save')]);
+  const save = async (from) => {
+    const [file] = await Promise.all([from.waitForEvent('download'), from.tap('#share')]);
     return readFile(await file.path());
   };
   const printed = async () => shell('pdftocairo', '-svg', await app.pdf({ format: 'Letter' }), '-').toString();
-  const [picture, sheet] = [await save(), await printed()];
-  await run(app, 700);
+  const [picture, sheet] = [await save(other.page), await printed()];
+  await run(app, 400);
   await fall(app);
   await run(app, 3000);
   assert.equal(await printed(), sheet, 'printed during the scene');
@@ -337,12 +338,10 @@ test('F23: the design, Undo, the saved picture and the printed page are the same
   assert.ok((await pictureAfter(app, 100)).area > 5000);
   await runOut(app);
   await cameBack(app);
-  await page.waitForFunction(() => document.getElementById('save').textContent === 'Save picture', null, { polling: 20 });
-  await page.waitForTimeout(650); // or the next press counts as the first
-  assert.ok((await save()).equals(picture), 'the picture');
+  assert.ok((await save(page)).equals(picture), 'the picture');
   assert.equal(await printed(), sheet, 'the printed page');
   await run(app, 400);
-  await page.tap('#keep-designing');
+  await page.tap('#edit');
   assert.equal(await app.design(), design);
   for (const left of [1, 0]) {
     await page.keyboard.press('Control+z');
@@ -352,26 +351,28 @@ test('F23: the design, Undo, the saved picture and the printed page are the same
 });
 
 test('F23: a save under way finishes as usual, also when it fails, which the page then says', async () => {
-  const app = await finished();
-  const { page } = app;
-  const [file] = await Promise.all([page.waitForEvent('download'), (async () => {
-    await page.tap('#save');
-    await run(app, 400);
-    await fall(app);
+  const first = await finished();
+  const [file] = await Promise.all([first.page.waitForEvent('download'), (async () => {
+    await first.page.tap('#share');
+    await run(first, 400);
+    await fall(first);
   })()]);
   assert.equal(file.suggestedFilename(), 'snowflake.png');
-  assert.equal(await shown(app), 'finish,fall');
-  await page.keyboard.press('Escape');
-  await cameBack(app);
-  assert.equal(await page.textContent('#save'), 'Save picture');
-  await page.waitForTimeout(650);
+  assert.equal(await shown(first), 'finish,fall');
+  await first.page.keyboard.press('Escape');
+  await cameBack(first);
+  assert.equal(await first.page.textContent('#share'), 'Download');
+
+  const app = await finished();
+  const { page } = app;
   await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = (give) => setTimeout(() => give(null), 100); });
-  await page.tap('#save');
+  await page.tap('#share');
   await run(app, 400);
   await fall(app);
   await page.waitForFunction(() => document.getElementById('saved').textContent, null, { polling: 20 });
   assert.equal(await shown(app), 'finish,fall');
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(50); // the focus moves on by the browser's own clock
   await run(app, 2500);
   assert.ok(await page.isVisible('#saved'));
   assert.deepEqual([await active(page), await faults(page)], ['flake', []]);

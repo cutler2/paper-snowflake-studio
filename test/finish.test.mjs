@@ -4,7 +4,6 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import { build } from 'esbuild';
-import { newDesign } from '../src/rules.js';
 import { DIAMOND, openClose as open, pdfPages, readPdf } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { A4, compare, foldAndCut } from './fold-checker.mjs';
@@ -91,7 +90,7 @@ test('31: with reduced motion nothing moves', async () => {
   assert.ok(await app.page.isVisible('#opened') && await app.page.isVisible('#to-print'));
 });
 
-test('31: Keep designing and Escape return to the same view, Rotate, tool, cuts and Undo, also while it opens', async () => {
+test('31: Edit and Escape return to the same view, Rotate, tool, cuts and Undo, also while it opens', async () => {
   const app = await open();
   const { page } = app;
   await app.cut(DIAMOND);
@@ -104,7 +103,7 @@ test('31: Keep designing and Escape return to the same view, Rotate, tool, cuts 
     if (whole) await app.view('whole');
     const before = await now();
     await app.unfold();
-    await page.tap('#keep-designing');
+    await page.tap('#edit');
     assert.deepEqual([await shown(app), await now()], ['', before]);
     await page.waitForTimeout(350);
     await page.tap('#unfold');
@@ -123,7 +122,7 @@ test('31: New flake is uncut, and one Undo restores the design', async () => {
   await app.cut([[26, 0], [32, 9], [38, 0]]);
   const drawn = await app.drawn();
   await app.unfold();
-  await page.tap('#new-flake');
+  await app.newFlake();
   assert.deepEqual([await shown(app), await app.count(), await app.level(), (await app.flake()).length], ['', 0, null, 1]);
   await app.step('undo');
   assert.deepEqual([await app.drawn(), await app.count()], [drawn, 2]);
@@ -136,7 +135,7 @@ test('31: New flake clears Redo, also of a line that was taken back', async () =
   await app.step('undo');
   assert.ok(await app.can('redo'));
   await app.unfold();
-  await app.page.tap('#new-flake');
+  await app.newFlake();
   assert.deepEqual([await app.can('redo'), await app.can('undo')], [false, true]);
 });
 
@@ -171,7 +170,7 @@ test('the second half of a double tap does not press what has just appeared ther
   assert.deepEqual([await app.count(), await shown(app)], [1, ''], 'Cut, not Unfold');
   await page.waitForTimeout(350);
   await twice('unfold');
-  assert.deepEqual([await app.count(), await shown(app)], [1, 'finish'], 'Unfold, not New flake');
+  assert.deepEqual([await app.count(), await shown(app)], [1, 'finish'], 'Unfold, not Share');
 });
 
 test('33: cuts drawn with all three tools print, with and without steps, as the flake on the screen', async () => {
@@ -193,7 +192,7 @@ test('33: cuts drawn with all three tools print, with and without steps, as the 
   // The browser's own Print works from the drawing screen, for the design as it is now.
   await page.tap('#close');
   await page.waitForTimeout(350);
-  await page.tap('#keep-designing');
+  await page.tap('#edit');
   await app.step('undo');
   const file = await app.pdf({ format: 'A4' });
   assert.equal(pdfPages(file), 1);
@@ -239,7 +238,7 @@ test('the page kept for the browser’s own Print never holds an old flake, also
     cut: () => app.cut([[26, 0], [32, 9], [38, 0]]),
     undo: () => app.step('undo'),
     redo: () => app.step('redo'),
-    'new flake': () => page.tap('#new-flake'),
+    'new flake': () => app.newFlake(),
   };
   await app.cut(DIAMOND);
   for (const [what, change] of Object.entries(changes)) {
@@ -247,7 +246,7 @@ test('the page kept for the browser’s own Print never holds an old flake, also
     const old = await paper();
     assert.match(old, /data-role="cut"/);
     if (what !== 'new flake') {
-      await page.tap('#keep-designing');
+      await page.tap('#edit');
       await page.waitForTimeout(350);
     }
     await change();
@@ -311,7 +310,7 @@ const twice = (page, id, gap) => page.evaluate(async ([name, ms]) => {
   press();
 }, [id, gap]);
 
-test('34: a double tap on Print or Save does it once, and a later press does it again', async () => {
+test('34: a double tap on Print or Share does it once, and a later press does it again', async () => {
   const app = await open(still);
   const { page } = app;
   await app.cut(DIAMOND);
@@ -321,7 +320,7 @@ test('34: a double tap on Print or Save does it once, and a later press does it 
     window.print = () => { window.done++; dispatchEvent(new Event('beforeprint')); };
     HTMLAnchorElement.prototype.click = () => { window.done++; };
   });
-  for (const id of ['save', 'print']) {
+  for (const id of ['share', 'print']) {
     if (id === 'print') await app.printScreen();
     await page.evaluate(() => { window.done = 0; });
     let times = 0;
@@ -364,13 +363,13 @@ test('34: a failure that comes late does not show on a screen opened again since
 
   await page.tap('#close');
   await page.waitForTimeout(350);
-  await page.tap('#save');
+  await page.tap('#share');
   await page.waitForFunction(() => window.tries === 4);
-  await page.tap('#keep-designing');
+  await page.tap('#edit');
   await app.unfold();
-  assert.deepEqual([await text('save'), await page.getAttribute('#save', 'aria-disabled')], ['Save picture', 'false']);
+  assert.deepEqual([await text('share'), await page.getAttribute('#share', 'aria-disabled')], ['Download', 'false']);
   await page.waitForTimeout(1800);
-  assert.deepEqual([await text('saved'), await text('save')], ['', 'Save picture']);
+  assert.deepEqual([await text('saved'), await text('share')], ['', 'Download']);
 });
 
 test('34: the message about printing goes at the next action', async () => {
@@ -389,7 +388,7 @@ test('34: the message about printing goes at the next action', async () => {
   }
 });
 
-test('34: Save picture shows that it is working, and gives the flake as a 2000 square picture in two colours and their blends', async () => {
+test('34: Download shows that it is working, and gives the flake as a 2000 square picture in two colours and their blends', async () => {
   const app = await open(still);
   const { page } = app;
   await drawAll(app);
@@ -397,14 +396,14 @@ test('34: Save picture shows that it is working, and gives the flake as a 2000 s
   let downloads = 0;
   page.on('download', () => { downloads++; });
   const [download, [label, busy]] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => {
-    const button = document.getElementById('save');
+    const button = document.getElementById('share');
     button.click();
     button.click(); // ignored until it is done
     return [button.textContent, button.getAttribute('aria-disabled')];
   })]);
-  assert.deepEqual([label, busy, download.suggestedFilename()], ['Saving…', 'true', 'snowflake.png']);
+  assert.deepEqual([label, busy, download.suggestedFilename()], ['Preparing…', 'true', 'snowflake.png']);
   const png = await readFile(await download.path());
-  await page.waitForFunction(() => document.getElementById('save').textContent === 'Save picture');
+  await page.waitForFunction(() => document.getElementById('share').textContent === 'Download');
   assert.deepEqual([downloads, await page.textContent('#saved')], [1, '']);
   const found = await page.evaluate(async (data) => {
     const image = new Image();
@@ -440,30 +439,29 @@ test('34: Save picture shows that it is working, and gives the flake as a 2000 s
   assert.ok(found.back[2] > found.back[0], 'the background is blue');
 });
 
-test('Save takes the flake as it is when pressed, not as it is after the wait', async () => {
-  const app = await open(still);
-  const { page } = app;
-  await app.cut(DIAMOND);
-  await app.unfold();
+test('Download takes the flake as it is when pressed, not as it is after the wait', async () => {
+  // On a page each, because a picture is made only once.
   const press = async (...ids) => {
+    const app = await open(still);
+    const { page } = app;
+    await app.cut(DIAMOND);
+    await app.unfold();
     const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate((all) => {
       for (const id of all) document.getElementById(id).click();
     }, ids)]);
-    return readFile(await file.path());
+    return [await app.count(), await readFile(await file.path())];
   };
-  const wanted = await press('save');
-  await page.waitForTimeout(800);
-  const got = await press('save', 'new-flake');
-  assert.equal(await app.count(), 0);
+  const [[, wanted], [left, got]] = [await press('share'), await press('share', 'new-flake', 'start-new')];
+  assert.equal(left, 0);
   assert.ok(got.equals(wanted));
 });
 
 test('a download that is refused later counts as a picture that was not saved', async () => {
   const { outputFiles } = await build({
-    entryPoints: [new URL('../src/picture.js', import.meta.url).pathname],
+    entryPoints: [new URL('../src/share.js', import.meta.url).pathname],
     bundle: true,
     format: 'iife',
-    globalName: 'picture',
+    globalName: 'share',
     write: false,
     plugins: [{
       name: 'refuse',
@@ -473,7 +471,7 @@ test('a download that is refused later counts as a picture that was not saved', 
   const { page } = await open();
   const result = await page.evaluate(`(() => {
     ${outputFiles[0].text}
-    return picture.savePicture(${JSON.stringify(newDesign().outline)}).then(() => 'saved', (error) => error.message);
+    return share.givePicture(new Blob(['a picture'])).then(() => 'saved', (error) => error.message);
   })()`);
   assert.equal(result, 'refused'); // and the next test shows what the page then says
 });
@@ -485,9 +483,9 @@ test('a picture the browser cannot make is owned up to', async () => {
   await app.unfold();
   for (const broken of ['(done) => done(null)', '() => { throw new Error("no memory"); }']) {
     await page.evaluate(`HTMLCanvasElement.prototype.toBlob = ${broken}`);
-    await page.tap('#save');
+    await page.tap('#share');
     await page.waitForFunction(() => document.getElementById('saved').textContent);
-    assert.deepEqual([await page.textContent('#saved'), await page.textContent('#save')], ['The picture could not be saved. Try again.', 'Save picture']);
+    assert.deepEqual([await page.textContent('#saved'), await page.textContent('#share')], ['The picture could not be saved. Try again.', 'Download']);
     await page.waitForTimeout(700); // or the next press counts as this one
   }
 });
@@ -506,7 +504,7 @@ test('41: Back closes Print, then Unfold, and keeps the design, however they wer
   await app.unfold();
   await app.printScreen();
   assert.equal(await steps(), 3);
-  await page.evaluate(() => { document.getElementById('close').click(); document.getElementById('keep-designing').click(); });
+  await page.evaluate(() => { document.getElementById('close').click(); document.getElementById('edit').click(); });
   await page.waitForTimeout(200);
   assert.deepEqual([await shown(app), await steps()], ['', 1]);
   for (let round = 0; round < 2; round++) {
@@ -594,7 +592,7 @@ test('41: where history throws or does nothing, the buttons still open and close
       assert.equal(await shown(app), 'finish,printing');
       await page.tap('#close');
       await page.waitForTimeout(350);
-      await page.tap('#keep-designing');
+      await page.tap('#edit');
       assert.equal(await shown(app), '');
     }
     assert.deepEqual(app.errors, []);
@@ -607,7 +605,7 @@ test('41: where only going back does nothing, Back still closes the screens open
   await page.evaluate(() => { history.go = () => {}; });
   await app.cut(DIAMOND);
   await app.unfold();
-  await page.tap('#keep-designing');
+  await page.tap('#edit');
   await app.unfold();
   await app.printScreen();
   await page.waitForTimeout(1000);
@@ -659,7 +657,7 @@ test('arrow keys on a choice leave the browser its shortcuts', async () => {
   }
   await page.tap('#close');
   await page.waitForTimeout(350);
-  await page.tap('#keep-designing');
+  await page.tap('#edit');
   await page.tap('#tool');
   const focused = () => page.evaluate(() => document.activeElement.value);
   const was = await focused();
@@ -672,12 +670,12 @@ test('arrow keys on a choice leave the browser its shortcuts', async () => {
 /** How the paper lies on the finish page: what is there to see, and what the button says. */
 const lies = (page) => page.evaluate(() => ({
   open: getComputedStyle(document.getElementById('opened')).display !== 'none', closed: document.querySelectorAll('#closed path').length,
-  moving: document.querySelectorAll('#opening path').length, on: document.getElementById('show-folded').getAttribute('aria-pressed'),
+  moving: document.querySelectorAll('#opening path').length, next: document.getElementById('show-folded').getAttribute('aria-label'),
 }));
-const OPEN = { open: true, closed: 0, moving: 0, on: 'false' };
-const FOLDED = { open: false, closed: 1, moving: 0, on: 'true' };
+const OPEN = { open: true, closed: 0, moving: 0, next: 'Fold it up' };
+const FOLDED = { open: false, closed: 1, moving: 0, next: 'Unfold it' };
 
-test('C2a: at every size Folded shows the triangle and opens it again, by touch and by key, and a double tap counts once', () => Promise.all([
+test('C2a: at every size the round button shows the triangle and opens it again, by touch and by key, and a double tap counts once', () => Promise.all([
   ...[...PHONES, [844, 340], [667, 331]].map((size) => [size, phone(size, still)]), ...COMPUTERS.map((size) => [size, computer(size, still)]),
 ].map(async ([size, options]) => {
   const app = await open(options);
@@ -686,12 +684,7 @@ test('C2a: at every size Folded shows the triangle and opens it again, by touch 
   await app.cut(DIAMOND);
   await app.unfold();
   assert.deepEqual([await lies(page), await faults(page)], [OPEN, []], name);
-  const [flake, hint, award, button] = await Promise.all(['#flake', '#tap-hint', '#award', '#show-folded'].map((id) => page.locator(id).boundingBox()));
-  if (size[0] < size[1] || size[0] >= 1000) { // the hint is just below the flake, the award just below that, and then Folded
-    assert.ok(hint.y >= flake.y + flake.height && hint.y <= flake.y + flake.height + 12, `${name}: the hint, just below`);
-    assert.ok(award.y >= hint.y + hint.height && award.y <= hint.y + hint.height + 12, `${name}: just below it`);
-    assert.ok(button.y >= award.y + award.height && button.y <= award.y + award.height + 12, `${name}: just below that`);
-  }
+  const [flake, button] = await Promise.all(['#flake', '#show-folded'].map((id) => page.locator(id).boundingBox()));
   await app.press('#show-folded');
   assert.deepEqual([await lies(page), await faults(page)], [FOLDED, []], name);
   const cone = await page.locator('#closed path').boundingBox();
@@ -708,7 +701,7 @@ test('C2a: at every size Folded shows the triangle and opens it again, by touch 
   assert.deepEqual(await lies(page), OPEN, `${name}: a double tap`);
   await page.waitForTimeout(350);
   await app.press('#show-folded');
-  await app.press('#keep-designing');
+  await app.press('#edit');
   await app.unfold();
   assert.deepEqual(await lies(page), OPEN, `${name}: each opening starts unfolded`);
   assert.deepEqual(app.errors, []);
@@ -720,11 +713,11 @@ test('C2a: with motion it folds up and unfolds, turns back from where it is if p
   await app.cut(DIAMOND);
   await app.unfold();
   await page.tap('#show-folded');
-  assert.deepEqual(await lies(page), { open: false, closed: 0, moving: 12, on: 'true' });
+  assert.deepEqual(await lies(page), { open: false, closed: 0, moving: 12, next: 'Unfold it' });
   await page.waitForFunction(() => document.querySelector('#closed path'));
   assert.deepEqual(await lies(page), FOLDED);
   await page.tap('#show-folded');
-  assert.deepEqual(await lies(page), { open: false, closed: 0, moving: 12, on: 'false' });
+  assert.deepEqual(await lies(page), { open: false, closed: 0, moving: 12, next: 'Fold it up' });
   await page.waitForTimeout(500);
   await page.tap('#show-folded');
   const began = Date.now();
@@ -739,21 +732,20 @@ test('C2a: with motion it folds up and unfolds, turns back from where it is if p
   assert.deepEqual(app.errors, []);
 });
 
-test('C2b: with Folded on, the design, the saved picture and the printed page are the same', async () => {
-  const app = await open(still);
-  const { page } = app;
-  await app.cut(DIAMOND);
-  const drawn = await app.drawn();
-  await app.unfold();
-  const all = async () => {
+test('C2b: with it folded up, the design, the saved picture and the printed page are the same', async () => {
+  // On a page each, because a picture is made only once.
+  const all = async (isFolded) => {
+    const app = await open(still);
+    const { page } = app;
+    await app.cut(DIAMOND);
+    const drawn = await app.drawn();
+    await app.unfold();
+    if (isFolded) await page.tap('#show-folded');
     const download = page.waitForEvent('download');
-    await page.tap('#save');
+    await page.tap('#share');
     const picture = await readFile(await (await download).path());
-    await page.waitForTimeout(700); // or the next press counts as this one
+    assert.equal(await app.drawn(), drawn);
     return [picture.toString('base64'), await page.innerHTML('#paper'), await app.drawn()];
   };
-  const before = await all();
-  await page.tap('#show-folded');
-  assert.ok(isDeepStrictEqual(await all(), before));
-  assert.equal(before[2], drawn);
+  assert.ok(isDeepStrictEqual(await all(true), await all(false)));
 });

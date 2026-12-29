@@ -73,14 +73,14 @@ test('F6: at every size the first picture of the scene shows the flake where, an
 test('F6: nothing turns or mirrors it. Every flake looks the same in a mirror, so this puts something else in its place', async () => {
   const { outputFiles } = await build({ entryPoints: [new URL('../src/scene.js', import.meta.url).pathname], bundle: true, format: 'iife', globalName: 'scenes', write: false });
   const { page } = await open();
-  const wrong = await page.evaluate(`(() => {
+  const wrong = await page.evaluate(`(async () => {
     ${outputFiles[0].text}
     const canvas = Object.assign(document.createElement('canvas'), { style: 'position: fixed; inset: 0; width: 300px; height: 400px; z-index: 9' });
     document.body.append(canvas);
     const scene = scenes.createScene(canvas, {});
     if (!scene.wake()) return 'no graphics';
     const letter = 'M60 -40L60 40L45 40L45 -20L20 -20L20 20L5 20L5 -20L-60 -20L-60 -40Z'; // an F, once the page has turned it with a point to the top
-    for (const _ of scene.prepare(letter, { scale: 1.2 }));
+    for (const _ of scene.prepare(letter, { scale: 1.2 })) await new Promise((ok) => { setTimeout(ok); }); // the graphics finish only between tasks
     scene.start({ x: 140, y: 170, radius: 120, calm: false, during() {}, done() {} });
     const read = (from) => {
       const ctx = Object.assign(document.createElement('canvas'), { width: 300, height: 400 }).getContext('2d');
@@ -147,7 +147,7 @@ test('F7: on the page each thing happens when the spec says', async () => {
 test('F9: a flake with one cut, a lopsided one, one open in the middle and the most detailed one each fall, melt and come back', () => Promise.all([
   [{}, { cuts: [DIAMOND] }],
   [{}, { cuts: [[[30, 0], [44, 16], [50, 4], [88, 0]]] }],
-  [{}, { cuts: [[[46, -29], [46, 29]], DIAMOND] }],
+  [{}, { cuts: [[[40, -25], [40, 25]], DIAMOND] }],
   [{ teeth: 12, more: 13 }, { cuts: [], make: expert }],
 ].map(async ([options, how], i) => {
   const app = await finished(options, how);

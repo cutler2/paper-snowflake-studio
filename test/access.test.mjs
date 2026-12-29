@@ -159,6 +159,9 @@ test('25: Unfold, Print and back by keyboard alone, with focus kept in the open 
   await press(page, 'Enter');
   await tabTo(page, 'new-flake');
   await press(page, 'Enter');
+  assert.equal(await active(page), 'keep-flake');
+  await tabTo(page, 'start-new');
+  await press(page, 'Enter');
   assert.deepEqual([await active(page), await app.count()], ['stage', 0]);
   await press(page, 'Control+z');
   assert.equal(await app.count(), 1);
@@ -171,16 +174,17 @@ test('26: both screens, their pictures and the choice have names for screen read
   await app.unfold();
   await app.page.waitForSelector('#flake[role=button]');
   let seen = await tree();
-  for (const name of ['dialog: Your snowflake', 'heading: Your snowflake', 'button: Print', 'button: Save picture', 'button: Keep designing', 'button: New flake']) assert.ok(seen.includes(name), name);
+  for (const name of ['dialog: Your snowflake', 'heading: Your snowflake', 'button: Print', 'button: Download', 'button: Edit', 'button: Fold it up', 'button: New flake']) assert.ok(seen.includes(name), name);
   assert.ok(seen.includes('button: The finished flake, unfolded. Let it fall'), String(seen));
   assert.ok(!seen.some((name) => /Undo|Unfold$/.test(name)), 'the drawing is out of reach');
   await app.page.tap('#show-folded');
   assert.ok((await tree()).some((name) => /^(image|img|graphics-document): The finished flake, folded$/i.test(name)), String(await tree()));
+  assert.ok((await tree()).includes('button: Unfold it'));
   await app.page.waitForTimeout(350);
   await app.printScreen();
   seen = await tree();
   for (const name of ['dialog: Print', 'radiogroup: What to print', 'radio: With folding steps', 'radio: Pattern only', 'button: Print', 'button: Close']) assert.ok(seen.includes(name), `${name} in ${seen}`);
-  assert.ok(!seen.some((name) => /Save picture|Fold in half|^switch/.test(name)));
+  assert.ok(!seen.some((name) => /Download|Fold in half|^switch/.test(name)));
 });
 
 test('26, S12: messages, the level, dots and Rotate are there for screen readers, and every control has a name', async () => {
@@ -373,7 +377,7 @@ function contrastOf(app) {
     const own = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     return {
       text: [...document.querySelectorAll('#app *, #over *, .screen *')].filter((e) => shown(e) && own(e)).map((e) => [e.textContent, css(e).color, behind(e)]),
-      borders: [...document.querySelectorAll(':is(#app, .screen) button:not(.main, #pages button)')].filter(shown).map((e) => [e.id, css(e, e.closest('#views, #steps') ? '::before' : null).borderTopColor, behind(e.parentElement)]),
+      borders: [...document.querySelectorAll(':is(#app, .screen, #ask) button:not(.main, #pages button)')].filter(shown).map((e) => [e.id, css(e, e.closest('#views, #steps') ? '::before' : null).borderTopColor, behind(e.parentElement)]),
       strokes: ['.outline', '.creases', '.line', '.spot', '.wrong'].map((name) => [name, css(document.querySelector(`#main ${name}`)).stroke]),
       dots: [...document.querySelectorAll('.dot')].map((e) => css(e, '::before').borderTopColor),
       focus: css(document.documentElement).getPropertyValue('--focus'),
@@ -431,6 +435,9 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
   await app.page.tap('#close');
   await app.page.waitForTimeout(350);
   await app.page.tap('#new-flake');
+  await check('a new flake?');
+  await app.page.waitForTimeout(350);
+  await app.page.tap('#start-new');
   await app.view('close');
   for (const b of [...surfaces, [223, 234, 243]]) assert.ok(contrast([10, 75, 181], b) >= 3, 'focus ring');
   assert.equal((await measure()).focus.trim(), '#0a4bb5');
@@ -560,6 +567,7 @@ test('27: every button that can be pressed does something, and nothing names a l
     'a waiting shape in Folded': async (app) => { await app.view('triangle'); await app.shapes('cross'); },
     'tool menu': async (app) => { await app.page.tap('#tool'); },
     'your snowflake': async (app) => { await app.cut(DIAMOND); await app.unfold(); },
+    'a new flake?': async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.page.tap('#new-flake'); },
     print: async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.printScreen(); },
     'Shapes sheet': async (app) => { await app.cut(DIAMOND); await app.shapes(); },
     'a waiting shape': async (app) => { await app.cut(DIAMOND); await app.shapes('tree'); },
@@ -595,7 +603,7 @@ test('27: every button that can be pressed does something, and nothing names a l
       const look = () => own.page.evaluate(() => document.body.outerHTML.replace(/data-press=""/g, ''));
       const before = await look();
       await own.page.tap('[data-press]');
-      if (name === 'save') assert.ok(await saved, 'a picture is offered');
+      if (name === 'share') assert.ok(await saved, 'a picture is offered');
       else assert.notEqual(await look(), before, `${state}: ${name} does nothing`);
       const words = await own.page.evaluate(() => [...document.querySelectorAll('body, body *')].flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('title')]).join(' ') + document.body.innerText);
       assert.doesNotMatch(words, /Ideas|Keep the shape|Start over|later/, `${state}: ${name}`);

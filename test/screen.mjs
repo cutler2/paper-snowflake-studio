@@ -28,12 +28,12 @@ export const faults = (page) => page.evaluate(() => {
   const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
   const covered = !document.getElementById('over').hidden;
   const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
-  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, h3, p, button, a, #flake, li > svg, #hearts, #award)` : covered ? '#over button, #over h2, #over p' : '#app h2, #level, #app button, #area, #message, #hint, #keys, #folded > *')].filter((e) => shown(e) && !e.matches('.unseen'));
+  const all = [...document.querySelectorAll(!document.getElementById('ask').hidden ? '#ask :is(h2, button)' : screen ? `#${screen.id} :is(h2, h3, p, button, a, #flake, li > svg, #hearts, #award)` : covered ? '#over button, #over h2, #over p' : '#app h2, #level, #app button, #area, #message, #hint, #keys, #folded > *')].filter((e) => shown(e) && !e.matches('.unseen'));
   const boxes = all.map((e) => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();
     range.selectNodeContents(e);
-    return { e, name: e.id || e.textContent.trim() || e.value || e.tagName, b: (e.matches('p') ? range : e).getBoundingClientRect() };
+    return { e, name: e.id || e.textContent.trim() || e.value || e.tagName, b: (e.matches('p, h2') ? range : e).getBoundingClientRect() };
   }).filter(({ b }) => b.width);
   // The tabs slide in a strip that cuts them off.
   const strip = document.getElementById('sets').getBoundingClientRect();
@@ -52,6 +52,12 @@ export const faults = (page) => page.evaluate(() => {
     for (const other of boxes.slice(i + 1)) {
       if (e.id === 'area' && document.getElementById('area').contains(other.e)) continue;
       const o = other.b;
+      if (e.id === 'flake' && other.e.id === 'show-folded') { // both are round, and it stands in the corner of the other's box
+        const ring = e.querySelector('.ring').getBoundingClientRect();
+        const far = Math.hypot(...[ring, o].map((r) => [r.left + r.width / 2, r.top + r.height / 2]).reduce((p, q) => [p[0] - q[0], p[1] - q[1]]));
+        if (far < (ring.width + o.width) / 2) found.push(`${other.name} overlaps the pale circle`);
+        continue;
+      }
       if (Math.min(b.right, o.right) - Math.max(b.left, o.left) > 0.5 && Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top) > 0.5) found.push(`${name} overlaps ${other.name}`);
     }
   });

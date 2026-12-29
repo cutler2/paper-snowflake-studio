@@ -172,7 +172,7 @@ export function createFinish({ design, restart, forHand }) {
   }
 
   /**
-   * Get the scene ready for this flake, a step in each frame, so that the paper opens smoothly. Where it cannot be drawn, the
+   * Get the scene ready for this flake, a few small steps in each frame, so that the paper opens smoothly. Where it cannot be drawn, the
    * page stays as it is, without the hint.
    */
   function getReady() {
@@ -182,7 +182,9 @@ export function createFinish({ design, restart, forHand }) {
     const step = () => {
       try {
         steps ??= scene.prepare(path, { scale: place().radius / RADIUS, grain });
-        for (let n = isOpening() || moving ? 1 : 2; n; n--) {
+        const [most, long] = isOpening() || moving ? [4, 4] : [8, 12]; // steps, and ms after which no other begins
+        const began = performance.now();
+        for (let n = 0; n < most && (!n || performance.now() - began < long); n++) {
           if (!steps.next().done) continue;
           readying = 0;
           drawFlake();

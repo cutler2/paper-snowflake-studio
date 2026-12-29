@@ -365,7 +365,7 @@ test('it uses the whole screen when that changes, and a phone on its side keeps 
       await app.settle();
       assert.deepEqual(await faults(app.page), [], `${screen}, ${width} by ${height}`);
     }
-    await app.page.tap(screen === 'print' ? '#close' : '#keep-designing');
+    await app.page.tap(screen === 'print' ? '#close' : '#edit');
     await app.page.waitForTimeout(350);
   }
 });
