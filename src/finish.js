@@ -2,19 +2,21 @@
 import { RADIUS } from './config.js';
 import { PUNS, TIMES, punsFrom } from './fall.js';
 import { pathData, unfold } from './geometry.js';
-import { savePicture } from './picture.js';
+import { drawPicture } from './picture.js';
 import { openPrint } from './print.js';
 import { message } from './rules.js';
 import { createScene } from './scene.js';
 import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, isArrow, onPress, openScreen } from './screens.js';
+import { canShare, givePicture } from './share.js';
 import { sheetSvg } from './sheet.js';
 import { RESTS, folded, openPaper } from './unfold.js';
 import { flakeLayers } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const AGAIN = 600; // ms after a print or a save is done in which another press is the same one, as in a double tap
+const AGAIN = 600; // ms after a print or a share is done in which another press is the same one, as in a double tap
+const AHEAD = 900; // ms after the page comes to rest until the picture is made. The fold lines have faded by then
 
 /**
  * An action that does one thing at a time. It is given `current`, which says whether its screen is still the one it was
@@ -62,11 +64,25 @@ export function createFinish({ design, restart, forHand }) {
     drawFlake();
   }
 
+  /** The paper has just come to lie flat, open. Its fold lines smooth out. With reduced motion there are none. */
+  function smoothOut() {
+    if (!isFolded && !isCalm()) $('opened').querySelector('.creases').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, easing: 'ease-in' });
+  }
+
+  /** The round button shows what a press brings: this flake folded up, or open. */
+  function drawFold() {
+    const button = $('show-folded');
+    button.innerHTML = isFolded ? `<svg viewBox="-122 -122 244 244" aria-hidden="true"><path d="${path}" transform="rotate(-90)" fill-rule="evenodd"/></svg>`
+      : `<svg viewBox="-65 -65 130 130" aria-hidden="true">${folded(design().outline)}</svg>`;
+    button.title = isFolded ? 'Unfold it' : 'Fold it up';
+    button.setAttribute('aria-label', button.title);
+  }
+
   /** Fold the paper up, or open it again. Pressed on the way, it turns back from there. */
   function fold() {
     const at = moving ? stop() : isFolded ? 0 : 3;
     isFolded = !isFolded;
-    $('show-folded').setAttribute('aria-pressed', String(isFolded));
+    drawFold();
     if (isCalm()) {
       rest();
       return;
@@ -75,13 +91,17 @@ export function createFinish({ design, restart, forHand }) {
     $('closed').innerHTML = '';
     moving = true;
     drawFlake();
-    stop = openPaper(design().outline, $('opening'), rest, { ...RESTS, back: isFolded, at });
+    stop = openPaper(design().outline, $('opening'), () => {
+      rest();
+      smoothOut();
+    }, { ...RESTS, back: isFolded, at });
   }
 
   /** The buttons come when the paper lies flat. */
   function lieFlat() {
     $('finish').classList.remove('opening');
     rest();
+    smoothOut();
     appeared();
     prepare();
   }
@@ -104,16 +124,17 @@ export function createFinish({ design, restart, forHand }) {
     for (const name of ['shade', 'paper', 'clip', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', path);
     $('achieved').textContent = score(outline).label;
     isFolded = false;
-    $('show-folded').setAttribute('aria-pressed', 'false');
+    drawFold();
     rest();
     say('saved');
-    showSaving(false);
-    save.renew();
+    sharing = canShare();
+    showPreparing(false);
+    share.renew();
     returning = false;
     getReady();
     openUp();
     openScreen('finish', $('unfold'), () => {
-      cancelAnimationFrame(readying);
+      stopReadying();
       lieFlat();
     });
   }
@@ -121,7 +142,7 @@ export function createFinish({ design, restart, forHand }) {
   // ---- It falls ----
 
   let path = ''; // the open flake
-  let readying = 0; // the frame that takes the next step to get the scene ready
+  let readying = 0; // the frame that takes the next step to get the scene ready, or 0
   let returning = false; // whether the scene has just ended, so that the focus is to go back to the flake
   let width = 0; // of the window, when the flake began to fall
   let spaced = false; // whether Space went down since
@@ -132,7 +153,7 @@ export function createFinish({ design, restart, forHand }) {
   const canFall = () => !isFolded && !moving && !isOpening() && !isFalling() && scene.isReady(path);
   const scene = createScene($('scene'), {
     lost() {
-      cancelAnimationFrame(readying);
+      stopReadying();
       if (isFalling()) closeScreen();
       drawFlake();
     },
@@ -145,12 +166,17 @@ export function createFinish({ design, restart, forHand }) {
     return { x: box.left + box.width / 2, y: box.top + box.height / 2, radius: (Math.min(box.width, box.height) * RADIUS) / 216 };
   }
 
+  function stopReadying() {
+    cancelAnimationFrame(readying);
+    readying = 0;
+  }
+
   /**
    * Get the scene ready for this flake, a step in each frame, so that the paper opens smoothly. Where it cannot be drawn, the
    * page stays as it is, without the hint.
    */
   function getReady() {
-    cancelAnimationFrame(readying);
+    stopReadying();
     if (scene.isReady(path)) return;
     let steps = null;
     const step = () => {
@@ -158,11 +184,15 @@ export function createFinish({ design, restart, forHand }) {
         steps ??= scene.prepare(path, { scale: place().radius / RADIUS, grain });
         for (let n = isOpening() || moving ? 1 : 2; n; n--) {
           if (!steps.next().done) continue;
+          readying = 0;
           drawFlake();
           return;
         }
         readying = requestAnimationFrame(step);
-      } catch { /* this device cannot draw it */ }
+      } catch { // this device cannot draw it
+        readying = 0;
+        drawAhead();
+      }
     };
     try {
       if (!scene.wake()) return; // before the first frame, because it can take long
@@ -188,6 +218,7 @@ export function createFinish({ design, restart, forHand }) {
     if (can) $('flake').setAttribute('tabindex', '0');
     else $('flake').removeAttribute('tabindex');
     drawHint();
+    drawAhead();
     if (!can || !returning) return;
     if (document.activeElement === $('finish-title')) $('flake').focus({ preventScroll: true });
     returning = false;
@@ -254,29 +285,70 @@ export function createFinish({ design, restart, forHand }) {
     else closeScreen();
   });
 
-  function showSaving(on) {
-    $('save').textContent = on ? 'Saving…' : 'Save picture';
-    $('save').setAttribute('aria-disabled', String(on));
+  // ---- Share ----
+
+  let sharing = false; // or else it downloads
+  let picture = {}; // { outline, blob, ready }: the last one made, or on its way
+  let soon = 0; // the timer that makes it ahead
+
+  function showPreparing(on) {
+    $('share').textContent = on ? 'Preparing\u2026' : sharing ? 'Share' : 'Download';
+    $('share').setAttribute('aria-disabled', String(on));
   }
 
-  const save = single(async (current) => {
+  function makePicture(outline) {
+    if (picture.outline === outline) return picture;
+    const mine = { outline, blob: drawPicture(outline), ready: false };
+    picture = mine;
+    mine.blob.then(() => { mine.ready = true; }, () => { if (picture === mine) picture = {}; }); // so that a press tries again
+    return mine;
+  }
+
+  /**
+   * Safari shares only soon after the press, so the picture is made before it. That takes a moment too, so it waits until nothing
+   * moves and the scene is ready.
+   */
+  function drawAhead() {
+    clearTimeout(soon);
+    if (!sharing || $('finish').hidden || moving || readying || isOpening() || isFalling()) return;
+    soon = setTimeout(() => makePicture(design().outline), AHEAD);
+  }
+
+  const share = single(async (current) => {
     const { outline } = design(); // as it is now, whatever is pressed during the wait
     say('saved');
-    showSaving(true);
-    // Drawing the picture holds up the page, so first let it show that it is working.
-    await new Promise((done) => { setTimeout(done, 50); });
-    const saved = await savePicture(outline).catch(() => false);
-    if (!current()) return;
-    showSaving(false);
-    if (!saved) say('saved', 'not-saved');
+    clearTimeout(soon);
+    try {
+      if (picture.outline !== outline || !picture.ready) {
+        showPreparing(true);
+        // Drawing the picture holds up the page, so first let it show that it is working.
+        await new Promise((done) => { setTimeout(done, 50); });
+      }
+      const blob = await makePicture(outline).blob;
+      if (current()) showPreparing(false);
+      await givePicture(blob);
+    } catch {
+      if (!current()) return;
+      showPreparing(false);
+      say('saved', 'not-saved');
+    }
   });
 
-  onPress('keep-designing', closeScreen);
-  onPress('new-flake', () => {
+  onPress('share', share.press);
+  onPress('edit', closeScreen);
+
+  // ---- A new flake, once that is sure ----
+
+  onPress('new-flake', () => openScreen('ask', $('new-flake')));
+  onPress('keep-flake', closeScreen);
+  onPress('start-new', () => {
+    closeScreen();
     closeScreen();
     restart();
   });
-  onPress('save', save.press);
+  // On the click, not the touch before it, so that the rest of the tap lands on nothing.
+  onPress('ask', (event) => { if (event.target === $('ask')) closeScreen(); });
+
   onPress('to-print', showPrint);
   let foldedAt = -Infinity;
   onPress('show-folded', (event) => {

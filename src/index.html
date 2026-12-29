@@ -126,23 +126,32 @@
 <div id="over" hidden></div>
 <section id="finish" class="screen" role="dialog" aria-modal="true" aria-labelledby="finish-title" aria-describedby="award" hidden>
   <div id="sky" aria-hidden="true"></div>
-  <h2 id="finish-title" tabindex="-1">Your snowflake</h2>
-  <svg id="flake" class="picture" viewBox="-108 -108 216 216" role="img" aria-label="The finished flake, unfolded"></svg>
+  <div class="top">
+    <button type="button" id="edit">Edit</button>
+    <h2 id="finish-title" tabindex="-1">Your snowflake</h2>
+    <button type="button" id="new-flake" aria-haspopup="dialog">New flake</button>
+  </div>
+  <p id="award"><span class="unseen">Level: </span><span id="achieved"></span></p>
+  <div class="picture">
+    <svg id="flake" viewBox="-108 -108 216 216" role="img" aria-label="The finished flake, unfolded"></svg>
+    <button type="button" id="show-folded"></button>
+  </div>
   <div class="said">
     <p id="saved" class="message" role="status"></p>
-    <div>
-      <p id="tap-hint" aria-hidden="true"></p>
-      <p id="award"><span class="unseen">Level: </span><span id="achieved"></span></p>
-    </div>
+    <p id="tap-hint" aria-hidden="true"></p>
   </div>
-  <div id="finish-view"><button type="button" id="show-folded" aria-pressed="false">Folded</button></div>
   <div class="choices">
     <button type="button" id="to-print" class="main">Print</button>
-    <button type="button" id="save">Save picture</button>
-    <button type="button" id="keep-designing">Keep designing</button>
-    <button type="button" id="new-flake">New flake</button>
+    <button type="button" id="share">Share</button>
   </div>
 </section>
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title" hidden>
+  <div>
+    <h2 id="ask-title">Start a new flake?</h2>
+    <button type="button" id="keep-flake">Keep this one</button>
+    <button type="button" id="start-new" class="main">New flake</button>
+  </div>
+</div>
 <section id="printing" class="screen" role="dialog" aria-modal="true" aria-labelledby="print-title" hidden>
   <div class="top"><h2 id="print-title" tabindex="-1">Print</h2><button type="button" id="close">Close</button></div>
   <div id="pages" class="picture" role="radiogroup" aria-label="What to print">

@@ -1,7 +1,7 @@
 // The falling and melting flake in WebGL 2. It knows nothing of the page but the canvas it draws on. What happens when, and
 // the way down, is in `fall.js`.
 import { AWAY, TIMES, UP, clamp, layOut, pose, smooth } from './fall.js';
-import { creases, facets } from './view.js';
+import { facets } from './view.js';
 
 const SHARP = { size: 1536, half: 106, strips: 8 }; // the picture of the flake: pixels, and mm from its middle to its side
 const FIELD = { size: 512, half: 160, strips: 4, blurs: [4, 12, 30] }; // its soft copies, from which it melts
@@ -139,7 +139,7 @@ function drawingOf({ size, half }, rows = size) {
   };
 }
 
-/** Draw the flake as the page does. There, lines are so many points wide, and `scale` is points for each mm. */
+/** Draw the flake as the page does, once its fold lines have faded. There, lines are so many points wide, and `scale` is points for each mm. */
 function drawFlake(ctx, shape, { scale, grain }) {
   ctx.fillStyle = '#fff';
   ctx.fill(shape, 'evenodd');
@@ -152,12 +152,6 @@ function drawFlake(ctx, shape, { scale, grain }) {
   }
   ctx.fillStyle = 'rgb(27 90 135 / .045)';
   ctx.fill(new Path2D(facets));
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#5a7286';
-  ctx.lineWidth = 1.4 / scale;
-  ctx.setLineDash([4 / scale, 5 / scale]);
-  ctx.stroke(new Path2D(creases));
   ctx.restore();
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#3d5c74';

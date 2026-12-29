@@ -66,7 +66,7 @@ button[aria-disabled="true"] { background: #edf2f6; border: 1.5px dashed var(--e
 /* What is chosen, or on. Only the next step to take is filled. */
 :is(#sets, #shape, #all-tools, .menu) [aria-checked="true"] { background: var(--pale); border-color: var(--blue); box-shadow: inset 0 0 0 2px var(--blue); }
 @media (hover: hover) {
-  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #views button, #steps button, #finish-view button, #flip, #area button, #hero, #stop-fall):hover { background: #e9f2f8; }
+  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #views button, #steps button, #finish .top button, #show-folded, #flip, #area button, #hero, #stop-fall):hover { background: #e9f2f8; }
   button.main:not([aria-disabled="true"]):hover { background: #164a70; }
 }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -160,9 +160,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .fine #message:not(:empty)::before { content: "i"; background: var(--blue); }
 /* The view buttons are lighter and smaller than the tools, though a finger has as much to touch. They are at the left, and
    the space at the right is for Undo and Redo, also before those are there. Swap sides looks the same. */
-:is(#views, #finish-view) { flex: none; display: flex; justify-content: center; gap: 8px; }
-#views { justify-content: start; gap: 6px; padding: 0 108px 0 10px; }
-:is(#views button, #finish-view button, #flip) {
+#views { display: flex; gap: 6px; padding: 0 108px 0 10px; }
+:is(#views button, #flip) {
   position: relative; z-index: 0; flex: 0 1 104px; padding: 0; background: none; border: 0; border-radius: 22px; color: var(--line); font-size: 14px;
 }
 #flip { justify-self: center; align-self: start; width: 120px; }
@@ -174,9 +173,9 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 :is([data-view="close"], [data-view="center"]) #views #center::before { border-radius: 0 16px 16px 0; }
 [data-view="close"] #center::before { border-left: 0; }
 [data-view="center"] #top::before { border-right: 0; }
-:is(#views button, #finish-view button, #flip)::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid #6a869a; border-radius: 16px; }
-:is(#views, #finish-view) [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
-:is(#views, #finish-view) [aria-pressed="true"]::before { background: var(--pale); border: 2px solid var(--blue); }
+:is(#views button, #flip)::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid #6a869a; border-radius: 16px; }
+#views [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+#views [aria-pressed="true"]::before { background: var(--pale); border: 2px solid var(--blue); }
 
 /* Undo and Redo are one light control in two halves. */
 #steps { position: relative; justify-self: end; display: flex; margin-right: 10px; }
@@ -231,17 +230,42 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   padding: 6px max(10px, calc(50vw - 290px)) 6px; background: linear-gradient(#edf4f9, #dfeaf3);
 }
 .screen h2 { font-size: 1.35rem; font-weight: 600; line-height: 44px; }
-#finish h2 { text-align: center; line-height: 36px; }
 .picture { flex: 1; min-height: 0; width: 100%; }
 .screen .message { min-height: 40px; display: grid; align-content: center; }
 .screen .message:not(:empty) { display: block; }
 .screen p { font-size: 15px; line-height: 1.28; text-align: center; text-wrap: balance; }
 .choices { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .choices button { min-height: 48px; padding: 0 8px; }
-.opening :is(.choices, #finish-view, #award, #opened) { visibility: hidden; }
-/* The two of them share the row that a message can take. */
-#tap-hint { height: 18px; font-size: 14px; line-height: 18px; color: var(--line); }
-#award { position: relative; font-size: 17px; line-height: 22px; }
+
+/* ---- Your snowflake: the flake, and little else ---- */
+#finish .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+#finish .top button { justify-self: start; padding: 0 4px; background: none; border: 0; color: var(--blue); font-size: 16px; font-weight: 500; white-space: nowrap; }
+#finish .top button:last-child { justify-self: end; }
+#edit { text-align: left; }
+#finish h2 { font-size: 1.2rem; }
+#finish #award { flex: none; position: relative; margin-top: -6px; font-size: 26px; font-weight: 700; line-height: 30px; letter-spacing: -.01em; }
+#finish .picture { position: relative; container-type: size; }
+#flake { display: block; width: 100%; height: 100%; }
+/* It stands in the corner that the pale circle leaves free, at the same small distance from it at every size. */
+#show-folded {
+  --size: clamp(48px, 16.5cqmin, 60px); --off: calc((106 / 216 * 100cqmin + var(--size) / 2 + 1.5cqmin) * .7071 - var(--size) / 2);
+  position: absolute; left: calc(50% + var(--off)); top: calc(50% + var(--off)); width: var(--size); height: var(--size); padding: 0;
+  overflow: hidden; background: #cfe0ec; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px #6a869a;
+}
+#show-folded svg { width: 100%; height: 100%; }
+#show-folded path { fill: #fff; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+#finish .said { min-height: 40px; }
+#tap-hint { font-size: 15px; color: var(--line); }
+#finish .choices { grid-template-columns: 1fr; }
+#finish .choices button { min-height: 52px; border-radius: 14px; font-size: 19px; font-weight: 600; }
+.opening :is(.choices, .top button, #show-folded, #award, #opened) { visibility: hidden; }
+/* `finish.js` lets the fold lines fade once the paper lies flat. */
+#opened .creases { opacity: 0; }
+/* Before the flake goes, a question over the page. */
+#ask { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgb(27 49 67 / .42); }
+#ask > div { display: grid; gap: 10px; width: min(100%, 320px); padding: 20px 18px 18px; background: #fff; border-radius: 18px; box-shadow: 0 10px 34px rgb(27 49 67 / .35); }
+#ask h2 { margin-bottom: 8px; font-size: 1.35rem; font-weight: 600; text-align: center; }
+#ask button { min-height: 52px; border-radius: 14px; font-size: 18px; font-weight: 600; }
 .ring { fill: var(--ice); }
 /* While it can fall, the whole circle is a button, holes included. */
 #flake { pointer-events: none; }
@@ -258,9 +282,9 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   position: fixed; inset: 0; z-index: -1; opacity: 0; pointer-events: none; transition: opacity 1.2s;
   background: radial-gradient(75% 34% at 50% 78%, #c9deed, #c9deed00), linear-gradient(#9dbdd4, #b4cfe1 55%, #8fb2cb);
 }
-#finish :is(h2, .said, #finish-view, .choices, .ring) { transition: opacity .6s; }
+#finish :is(.top, #award, .said, #show-folded, .choices, .ring) { transition: opacity .6s; }
 .falling #sky { opacity: 1; }
-.falling :is(h2, .said, #finish-view, .choices, .ring) { opacity: 0; }
+.falling :is(.top, #award, .said, #show-folded, .choices, .ring) { opacity: 0; }
 .falling #opened { visibility: hidden; }
 #fall { position: fixed; inset: 0; }
 #fall > * { position: absolute; }
@@ -273,7 +297,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 }
 #pun.on { opacity: 1; transform: translateY(calc(-50% - 10px)); transition: opacity .7s, transform 4.5s ease-out; }
 @media (prefers-reduced-motion: reduce) { /* nothing moves, and one picture fades into the other */
-  #sky, #finish :is(h2, .said, #finish-view, .choices, .ring), #opened { transition-duration: .5s; }
+  #sky, #finish :is(.top, #award, .said, #show-folded, .choices, .ring), #opened { transition-duration: .5s; }
   #opened { transition: opacity .5s; }
   .falling #opened { visibility: visible; opacity: 0; }
   #scene { animation: come .5s; }
@@ -445,9 +469,9 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 
 @media (max-height: 600px) and (orientation: portrait) { /* so that the paper stays large on the shortest phones, and the finished flake too */
   #app { gap: 3px; }
-  #finish { gap: 6px; }
-  #finish h2 { line-height: 32px; }
-  #finish .said { min-height: 40px; }
+  #finish { gap: 4px; }
+  #finish #award { font-size: 23px; line-height: 26px; }
+  #finish .choices button { min-height: 48px; }
 }
 
 /* A phone on its side: the drawing area beside the controls. Only the controls may scroll. */
@@ -466,12 +490,19 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   .screen { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) min(300px, 45%); padding: 6px 10px; column-gap: 16px; }
   .screen .picture { grid-area: 1 / 1 / span 3; height: 100%; margin: 0; }
   #pages svg { flex: 1; }
-  #finish { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
-  #finish .picture { grid-row-end: span 5; }
-  #finish .choices { grid-row: 5; }
+  #finish { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  #finish .picture { grid-row-end: span 4; }
+  #finish .said { align-self: end; }
+  #finish .choices { grid-row: 4; }
+  #finish h2 { font-size: 16px; }
+  #finish .top button { font-size: 15px; }
   .screen > :not(.picture) { grid-column: 2; }
   .choices { grid-row: 3; }
   #sets button { width: calc((100% - 2 * 6px) / 2.5); }
+}
+
+@media (min-width: 600px) and (min-height: 481px) and (max-height: 800px) { /* a low window: the flake takes the room */
+  #finish .choices { grid-template-columns: 1fr 1fr; }
 }
 
 /* A computer: the whole flake, and beside it a panel 280 wide with everything in view. `ui.js` says when. */
