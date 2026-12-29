@@ -228,27 +228,49 @@ test('S12: New flake says how the flake stands', async () => {
   assert.equal(await app.level(), null);
 });
 
-test('S13: without color, the current label and the solid part can be told apart', async () => {
+/** The grays of a part of a scale, on a screen of 3 dots to the point: how dark it is inside, `by` points from its edges, and along its upper edge. */
+async function graysOf(app, id, by = 3) {
+  const shot = (await app.page.screenshot()).toString('base64');
+  const box = await app.page.locator(id).boundingBox();
+  return app.page.evaluate(async ([data, b, inset]) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const ctx = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const dark = (x, y, w, h) => {
+      const { data: d } = ctx.getImageData(...[x, y, w, h].map((v) => Math.round(v * 3)));
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2] < 150) n++;
+      return n / (d.length / 4);
+    };
+    return { inside: dark(b.x + inset, b.y + inset, b.width - 2 * inset, b.height - 2 * inset), edge: dark(b.x + 3, b.y, b.width - 6, 1) };
+  }, [shot, box, by]);
+}
+
+test('C1b, S13: without color, what a waiting cut adds and what it takes away can be told apart on the meter, and from the solid part', async () => {
+  for (const options of [phone(PHONES[0]), computer(COMPUTERS[0])]) {
+    const app = await openWhole({ ...options, deviceScaleFactor: 3, ...calm });
+    const grays = () => Promise.all(['full', 'change'].map((name) => graysOf(app, `#level .${name}`, 1.5)));
+    await app.cut(TRIM);
+    await app.cut([[20, 0], [25, 7], [30, 0]]);
+    await app.drag(ZIGZAG);
+    const [solid, adds] = await grays();
+    await app.press('#cut');
+    await app.settle();
+    await app.drag(ROUND_IT);
+    const [, goes] = await grays();
+    const all = JSON.stringify({ solid, adds, goes });
+    assert.ok((await app.meter()).by < 0, all);
+    assert.ok(solid.inside > 0.95, `solid: ${all}`);
+    assert.ok(adds.inside > 0.25 && adds.inside < 0.75, `striped: ${all}`);
+    assert.ok(goes.inside < 0.15 && goes.edge > 0.3 && goes.edge < 0.9, `hollow, with a dashed outline: ${all}`);
+  }
+});
+
+test('S13: without color, the current label and the solid part of the full scale can be told apart', async () => {
   const app = await open({ deviceScaleFactor: 3, ...calm });
-  /** The grays of a part of the scale: how dark it is inside. */
-  const grays = async (id) => {
-    const shot = (await app.page.screenshot()).toString('base64');
-    const box = await app.page.locator(id).boundingBox();
-    return app.page.evaluate(async ([data, b]) => {
-      const image = new Image();
-      image.src = `data:image/png;base64,${data}`;
-      await image.decode();
-      const ctx = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
-      ctx.drawImage(image, 0, 0);
-      const dark = (x, y, w, h) => {
-        const { data: d } = ctx.getImageData(...[x, y, w, h].map((v) => Math.round(v * 3)));
-        let n = 0;
-        for (let i = 0; i < d.length; i += 4) if (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2] < 150) n++;
-        return n / (d.length / 4);
-      };
-      return { inside: dark(b.x + 3, b.y + 3, b.width - 6, b.height - 6) };
-    }, [shot, box]);
-  };
+  const grays = (id) => graysOf(app, id);
   await app.cut(TRIM);
   await app.cut(ZIGZAG);
   await app.unfold();

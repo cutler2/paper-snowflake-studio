@@ -384,7 +384,12 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 /* The printed sheet, which print.css shows. */
 #paper { display: none; }
 
-@media (max-height: 600px) and (orientation: portrait) { #app { gap: 3px; } } /* so that the paper stays large on the shortest phones */
+@media (max-height: 600px) and (orientation: portrait) { /* so that the paper stays large on the shortest phones, and the finished flake too */
+  #app { gap: 3px; }
+  #finish { gap: 6px; }
+  #finish h2 { line-height: 32px; }
+  #finish .said { min-height: 40px; }
+}
 
 /* A phone on its side: the drawing area beside the controls. Only the controls may scroll. */
 @media (orientation: landscape) and (max-height: 480px) {

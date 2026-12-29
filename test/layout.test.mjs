@@ -142,7 +142,7 @@ for (const size of PHONES) {
     for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
       await page.evaluate((name) => {
         document.getElementById('count').textContent = '12 cuts';
-        for (const one of document.getElementById('labels').children) one.classList.toggle('now', one.textContent === name);
+        for (const one of document.querySelectorAll('#scale .labels span')) one.classList.toggle('now', one.textContent === name);
       }, label);
       await fine(`12 cuts, ${label}`);
     }

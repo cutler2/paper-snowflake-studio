@@ -134,16 +134,18 @@ test('step 4 sends people to step 5 before it is cut off, and step 5 says how to
   const captions = (design) => [...sheetSvg(design.outline).matchAll(/<g data-role="step"[^>]*>(.*?)<g transform/g)]
     .map(([, g]) => g.replace(/<\/tspan><tspan[^>]*>/g, ' ').replace(/<[^>]*>/g, ''));
   const house = tryCut(newDesign(), { type: 'shape', shape: 'house', edge: 'point', at: 50, height: 24 }).design;
-  const across = tryCut(newDesign(), { type: 'free', points: [[60, 0], [52, 30.02]] }).design;
+  // A line right across: one part or the other goes. If the outside does, the chop is all there is to cut, and if the middle does, the hole is cut too.
+  const line = { type: 'free', points: [[60, 0], [52, 30.02]] };
+  const [across, inner] = ['outside', 'center'].map((falls) => tryCut(newDesign(), line, { falls }).design);
   const hole = tryCut(newDesign(), TO_CUT['with a hole to cut'], { strict: true }).design;
-  for (const design of [house, across, hole]) {
+  for (const design of [house, across, inner, hole]) {
     const [, , , four, five] = captions(design);
     assert.match(four, /First read step 5, on the back\. Then cut off/);
     assert.match(five, /[Uu]nfold gently.*blank side is the good side/);
   }
-  for (const design of [house, hole]) assert.match(captions(design)[4], /Cut the other solid lines\. Shaded parts fall away/);
+  for (const design of [house, inner, hole]) assert.match(captions(design)[4], /Cut the other solid lines\. Shaded parts fall away/);
   // Here the chop is the only cut there is.
-  assert.doesNotMatch(captions(across)[4], /other solid lines|shaded/);
+  assert.doesNotMatch(captions(across)[4], /other solid lines|shaded/i);
   assert.match(captions(across)[4], /No more lines to cut/);
 });
 

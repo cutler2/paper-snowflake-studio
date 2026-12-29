@@ -180,8 +180,8 @@ test('26: both screens, their pictures and the choice have names for screen read
 test('26, S12: messages, the level, dots and Turn are there for screen readers, and every control has a name', async () => {
   const app = await open();
   const { page } = app;
-  const speaking = await page.evaluate(() => ['message', 'said', 'scale-words'].map((id) => document.getElementById(id).getAttribute('role')));
-  assert.deepEqual(speaking, ['status', 'status', null]);
+  const speaking = await page.evaluate(() => ['#message', '#said', '#level .words', '#scale .words'].map((one) => document.querySelector(one).getAttribute('role')));
+  assert.deepEqual(speaking, ['status', 'status', null, null]);
   await page.evaluate(() => {
     window.heard = { message: [], said: [] };
     for (const [id, list] of Object.entries(window.heard)) {
@@ -207,7 +207,7 @@ test('26, S12: messages, the level, dots and Turn are there for screen readers, 
   };
   assert.deepEqual(await level(), []);
   await app.page.tap('#cut');
-  assert.deepEqual(await level(), ['Easy'], 'it is there to read, once');
+  assert.deepEqual(await level(), ['Easy, 1 cut'], 'it is there to read, once');
   assert.deepEqual((await heard()).said, ['Easy, 1 cut']);
   await app.page.tap('#undo');
   assert.equal((await heard()).said.at(-1), 'No cuts yet');
