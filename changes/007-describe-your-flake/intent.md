@@ -54,6 +54,16 @@ What we don't promise:
 
 Before going live: all GitHub Pages sites under one account share the same browser storage, so another project's page there could read a kept key. The Keep box ships only if the product has a web address of its own. Otherwise it is left out, and every key is forgotten on close.
 
+## Proposed: a shared key for a small test
+The CEO asked on 2026-12-29 whether one key of theirs could serve a few testers, with everyone else using their own. It can. **Not approved yet**, because it spends money and needs a host that can run a small server.
+
+- The shared key is a secret setting on the server. It is never in the page or the public code, where anyone could copy it.
+- If the setting is filled in, people with the test link skip the key screen. If it is blank, or someone has no test link, they are asked for their own key.
+- The server accepts only a description, a style and the test code, and builds the request itself, so the key can't be used for anything else. It limits designs per person and per day, and keeps no descriptions.
+- The key sits in its own workspace with a monthly spend limit. When the limit is reached, Describe says so and offers the person's own key.
+- People's own keys still go straight to Anthropic, so the promises above hold for them. In the test, descriptions pass through our server. The privacy policy has to say so, and the content security policy has to allow our own server too.
+- Tests: the key is in no file or response the browser receives; requests without the test code, or over a limit, are refused; clearing the setting brings the key screen back.
+
 ## Not doing
 - Describing a change to a flake that already has cuts, or adding to one by describing.
 - Photos, names, letters or numbers.
