@@ -1,6 +1,6 @@
 # Intent: Privacy page
 
-Status: approved by CEO on 2026-12-28, with the layout and draft text. The build waits for change 005 to merge. People submit their own Claude key, with no shared key or server (CEO, 2026-12-28). Going live, Describe for adults only, and the contact address are still open.
+Status: approved by CEO on 2026-12-28, with the layout and draft text. The build waits for change 005 to merge. People submit their own Claude key, with no shared key or server (CEO, 2026-12-28). Going live, and Describe for adults only, are still open.
 
 The screens and the full draft text are in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected. The text is a draft, not legal advice.
 
@@ -11,13 +11,15 @@ The CEO wants a privacy page with basic terms on the website, so that families, 
 1. **Privacy** sits beside How it works and About on the opening screen, and opens one page with the policy and the terms. **(CEO, 2026-12-28)**
 2. The Describe key screen, in change 007, links to the part about keys.
 3. The last line of About becomes "No sign-in, no ads and no tracking." **(assumption)** The present line, "we collect nothing about you", could mislead once a host records IP addresses.
-4. The parts about Describe are added in the release that contains Describe, not before.
+4. The contact on the Privacy page, and a new **Send feedback** in About, both open the project's GitHub Issues page. Each says that posts are public and should not include anything personal. No email address. **(CEO, 2026-12-28)**
+5. The parts about Describe are added in the release that contains Describe, not before.
 
 ## What stays, what is replaced, what goes
 | | |
 |---|---|
 | **Stays** | Every other screen, and the rest of About. |
 | **Replaced** | The last line of About. |
+| **Added** | Privacy on the opening screen, and Send feedback in About. |
 | **Removed** | Nothing. |
 
 ## Who it affects
@@ -26,7 +28,8 @@ Everyone who visits, and parents most of all.
 ## Constraints
 - Every statement is true of the app in the same release. Checked on 2026-12-29 by reading the code of change 005 (`claude/project-thread-gvvglf`): `src/seen.js` stores one item, that the demo was seen, and a search of `src/` found no network requests and no cookies.
 - Statements that depend on the host, GitHub Pages, are checked again before going live. GitHub documents that it logs visitors' IP addresses. It does not say for how long. That we do not receive those logs is an assumption to confirm.
-- No personal contact details go in the page or this repository without the CEO's yes.
+- No personal contact details go in the page or this repository without the CEO's yes. The GitHub link shows the account name `cutler2`, which is already public.
+- Send feedback and the contact are plain links. The app sends nothing itself, and they need a connection.
 
 ## What change 007 must make true
 The Describe text is a set of promises that need building and testing there:
@@ -45,5 +48,4 @@ The Describe text is a set of promises that need building and testing there:
 - A test shows that the app sends nothing and stores only what the page lists.
 
 ## Open questions
-1. Which contact should the page give? A new address just for this project is suggested. It has to be chosen before going live.
-2. Should a lawyer read it? Suggested before Describe is public. The app is partly for children, and the US children's privacy rule (COPPA) counts an IP address as personal information, with an exception for a site's internal operations. Whether the rule applies, and whether that exception covers the host's logs, is a legal question. If it applies, the page has to name who runs the site and how to reach them. Anthropic also asks for safeguards in products that minors use.
+1. Should a lawyer read it? Suggested before Describe is public. The app is partly for children, and the US children's privacy rule (COPPA) counts an IP address as personal information, with an exception for a site's internal operations. Whether the rule applies, and whether that exception covers the host's logs, is a legal question. If it applies, the page has to give the name, address, phone number and email of who runs the site, so a public GitHub page alone would not be enough. Anthropic also asks for safeguards in products that minors use.
