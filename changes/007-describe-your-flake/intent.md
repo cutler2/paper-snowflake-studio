@@ -34,7 +34,7 @@ Everyone sees Describe. Only adults with access to Claude can use it, and everyt
 - Built after change 005, whose designer it extends.
 
 ## The key: promises and protections
-The key screen says: "It goes straight to Anthropic, only to design your snowflake. We never see it. For adults only." It links to the privacy policy as Privacy. A promise appears on the screen or in the policy only if its protection below is built and its test passes.
+The key screen says: "Your key goes straight to Anthropic, only to design your snowflake. We never see it. For adults only." It links to the privacy policy as Privacy. A promise appears on the screen or in the policy only if its protection below is built and its test passes.
 
 | Promise | Protection to build | Test before release |
 |---|---|---|
@@ -54,19 +54,15 @@ What we don't promise:
 
 Before going live: all GitHub Pages sites under one account share the same browser storage, so another project's page there could read a kept key. The Keep box ships only if the product has a web address of its own. Otherwise it is left out, and every key is forgotten on close.
 
-## Marked as experimental
-The CEO asked on 2026-12-29 for a way to show this. The PM read it as Describe, not the whole site. A small "Experimental" tag sits by Describe on the opening screen and in the designer, and at the top of the Describe and key screens. The Describe screen also says "Some flakes may not look right." Screen readers hear the tag too. Both come off when the CEO says so.
+## Marked as Beta, and shown to everyone
+On 2026-12-29 the CEO asked that everyone sees Describe, marked so that people know it is not core and understand why it asks for a Claude key. This replaces the earlier plan of the same day for a hidden Describe with a tester link and an Experimental tag.
 
-## Switching Describe on
-The CEO asked on 2026-12-29 for a simple flag, so that the site can go live before Describe does. The details are the PM's.
-
-- One setting in the code, off by default, decides whether everyone sees Describe.
-- A special link turns Describe on for that visit only, so the CEO and a few testers can try it on the live site. It is not a secret, because the code is public. That is acceptable: anyone who finds it still needs their own key.
-- When Describe is off, no Describe button, key screen or Describe privacy text shows, and the app sends nothing to Anthropic.
-- When it is on, by the setting or by the link, the privacy text about Describe shows too.
-- No key is left behind out of sight. The Keep box shows only when the setting is on for everyone, so a key entered through the link is forgotten on close. If the setting is later turned off, the app deletes any kept key the next time it opens. Test both.
-- Tests: with the setting off, a normal visit shows no trace of Describe and makes no request to Anthropic. The link shows Describe and its privacy text, and the next normal visit does not. With the setting on, everyone sees both.
-- Turning the setting on for everyone is a release, so it needs the CEO's yes.
+- A small "Beta" tag sits by Describe on the opening screen and in the designer, and at the top of the Describe and key screens. Screen readers hear it too. It comes off when the CEO says so.
+- The key screen says why it asks: "Describe uses Claude, an AI, so it needs your own API key. Everything else works without one."
+- Describe shows by default once this change ships. One setting in the code can hide it. Then no Describe button, key screen or Describe privacy text shows, the app sends nothing to Anthropic, and any kept key is deleted the next time the app opens.
+- The privacy text about Describe shows whenever Describe does.
+- Tests: with the setting on, everyone sees Describe, its tag and its privacy text. With it off, there is no trace of Describe, no request to Anthropic and no kept key.
+- Putting it on the live site needs the CEO's yes.
 
 ## Not doing
 - A shared key, a server of our own, or testers using the CEO's account. GitHub alone can't keep a shared key hidden, and the CEO chose people's own keys instead (2026-12-29).
