@@ -8,18 +8,18 @@ Owned by the PM.
 - `changes/003-finer-drawing-more-shapes/`: a close-up of the center, drag to resize, a folded view on phones, and 24 shapes in six sets.
 - `changes/004-splash-screen/`: the title screen, How it works and About. Surprise is no longer a mode (CEO, 2026-12-28); Folded keeps the reveal.
 - `changes/005-effortless-first-snowflake/`: a short demo that can be skipped, a calmer designer that starts on the whole flake, and any line becomes a cut.
+- `changes/008-privacy-page/`: a Privacy page with basic terms, and Send feedback in About, both leading to GitHub.
 
 All are on `main`. No website is live.
 
 ## Next
 1. `changes/006-falling-snowflake/`: the finished flake falls, lands and melts. Intent approved (CEO).
-2. `changes/008-privacy-page/`: a privacy page, before any public website. Intent approved (CEO).
-3. `changes/007-describe-your-flake/`: describe your flake to an AI. Intent approved (CEO).
-4. Random flakes by style (geometric, nature, Christmas), different each time, made with free built-in rules and no AI. Not placed against the three above by the CEO.
+2. `changes/007-describe-your-flake/`: describe your flake to an AI. Intent approved (CEO).
+3. Random flakes by style (geometric, nature, Christmas), different each time, made with free built-in rules and no AI. Not placed against the two above by the CEO.
 
 ## Later
 - Ready-made center stars and circles, and keeping a shape in the paper while cutting around it. Not placed in the order yet.
-- A public website is the main home of the product (CEO, 2026-12-28). Going live needs its own approval.
+- A public website is the main home of the product (CEO, 2026-12-28). Going live needs its own approval. Before that, check every statement about the host on the Privacy page and update its date.
 - Share a flake by link. Needs CEO approval to publish publicly.
 - Hooks, CI, automated PR review, evals.
 
@@ -30,4 +30,5 @@ All are on `main`. No website is live.
 - Change artifacts live in `changes/NNN-short-name/`.
 - The first version was design on screen, choose a difficulty, print, and save a picture (CEO, 2026-12-26).
 - There is no difficulty to choose. A scale rates the finished flake and never blocks (CEO, 2026-12-27). It replaces the choice in the first version.
+- Feedback and the privacy contact go to the project's GitHub Issues page only, with no email address (CEO, 2026-12-28).
 - No pinch zoom on phones. A one-tap close-up of the center instead (PM, 2026-12-28; the CEO left it to the PM).

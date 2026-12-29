@@ -5,7 +5,7 @@ import { DIAMOND, open } from './browser.mjs';
 import { FLAKES } from '../src/flakes.js';
 import { COMPUTERS, DESIGN, PHONES, active, back, computer, isTitle, phone, press, where } from './screen.mjs';
 
-const SIZES = [...[...PHONES, [844, 340]].map((size) => [size, phone(size)]), ...COMPUTERS.map((size) => [size, computer(size)])];
+const SIZES = [...[...PHONES, [844, 340], [667, 375]].map((size) => [size, phone(size)]), ...COMPUTERS.map((size) => [size, computer(size)])];
 const calm = { reducedMotion: 'reduce' };
 const at = (options) => open({ title: true, ...options });
 

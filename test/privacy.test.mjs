@@ -79,18 +79,33 @@ test('6, 7, 14: Privacy never scrolls sideways, can be read to its end with Clos
       return { left, inside: [...section.querySelectorAll('h2, h3, p, li')].every((e) => { const b = wordsOf(e); return b.left >= left && b.right <= right + 0.5; }) };
     });
     const texts = [...root.querySelectorAll('p, li')].map((e) => { const css = getComputedStyle(e); return [parseFloat(css.fontSize) >= 16, css.textAlign]; });
-    const links = [...root.querySelectorAll('a')].flatMap((e) => [...e.getClientRects()].map((b) => b.height));
+    // How much of each line of a link takes a press, near its ends and in its middle. The text around it must not cover it.
+    const links = [...root.querySelectorAll('a')].flatMap((e) => {
+      e.scrollIntoView({ block: 'center' });
+      return [...e.getClientRects()].flatMap((b) => [b.left + 2, b.left + b.width / 2, b.right - 2].map((x) => {
+        let takes = 0;
+        for (let y = b.top + 0.25; y < b.bottom; y += 0.5) takes += document.elementFromPoint(x, y) === e ? 0.5 : 0;
+        return takes;
+      }));
+    });
+    // Under the top row a link takes no press, so it never covers Close.
+    const under = [...root.querySelectorAll('a')].map((e) => {
+      const row = root.querySelector('.top').getBoundingClientRect();
+      root.scrollTop += e.getClientRects()[0].top - row.top;
+      return [...e.getClientRects()].some((b) => { for (let y = 1; y < row.bottom; y += 2) if (document.elementFromPoint(b.left + b.width / 2, y) === e) return true; return false; });
+    });
     root.scrollTop = 1e6;
     const last = wordsOf([...root.querySelectorAll('li')].at(-1));
     const close = document.getElementById('close-privacy').getBoundingClientRect();
     const hit = document.elementFromPoint(close.x + close.width / 2, close.y + close.height / 2).id;
-    return { sideways: root.scrollWidth > root.clientWidth, sections, texts, links, last: last.bottom <= innerHeight, close: [close.top >= 0, close.width >= 44, close.height >= 44, hit], wide: root.querySelector('#policy').getBoundingClientRect().width };
+    return { sideways: root.scrollWidth > root.clientWidth, sections, texts, links, under, last: last.bottom <= innerHeight, close: [close.top >= 0, close.width >= 44, close.height >= 44, hit], wide: root.querySelector('#policy').getBoundingClientRect().width };
   });
   assert.equal(seen.sideways, false, name);
   assert.ok(seen.last, `${name}: the last line comes into view`);
   assert.deepEqual(seen.close, [true, true, true, 'close-privacy'], name);
   assert.ok(seen.texts.every(([large, align]) => large && align === 'left'), name);
-  assert.ok(seen.links.length >= 2 && seen.links.every((height) => height >= 44), `${name}: ${seen.links}`);
+  assert.ok(seen.links.length >= 6 && seen.links.every((height) => height >= 44), `${name}: ${seen.links}`);
+  assert.deepEqual(seen.under, [false, false], name);
   const computerSize = size[0] >= 1000;
   assert.equal(new Set(seen.sections.map(({ left }) => Math.round(left))).size, computerSize ? 2 : 1, name);
   assert.ok(seen.sections.every(({ inside }) => inside), `${name}: each heading is over its text`);
@@ -175,6 +190,7 @@ test('11: by keyboard alone, Privacy is read to its end and its links are reache
     await press(page, 'Tab');
     await page.waitForTimeout(300);
     assert.deepEqual([await active(page), await clear()], [`${words} (opens in a new tab)`, true], name);
+    assert.ok(await page.evaluate(() => [...document.activeElement.getClientRects()].every((b) => b.height < 24)), `${name}: the ring is round the words, not through the line above`);
   }
   await press(page, 'Shift+Tab');
   await page.waitForTimeout(300);

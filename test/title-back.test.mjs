@@ -29,6 +29,8 @@ const yours = (page) => page.evaluate(() => {
   if (!e.getClientRects().length) return null;
   return { name: e.getAttribute('aria-label'), folded: Boolean(e.querySelector('.wedge')), d: e.querySelector('.outline').getAttribute('d') };
 });
+/** How many rows the links on the title take. */
+const rows = (page) => page.evaluate(() => new Set([...document.querySelectorAll('#more button')].map((e) => e.getBoundingClientRect().top)).size);
 const reads = (page) => page.evaluate(() => document.getElementById('said').textContent);
 
 test('15: the top row is home, the level, Undo and Redo and nothing else, whole and 44 points at every size, and home leads to a title where nothing is cut off', () => Promise.all(SIZES.map(async ([size, options]) => {
@@ -74,12 +76,13 @@ test('15: the top row is home, the level, Undo and Redo and nothing else, whole 
       return { scrolls: title.scrollHeight > title.clientHeight, out, over, small: flake.bottom - flake.top < 200 };
     });
     assert.deepEqual(found, { scrolls: false, out: 0, over: 0, small: false }, `${size} ${view}`);
+    assert.equal(await rows(page), 1, `${size} ${view}, the links share one row`);
     await go(app, 'keep-going');
   }
   assert.deepEqual(app.errors, []);
 })));
 
-test('1, 15: nothing that sways or falls makes the title scroll, at any size, with our flake or yours', () => Promise.all(SIZES.map(async ([size]) => {
+test('1, 15: nothing that sways or falls makes the title scroll, at any size, with our flake or yours, and the links share one row', () => Promise.all([...SIZES, [[667, 375]]].map(async ([size]) => {
   const app = await open({ title: true, ...(size[0] >= 1000 ? computer(size) : phone(size)) });
   const { page } = app;
   /** The most that the title can scroll, at any moment of what moves on it, and what that is. */
@@ -100,12 +103,12 @@ test('1, 15: nothing that sways or falls makes the title scroll, at any size, wi
   });
   const still = { most: 0, moving: 'fall fall fall fall sway' };
   await page.waitForSelector('#snow svg', { state: 'attached' });
-  assert.deepEqual(await moments(), still, `${size}, ours`);
+  assert.deepEqual([await moments(), await rows(page)], [still, 1], `${size}, ours`);
   await go(app, 'play-design');
   await app.cut(DIAMOND);
   await pause(page);
   await go(app, 'home');
-  assert.deepEqual([await words(page), await moments(), app.errors], [YOURS, still, []], `${size}, yours`);
+  assert.deepEqual([await words(page), await moments(), await rows(page), app.errors], [YOURS, still, 1, []], `${size}, yours`);
 })));
 
 test('16: the title is the ordinary one without a cut, also with a line waiting or a cut undone, and shows a flake with one', async () => {

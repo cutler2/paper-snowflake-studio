@@ -47,7 +47,7 @@ No change to `screens.js`, `ui.js` or `print.css`: Back, Escape, focus, the doub
 
 | Criterion | Proof |
 |---|---|
-| 1 | `title.test.mjs` and `title-back.test.mjs` 15 for words and fit; new: the links share one top. QA compares places with the build before |
+| 1 | `title.test.mjs` and `title-back.test.mjs` 15 for words and fit; new: the links share one top, in both states, and at 667 by 375 too. QA compares places with the build before |
 | 2, 4 | Words against the `> ` lines of `spec.md`, and against `STORY`. Headings and list items by role |
 | 3 | Shown words, `aria-label`s and descriptions of the three screens match none of the four names |
 | 5 | `faults` and no scrolling at every size, and a flake of at least 64 pt. QA shows the screenshot to a fresh reader |
@@ -57,7 +57,7 @@ No change to `screens.js`, `ui.js` or `print.css`: Back, Escape, focus, the doub
 | 11 | New: Down and Page Down scroll from the heading, Tab order, and each focus below the top row |
 | 12 | New: roles, names and description in the accessibility tree |
 | 13 | Colors worked out on the darkest background, `#b3cfe3` or the title's `#a9c9e0`. Words 7.7 or more, focus ring 4.5, outline of Send feedback 4.3 |
-| 14 | `faults`, and the height of each line of the two links in the text (46 pt measured) |
+| 14 | `faults`, and how much of each line of the two links in the text really takes a press, by `elementFromPoint` (45.5 pt or more measured). QA found that the next line of text covered part of the 46 pt box, so the links are now `position: relative` |
 | 15 | The test at twice the text size, which passes in the scratch copy |
 | 16 | New: the PDF with Privacy open equals the one without, by `readPdf`, and has none of its words |
 | 17 | The first test of `page.test.mjs`, extended: demo played, every screen opened, one named stored item, no caches or service workers |
@@ -66,6 +66,8 @@ No change to `screens.js`, `ui.js` or `print.css`: Back, Escape, focus, the doub
 | 20 | `npm run check`, with its real output in the report |
 
 ## Decisions
+- With the keyboard's focus, a link in the text drops its padding, so that the ring goes round the words and not through the line above. Inline padding moves no text. Its touch area is smaller only while that ring shows.
+- On a phone on its side the gap between the three links is `min(28px, 3vw)`, so that they stay in one row at 667 by 375.
 - `aria-label` and not hidden text, so that the words on the screen are exactly those in the spec.
 - The whole screen scrolls, not a box inside it, so that Down and Page Down work from the heading.
 - The outline of Send feedback is `--line`, as on the tools, and not `--edge` as on other buttons. Over the glow `--edge` has only 2.8:1, and criterion 13 asks for 3:1.
