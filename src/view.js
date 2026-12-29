@@ -235,8 +235,11 @@ export function createView(area, triangle) {
       const [x, y] = spin(p, degrees());
       return [at.x + x * at.scale, at.y - y * at.scale];
     },
-    /** The panel whose copy of these wedge places is nearest the middle of the view. `now` wins a tie. */
-    middlePanel(places, now) {
+    /**
+     * The panel whose copy of these wedge places is nearest the middle of the view. `now` wins a tie. With `fits`, only
+     * panels that pass it count when zoomed, and it is null if none does.
+     */
+    middlePanel(places, now, fits = () => true) {
       if (shows() === 'triangle') return 0;
       if (shows() === 'whole') return now; // all are equally near
       const off = (panel) => {
@@ -244,7 +247,7 @@ export function createView(area, triangle) {
         const [across, up] = spin([x, y], degrees());
         return Math.hypot(at.x + across * at.scale - area.clientWidth / 2, at.y - up * at.scale - area.clientHeight / 2);
       };
-      return Array.from({ length: PANELS }, (_, n) => n).reduce((best, n) => (off(n) < off(best) - 1e-6 ? n : best), now);
+      return [now, ...Array.from({ length: PANELS }, (_, n) => n)].filter(fits).reduce((best, n) => (best === null || off(n) < off(best) - 1e-6 ? n : best), null);
     },
     drawPaper(now) {
       design = now;

@@ -151,8 +151,10 @@ const within = ([x, y]) => [Math.min($('area').clientWidth, Math.max(0, x)), Mat
 /** Whether a dot can be seen and taken there: in view, and under neither of the round buttons in the corners. */
 const isClear = (at) => inArea(at) && !isCoveredAt(at);
 const isCoveredAt = (at) => view.covers.some(({ place, r }) => dist(at, place) < r + 7); // half a dot
-/** Whether the place of every dot of a line passes, in the copy of it in `panel`. */
-const everyDot = (now, test) => draft.dotsOf(now).every(({ p }) => test(view.toArea(toPanel(p, panel))));
+/** Whether the place of every dot of a line passes, in the copy of it in a panel. */
+const everyDot = (now, test, side = panel) => draft.dotsOf(now).every(({ p }) => test(view.toArea(toPanel(p, side))));
+/** Of the copies of a line whose dots can all be taken, the panel of the one nearest the middle, or null if there is none. */
+const clearPanel = (now, from = panel) => view.middlePanel(draft.shapeOf(now), from, (side) => everyDot(now, isClear, side));
 
 /** Whether every copy of a line is out of view, as in Center for one that is far out. */
 function isAway(shape) {
@@ -388,6 +390,8 @@ function moveTo(next) {
   panel = next;
   waiting = { ...waiting, line: { ...waiting.line, panel } };
 }
+/** Show it in the copy nearest the middle, or better in one whose dots can all be taken. `now` wins a tie. */
+const moveToMiddle = (now = panel) => moveTo(clearPanel(waiting.line, now) ?? view.middlePanel(draft.shapeOf(waiting.line), now));
 
 /** The waiting line has not changed if it is only the same again in the same panel. */
 const isNew = (next) => !draft.same({ ...next, panel }, waiting.line);
@@ -396,8 +400,9 @@ const isNew = (next) => !draft.same({ ...next, panel }, waiting.line);
 function keep(next, followsOn = false) {
   const line = { ...next, panel };
   waiting = followsOn ? draft.amend(waiting, line) : draft.step(waiting, line);
-  // A dot under a button in the corner could not be taken, so the dots go to a copy of the line nearer the middle.
-  if (!everyDot(line, (at) => !isCoveredAt(at))) moveTo(view.middlePanel(draft.shapeOf(line), panel));
+  // A dot under a button in the corner could not be taken, so the dots go to a copy of the line where all can, if there is
+  // one. A line with one dot stays, because the next is placed from there.
+  if (line.points.length > 1 && !everyDot(line, (at) => !isCoveredAt(at))) moveTo(clearPanel(line) ?? panel);
   judge();
 }
 
@@ -450,7 +455,7 @@ function stepTo(own, whole) {
   if (lineSteps) {
     // Back to where this version was, or if the view has turned since, to the copy nearest the middle.
     waiting = next;
-    if (next.line) moveTo(view.middlePanel(draft.shapeOf(next.line), next.line.panel));
+    if (next.line) moveToMiddle(next.line.panel);
     judge();
   } else if (cutSteps) {
     if (!waiting.line) waiting = draft.NONE;
@@ -871,8 +876,11 @@ function enter() {
       panel = side;
     }
     const next = draft.extend(waiting.line, fromPanel(p, panel), on());
-    if (next) keep(next);
-    else if (old.points.length > 1) {
+    if (next) {
+      const from = panel;
+      keep(next);
+      if (panel !== from) point = asSeen(toPanel(waiting.line.points.at(-1), panel)); // the scissors go along
+    } else if (old.points.length > 1) {
       cutLine();
       return;
     }
@@ -990,7 +998,7 @@ const onViewPress = (id, change, words) => onPress(id, () => {
 function lookAgain(change, words) {
   stop();
   change();
-  if (waiting.line) moveTo(view.middlePanel(draft.shapeOf(waiting.line), panel));
+  if (waiting.line) moveToMiddle();
   moveScissors([0, 0]);
   nudged = null;
   judge();
@@ -1103,7 +1111,16 @@ addEventListener('beforeunload', (event) => {
   event.returnValue = true; // what older browsers look for
 });
 
+let areaSize = '';
 new ResizeObserver(() => {
+  const { clientWidth, clientHeight } = $('area');
+  const size = `${clientWidth} ${clientHeight}`;
+  // With no room, as while something else is printed, nothing is moved. A line stays if the size is only the same again.
+  if (size !== areaSize && clientWidth && clientHeight) {
+    areaSize = size;
+    lookAgain(view.place);
+    return;
+  }
   stop();
   view.place();
   draw();

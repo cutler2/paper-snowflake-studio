@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
 import { polar, turn } from './drawing.mjs';
-import { PHONES, computer, faults, phone } from './screen.mjs';
+import { PHONES, computer, faults, phone, scaleOf } from './screen.mjs';
 
 const calm = { reducedMotion: 'reduce' };
 const SIZES = [...PHONES, [844, 340], [667, 331]];
@@ -210,4 +210,91 @@ test('E-d: "Turn" is nowhere in the words or names, and a computer has none of t
   await wide.cut(DIAMOND);
   assert.doesNotMatch(await words(wide.page), /\bturn/i);
   for (const id of ['small', 'rotate', 'top', 'center', 'zoom', 'fold']) assert.equal(await wide.page.isVisible(`#${id}`), false, id);
+});
+
+/** Move the scissors point by the arrow keys to within half a mm of a place in the drawing area, and give where it is. */
+async function steer(app, to) {
+  const at = () => app.page.evaluate(() => {
+    const [x, y] = document.querySelector('#main .point').getAttribute('d').match(/M([\d.-]+) ([\d.-]+)v7/).slice(1).map(Number);
+    return [x, y + 15];
+  });
+  const mm = await scaleOf(app);
+  for (const [k, less, more] of [[0, 'ArrowLeft', 'ArrowRight'], [1, 'ArrowUp', 'ArrowDown']]) {
+    for (let n = 0; n < 80; n++) {
+      const off = to[k] - (await at())[k];
+      if (Math.abs(off) <= mm / 2) break;
+      await app.page.keyboard.press(off < 0 ? less : more);
+    }
+  }
+  const now = await at();
+  assert.ok(Math.hypot(now[0] - to[0], now[1] - to[1]) < mm, `the scissors are at ${now}, not ${to}`);
+  return now;
+}
+
+test('E4: by keyboard in Center, a line begun under a corner button goes on from there, and moves only to a copy that is all clear', async () => {
+  // The far corners of the drawing area, where no copy of the first line is clear, and one is of the second.
+  for (const [from, to, moves] of [[[352, 38], [332, 108], false], [[357, 63], [325, 125], true]]) {
+    for (const mirrored of [false, true]) {
+      const app = await open({ ...phone(PHONES[0]), ...calm });
+      const { page } = app;
+      await app.tool('line');
+      await app.view('center');
+      const box = await page.locator('#area').boundingBox();
+      const what = `${from}${mirrored ? ', on the left' : ''}`;
+      const side = ([x, y]) => [mirrored ? box.width - x : x, y];
+      const onPage = ([x, y]) => [x + box.x, y + box.y];
+      const both = await corners(page);
+      await page.focus('#stage');
+      await page.keyboard.press('ArrowUp'); // which shows the scissors
+      const first = await steer(app, side(from));
+      assert.ok(both.some((one) => gap(onPage(first), one) < 0), `${what}: it begins under a button`);
+      await page.keyboard.press('Enter');
+      const second = await steer(app, side(to));
+      await page.waitForTimeout(350); // two at once are one press
+      await page.keyboard.press('Enter');
+      const copies = await app.copies();
+      const near = (p, q, by = 3) => Math.hypot(p[0] - q[0], p[1] - q[1]) < by;
+      // The first dot may have gone on to a fold within reach.
+      assert.ok(copies.some((line) => line.some((p) => near(p, onPage(second))) && line.some((p) => near(p, onPage(first), 28))), `${what}: the line runs between the two places`);
+      const dots = await app.dots();
+      if (moves) {
+        assert.equal(dots.length, 2, `${what}: both can be taken`);
+        for (const { at } of dots) assert.ok(both.every((one) => gap(at, one) >= 6), `${what}: ${at} is covered`);
+      } else assert.ok(dots.length === 1 && near(dots[0].at, onPage(second)), `${what}: the second dot stays where it was placed, not at ${JSON.stringify(dots)}`);
+      // Enter where the last dot is cuts the line, so the scissors have gone along with it.
+      await page.waitForTimeout(350);
+      await page.keyboard.press('Enter');
+      assert.deepEqual([(await app.copies()).length, await app.count()], [0, 1], `${what}: ${await app.message()}`);
+      assert.deepEqual(app.errors, []);
+    }
+  }
+});
+
+test('E4: when a phone is turned in Top or Center, the dots of a waiting line are in view and under no button', async () => {
+  for (const view of ['close', 'center']) {
+    for (const right of [true, false]) {
+      const app = await open({ ...phone([844, 340]), ...calm });
+      const { page } = app;
+      await app.tool('line');
+      await app.view(view);
+      const box = await page.locator('#area').boundingBox();
+      // Far out at one side, where an upright phone has no room.
+      const at = (x, y) => [box.x + (right ? box.width - x : x), box.y + y];
+      await app.drag([at(12, box.height * 0.5), at(45, box.height * 0.6)], { onPage: true });
+      const before = await app.dots();
+      assert.ok(before.length === 2 && before.every((dot) => (dot.at[0] > box.x + box.width / 2) === right), `${view}: ${JSON.stringify(before)}`);
+      await page.setViewportSize({ width: 390, height: 664 });
+      await app.settle();
+      await app.settle();
+      const area = await page.locator('#area').boundingBox();
+      const dots = await app.dots();
+      assert.equal(dots.length, 2, `${view}: both dots are there`);
+      const both = await corners(page);
+      for (const { at: [x, y] } of dots) {
+        assert.ok(x >= area.x - 1 && x <= area.x + area.width + 1 && y >= area.y - 1 && y <= area.y + area.height + 1, `${view}: ${[x, y]} is out of view`);
+        assert.ok(both.every((one) => gap([x, y], one) >= 6), `${view}: ${[x, y]} is covered`);
+      }
+      assert.deepEqual(app.errors, []);
+    }
+  }
 });
