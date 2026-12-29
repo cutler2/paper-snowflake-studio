@@ -273,8 +273,9 @@ const joinStart = (outline) => ([first, ...rest]) => {
  * is the cut in short straight lines. `exact` allows no slip at all.
  */
 function asWritten(cut, outline, exact) {
-  const { maxLines, minRadius } = LIMITS;
-  if (cut.points.length - 1 > maxLines) return { code: 'too-many-lines', spot: cut.points };
+  const { minRadius } = LIMITS;
+  const composed = cut.type === 'composed' && !exact;
+  if (cut.points.length - 1 > (composed ? LIMITS.composedLines : LIMITS.maxLines)) return { code: 'too-many-lines', spot: cut.points };
   const given = toPieces(cut.via ? cut.points : mergeClose(cut.points), cut.via);
   if (!given.length) return { code: 'small', spot: circle(cut.points[0]) };
   const tight = given.find((piece) => tooTight(piece, minRadius));
@@ -307,7 +308,7 @@ function asWritten(cut, outline, exact) {
   const crossing = selfCrossing(line);
   if (crossing) return { code: 'crosses', spot: circle(crossing) };
   if (strays(flatten(dropAlongEdge(given, outline)), line, AS_WRITTEN)) return { code: 'leaves', spot: drawn };
-  return { line, cut: toCut(pieces) };
+  return { line, cut: composed ? { type: 'composed', points: toCut(pieces).points } : toCut(pieces) };
 }
 
 /**
@@ -355,10 +356,11 @@ function tidy(points, outline, { wobble, reach, tidied, memo }) {
  * tidied, `removed` the piece of the wedge that falls away, `splits` whether the line runs from fold
  * to fold so that either piece could go, and `falls` which of them does: 'center' or 'outside'.
  *
- * A cut is { type: 'free', points, via, falls } or { type: 'shape', shape, edge, at, height }. A line drawn
+ * A cut is { type: 'free', points, via, falls }, { type: 'composed', points } or { type: 'shape', shape, edge, at, height }. A line drawn
  * by hand has only `points`, and is tidied: `wobble` is how far it may stray before that counts,
  * `reach` how far its ends may be from an edge, and `tidied` how much change is worth a message.
- * `strict` takes a cut as it is written, as when loading, and refuses what a hand could never send.
+ * `strict` takes a cut as it is written, as when loading, and refuses what a hand could never send. Only then can a cut
+ * be composed. Any other way it is a line drawn by hand, and no longer than one.
  * `exact` does the same for a waiting line, whose ends are already on an edge.
  * `falls` is which piece of a splitting line was asked for by hand. Without it, the smaller one
  * goes. A loaded cut says so itself, and keeps the centre if it says nothing.

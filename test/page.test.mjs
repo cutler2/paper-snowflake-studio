@@ -44,16 +44,24 @@ test('nothing is requested after loading, and nothing is stored but that the dem
   assert.deepEqual(stored, [[SEEN], 0, 0, [], []], 'only that the demo was seen');
   assert.deepEqual(app.errors, []);
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
-  assert.deepEqual(html.match(/(src|href)="\/\/|url\(["']?(https?:)?\/\/|fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|serviceWorker|caches\.|document\.cookie|indexedDB|sessionStorage/g), null);
+  assert.deepEqual(html.match(/(src|href)="\/\/|url\(["']?(https?:)?\/\/|fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|serviceWorker|caches\.|document\.cookie|indexedDB|sessionStorage/g), ['fetch('], 'the one request to Anthropic, which only Describe makes');
 });
 
-test('the only web addresses in the built file are the two that the Privacy page and Send feedback link to', async () => {
+test('25: the only web addresses in the built file are those that the pages link to, and Anthropic\'s API', async () => {
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
-  const found = new Set(html.match(/(https?|wss?):\/\/[^\s"'`<>]+/gi));
+  const found = new Set(html.match(/(https?|wss?):\/\/[^\s"'`<>;]+/gi));
   found.delete('http://www.w3.org/2000/svg'); // the name of a format, which nothing opens
   assert.deepEqual([...found].sort(), [
+    'https://api.anthropic.com',
+    'https://api.anthropic.com/v1/messages',
     'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
     'https://github.com/cutler2/paper-snowflake-studio/issues',
+    'https://platform.claude.com',
+    'https://platform.claude.com/keys/api-keys',
+    'https://platform.claude.com/settings/workspaces',
+    'https://platform.claude.com/spending/spend-limits',
+    'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-api-data',
+    'https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training',
   ]);
   assert.doesNotMatch(html, /we collect nothing about you/i);
 });

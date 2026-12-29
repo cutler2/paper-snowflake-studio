@@ -2,6 +2,8 @@
 // sheet. It decides what is out of reach meanwhile, where focus goes, and what the Back button does.
 const $ = (id) => document.getElementById(id);
 export const SECOND_TAP = 300; // ms
+/** Room for the whole flake with the tools beside it, and for the flakes to pick beside the description. */
+export const COMPUTER = matchMedia('(min-width: 1000px) and (min-height: 600px)');
 const LOST = 1000; // ms to wait for the browser to go back, before taking it that it will not
 
 const open = []; // the lowest first: { id, back, closed, beside }
@@ -26,15 +28,30 @@ function show(id, on) {
 
 /**
  * Show a screen, or the designer. When it closes, `closed` is called and then `back` gets the focus, or the flake if `back` is gone. With
- * `beside`, what was there can still be used.
+ * `beside`, what was there can still be used. The focus goes to the heading or first button, or to the place `at`, which comes into view.
  */
-export function openScreen(id, back, closed = () => {}, { beside = false } = {}) {
+export function openScreen(id, back, closed = () => {}, { beside = false, at } = {}) {
   under().inert = !beside;
   open.push({ id, back, closed, beside });
-  show(id, true);
-  $(id).querySelector('#home, #demo-next, #stop-fall, #keep-flake, h2[tabindex], [aria-checked="true"]').focus({ preventScroll: true });
-  appeared({ byPress: true });
+  enter(id, at);
   settle();
+}
+
+function enter(id, at) {
+  show(id, true);
+  $(id).scrollTop = 0;
+  at?.scrollIntoView();
+  (at ?? $(id).querySelector('#home, #demo-next, #stop-fall, #keep-flake, h2[tabindex], [aria-checked="true"]')).focus({ preventScroll: true });
+  appeared({ byPress: true });
+}
+
+/** Put a screen in the place of the one on top, with no step of its own for Back. */
+export function swapScreen(id, closed) {
+  const top = open.at(-1);
+  show(top.id, false);
+  top.closed();
+  Object.assign(top, { id, closed });
+  enter(id);
 }
 
 function hide() {

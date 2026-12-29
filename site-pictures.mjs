@@ -58,7 +58,7 @@ const PICTURES = {
 const browser = await chromium.launch();
 try {
   for (const [name, { width, height, some, draw }] of Object.entries(PICTURES)) {
-    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', bypassCSP: true }); // for the script added below
     await page.goto(new URL('dist/paper-snowflake-studio.html', import.meta.url).href);
     await page.addScriptTag({ content: outputFiles[0].text });
     const hasInter = await page.evaluate(() => {

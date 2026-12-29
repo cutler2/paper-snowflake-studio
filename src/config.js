@@ -1,5 +1,7 @@
 // Every number a paper trial might change lives here. All sizes are mm on the printed paper.
 
+export const DESCRIBE_FOR_ALL = false; // whether everyone has Describe, or only who opens the page with `?beta`. Turning it on needs the CEO's yes
+
 export const RADIUS = 100; // centre to point of the flake
 export const SNAP = 4; // a cut's end jumps to an edge this near, unless the screen says otherwise
 export const SLIT_WIDTH = 1; // a line this near an edge leaves a slit too thin for scissors...
@@ -9,8 +11,9 @@ export const AS_WRITTEN = 0.5; // a loaded cut may differ this much from how it 
 // What paper and scissors allow, the same for every flake. `bridge` is the narrowest strip in the unfolded flake, and
 // `minCircle` the largest circle that fits in the piece that falls away. `centre` is how near the centre a cut may
 // come if the centre stays, and `tip` if it is snipped off. `maxLines` is for one cut, and there may be any number.
+// `composedLines` is the same for a cut the app composes itself.
 export const LIMITS = {
-  maxLines: 8, minOpening: 5, minCircle: 3, minRadius: 3, bridge: 4, centre: 10, tip: 5,
+  maxLines: 8, composedLines: 200, minOpening: 5, minCircle: 3, minRadius: 3, bridge: 4, centre: 10, tip: 5,
 };
 
 // How hard a finished flake is to cut, in points. `curve` is for each half turn begun.

@@ -366,7 +366,7 @@ test('loading checks types strictly, keeps only known fields and never throws', 
 
 test('unreadable designs are refused without throwing', () => {
   const bad = [
-    null, 7, {}, { version: 2 }, { version: 0, cuts: [] }, { version: 5, cuts: [] }, { version: 4 },
+    null, 7, {}, { version: 2 }, { version: 0, cuts: [] }, { version: 6, cuts: [] }, { version: 5 },
     ...[null, {}, { type: 'free', points: [[1, 2]] }, { type: 'free', points: [[1, NaN], [2, 3]] },
       shape('boat', 'point', 40, 24), shape('constructor', 'point', 40, 24), shape('house', 'trim', 40, 24), shape('house', 'point', '40', 24),
     ].map((cut) => ({ version: 1, cuts: [cut] })),
@@ -376,20 +376,61 @@ test('unreadable designs are refused without throwing', () => {
 
 test('plain data keeps the order and kind of every cut, and names no difficulty', () => {
   const { design } = accepts(shape('heart', 'valley', 40, 18));
-  assert.deepEqual(toData(design), { version: 4, cuts: [shape('heart', 'valley', 40, 18)] });
+  assert.deepEqual(toData(design), { version: 5, cuts: [shape('heart', 'valley', 40, 18)] });
 });
 
-test('18, 27: designs of version 1 to 3 load whatever difficulty they name, and can then be cut up to the one set of limits', () => {
+test('18, 27: designs of version 1 to 4 load whatever difficulty they name, and can then be cut up to the one set of limits', () => {
   const cuts = [shape('house', 'point', 40, 24), free([80, 0], [90, 17])];
-  const { design } = fromData({ version: 4, cuts });
+  const { design } = fromData({ version: 5, cuts });
   assert.equal(design.cuts.length, 2);
-  for (const version of [1, 2, 3]) {
+  for (const version of [1, 2, 3, 4]) {
     for (const difficulty of ['easy', 'medium', 'hard', 'unheard of', undefined]) {
       const old = fromData({ version, difficulty, cuts });
       assert.deepEqual(old, { ok: true, design }, `${version} ${difficulty}`);
     }
     // An opening of 5.5, which Easy refused.
     const { design: more } = accepts(box(20, 25.5, 6), fromData({ version, difficulty: 'easy', cuts }).design);
-    assert.deepEqual(toData(more), { version: 4, cuts: more.cuts });
+    assert.deepEqual(toData(more), { version: 5, cuts: more.cuts });
   }
+});
+
+/** A line from the point edge back to it with this many parts, along a half circle, so that every part turns a little. */
+const arch = (type, parts) => ({
+  type,
+  points: Array.from({ length: parts + 1 }, (_, i) => [55 - 20 * Math.cos((i * Math.PI) / parts), i % parts ? 20 * Math.sin((i * Math.PI) / parts) : 0]),
+});
+
+test('a composed cut may have 200 parts, keeps its kind when loaded again, and passes every other rule', () => {
+  const load = (...cuts) => fromData({ version: 5, cuts });
+  const { ok, design } = load(arch('composed', LIMITS.composedLines));
+  assert.ok(ok);
+  assert.deepEqual(design.cuts, [arch('composed', 200)]);
+  assert.deepEqual(fromData(toData(design)).design, design);
+  assert.equal(load(arch('composed', 201)).code, 'too-many-lines');
+  assert.equal(load(arch('free', 9)).code, 'too-many-lines');
+  // The rest is as for a free cut, which the same points as one show.
+  const refused = [
+    [[45, 0], [52, 29], [60, 0]], [[9, 0], [16, 6], [30, 0]], [[45, 0], [47, 6], [49, 0]], [[45, 0], [60, 12], [45, 12], [60, 0]], [[50, 0], [50, 12]],
+    [[40, 0], [47, 12], [55, 0], [62, 12], [70, 0]],
+  ];
+  for (const points of refused) {
+    const [composed, plain] = ['composed', 'free'].map((type) => load({ type, points }));
+    assert.equal(composed.ok, false, JSON.stringify(points));
+    assert.equal(composed.code, plain.code);
+  }
+});
+
+test('a composed cut has points and nothing else, and older versions do not know it', () => {
+  const cut = arch('composed', 12);
+  assert.deepEqual(fromData({ version: 5, cuts: [{ ...cut, via: [], falls: 'center', note: 1 }] }).design.cuts, [cut]);
+  for (const version of [1, 2, 3, 4]) assert.equal(fromData({ version, cuts: [cut] }).code, 'unreadable');
+});
+
+test('nothing a hand sends is a composed cut, so none of its lines is longer than before', () => {
+  const byHand = tryCut(newDesign(), arch('composed', 40));
+  assert.ok(byHand.ok);
+  assert.equal(byHand.cut.type, 'free');
+  assert.ok(byHand.cut.points.length - 1 <= LIMITS.maxLines);
+  assert.equal(tryCut(newDesign(), arch('composed', 40), { exact: true }).code, 'too-many-lines');
+  assert.equal(tryCut(newDesign(), arch('composed', 8), { exact: true }).cut.type, 'free');
 });

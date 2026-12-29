@@ -116,7 +116,7 @@ export async function ready(app) {
       await run(app, 400); // what is pressed next is no double tap
       return;
     }
-    await app.page.waitForTimeout(10); // for the grain of the paper, which the browser reads in its own time
+    await app.page.waitForTimeout(40); // for the grain of the paper, which the browser reads in its own time, and slowly beside other tests
   }
   assert.fail('the flake never became a button');
 }

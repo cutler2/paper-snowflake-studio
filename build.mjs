@@ -1,6 +1,7 @@
 // Bundles src/ into one HTML file that opens by double-click, with no server, and into the website, which is the same page
 // with tags for shared links and the pictures they name. The pictures come from `site-pictures.mjs`.
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +42,17 @@ const TAGS = `<meta name="description" content="${LINE}">
 <meta name="apple-mobile-web-app-title" content="Snowflakes">
 `;
 
+/** What the page may load and reach: its own script and pictures, and Anthropic for Describe. Its styles are set inline in places. */
+const policyFor = (script) => [
+  "default-src 'none'",
+  `script-src 'sha256-${createHash('sha256').update(script).digest('base64')}'`,
+  "style-src 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  'connect-src https://api.anthropic.com',
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
 /** The page as one HTML file, with its script and styles in the places kept for them. */
 async function bundle() {
   const { outputFiles } = await build({
@@ -58,7 +70,8 @@ async function bundle() {
     .replace('<meta charset="utf-8">\n', (start) => start + notices)
     .replace('href="data:,"', `href="data:image/png;base64,${tab}"`)
     .replace('/* STYLE */', () => css)
-    .replace('/* SCRIPT */', () => code);
+    .replace('/* SCRIPT */', () => code)
+    .replace(/POLICY(?=">)/, () => policyFor(`\n${code}\n`));
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
