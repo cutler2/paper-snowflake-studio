@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { DIAMOND, open, pdfPages, readPdf, run } from './browser.mjs';
+import { KEY } from './claude.mjs';
+import { PAGE, SPEC } from './describing.mjs';
 import { COMPUTERS, DESIGN, PHONES, active, computer, isTitle, phone, press, tabTo, where } from './screen.mjs';
 
 const calm = { reducedMotion: 'reduce' };
@@ -43,6 +45,52 @@ test('2, 12: Privacy has the words of the spec and no others, as headings, parag
   await go(app, 'to-about');
   const [link, ...more] = (await heard(app)).filter(({ role }) => role === 'link');
   assert.deepEqual([link.name, link.description, more, app.errors], ['Send feedback (opens in a new tab)', 'Opens GitHub. Posts are public, so leave out anything personal.', [], []]);
+});
+
+test('007, 25: with Describe, its lines stand in their places, its links lead where the spec says, and the rest is as it was', async () => {
+  const added = SPEC.match(/^> .+$/gm).map((line) => line.slice(2));
+  assert.equal(added.length, 12);
+  const after = (start, lines) => { const at = all.findIndex((line) => line.startsWith(start)); assert.ok(at > 0, start); all.splice(at + 1, 0, ...lines); };
+  const all = [...TEXT];
+  after('GitHub hosts this site.', added.slice(0, 9));
+  after('This app is made for families.', added.slice(9, 10));
+  all.push(...added.slice(10));
+  const links = [
+    ['deletes what you send within 30 days', 'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-api-data'],
+    ["doesn't train its AI on it", 'https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training'],
+  ];
+  for (const [size, options] of SIZES) {
+    const app = await at({ url: `${PAGE}?beta`, ...options });
+    const { page, context } = app;
+    await context.route(/^https:/, (route) => route.fulfill({ contentType: 'text/html', body: '<title>there</title>' }));
+    await go(app, 'to-privacy');
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.getElementById('privacy').scrollTop]), ['privacy-title', 0]);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#privacy :is(h2, h3, p, li)')].map((e) => e.innerText)), all);
+    assert.ok(await page.evaluate(() => { const e = document.getElementById('privacy'); return e.scrollWidth <= e.clientWidth; }), `${size}`);
+    await go(app, 'close-privacy');
+    // From the key and from the description it opens at its own heading, and leads back to where it was opened.
+    for (const from of ['key-privacy', 'describe-privacy']) {
+      if (from === 'key-privacy') await go(app, 'describe-title');
+      else {
+        await page.fill('#key-field', KEY);
+        await go(app, 'continue');
+      }
+      await go(app, from);
+      const { focus, top, row } = await page.evaluate(() => ({ focus: document.activeElement.id, top: document.activeElement.getBoundingClientRect().top, row: document.querySelector('#privacy .top').getBoundingClientRect().bottom }));
+      assert.equal(focus, 'about-describe');
+      assert.ok(top >= row - 1 && top < size[1] - 40, `${size}: the heading is at ${top}, below ${row}`);
+      if (size === PHONES[0]) for (const [words, address] of links) {
+        const link = page.getByRole('link', { name: `${words} (opens in a new tab)`, exact: true });
+        assert.deepEqual(await link.evaluate((e) => [e.textContent, e.href, e.target, e.rel]), [words, address, '_blank', 'noopener noreferrer']);
+        const middle = await link.evaluate((e) => { e.scrollIntoView({ block: 'center' }); const b = e.getClientRects()[0]; return [b.x + b.width / 2, b.y + b.height / 2]; }); // it goes over two lines
+        const [tab] = await Promise.all([context.waitForEvent('page'), page.touchscreen.tap(...middle)]);
+        await tab.close();
+      }
+      await go(app, 'close-privacy');
+      assert.equal(await active(page), from);
+    }
+    assert.deepEqual(app.errors, []);
+  }
 });
 
 test('3: nothing shown or spoken on the title, About or Privacy is about Describe, Claude, Anthropic or keys', async () => {

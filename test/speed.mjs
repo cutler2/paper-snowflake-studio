@@ -6,6 +6,7 @@ import { newDesign } from '../src/rules.js';
 import { cutStroke } from '../src/strokes.js';
 import { openClose as open } from './browser.mjs';
 import { circle, polar, randomStroke } from './drawing.mjs';
+import { beta } from './describing.mjs';
 import { computer, expert } from './screen.mjs';
 import { seeded } from './support.mjs';
 
@@ -340,4 +341,35 @@ for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) te
   assert.ok(first <= 200, `${first} ms`);
   assert.ok(own.length > 50 && Math.max(...own) <= 16, `${of(own, 1)} ms`);
   assert.ok(closing <= 50, `${closing} ms to end it`);
+});
+
+test('007: four described flakes are there within 20 s, and the page never stands still for more than 150 ms meanwhile, on a processor 4 times slower', async (t) => {
+  for (const style of ['natural', 'geometric', 'crystal']) {
+    const app = closed(t, await beta());
+    const { page } = app;
+    await app.toDescription();
+    await app.go(`#styles [value=${style}]`);
+    await page.fill('#words', 'Our dog');
+    await page.waitForTimeout(350);
+    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const { first, all, gaps } = await page.evaluate(() => new Promise((done) => {
+      const gaps = [];
+      let [began, first, last] = [0, 0, 0];
+      const next = () => {
+        const now = performance.now();
+        if (!began && !document.getElementById('pick').hidden) began = now;
+        else if (began) gaps.push(now - last);
+        last = now;
+        if (!first && document.querySelector('#flakes button')) first = now - began;
+        if (began && !/^Fitting/.test(document.getElementById('pick-hint').textContent)) done({ first, all: now - began, gaps: gaps.sort((a, b) => a - b) });
+        else setTimeout(next);
+      };
+      document.getElementById('design-it').click();
+      next();
+    }));
+    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    t.diagnostic(`${style}: the first after ${(first / 1000).toFixed(1)} s, all after ${(all / 1000).toFixed(1)}; 95% of gaps within ${gaps[Math.floor(gaps.length * 0.95)].toFixed(0)} ms, worst ${gaps.at(-1).toFixed(0)}`);
+    assert.ok(all <= 20000, `${all} ms`);
+    assert.ok(gaps.at(-1) <= 150, `${gaps.at(-1)} ms`);
+  }
 });
