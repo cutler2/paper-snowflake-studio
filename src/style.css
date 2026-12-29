@@ -438,6 +438,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 
 /* ---- Describe: the key, the description, and the flakes to pick from ---- */
 :is(#key, #get-key, #describe, #pick) {
+  --edge: #56758b; --alarm: #932a19; /* a little darker, as the page is behind them */
   gap: 10px; overflow: hidden auto; padding: 6px max(16px, calc(50vw - 260px)) max(12px, env(safe-area-inset-bottom));
   background: radial-gradient(circle at var(--glow, 50% 27%), #b3cfe3, transparent 80vmin), linear-gradient(#edf4f9, #dfeaf3);
 }
@@ -466,13 +467,14 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #design-myself { margin-top: auto; }
 #get-key ol { display: grid; gap: 22px; margin: 6px 0 12px; padding-left: 1.4em; }
 #get-key li::marker { font-weight: 600; }
-#get-key a { position: relative; color: inherit; font-weight: 600; text-underline-offset: 3px; }
-#get-key a::after { content: ""; position: absolute; inset: -11px -9px; } /* so that a finger has 44 points */
+#get-key a { position: relative; padding-block: 13px; color: inherit; font-weight: 600; text-underline-offset: 3px; } /* so that a finger has 44 points */
+#get-key a::after { content: ""; position: absolute; inset: 0 -9px; } /* also on the shortest word */
+#get-key a:focus-visible { padding-block: 0; }
 
 #describe #words-left { min-height: 1.4em; margin-top: -4px; font-size: 16px; }
 #words-left.too-long { font-weight: 600; color: var(--alarm); }
-#styles { display: grid; grid-template-columns: repeat(3, auto); }
-#styles button { min-width: 0; padding: 0 4px; font-size: 16px; border-radius: 0; }
+#styles { display: flex; flex-wrap: wrap; } /* only very large letters need another line */
+#styles button { flex: 1 0 auto; padding: 0 4px; font-size: 16px; border-radius: 0; }
 #styles button:first-child { border-radius: 10px 0 0 10px; }
 #styles button:last-child { border-radius: 0 10px 10px 0; }
 #styles button + button { margin-left: -1.5px; }
@@ -481,6 +483,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #wait svg { width: 104px; height: 104px; }
 #describe #wait p { text-align: center; text-wrap: balance; }
 #describe-form { flex: 1 0 auto; }
+#describe-form > * { flex: none; }
 #describe-form .links { margin-top: auto; }
 #describe-picture { display: none; }
 
@@ -489,7 +492,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #flakes > div { display: grid; min-width: 0; }
 #flakes > div > p { align-self: center; padding: 0 6px; font-size: 16px; }
 #flakes :is(button, .uncut-yet) { display: flex; flex-direction: column; align-items: center; min-width: 0; width: 100%; padding: 4px 4px 6px; background: none; border: 1.5px solid transparent; border-radius: 14px; font-size: 15px; font-weight: 400; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
-#flakes svg { flex: 1 1 118px; min-height: 118px; width: 100%; margin-bottom: 4px; fill: none; stroke-width: 0; } /* 113 from point to point */
+#flakes svg { flex: 1 1 122px; min-height: 122px; width: 100%; margin-bottom: 4px; fill: none; stroke-width: 0; } /* 110 across for the smallest, which is 188 mm */
 #flakes b { font-size: 17px; font-weight: 600; }
 #flakes span, #flakes .uncut-yet::after { content: ""; min-height: 2.5em; } /* two lines, so that nothing moves when a flake comes */
 #flakes .uncut-yet svg { opacity: .5; }
@@ -697,7 +700,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #describe-form .links { margin-bottom: 8px; }
   #describe-picture { display: block; place-self: center; width: min(100%, 76vh); height: 100%; }
   #describe #choices { min-height: 0; margin-top: -52px; }
-  #describe #choices h2 { padding-top: 4px; }
+  #describe #choices h2 { flex: none; min-height: 44px; padding-top: 4px; }
   #privacy { --side: max(20px, calc(50vw - 560px)); }
   #policy { columns: 2; column-gap: 48px; }
 }
@@ -722,6 +725,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #describe #wait p { text-align: left; }
   #pick { grid-template: auto 1fr / 1fr minmax(0, 400px) 1fr; }
   #pick .top { display: contents; }
+  #pick h2 { white-space: nowrap; }
   #pick-styles { grid-area: 1 / 2; }
   #pick #close-pick { grid-area: 1 / 3; justify-self: end; }
   #pick #choices { grid-column: 1 / -1; }

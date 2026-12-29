@@ -79,6 +79,20 @@ Steps 1 and 2, 2026-12-29:
 - **`answers.json` holds 5 answers** to the earlier instructions. The rest come with answers to the final ones.
 - **For step 3:** the API can also end with `stop_reason: "schema_enforcement_failed"`, and `max_tokens`. Both are an unusable answer.
 
+Steps 3 to 5, 2026-12-29:
+- **One more file, `choice.js`,** holds the row of choices that Tab reaches once, which `ui.js` had and the styles need too. The computer size is in `screens.js`, for the same reason.
+- **Without the flag its parts are taken out of the page,** not only hidden. A trial that needs no key takes the key's parts out too.
+- **A style left half way** keeps the flakes it has and makes the missing ones later, instead of starting again.
+- **See your flakes is hidden in the wait** on a phone, because a new answer is about to replace them.
+- **On a computer one of our own flakes** lies on the right until there is an answer, so that half the page is not empty.
+- **"Fitting them into flakes." and "Tap the one you like"** take turns in one place, so that nothing moves.
+- **A key with characters that no request can carry,** such as a space or an accent inside it, is refused as not accepted, without a request.
+- **On the new screens the edges and the alarm color** are a little darker than elsewhere, as measured against the blue behind them.
+- **The API version is `2026-10-21`.** The API can also hand a refused request to another model (`fallbacks`). That is left out: a refusal has its own words here.
+- **Measured in the page, 4 times slower:** four flakes took 5.8 to 11.3 s, the first 1.3 to 2.9 s, and the longest stretch without a pause was 59 ms.
+- **`describing.mjs` and `claude.mjs`** in `test/` hold the stand-in for Anthropic.
+- **For the trial build:** a page in a frame made from text has no address, so `?beta` never shows there. It needs `DESCRIBE_FOR_ALL` on, besides the policy.
+
 ## Risks
 The table is from the trial, before the build.
 
