@@ -1,10 +1,12 @@
-// What is asked of Claude, and what is made of an answer, however wrong it is.
+// What is asked of an AI app, and what is made of an answer, however wrong it is.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { INSTRUCTIONS, SCHEMA, readAnswer } from '../src/answer.js';
+import { isNamed, readAnswer, readPasted } from '../src/answer.js';
 import { standing } from '../src/compose.js';
 import { selfCrossing } from '../src/geometry.js';
+import { requestFor } from '../src/request.js';
 
 const saved = JSON.parse(await readFile(new URL('answers.json', import.meta.url), 'utf8'));
 const HOUSE = [[0, 0], [0, 9], [13, 9], [24, 0]];
@@ -25,8 +27,8 @@ test('saved answers are read whole: every picture has its name, its idea and an 
   }
 });
 
-test('the examples in the instructions keep the instructions\' own rules', () => {
-  const lines = INSTRUCTIONS.split('\n').filter((line) => /: \[\[/.test(line));
+test('the examples in the request keep the request\'s own rules', () => {
+  const lines = requestFor('Our dog').split('\n').filter((line) => /^[A-Z].*: \[\[/.test(line));
   assert.equal(lines.length, 4);
   for (const line of lines) {
     const parts = JSON.parse(line.slice(line.indexOf('[[')));
@@ -42,17 +44,11 @@ test('the examples in the instructions keep the instructions\' own rules', () =>
   }
 });
 
-test('the instructions and the schema ask for the same fields, and the schema uses nothing the API refuses', () => {
-  const { pictures } = SCHEMA.properties;
-  for (const name of [...Object.keys(SCHEMA.properties), ...Object.keys(pictures.items.properties)]) {
-    assert.ok(INSTRUCTIONS.includes(name === 'pictures' || name === 'detail' ? { pictures: '6 pictures', detail: '"detailed"' }[name] : `"${name}"`), name);
-  }
-  assert.doesNotMatch(JSON.stringify(SCHEMA), /minItems|maxItems|minimum|maximum|minLength|maxLength|nullable/);
-  const objects = [SCHEMA, pictures.items];
-  for (const { properties, required, additionalProperties } of objects) {
-    assert.deepEqual(required, Object.keys(properties));
-    assert.equal(additionalProperties, false);
-  }
+test('the request is the text that was tried, asks for each field that is read, and ends in the description on one line', () => {
+  // Any change to the request needs trying in the AI apps again, and then a new sum here.
+  assert.equal(createHash('sha256').update(requestFor('Our dog')).digest('hex'), 'ed9139230849756a70db1d1cba45d2e93d0b773421b37adf232091145f8d3aa0');
+  for (const name of ['declined', 'pictures', 'idea', 'name', 'half', 'left_out']) assert.ok(requestFor('').includes(`"${name}"`), name);
+  assert.ok(requestFor('  Our dog\n\nand  $& `our` ${cat} ').endsWith('\nMY DESCRIPTION\nOur dog and $& `our` ${cat}'));
 });
 
 test('a declined answer has no pictures, whatever else it says', () => {
@@ -102,4 +98,80 @@ test('an outline is turned the right way up, brought to the fold at its ends and
   assert.deepEqual(withHalf([...HOUSE].reverse())[0].half, half);
   assert.deepEqual(withHalf([[0, 0.3], ...HOUSE.slice(1, 3), [24, 0.2]])[0].half, half);
   assert.deepEqual(withHalf(HOUSE.map(([up, out]) => [3 + up / 2, out / 2]))[0].half, half);
+});
+
+// ---- What is pasted ----
+
+const text = (answer) => JSON.stringify(answer, null, 1);
+const { answer: beach } = saved[0];
+const namesOf = ({ pictures }) => pictures?.map(({ name }) => name);
+const all = beach.pictures.map(({ name }) => name);
+
+test('7: an answer is found with text round it, without a code block, with curly quotes, with commas too many, and after our own request in a copied chat', () => {
+  const whole = text(beach);
+  const ways = {
+    'alone': whole,
+    'in a code block': `\`\`\`json\n${whole}\n\`\`\``,
+    'with words round it': `Here's your "snowflake {art}:\n\n${whole}\n\nEnjoy! Tell me if you'd like {more}.`,
+    'with curly quotes': whole.replace(/"/g, (_, i) => (i % 2 ? '\u201c' : '\u201d')),
+    'with a comma too many': whole.replace(/\]\s*\}/g, ('],}')),
+    'with odd spaces': `\ufeff${whole.replace(/\n /g, '\n\u00a0')}`,
+    'after the request': `You said:\n${requestFor('Our dog')}\nChatGPT said:\njson\nCopy code\n${whole}\n`,
+    'after an earlier try': `${text(saved[1].answer)}\n${requestFor('Our dog')}\n${whole}`,
+    'at the end of a long chat': `${'So it goes. '.repeat(20_000)}\n${whole}`,
+  };
+  for (const [way, pasted] of Object.entries(ways)) {
+    const read = readPasted(pasted);
+    assert.deepEqual([namesOf(read), read.leftOut, read.partly], [all, beach.left_out, false], way);
+  }
+  const quoted = structuredClone(beach);
+  quoted.pictures[0].name = '\u201cbig\u201d dogs';
+  assert.equal(namesOf(readPasted(text(quoted)))[0], '\u201cbig\u201d dogs', 'curly quotes inside a name stay');
+});
+
+test('7: each thing that can be wrong with what is pasted is told apart', () => {
+  const thin = { name: 'needles', half: [[0, 0], [1, 0]] };
+  const cases = {
+    empty: ['', ' \n\u00a0\u200b '],
+    request: [requestFor('Our dog'), `  ${requestFor('')} `],
+    none: ['Our dog', '{"a": 1}', '{', '[1, 2]', "I can't help with that.", text(beach).slice(0, 60)],
+    declined: [text({ declined: true, pictures: [], left_out: '' }), text({ ...beach, declined: true }), '```\n{"declined": true}\n```'],
+    uncut: [text({ pictures: [thin] }), text({ declined: false, pictures: [] }), text([thin])],
+  };
+  for (const [problem, pastes] of Object.entries(cases)) for (const pasted of pastes) assert.deepEqual(readPasted(pasted), { problem }, pasted.slice(0, 50));
+});
+
+test('7: of an answer cut short the whole pictures are used, and it is told that a part is missing', () => {
+  const whole = text(beach);
+  const third = whole.indexOf('"idea"', whole.indexOf('"idea"', whole.indexOf('"idea"') + 1) + 1);
+  const read = readPasted(`\`\`\`json\n${whole.slice(0, third + 40)}`);
+  assert.deepEqual([namesOf(read), read.leftOut, read.partly], [all.slice(0, 2), '', true]);
+  // Only the list, which is all there.
+  const list = readPasted(`\`\`\`\n${text(beach.pictures)}\n\`\`\`\n`);
+  assert.deepEqual([namesOf(list), list.partly], [all, false]);
+});
+
+test('8: no text, however long or nested, takes more than a second', () => {
+  const texts = {
+    'long': 'x'.repeat(5_000_000), 'long and all records': '{}'.repeat(2_500_000), 'nested records': `${'{"a":'.repeat(8571)}1${'}'.repeat(8571)}`,
+    'brackets': '['.repeat(60_000), 'braces': '{'.repeat(30_000) + '}'.repeat(30_000), 'nested lists': `{"pictures":${'['.repeat(29_000)}${']'.repeat(29_000)}}`,
+    'spaces after a bracket': `{"half": []}]${' '.repeat(59_000)}`, 'the same, and more': `{"half": []}]${' '.repeat(59_000)}x`,
+    'commas': `{${', '.repeat(29_000)}}`, 'quotes': '"'.repeat(60_000), 'curly quotes': '\u201c'.repeat(60_000), 'backticks': '`'.repeat(60_000),
+  };
+  for (const [name, pasted] of Object.entries(texts)) {
+    const began = performance.now();
+    readPasted(pasted);
+    const took = performance.now() - began;
+    assert.ok(took < 1000, `${name}: ${Math.round(took)} ms`);
+  }
+});
+
+test('11: pictures of things that the person named are told from the others', () => {
+  const beachTrip = 'Our beach trip and our dog';
+  for (const [name, words, yes] of [
+    ['dogs', beachTrip, true], ['palm trees', beachTrip, false], ['dog houses', beachTrip, false], ['dog faces', beachTrip, true], ['two dogs nose to nose', beachTrip, true],
+    ['pies', "Grandma's apple pie", true], ['puppies', 'A Puppy!', true], ['snowmen', 'the snowman', true], ['cups of coffee', 'coffee with Ann', true], ['coffee cups', 'coffee with Ann', true],
+    ['cats', 'the cat\u2019s birthday', true], ['mice', 'one mouse', true], ['churches', 'our church', true], ['glasses', 'my glass', true], ['cats', 'a catalogue', false],
+    ['stars', '', false], ['', 'dogs', false], ['\u{1F436}', 'dogs', false],
+  ]) assert.equal(isNamed(name, words), yes, `${name} in ${words}`);
 });

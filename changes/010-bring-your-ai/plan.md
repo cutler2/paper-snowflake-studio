@@ -10,7 +10,7 @@ Read `spec.md` first. `trial/` holds working code for the hard parts: lift it, b
 |---|---|
 | `request.js` | `requestFor(words)`: the trial's `promptFor`, written out as one text, with no `swap`. Compare its output with the trial's, byte for byte, before the trial is deleted. |
 | `alike.js` | `lookOf`, `placeOf`, `tooAlike`, as in the trial. |
-| `mix.js` | `makeMix({ pictures, style, random, now, rest, add })`, from the trial's `makeFlakes`. No page in it, so Node tests it. Calls `add({ design, points, level, names }, index)` for each flake, where `index` is its ranked place, and resolves to `{ missing }`, the names in no flake. `level` is `score().label`. |
+| `mix.js` | `makeMix({ pictures, style, random, now, rest, add })`, from the trial's `makeFlakes`. No page in it, so Node tests it. Calls `add({ design, points, level, names, parts }, index)` for each flake, where `index` is its ranked place and `parts` is for the tests, and resolves to `{ missing }`, the names in no flake. `level` is `score().label`. |
 | `picking.js` | `createPicking(...)`: draws and runs Pick your pictures and Pick one. Owns the answer read and the present mix. |
 | `speak.js` | `createSpeak({ button, note, add, fail, ended })`: the only file that knows `SpeechRecognition`. Returns `end()`. Without support it removes the button. |
 | `kept.js` | `load()`, `save(state)`, `forget()`: one JSON entry in `sessionStorage`, each in `try`. What it loads is checked by type, and anything odd counts as nothing. |

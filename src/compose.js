@@ -25,6 +25,7 @@ const PATIENCE = 3000; // ms, after which a few good ones are enough
 const FEW = 4;
 const FINISHED = 3; // of the good ones that get ornaments, or more, up to the last, while none of them is of the level
 const LAST = 8;
+const OVER = 4; // ornaments that could be cut but are too much for the level, after which none is looked for any more
 const SLICE = 12; // ms of work between two rests
 const TOP = 97; // how far out a paper picture reaches
 const MARGIN = 1.5; // the least between a paper picture and the edge of the sheet
@@ -320,7 +321,8 @@ function maker({ pictures, style, level, random, used, rest }) {
   async function adorn(flake, motifs) {
     const { outline } = flake.design;
     let best = null;
-    for (let i = 0; i < 400; i++) {
+    let over = 0;
+    for (let i = 0; i < 400 && over < OVER; i++) {
       await rest();
       const fold = random() < 0.5 ? 'point' : 'valley';
       const motif = pick(random, motifs);
@@ -333,7 +335,9 @@ function maker({ pictures, style, level, random, used, rest }) {
       const line = motif.line.map(([up, out]) => FOLDS[fold](at + (motif.turned ? 1 - up : up) * tall, out * wide));
       if (!isClear(line, fold, outline, rules.strip)) continue;
       const design = cut(flake.design, line);
-      if (design && score(design.outline).points <= rules.most) best = { design, line, size: tall * wide };
+      if (!design) continue;
+      if (score(design.outline).points <= rules.most) best = { design, line, size: tall * wide };
+      else over++;
     }
     return best && { ...flake, design: best.design, parts: [...flake.parts, { picture: null, paper: false, line: best.line }] };
   }

@@ -1,5 +1,5 @@
-// What Claude is asked for, and what is taken from its answer. This knows nothing of the network or the page, and trusts
-// nothing in an answer: every value is checked, and a picture that can't be cut is left out.
+// What is taken from an AI app's answer, out of whatever was pasted. This knows nothing of the page, and trusts nothing in an
+// answer: every value is checked, and a picture that can't be cut is left out.
 import { mergeClose, selfCrossing, simplify } from './geometry.js';
 
 /** The standing instructions. The description goes alone in the person's message, so that it is never taken for one of these. */
@@ -65,6 +65,8 @@ export const SCHEMA = recordOf({
   left_out: text,
 });
 
+const LOOKED_AT = 60_000; // characters at the end of what was pasted
+const PARSED = 1_000_000; // characters read as JSON at most, counting those in a record inside another again
 const MOST_PICTURES = 12;
 const MOST_PARTS = 40;
 const LONGEST = { name: 30, idea: 60, leftOut: 160 }; // characters
@@ -85,7 +87,7 @@ const curve = (a, b, c, d) => Array.from({ length: STEPS }, (_, i) => {
 
 const isPart = (part) => Array.isArray(part) && [2, 6].includes(part.length) && part.every((v) => Number.isFinite(v) && Math.abs(v) <= FAR);
 
-/** Half an outline as Claude wrote it, as places [up, out] for a height of 1 from its lowest to its highest, or null. */
+/** Half an outline as the AI wrote it, as places [up, out] for a height of 1 from its lowest to its highest, or null. */
 function readHalf(parts) {
   if (!Array.isArray(parts) || parts.length < 3 || parts.length > MOST_PARTS || !parts.every(isPart)) return null;
   let line = [parts[0].slice(-2)];
@@ -118,4 +120,84 @@ export function readAnswer(answer) {
     return name && half ? [{ idea: plain(picture.idea, LONGEST.idea) || name, name, half }] : [];
   });
   return { declined, pictures, leftOut: declined ? '' : plain(answer?.left_out, LONGEST.leftOut) };
+}
+
+// ---- Finding the answer in what was pasted ----
+
+/** The part of what was pasted that is looked at. */
+export const endOf = (pasted) => pasted.slice(-LOOKED_AT);
+
+/** Every {...} in the text that is sound JSON, the outer before the inner, until enough has been read. */
+function recordsIn(text) {
+  const open = [];
+  const pairs = [];
+  let inText = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inText) {
+      if (c === '\\') i++;
+      else if (c === '"' || c === '\n') inText = false; // a line that ends had a stray quote in the words round the answer
+    } else if (c === '"') inText = true;
+    else if (c === '{') open.push(i);
+    else if (c === '}' && open.length) pairs.push({ from: open.pop(), to: i + 1, depth: open.length });
+  }
+  const found = [];
+  let left = PARSED;
+  for (const { from, to } of pairs.sort((a, b) => a.depth - b.depth || a.from - b.from)) {
+    left -= to - from;
+    if (left < 0) break;
+    try {
+      found.push(JSON.parse(text.slice(from, to).replace(/,(\s*[\]}])/g, '$1')));
+    } catch { /* not this one */ }
+  }
+  return found;
+}
+
+/** The answer in a text, as { answer, partly }, or null. */
+function answerIn(text) {
+  const found = recordsIn(text);
+  // The last one, since a whole chat may have been copied with an earlier try in it.
+  const answer = found.findLast((one) => Array.isArray(one.pictures) || one.declined === true);
+  if (answer) return { answer, partly: false };
+  // Cut short, or only a list: the pictures that are all there.
+  const pictures = found.filter((one) => Array.isArray(one.half));
+  if (!pictures.length) return null;
+  let end = text.trimEnd();
+  while (end.endsWith('`')) end = end.slice(0, -1);
+  return { answer: { pictures }, partly: !end.trimEnd().endsWith(']') };
+}
+
+/**
+ * Read what was pasted. Either { problem }: 'empty', 'request' for our own text, 'none' for no answer, 'declined', or 'uncut'
+ * if no picture can be cut. Or { pictures, leftOut, partly }, where `partly` tells that a part of the answer was missing.
+ */
+export function readPasted(pasted) {
+  const text = endOf(pasted).replace(/[\u00a0\u200b\ufeff]/g, ' ');
+  if (!text.trim()) return { problem: 'empty' };
+  // Some apps turn all quotes into curly ones. A sound answer may have those inside a name, so it is read as it is first.
+  const found = answerIn(text) ?? answerIn(text.replace(/[\u201c\u201d\u201e]/g, '"'));
+  if (!found) return { problem: text.includes('HOW A PICTURE IS CUT') ? 'request' : 'none' };
+  const { declined, pictures, leftOut } = readAnswer(found.answer);
+  if (declined) return { problem: 'declined' };
+  return pictures.length ? { pictures, leftOut, partly: found.partly } : { problem: 'uncut' };
+}
+
+// ---- Which pictures are of things that the person named. The AI's own word for it is not taken. ----
+
+const ODD = new Map(Object.entries({
+  men: 'man', women: 'woman', people: 'person', children: 'child', mice: 'mouse', geese: 'goose', feet: 'foot', teeth: 'tooth', leaves: 'leaf', wolves: 'wolf', scarves: 'scarf',
+}));
+const singular = (word) => ODD.get(word) ?? word.replace(/(sto|wo|snow)men$/, '$1man').replace(/([^aeiou])ies$/, word.length > 4 ? '$1y' : '$&')
+  .replace(/(x|ch|sh|ss)es$/, '$1').replace(/([^s])s$/, '$1');
+/** The words of a text, each in one form: pies is pie, and puppies is puppy. */
+const wordsOf = (text) => (text.toLowerCase().replace(/[\u2019']s?\b/g, '').match(/\p{L}+/gu) ?? []).map(singular).map((word) => word.replace(/ie$/, 'y'));
+const PART = new Set(['face', 'head', 'cup', 'mug', 'slice', 'building']); // a cat's face is the cat, and a cup of coffee the coffee
+
+/** Whether what a picture shows is a thing in the description. A "dog house" is a house, not a dog. */
+export function isNamed(name, description) {
+  const said = new Set(wordsOf(description));
+  const [first, second = ''] = name.toLowerCase().split(/\s+(?:of|with|in|on|at|and|holding|facing|wearing|nose|side|standing|sitting)\s+/);
+  const words = wordsOf(first);
+  const last = words.pop();
+  return said.has(last) || (PART.has(last) && [...words, ...wordsOf(second)].some((word) => said.has(word)));
 }
