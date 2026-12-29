@@ -68,8 +68,9 @@ export function arrangeFolded(width, height) {
 
 /** The place of one panel, as an SVG transform. */
 const panelTransform = (panel) => `rotate(${-60 * Math.ceil(panel / 2)})${panel % 2 ? ' scale(1 -1)' : ''}`;
-const creases = Array.from({ length: PANELS }, (_, i) => `M0 0L${100 * Math.cos(30 * i * DEG)} ${-100 * Math.sin(30 * i * DEG)}`).join('');
-const facets = Array.from({ length: PANELS / 2 }, (_, k) => {
+/** The fold lines of the open flake, and every other panel of it, as paths. */
+export const creases = Array.from({ length: PANELS }, (_, i) => `M0 0L${100 * Math.cos(30 * i * DEG)} ${-100 * Math.sin(30 * i * DEG)}`).join('');
+export const facets = Array.from({ length: PANELS / 2 }, (_, k) => {
   const at = (a) => `${120 * Math.cos(a * DEG)} ${-120 * Math.sin(a * DEG)}`;
   return `M0 0L${at(60 * k)}L${at(60 * k + 30)}Z`;
 }).join('');
