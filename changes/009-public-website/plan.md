@@ -46,3 +46,5 @@ QA's final run is after 008 is merged, and confirms that Privacy was opened.
 
 ## Decisions
 - The tab icon is a PNG, not an SVG: an SVG must hold `http://www.w3.org/2000/svg`, which criterion 2 rules out of the head.
+- After the build, `layout.html` shows `src/preview.png` and `src/icon.png`, and the two drafts are deleted, because the finished pictures look the same. To compare them, as criterion 6 asks: `git show 46148fb:changes/009-public-website/preview-draft.png`, and the same for `icon-draft.png`.
+- `site-pictures.mjs` draws over the built page, but the tab icon is itself part of that page, so the build is run once more after it. The README says so.
