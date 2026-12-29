@@ -2,7 +2,7 @@
 
 Status: approved by change lead
 
-`layout.html`, `preview-draft.png` and `icon-draft.png` show the approved look. No screen of the app changes.
+`layout.html` and `preview-chosen.png` show the approved look. The CEO chose the picture on 2026-12-28, in place of an earlier one with hearts and scissors. No screen of the app changes.
 
 ## User flow
 1. Someone gets the link. It shows the picture, the name and, where the app has room, one line.
@@ -27,16 +27,16 @@ Status: approved by change lead
 | `og:type` | website |
 | `canonical`, `og:url` | BASE |
 | `og:image` | BASE + the picture's file name |
-| `og:image:width`, `:height`, `:alt` | 1200, 630, "The name Paper Snowflake Studio beside a paper snowflake with hearts" |
+| `og:image:width`, `:height`, `:alt` | 1200, 630, "The name Paper Snowflake Studio beside a paper snowflake" |
 | `twitter:card` | summary_large_image |
 | `apple-touch-icon` | the icon, by relative address |
 | `apple-mobile-web-app-title` | Snowflakes |
 
 **Pictures**
-- **Preview:** PNG, 1200 by 630, under 1 MB. Name and scissors on the left, the app's Hearts flake on the right, on the app's blue.
-- **Home Screen icon:** PNG, 180 by 180, no transparency. One of the app's own flakes, white on dark blue, with space around it because phones round the corners.
+- **Preview:** PNG, 1200 by 630, under 1 MB. Name on the left, the app's Ice crystal on the right, on icy blue, with no scissors (CEO, 2026-12-28). It looks like `preview-chosen.png`.
+- **Home Screen icon:** PNG, 180 by 180, no transparency. The same Ice crystal, white on the picture's blue, with space around it because phones round the corners.
 - Both are made from the app's own flakes and pictures, not drawn anew. The finished PNGs are committed, and the build only copies them, so it needs no browser.
-- **Tab icon:** the same white flake on dark blue, simplified if needed to read at 16 pixels. It is a `data:` address in the page, in both versions.
+- **Tab icon:** the same white flake on blue, simplified if needed to read at 16 pixels. It is a `data:` address in the page, in both versions.
 
 **Publishing:** one GitHub Actions workflow runs on a push to `main` or by hand. It builds and deploys `dist/site` to GitHub Pages. If the build fails, the old site stays up.
 
@@ -50,7 +50,7 @@ Status: approved by change lead
 3. `dist/site/index.html` has each tag above exactly once, with exactly that value. Without those tags it is identical to the one-file app, licences included.
 4. The file named in `og:image` is in `dist/site`, and so is the one in `apple-touch-icon`.
 5. The preview is a PNG of 1200 by 630 under 1 MB. The icon is a PNG of 180 by 180 with no transparent pixel.
-6. Side by side with the drafts, the preview and icon show the same flake, words and arrangement. The flakes match those in `src/flakes.js`.
+6. Side by side with `preview-chosen.png`, the preview shows the same flake, words, colors and arrangement, and the icon shows the same flake. The flakes match those in `src/flakes.js`.
 7. At 360 pixels wide, the name in the preview can be read. The tab icon is recognizable as a snowflake at 16 pixels, on a light and a dark tab.
 8. Served over local http from the folder `/paper-snowflake-studio/`, the site is opened and used: demo, a cut, finish, Save picture, Print, About and the privacy page. Every request goes to that local address. The page itself never requests the preview, or anything named in the `og:` tags.
 9. The same run stores nothing beyond what the one-file app stores, and sets no cookies.

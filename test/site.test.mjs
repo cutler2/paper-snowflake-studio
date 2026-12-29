@@ -23,7 +23,7 @@ const TAGS = {
   'og:image': `${BASE}preview.png`,
   'og:image:width': '1200',
   'og:image:height': '630',
-  'og:image:alt': 'The name Paper Snowflake Studio beside a paper snowflake with hearts',
+  'og:image:alt': 'The name Paper Snowflake Studio beside a paper snowflake',
   'twitter:card': 'summary_large_image',
   'apple-touch-icon': 'icon.png',
   'apple-mobile-web-app-title': 'Snowflakes',

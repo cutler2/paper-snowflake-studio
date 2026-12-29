@@ -35,7 +35,7 @@ const TAGS = `<meta name="description" content="${LINE}">
 <meta property="og:image" content="${BASE}preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The name ${NAME} beside a paper snowflake with hearts">
+<meta property="og:image:alt" content="The name ${NAME} beside a paper snowflake">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="apple-mobile-web-app-title" content="Snowflakes">
