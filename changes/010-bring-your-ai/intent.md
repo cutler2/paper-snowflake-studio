@@ -8,7 +8,7 @@ The screens are sketched in `layout.html` beside this file. The CEO tried and sh
 Describe needs a Claude API key, which costs extra and is hard to get. Most people who would use it already have ChatGPT, Claude or another AI app. Describe also draws many things that nobody asked for: of 132 pictures in 22 stored answers, 25 showed something the person had named. That is because it asks for six different things every time.
 
 ## Proposed outcome
-1. Describe opens with the reason: "Designing with AI is still an experiment here, and the hope is to build an AI right in. Help choose which one by bringing your favorite: copy a request into ChatGPT, Claude or another app, then paste its answer back here." It says neither "we" nor "I". **(CEO)**
+1. Describe opens with the reason: "Designing with AI is new and still an experiment. Please help us as we do this discovery by bringing your favorite AI generator. Copy a request into ChatGPT, Claude or another app, then paste its answer back here." The first two sentences are the CEO's own. **(CEO)**
 2. Three steps: say what the flake is about and copy the request, paste it into an AI app, and paste the answer here. The site never shows the code. **(CEO)**
 3. The pictures in the answer are shown, to select or unselect. Those of things the person named start selected. If there are none of those, all start selected. There is no other mark of where a picture came from. **(CEO)**
 4. A mix of up to six flakes made only from the selected pictures, each with its level, from the easiest to the hardest. No level is forced, and no two look alike. **(CEO)**
