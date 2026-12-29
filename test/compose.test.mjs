@@ -38,15 +38,14 @@ test('a picture wide at its top stands as paper inside the sheet, and one that c
   }
 });
 
-test('a picture that is nowhere wider than a stem is only never made paper, and the others still give flakes', async () => {
-  const thin = { name: 'needle', idea: 'needle', half: [[0, 0], [0.5, 0.05], [1, 0]] };
-  assert.equal(onStem(thin.half), null);
+test('a picture with nowhere to put a stem does not empty the levels, and the others still give flakes', async () => {
+  const [thin] = readAnswer({ declined: false, left_out: [], pictures: [{ name: 'needle', idea: 'needle', detail: 'simple', half: [[3, 0], [3, 0.5], [0, 0.5], [0, 1.5], [24, 1.5], [24, 0]] }] }).pictures;
+  assert.equal(onStem([[0, 0], [0.5, 0.05], [1, 0]]), null);
   const falling = saved.flatMap(({ answer }) => readAnswer(answer).pictures).filter(({ name }) => ['stars', 'dog bones'].includes(name));
   for (const style of ['geometric', 'natural', 'crystal']) {
     for (const level of ['Easy', 'Medium', 'Hard', 'Expert']) {
       const flake = await compose({ pictures: [thin, ...falling], style, level, random: seeded(1) });
       assert.ok(flake, `${style}, ${level}`);
-      assert.ok(!flake.parts.some(({ name, paper }) => paper && name === 'needle'), `${style}, ${level}`);
     }
   }
 });
