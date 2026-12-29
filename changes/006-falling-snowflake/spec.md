@@ -1,6 +1,6 @@
 # Spec: The finished snowflake falls and melts
 
-Status: approved by change lead, 2026-12-29
+Status: approved by change lead, 2026-12-29. The calmer finished page was added the same day
 
 The look, pace and words follow the trial the CEO approved, `/mnt/project-files/falling-flake/page.html`. Below, "the trial" means that file. Its code is thrown away.
 
@@ -55,7 +55,45 @@ The page cross-fades, in at most 0.6 s, to the flake already lying on the ground
 ### What does not change
 The unfolding, the level word, Folded, all four buttons, the design, its undo history, the saved picture and the printed page. Printing during the scene prints the page as always. A save under way finishes as usual.
 
+## The calmer finished page
+Added on 2026-12-29 after the CEO tried the first build. Where it differs from the text above, this part wins.
+
+**From top to bottom, on an upright phone**
+1. **Top row:** "Edit" at the left, the title "Your snowflake" in the middle, "New flake" at the right. Edit and New flake are plain text buttons without a border or fill, clearly lighter than the big buttons, at least 44 by 44 pt to touch.
+2. **The level,** centered under the title, in large bold type (about 26 px, no less than 22 on the shortest phones). Read out as "Level: Easy", as now, and not a control.
+3. **The flake,** at least as large as on `main` at every size.
+4. **The round button** at the lower right of the flake, 48 to 60 pt, in the free corner outside the pale circle, so it never overlaps the circle.
+5. **One row of words:** the hint "Tap the flake", or a message in its place.
+6. **Print,** filled, the full width. **Share** below it, outlined, the same size.
+
+On a phone on its side and on a computer the flake keeps its place, and the rest is arranged in the same order. Two big buttons may stand side by side where there is too little height.
+
+**The round button**
+- While the flake is open it shows a small picture of the person's own flake folded up, with every cut. While folded it shows the small open flake. It mirrors the small whole flake in the designer's corner.
+- Pressing it folds the flake up, or opens it, with the animation there is now, both ways, and turning back when pressed on the way. With reduced motion the pictures simply change.
+- It is named "Fold it up" or "Unfold it". It comes with the other buttons, when the paper lies flat.
+
+**The fold lines** of the open flake fade over about 0.8 s once it lies flat, on first arrival and each time it opens. With reduced motion they are never there. The falling flake has none. The faint light and dark of the panels stays. The folded picture, the designer, the demo and the printed page do not change.
+
+**Share**
+- It gives the same picture as Save picture did, as `snowflake.png`, to the device's own share menu, with no text or link.
+- If the browser cannot share a picture, the button reads "Download" and does what Save picture did. If sharing is refused by the browser, it downloads instead. If the person closes the share menu, nothing is said.
+- While the picture is being made it reads "Preparing…". A failure says so, as before.
+
+**New flake asks first:** a small dialog, "Start a new flake?", with "New flake" and "Keep this one". The focus is on Keep this one. Escape, Back and a tap outside keep the flake. Undo still brings the old flake back after New flake.
+
+**Edit** does what Keep designing did.
+
 ## Acceptance criteria
+**The calmer page**
+- G1. At every size exactly the controls above are shown, in that order. Nothing clips, overlaps or scrolls, and each control is at least 44 by 44 pt. The flake is at least as large across as on `main`. This replaces F2.
+- G2. The level is the largest text on the page but for the title, which it may exceed, and names the level of the designer's meter.
+- G3. The round button never overlaps the pale circle. Its picture is the person's flake, folded or open. It folds and opens the flake with the animation, by touch and key, and a double tap counts once.
+- G4. One second after the flake lies flat no fold line is on it, and none is on the falling flake. The designer, the folded paper and the printed sheet still have theirs.
+- G5. Where a picture can be shared, Share hands over one PNG, the same picture as before. Where it cannot, the button reads Download and downloads it. A refused share downloads. A closed menu says nothing.
+- G6. New flake changes nothing until it is confirmed. Each way of keeping leads back to the page, with focus on New flake. After confirming, one Undo restores the design.
+- G7. Nothing of Save picture, Keep designing or the old Folded button on this page is left, in code, styles or words.
+
 "Every size" is `PHONES` and `COMPUTERS` in `test/screen.mjs`, with 844 by 340 and 667 by 331.
 
 **The page**
@@ -97,6 +135,7 @@ The unfolding, the level word, Folded, all four buttons, the design, its undo hi
 **Only the CEO can confirm this:** that it runs smoothly on a real iPhone. F24 measures the processor's work on a computer. It does not measure an iPhone's graphics or Safari. The release request must say so.
 
 ## Concerns
+0. **Share cannot be tried yet.** The private trial links do not allow the share menu, and nor does a file opened from disk. It works only once the page has a web address, so nobody has tried it on an iPhone.
 1. **Getting ready takes work.** The trial prepares soft copies of each flake before it can fall. F24 and F25 together leave little time for that. If both cannot be met, the hint may come up to half a second after the buttons, rather than have the unfolding stutter.
 2. **On older phones the scene may not be possible.** The trial needs a newer kind of graphics (WebGL 2 with finer textures). Whether it works must be known before the hint shows.
 3. **No focus ring during the scene.** The only control is the whole screen, and a ring round it would spoil the picture. Accepted by the change lead.

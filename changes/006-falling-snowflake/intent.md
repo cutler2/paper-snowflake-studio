@@ -1,6 +1,6 @@
 # Intent: Let the finished snowflake fall and melt
 
-Status: approved by CEO on 2026-12-29, with the layout
+Status: approved by CEO on 2026-12-29, with the layout. The CEO added the calmer finished page the same day, after trying the first build
 
 The layout and journey are sketched in `layout.html` beside this file. The CEO tried a rough working trial on 2026-12-29, in a private link, and called it great. Points marked **(assumption)** are the change lead's and can be corrected.
 
@@ -14,13 +14,19 @@ The unfolding is the CEO's favorite part, and then the finished page goes still.
 4. **It takes about 11 seconds:** the fall as in the first trial (about 6), and everything after the landing 40% shorter. **(CEO, 2026-12-29)** A tap anywhere ends it early. **(assumption)**
 5. **A light snow pun fills the empty space above the puddle,** in large letters, from when the flake turns to water until it is gone. It is a different one each time. The CEO chose these: "Easy come, easy thaw.", "You'll be mist.", "No two melt alike.", "Ice work.", "That was pretty cool.", "Snow long, for now." **(CEO, 2026-12-29)**
 6. **One short hint, "Tap the flake",** under the open flake. **(assumption)**
+7. **A calmer finished page. (CEO, 2026-12-29)** Four big buttons and Folded competed with the flake.
+   - Only two big buttons: Print leads, and Share is below it. Share opens the phone's own menu. Where there is none it reads Download.
+   - "Edit" and "New flake" are small, at the top. New flake asks first, so that nobody loses a flake by accident.
+   - The level is much larger, under the title, well apart from "Tap the flake".
+   - Folded is a round button at the lower right of the flake, with a small picture of the person's own flake folded up. It still animates both ways.
+   - The fold lines fade once the flake has unfolded. They stay in the folded picture and on the printed page.
 
 ## What stays, what is replaced, what goes
 | | |
 |---|---|
-| **Stays** | The unfolding, unchanged. The difficulty meter, Folded, Print, Save picture, Keep designing and New flake. The saved picture and the printed page. |
-| **Replaced** | Nothing. |
-| **Removed** | Nothing from the product. The trial is thrown away, and none of it ships without going through the pipeline. |
+| **Stays** | The unfolding, unchanged. The level, folding the flake up, and Print. What is in the picture and on the printed page. |
+| **Replaced** | Save picture by Share, Keep designing by Edit, the Folded button by the round one. |
+| **Removed** | The dashed fold lines on the open finished flake. The trial is thrown away, and none of it ships without going through the pipeline. |
 
 ## Who it affects
 Everyone who finishes a flake. Someone who never taps it sees only the hint.
