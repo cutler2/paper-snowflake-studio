@@ -8,7 +8,7 @@ import { chooseHandle, handleOf, isOnHandle, sizeFor } from './handle.js';
 import { openMenu } from './menu.js';
 import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
 import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
-import { createScale, inWords } from './scale.js';
+import { drawScale, inWords } from './scale.js';
 import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, inDesigner, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
 import { isNew as isDemoNew } from './seen.js';
@@ -56,7 +56,6 @@ let byMouse = matchMedia('(hover: hover) and (pointer: fine)').matches; // wheth
 let done = {}; // { key, at }: the key that would do more than was meant if pressed again so soon after a cut, or after closing a sheet
 
 const view = createView($('area'), $('folded').querySelector('svg'));
-const drawScale = createScale($('level'));
 
 const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach });
 const line = () => active?.line ?? waiting.line;
@@ -253,8 +252,7 @@ function layout() {
   const sheetOpen = !wide && Boolean(sheet);
   return {
     level: cuts,
-    undo: waiting.past.length + state.past.length > 0,
-    redo: waiting.future.length + state.future.length > 0,
+    steps: state.past.length + state.future.length > 0, // from the first cut on, also when it is undone
     zoom: !wide && !folded,
     fold: !wide && !sheetOpen && (folded || (shows === 'whole' && !lineWaits)),
     center: near && !sheetOpen && !lineWaits,
@@ -289,6 +287,8 @@ function drawControls() {
   drawChoice('all-tools', sheet ? null : tool, tool);
   $('tool').textContent = TOOLS[tool].button;
   $('tool').setAttribute('aria-label', `${TOOLS[tool].button}. Drawing tool: ${TOOLS[tool].label}`);
+  enable('undo', waiting.past.length + state.past.length);
+  enable('redo', waiting.future.length + state.future.length);
   enable('cut', verdict?.ok);
   $('cut').textContent = sheet ? 'Cut it out' : 'Cut';
   $('cancel').setAttribute('aria-label', sheet ? 'Drop this shape' : 'Drop this line');
@@ -986,8 +986,7 @@ function lookAgain(change, words) {
   if (words) announce(words());
 }
 
-onPress('undo', undo);
-onPress('redo', redo);
+for (const [id, step] of [['undo', undo], ['redo', redo]]) onPress(id, () => { if ($(id).getAttribute('aria-disabled') !== 'true') step(); });
 onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
 onPress('center', () => {
   const near = view.shows === 'center';

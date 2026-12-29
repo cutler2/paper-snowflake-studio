@@ -116,7 +116,7 @@ test('28: the sheet opens with nothing chosen, and Cut it out then says to choos
   // Neither a tap nor a drag does anything until there is a shape.
   await app.drag(DIAMOND);
   await app.tap([60, 0]);
-  assert.deepEqual([await app.count(), await app.ink(), await app.hint(), await app.ready('undo')], [0, '', CHOOSE, false]);
+  assert.deepEqual([await app.count(), await app.ink(), await app.hint(), await app.can('undo')], [0, '', CHOOSE, false]);
   await app.shape('house');
   assert.deepEqual([await app.hint(), await app.ink(), await app.ready('cut-out'), await app.count()], [DRAG, 'live', true, 0]);
   assert.equal((await app.copies()).length, 12);
@@ -306,16 +306,16 @@ test('28: Undo and Redo step through cuts while a shape waits, which is judged a
   await app.drag([polar(60, 30), polar(62, 0)]);
   const before = await look(app);
   assert.deepEqual([before[2], before[4]], ['waiting', false]);
-  await app.page.tap('#undo');
-  assert.deepEqual([await app.count(), await app.ink(), await app.ready('cut-out'), await isOpen(app), await app.ready('undo')], [0, 'live', true, true, false]);
+  await app.step('undo');
+  assert.deepEqual([await app.count(), await app.ink(), await app.ready('cut-out'), await isOpen(app), await app.can('undo')], [0, 'live', true, true, false]);
   assert.deepEqual(await app.copies(), before[0], 'and it has not moved');
-  await app.page.tap('#redo');
+  await app.step('redo');
   assert.deepEqual([await app.count(), await look(app)], [1, before]);
   await app.page.keyboard.press('Control+z');
   assert.equal(await app.count(), 0);
   await app.page.tap('#cut-out');
-  assert.deepEqual([await app.count(), await app.ready('redo')], [1, false]);
-  await app.page.tap('#undo');
+  assert.deepEqual([await app.count(), await app.can('redo')], [1, false]);
+  await app.step('undo');
   assert.equal(await app.count(), 0);
 });
 
@@ -344,7 +344,7 @@ test('28: a line that Redo brings back under the open sheet stays until a shape 
   const line = () => app.page.getAttribute('#main .line', 'd');
   const [drawn, message, dots] = [await line(), await app.message(), await app.dots()];
   assert.ok(message && dots.length);
-  const under = async () => { await app.page.tap('#undo'); await app.shapes(); await app.page.tap('#redo'); };
+  const under = async () => { await app.step('undo'); await app.shapes(); await app.step('redo'); };
   await under();
   assert.deepEqual([await line(), await app.dots(), await app.message(), await app.hint()], [drawn, [], '', CHOOSE]);
   await app.page.tap('#close-shapes');
@@ -354,7 +354,7 @@ test('28: a line that Redo brings back under the open sheet stays until a shape 
   await app.shape('heart');
   assert.notEqual(await line(), drawn);
   await app.page.tap('#close-shapes');
-  assert.deepEqual([await app.ink(), await app.dots(), await app.count(), await app.ready('undo')], ['', [], 0, false]);
+  assert.deepEqual([await app.ink(), await app.dots(), await app.count(), await app.can('undo')], ['', [], 0, false]);
 });
 
 test('19, 28: every reason a shape cannot be cut is shown and said again by Cut it out, and changes nothing', async () => {
@@ -401,14 +401,14 @@ test('19: a shape gets the largest size that fits, then none, and Undo brings it
   await app.drag([polar(60, 0), polar(40, 0)]); // there is nothing to drag
   assert.equal(await app.message(), NONE);
   // When Undo makes room, the shape that appears is said, as when it is chosen.
-  await app.page.tap('#undo');
+  await app.step('undo');
   assert.deepEqual([await app.message(), await app.ink()], ['', 'live']);
   assert.match(await said(), /Heart, 14 mm, on a fold line (to a point|between two points)$/);
-  await app.page.tap('#redo');
+  await app.step('redo');
   await app.page.locator('#cut-out').tap({ force: true });
   assert.equal(await app.count(), count, 'back on the cut it would repeat');
   // The size wanted is still the 24 mm of the first shape, not the last one that fitted.
-  for (let n = 0; n < count; n++) await app.page.tap('#undo');
+  for (let n = 0; n < count; n++) await app.step('undo');
   await app.page.tap('#close-shapes');
   await app.shapes('house');
   assert.match(await said(), /^House, 24 mm/);

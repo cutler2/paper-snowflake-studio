@@ -44,17 +44,17 @@ test('15: the top row is home, the level, Undo and Redo and nothing else, whole 
   await app.cut(DIAMOND);
   await go(app, 'undo');
   const row = await top();
-  assert.deepEqual(row.map(({ id }) => id), ['home', 'level', 'undo', 'redo'], String(size));
-  const [home, level, undo, redo] = row;
-  for (const { y, width, height } of [home, undo, redo]) assert.deepEqual([y, width, height], [home.y, 44, 44], String(size));
-  assert.ok(home.y >= 0 && (wide ? home.bottom <= level.y : home.right <= level.x && level.right <= undo.x) && undo.right <= redo.x && redo.x - undo.right <= 8, String(size));
-  // Home is at one end of the row and Redo at the other, in line with what is under them.
+  assert.deepEqual(row.map(({ id }) => id), ['home', 'level'], String(size));
+  const [home, level] = row;
+  assert.deepEqual([home.width, home.height], [44, 44], String(size));
+  assert.ok(home.y >= 0 && (wide ? home.bottom <= level.y : home.right <= level.x), String(size));
+  // Home is at one end of the row and the meter reaches the other, in line with what is under them.
   if (wide) {
     const panel = await page.locator('#all-tools').boundingBox();
-    assert.deepEqual([home.x, redo.right], [panel.x, panel.x + panel.width], String(size));
+    assert.deepEqual([home.x, level.right], [panel.x, panel.x + panel.width], String(size));
   } else {
     const area = await page.locator('#area').boundingBox();
-    assert.equal(size[0] - redo.right, home.x - (size[1] === 340 ? area.width : 0), String(size));
+    assert.equal(size[0] - level.right, home.x - (size[1] === 340 ? area.width : 0), String(size));
   }
   await go(app, 'redo');
   assert.deepEqual(await faults(page), []);

@@ -49,7 +49,7 @@ test('10: a line with a corner, dot by dot, is only cut by Cut, and X drops it',
   assert.equal((await names(app)).length, 3);
 
   await app.page.tap('#cancel');
-  assert.deepEqual([await names(app), await app.drawn(), await app.count(), await app.ready('undo')], [[], before, 0, false]);
+  assert.deepEqual([await names(app), await app.drawn(), await app.count(), await app.can('undo')], [[], before, 0, false]);
   assert.ok(!(await app.ready()));
 
   await app.drag(CORNERS.slice(0, 2));

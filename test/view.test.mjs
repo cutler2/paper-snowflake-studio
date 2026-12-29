@@ -35,9 +35,9 @@ test('15: a waiting line stays in view when the flake turns, and gives the same 
     await app.drag(DIAMOND.slice(1));
     for (const one of act) {
       if (one === 'turn') { // which steps aside while a line waits
-        for (let k = 0; k < 2; k++) await app.page.tap('#undo');
+        for (let k = 0; k < 2; k++) await app.step('undo');
         await app.turn();
-        for (let k = 0; k < 2; k++) await app.page.tap('#redo');
+        for (let k = 0; k < 2; k++) await app.step('redo');
       } else await app.view(one);
     }
     const dots = await app.dots();

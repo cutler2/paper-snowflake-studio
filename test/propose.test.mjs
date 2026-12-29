@@ -12,9 +12,9 @@ const MIDDLE = 'The blue part falls away';
 const names = async (app) => (await app.dots()).map((d) => d.name);
 /** Turn while a line is taken back, since the button steps aside while one waits. */
 async function turnUnder(app) {
-  await app.page.tap('#undo');
+  await app.step('undo');
   await app.turn();
-  await app.page.tap('#redo');
+  await app.step('redo');
 }
 const flips = (app) => app.page.isVisible('#flip');
 /** Straight across both main panels, meeting the creases at their sides `r` from the center. */
@@ -105,10 +105,10 @@ test('C4, C5, C6: one hole is made, enlarged, bitten and undone, and never joine
   await app.page.tap('#cancel');
 
   for (let i = 2; i >= 0; i--) {
-    await app.page.tap('#undo');
+    await app.step('undo');
     assert.equal(await app.drawn(), seen[i]);
   }
-  await app.page.tap('#redo');
+  await app.step('redo');
   assert.equal(await app.drawn(), seen[1]);
 });
 
@@ -119,15 +119,15 @@ test('C6: Undo takes back a flip before the line, and the choice stays while dot
   assert.ok(await middleGoes());
   await app.page.tap('#flip');
   assert.ok(!(await middleGoes()));
-  await app.page.tap('#undo');
+  await app.step('undo');
   assert.ok(await middleGoes() && (await app.dots()).length);
-  await app.page.tap('#redo');
+  await app.step('redo');
   assert.ok(!(await middleGoes()));
   const { at } = (await app.dots())[0];
   await app.drag([at, [at[0], at[1] - 12]], { onPage: true });
   assert.ok(!(await middleGoes()) && await flips(app));
-  for (let i = 0; i < 3; i++) await app.page.tap('#undo');
-  assert.deepEqual([(await app.dots()).length, await app.count(), await app.ready('undo')], [0, 0, false]);
+  for (let i = 0; i < 3; i++) await app.step('undo');
+  assert.deepEqual([(await app.dots()).length, await app.count(), await app.can('undo')], [0, 0, false]);
 });
 
 test('C7: Line and Curve split the flake too, move their dots, flip and cut', async () => {
@@ -193,7 +193,7 @@ test('C9: a large circle round the center waits with the middle tinted too, and 
   assert.deepEqual([await middleGoes(), await app.hint(), await app.ready()], [[true, false], MIDDLE, true]);
   await app.page.tap('#flip');
   assert.deepEqual(await middleGoes(), [false, true]);
-  await app.page.tap('#undo');
+  await app.step('undo');
   assert.ok(await cutTinted(app) > 500);
   assert.equal(round(await app.flake()), 1);
 });
@@ -247,11 +247,11 @@ test('C11: Freehand dots are never closer than 28 points, moving any of them cha
         // A middle dot at its limit can only stay, and an end dot taken inland is a new stroke, which may be refused. Both say so.
         const same = isDeepStrictEqual(await app.copies(), line);
         if (same) assert.match(await app.message(), /^(That is as tight as scissors can turn|That is too small|The line crosses itself)/, name);
-        else await app.page.tap('#undo');
+        else await app.step('undo');
       }
       if (await app.ready()) {
         await cutTinted(app);
-        await app.page.tap('#undo');
+        await app.step('undo');
       }
     }
   }));
@@ -271,9 +271,9 @@ test('C12: with a line waiting, a new stroke takes its place in all three tools,
     await app.drag(second);
     assert.notDeepEqual(await app.copies(), old[0], tool);
     assert.ok((await app.dots()).length >= 2);
-    await app.page.tap('#undo');
+    await app.step('undo');
     assert.deepEqual([await app.copies(), await app.dots()], old, `${tool}: back where it was`);
-    await app.page.tap('#redo');
+    await app.step('redo');
     assert.notDeepEqual(await app.copies(), old[0]);
     assert.deepEqual([await app.count(), await app.drawn()], [0, before]);
     await app.page.tap('#cut');
@@ -288,7 +288,7 @@ test('C12: a stroke begun just outside a Freehand dot starts again, and one begu
   assert.equal(corner.name, 'Corner dot 1');
   await app.drag([corner.at, [corner.at[0] - 6, corner.at[1] - 8]], { onPage: true });
   assert.equal((await names(app)).length, 3);
-  await app.page.tap('#undo');
+  await app.step('undo');
   const from = [corner.at[0] - 18, corner.at[1]];
   await app.slide([from, [from[0], from[1] + 40]], { onPage: true });
   await app.settle();
@@ -357,7 +357,7 @@ test('C12: a stroke begun on an end dot keeps the whole path, shows live, and on
   assert.equal((await app.dots()).length, 3, 'still moving the dot');
   await app.lift();
   await app.settle();
-  await app.page.tap('#undo');
+  await app.step('undo');
   await app.slide(line, { onPage: true });
   await app.settle();
   assert.deepEqual([await app.hint(), (await app.dots()).length], ['Lift your finger to see the cut', 0]);
@@ -370,7 +370,7 @@ test('C12: a stroke begun on an end dot keeps the whole path, shows live, and on
   await app.drag(line, { onPage: true });
   assert.notDeepEqual(await app.copies(), old[0]);
   assert.ok(await app.ready(), await app.message());
-  await app.page.tap('#undo');
+  await app.step('undo');
   assert.deepEqual([await app.copies(), await app.dots()], old);
 });
 

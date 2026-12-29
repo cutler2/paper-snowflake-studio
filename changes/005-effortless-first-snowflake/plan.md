@@ -6,7 +6,7 @@ Built for an early trial of the design section with the same name in `spec.md`. 
 - **One table.** `layout()` in `src/ui.js` returns each control and whether it shows, for every state in the spec's table. Only `drawControls` shows and hides, and a control that goes gives its focus to the paper.
 - **Fixed rows.** `#app` is a grid with one row for each kind of control, so an empty row keeps its space. A computer and a phone on its side only place the rows elsewhere.
 - **The view** is one of `whole`, `close`, `center` and `triangle` in `src/view.js`, opening on `whole`. There is one picture. New flake resets the view.
-- **The scale** (`src/scale.js`) is drawn on the finish screen, and since C1 below also on the design page, where it is slim.
+- **The scale** (`src/scale.js`) is drawn on the design page only, since D1 below. The finish screen names the level (D4).
 - **Removed:** `src/demo.js`, the quiet screen, trace, Skip, step back, replay, small flake, round buttons and Print in the designer. `demo.test.mjs` and `replay.test.mjs` went with them.
 
 **Departures from the spec**
@@ -29,9 +29,15 @@ This changes criterion 10 of the older spec for exactly such strokes: 10 of the 
 - **C2.** `openPaper` can start part way and bring the triangle nearer, so Folded pressed on the way turns back from there. On the finish page the message about saving takes the place of the scale, as it does on Print, which makes room for the button. On phones up to 600 pt tall the rows there are also closer together, so that the flake keeps 77% of the width.
 - **C3.** `divide` takes the smaller part unless one is asked for. Stored cuts always ask, so they load the same. A line with loose ends is first joined as if nothing had been asked for, and then the part that Swap sides chose is taken, so the line stays where it is. The half-way rule is `isShort` in `joining.js`, by the angle seen from the center.
 
+**Changed after the CEO tried C1 and C2: D1 to D4** (D wins over C1 and over what is said of the scale and Undo below)
+- **D1.** `src/scale.js`, the meter's markup and its styles are those of `main` again. The slim meter and `createScale` are gone. Two differences: on a phone home is in the same row, and the four parts stay equal on narrow phones, where the marker reaches a few points into the empty sides of its neighbors. On a computer it is the same picture, pixel for pixel.
+- **D2.** `#steps` holds Undo and Redo in the same grid cell as the view row, and the row keeps their space free. It is there while there is any step of the design itself, so a first waiting line can be undone by key only.
+- **D3.** One light control in two halves, so that it reads as a pair.
+- **D4.** `#award` is under the flake, above Folded, where the scale was. It describes the dialog, so it is read out as the page opens, and it appears once the flake lies flat. "The picture could not be saved" takes its place, as before.
+
 | Departure or choice | Why |
 |---|---|
-| On a phone on its side the controls are up to 340 wide, not 300 | Four names have no room between home and Undo otherwise. The whole flake is as large as before, and the close-up at 667 by 331 is 2% smaller |
+| On a phone on its side the controls are up to 340 wide, not 300 | The meter beside home, and three view buttons beside Undo and Redo, have little room otherwise. The whole flake is as large as before, and the close-up at 667 by 331 is 2% smaller |
 | A join that takes more than half of the paper is a last resort, also where nothing runs across | Otherwise the "other way" was often one to the outside, taking up to 80%, with no Swap sides to undo it. So "any other way" means one that takes no more than half |
 | A Line or Curve that spans little keeps its ends where they were drawn, if joining the folds within reach would send it across | The snap to a fold came before any choice of ways |
 | Criterion 10 of the older spec has further exceptions: 47 of the 2,600 strokes only take the other side, and 22 are listed in `joining` | C3 asks for it. In 7 of them the smaller part cannot be cut, and Swap sides gives the larger |
@@ -54,10 +60,10 @@ Lines drawn wholly inside one panel, 400 of each. "Short" spans less than half o
 - **Start designing** on How it works never plays the demo, because Play the demo is beside it. Design still does the first time.
 - `demo` proves B1 to B4.
 
-**Undo and Redo** have fixed places, so nothing needs to guard against a double tap there. Zoom, Whole and Folded change places with one another, so the second half of a double tap on them does not count.
+**Undo and Redo** have fixed places, and one with nothing to do is greyed out there, so nothing needs to guard against a double tap. Zoom, Whole and Folded change places with one another, so the second half of a double tap on them does not count.
 
 **Tests**
-- **New:** `designer` proves A1, A3 to A6 and A8 to A10. A2 is in `draw` and `finer`, and A7 in `scale`. `rows` holds the view row and Undo.
+- **New:** `designer` proves A1, A3 to A6 and A8 to A10. A2 is in `draw` and `finer`, and A7 in `scale`. `rows` holds the view row with Undo and Redo (D-a), and `scale` the meter and the award (D-b, D-c).
 - **Helpers:** `openClose` in `browser.mjs` opens zoomed, for tests about the close-up, and `view` goes to any view by its buttons. `count` reads the cuts off the drawn paper, because the designer no longer shows a number.
 - **Deleted,** because what they prove is gone, or was until C1:
   - `computer`: Print opened from the drawing, and its focus after the window shrinks. Printing is still proven from the finish screen.

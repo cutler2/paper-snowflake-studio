@@ -16,7 +16,7 @@ test('nothing is requested after loading, and nothing is stored', async () => {
   await app.tool('line');
   await app.drag(DIAMOND.slice(0, 2));
   await app.page.tap('#zoom');
-  await app.page.tap('#undo');
+  await app.step('undo');
   await app.turn();
   await app.unfold();
   await Promise.all([app.page.waitForEvent('download'), app.page.tap('#save')]);
@@ -147,7 +147,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   assert.ok(low.slice(2).every((y) => y <= 620), String(low));
   await frame.click('#cut');
   assert.equal(await frame.isVisible('#level'), true);
-  assert.equal(await frame.textContent('#level .now'), 'Easy');
+  assert.equal(await frame.textContent('#labels .now'), 'Easy');
   // Unfold and Print open and close, a blocked print is owned up to, and Back works or does no harm.
   await frame.waitForTimeout(350);
   await frame.click('#unfold');
@@ -166,7 +166,7 @@ test('it fills a sandboxed frame of any height, with no storage, dialogs or netw
   await frame.waitForTimeout(350);
   await frame.click('#keep-designing');
   assert.equal(await frame.isVisible('#level'), true);
-  assert.equal(await frame.textContent('#level .now'), 'Easy');
+  assert.equal(await frame.textContent('#labels .now'), 'Easy');
   // So do the tool menu and the Shapes sheet, by button and by Back.
   for (const [button, layer] of [['tool', 'over'], ['shapes', 'shape-sheet']]) {
     await frame.waitForTimeout(350);

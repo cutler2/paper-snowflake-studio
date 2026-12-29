@@ -3,7 +3,6 @@ import { pathData, unfold } from './geometry.js';
 import { savePicture } from './picture.js';
 import { openPrint } from './print.js';
 import { message } from './rules.js';
-import { countOf, createScale } from './scale.js';
 import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, isArrow, onPress, openScreen } from './screens.js';
 import { sheetSvg } from './sheet.js';
@@ -45,7 +44,6 @@ export function createFinish({ design, restart }) {
   let stop = () => {};
   let isFolded = false; // which way it lies, or is on its way to
   let moving = false;
-  const drawScale = createScale($('full-scale'));
   $('flake').innerHTML = `<circle class="ring" r="106"/><g id="opening"></g><g id="closed" class="folded"></g>
     <g id="opened"><path class="shade" transform="translate(0 1) rotate(-90)" fill-rule="evenodd"/><g transform="rotate(-90)">${flakeLayers('finish-clip')}</g></g>`;
 
@@ -90,9 +88,7 @@ export function createFinish({ design, restart }) {
     const { outline } = design();
     const d = pathData(unfold(outline));
     for (const name of ['shade', 'paper', 'clip', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', d);
-    const scored = score(outline);
-    drawScale(scored);
-    $('count').textContent = countOf(scored.cuts);
+    $('achieved').textContent = score(outline).label;
     isFolded = false;
     drawFolded();
     rest();

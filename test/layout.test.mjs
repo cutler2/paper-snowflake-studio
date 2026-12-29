@@ -73,7 +73,7 @@ for (const size of PHONES) {
     await fine('the tool menu');
     await page.keyboard.press('Escape');
     for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
-      await page.evaluate((name) => { for (const e of document.querySelectorAll('#level .labels span')) e.classList.toggle('now', e.textContent === name); }, label);
+      await page.evaluate((name) => { for (const e of document.querySelectorAll('#labels span')) e.classList.toggle('now', e.textContent === name); }, label);
       await fine(label);
     }
     assert.deepEqual(await area(), start, 'the drawing area never moved');
@@ -138,13 +138,9 @@ for (const size of PHONES) {
     assert.ok(Math.min(flake.width, flake.height) >= (size[1] < 600 ? 0.77 : 0.85) * size[0], 'the flake is as large as fits');
     const say = (id, code) => page.evaluate(([one, text]) => { document.getElementById(one).textContent = text; }, [id, message(code)]);
     await fine('your snowflake');
-    // S13: each label in turn, with more cuts than one digit holds.
     for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
-      await page.evaluate((name) => {
-        document.getElementById('count').textContent = '12 cuts';
-        for (const one of document.querySelectorAll('#scale .labels span')) one.classList.toggle('now', one.textContent === name);
-      }, label);
-      await fine(`12 cuts, ${label}`);
+      await page.evaluate((name) => { document.getElementById('achieved').textContent = name; }, label);
+      await fine(`the award, ${label}`);
     }
     await say('saved', 'not-saved');
     await fine('the picture could not be saved');

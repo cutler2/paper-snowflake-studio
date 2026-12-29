@@ -96,7 +96,7 @@ test('31: Keep designing and Escape return to the same view, Turn, tool, cuts an
   const { page } = app;
   await app.cut(DIAMOND);
   await app.cut([[26, 0], [32, 9], [38, 0]]);
-  await page.tap('#undo');
+  await app.step('undo');
   await app.tool('curve');
   await app.turn();
   const now = async () => [await app.design(), await page.textContent('#tool'), await page.getAttribute('#turn', 'aria-label'), await page.textContent('#zoom'), await app.place([50, 0])];
@@ -125,7 +125,7 @@ test('31: New flake is uncut, and one Undo restores the design', async () => {
   await app.unfold();
   await page.tap('#new-flake');
   assert.deepEqual([await shown(app), await app.count(), await app.level(), (await app.flake()).length], ['', 0, null, 1]);
-  await page.tap('#undo');
+  await app.step('undo');
   assert.deepEqual([await app.drawn(), await app.count()], [drawn, 2]);
 });
 
@@ -133,11 +133,11 @@ test('31: New flake clears Redo, also of a line that was taken back', async () =
   const app = await open(still);
   await app.cut(DIAMOND);
   await app.drag([[26, 0], [32, 9], [38, 0]]);
-  await app.page.tap('#undo');
-  assert.ok(await app.ready('redo'));
+  await app.step('undo');
+  assert.ok(await app.can('redo'));
   await app.unfold();
   await app.page.tap('#new-flake');
-  assert.deepEqual([await app.ready('redo'), await app.ready('undo')], [false, true]);
+  assert.deepEqual([await app.can('redo'), await app.can('undo')], [false, true]);
 });
 
 test('18: with no cuts there is no next step. Done comes with the first cut, and gives way to X and Cut while a line waits', async () => {
@@ -154,7 +154,7 @@ test('18: with no cuts there is no next step. Done comes with the first cut, and
   await app.drag([[20, 0], [26, 9], [32, 0]]);
   assert.deepEqual([await page.isVisible('#unfold'), await page.isVisible('#cut')], [false, true]);
   await page.tap('#cancel');
-  await page.tap('#undo');
+  await app.step('undo');
   await none('with every cut undone');
 });
 
@@ -194,7 +194,7 @@ test('33: cuts drawn with all three tools print, with and without steps, as the 
   await page.tap('#close');
   await page.waitForTimeout(350);
   await page.tap('#keep-designing');
-  await page.tap('#undo');
+  await app.step('undo');
   const file = await app.pdf({ format: 'A4' });
   assert.equal(pdfPages(file), 1);
   assert.ok(compare(foldAndCut(readPdf(file, A4)), turned(await app.flake(), 90)) <= 0.5);
@@ -237,8 +237,8 @@ test('the page kept for the browser’s own Print never holds an old flake, also
   const paper = () => page.innerHTML('#paper');
   const changes = {
     cut: () => app.cut([[26, 0], [32, 9], [38, 0]]),
-    undo: () => page.tap('#undo'),
-    redo: () => page.tap('#redo'),
+    undo: () => app.step('undo'),
+    redo: () => app.step('redo'),
     'new flake': () => page.tap('#new-flake'),
   };
   await app.cut(DIAMOND);
@@ -275,8 +275,8 @@ test('31: the page to print is not made while the paper opens, unless it is prin
     await act();
     assert.deepEqual(await sheets(), then, what);
     if (await page.isVisible('#finish')) await page.keyboard.press('Escape');
-    await page.tap('#undo');
-    await page.tap('#redo');
+    await app.step('undo');
+    await app.step('redo');
   }
 });
 
@@ -686,8 +686,11 @@ test('C2a: at every size Folded shows the triangle and opens it again, by touch 
   await app.cut(DIAMOND);
   await app.unfold();
   assert.deepEqual([await lies(page), await faults(page)], [OPEN, []], name);
-  const [flake, button] = await Promise.all(['#flake', '#show-folded'].map((id) => page.locator(id).boundingBox()));
-  if (size[0] < size[1] || size[0] >= 1000) assert.ok(button.y >= flake.y + flake.height && button.y <= flake.y + flake.height + 12, `${name}: just below`);
+  const [flake, award, button] = await Promise.all(['#flake', '#award', '#show-folded'].map((id) => page.locator(id).boundingBox()));
+  if (size[0] < size[1] || size[0] >= 1000) { // the award is just below the flake, and Folded just below that
+    assert.ok(award.y >= flake.y + flake.height && award.y <= flake.y + flake.height + 12, `${name}: just below`);
+    assert.ok(button.y >= award.y + award.height && button.y <= award.y + award.height + 12, `${name}: just below that`);
+  }
   await app.press('#show-folded');
   assert.deepEqual([await lies(page), await faults(page)], [FOLDED, []], name);
   const cone = await page.locator('#closed path').boundingBox();

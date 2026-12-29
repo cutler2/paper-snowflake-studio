@@ -21,11 +21,11 @@ const look = async (app) => [round(await scaleOf(app)), (await app.place([50, 0]
 /** Go in or out of Center while a line is taken back, since the button steps aside while one waits. */
 async function centerUnder(app) {
   let n = 0;
-  for (; await app.ready('undo'); n++) await app.press('#undo');
+  for (; await app.can('undo'); n++) await app.step('undo');
   await to(app, 'center');
-  for (; n; n--) await app.press('#redo');
+  for (; n; n--) await app.step('redo');
 }
-const steps = async (app) => { const seen = []; while (await app.ready('undo')) { seen.push(await app.page.getAttribute('#main .line', 'd')); await app.press('#undo'); } return seen; };
+const steps = async (app) => { const seen = []; while (await app.can('undo')) { seen.push(await app.page.getAttribute('#main .line', 'd')); await app.step('undo'); } return seen; };
 
 test('1, 5: at every phone size and turn, Center has the scale, the paper and the clear middle it needs, and pressed again restores the close-up', async () => {
   await Promise.all([...PHONES, [844, 340]].map(async (size) => {
@@ -65,7 +65,7 @@ test('2: in Center every tool makes a hole, and Swap sides, Turn, Undo and Redo 
     assert.ok(await app.ready(), `${what}: ${await app.message()}`);
     await page.tap('#cut');
     assert.deepEqual([await app.count(), await holes(), await page.getAttribute('#center', 'aria-pressed')], [1, 1, 'true'], what);
-    await page.tap('#undo');
+    await app.step('undo');
     assert.equal(await holes(), 0);
   };
   await app.drag(RING);
@@ -83,7 +83,7 @@ test('2: in Center every tool makes a hole, and Swap sides, Turn, Undo and Redo 
   await app.tool('curve');
   await app.drag([polar(14, 30), polar(14, 60)]);
   await made('Curve');
-  await page.tap('#redo');
+  await app.step('redo');
   assert.equal(await holes(), 1);
   assert.deepEqual(app.errors, []);
 });
@@ -135,7 +135,7 @@ test('3: a waiting line is the same after going in and out, flipped or not, with
       const { page } = app;
       await make(app);
       for (const id of way) await (id === 'center' ? centerUnder(app) : to(app, id));
-      const now = [await page.getAttribute('#main .fall', 'd'), await page.getAttribute('#main .line', 'd'), await app.page.isVisible('#flip'), await app.ready('undo')];
+      const now = [await page.getAttribute('#main .fall', 'd'), await page.getAttribute('#main .line', 'd'), await app.page.isVisible('#flip'), await app.can('undo')];
       if (way[0] === 'center') {
         // The dots left are all in view, by finger and by Tab, and there may be none.
         const area = await page.locator('#area').boundingBox();
@@ -146,7 +146,7 @@ test('3: a waiting line is the same after going in and out, flipped or not, with
       await page.tap('#cut');
       assert.equal(await app.count(), 1, `${what}: ${await app.message()}`);
       now.push(await app.drawn());
-      await page.tap('#undo');
+      await app.step('undo');
       now.push(await steps(app));
       kept.push(now);
       assert.deepEqual(app.errors, []);
@@ -202,7 +202,7 @@ test('a line drawn straight across the middle, begun a little outside, makes the
           worst = Math.max(worst, off);
           // It begins on the fold straight across from the finger, which moves that end by half as much.
           assert.ok(off < out / 2 + 0.3, `${what}: ${off} mm off`);
-          await app.press('#undo');
+          await app.step('undo');
           assert.deepEqual([await app.count(), await app.dots()], [0, []], what);
         }
       }
@@ -298,6 +298,7 @@ test('4, 5: every way out of Center, and where its button is not', async () => {
   await page.tap('#center');
   await page.tap('#zoom');
   assert.deepEqual((await look(app)).slice(2), ['Zoom', ['zoom', 'fold']]);
+  await page.waitForTimeout(350); // Whole is where Zoom is, so again at once is a double tap
   await page.tap('#zoom');
   assert.deepEqual(await look(app), close, 'Whole, and Zoom');
 

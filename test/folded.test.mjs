@@ -123,7 +123,7 @@ test('20: in Folded every tool and a shape of each set can be cut, and gives the
         }
         made.push(parsePath(await app.drawn()));
         if (isFolded) await app.press('#fold');
-        await app.press('#undo');
+        await app.step('undo');
         if (await app.page.textContent('#tool') !== 'Draw') await app.tool('free');
       }
       assert.ok(made[0].flat().length > 6 && apart(...made) < 0.5, `${name}: ${apart(...made)} mm apart`);
@@ -154,13 +154,13 @@ test('A6, 21: Folded leads to the triangle and back to the whole flake, with wha
   await app.view('close');
   assert.deepEqual([await scaleOf(app), await app.place([50, 0])], turned.slice(0, 2));
   // Its two steps are still two steps, in Folded too.
-  await app.press('#undo');
-  await app.press('#undo');
+  await app.step('undo');
+  await app.step('undo');
   await app.view('triangle');
-  assert.deepEqual([(await app.dots()).length, await app.ready('undo')], [0, false]);
-  await app.press('#redo');
+  assert.deepEqual([(await app.dots()).length, await app.can('undo')], [0, false]);
+  await app.step('redo');
   assert.equal((await app.dots()).length, 2);
-  await app.press('#redo');
+  await app.step('redo');
   await app.press('#cut');
   assert.deepEqual([await app.count(), await app.hint()], [1, 'Dotted lines show the paper you cut away']);
   assert.deepEqual(app.errors, []);
@@ -418,7 +418,7 @@ test('29, 19: every reason a shape cannot be cut is given in Folded too', async 
   assert.equal(text, 'There is no room left for this shape. Undo a cut to make room.');
 });
 
-test('30: the same cuts give the same flake, scale and count open or in Folded', async () => {
+test('30: the same cuts give the same flake, level and count open or in Folded', async () => {
   const made = [];
   for (const isFolded of [false, true]) {
     const app = await (isFolded ? folded : open)(quiet);
@@ -434,12 +434,12 @@ test('30: the same cuts give the same flake, scale and count open or in Folded',
     await app.drag([at, await app.place(polar(70, 22))], { onPage: true });
     await app.page.tap('#cut');
     assert.equal(await app.count(), 4, await app.message());
-    const level = await app.level();
+    const [level, meter] = [await app.level(), await app.meter()];
+    assert.equal(meter.words, `${level}, 4 cuts`);
     await app.unfold();
-    const scale = await app.scale();
     const flake = parsePath(await app.page.getAttribute('#flake .paper', 'd'));
-    assert.equal(scale.words, `${level}, 4 cuts`);
-    made.push([flake, scale]);
+    assert.equal(await app.award(), level);
+    made.push([flake, meter]);
     if (isFolded) {
       await app.page.tap('#keep-designing');
       await app.press('#fold');
@@ -536,7 +536,7 @@ test('38: by keyboard alone: into Folded, a Line with a corner, a dot that stops
   await page.focus('#stage');
   await press('Enter');
   assert.equal(await app.count(), 1, await app.message());
-  await press('Tab', 'Tab', 'Tab');
+  await press(...times(5, 'Tab')); // Folded, Undo, Redo, Draw
   assert.equal(await active(), 'shapes');
   await page.waitForTimeout(350);
   await press('Enter', ...times(4, 'ArrowRight'), 'Tab', 'Tab', 'Space');
@@ -550,7 +550,7 @@ test('38: by keyboard alone: into Folded, a Line with a corner, a dot that stops
   assert.equal(await app.count(), 2, await app.message());
   assert.deepEqual(await openFlake(app), [], 'after keys');
   await page.waitForTimeout(350);
-  await press(...times(4, 'Tab'), 'Enter');
+  await press(...times(6, 'Tab'), 'Enter');
   assert.equal(await active(), 'finish-title');
   assert.deepEqual(app.errors, []);
 });

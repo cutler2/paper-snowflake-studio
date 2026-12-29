@@ -49,8 +49,8 @@ for (const [where, options] of Object.entries(PLACES)) {
       await app.press(end);
     }
     assert.equal(await app.count(), 1, await app.message());
-    await app.press('#undo');
-    await app.press('#redo');
+    await app.step('undo');
+    await app.step('redo');
     assert.equal(await app.count(), 1);
     // A shape: chosen, slid along, taken to the next fold line, resized and cut.
     await app.shapes('house');
@@ -68,8 +68,10 @@ for (const [where, options] of Object.entries(PLACES)) {
     await app.tool('free');
     await app.cut([polar(30, -5), polar(36, 13), polar(42, -5)]);
     assert.equal(await app.count(), 3, await app.message());
+    const { label, words } = await app.meter();
+    assert.match(words, /^(Easy|Medium|Hard), 3 cuts$/);
     await app.unfold();
-    assert.match((await app.scale()).words, /^(Easy|Medium|Hard), 3 cuts$/);
+    assert.equal(await app.award(), label);
     await app.press('#keep-designing');
     if (folds) await app.press('#fold');
     const drawn = await app.drawn();
@@ -84,7 +86,7 @@ for (const [where, options] of Object.entries(PLACES)) {
     await saves(page, () => app.press('#save'));
     await app.press('#new-flake');
     assert.equal(await app.count(), 0);
-    await app.press('#undo');
+    await app.step('undo');
     assert.deepEqual([await app.count(), await app.drawn()], [3, drawn]);
     await clean(app);
   });

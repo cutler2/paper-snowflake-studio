@@ -65,7 +65,7 @@ for (const size of COMPUTERS) {
     assert.ok(await page.isVisible('#keys') && await hasRoom(page), 'the key guide has room');
     await app.press('#cancel');
     for (const label of ['Easy', 'Medium', 'Hard', 'Expert']) {
-      await page.evaluate((name) => { for (const e of document.querySelectorAll('#level .labels span')) e.classList.toggle('now', e.textContent === name); }, label);
+      await page.evaluate((name) => { for (const e of document.querySelectorAll('#labels span')) e.classList.toggle('now', e.textContent === name); }, label);
       await fine(label);
     }
     assert.ok((await page.locator('#folded svg').boundingBox()).height >= 90, 'the folded picture is large enough');
@@ -103,7 +103,7 @@ test('36: the same stroke in any of the twelve panels gives the same flake', asy
       first ??= flake;
       const gap = apart(first, flake);
       assert.ok(gap <= 0.5, `panel ${panel} is ${gap} mm off`);
-      await app.press('#undo');
+      await app.step('undo');
     }
     await app.context.close();
   }
@@ -145,7 +145,7 @@ test('36: every tool, Swap sides and all three shapes cut just what is tinted, a
     assert.ok(await cutTinted(own) > 100, await own.message());
     await own.context.close();
   }
-  await app.press('#undo');
+  await app.step('undo');
   assert.equal(await triangle(), seen.at(-2));
   assert.deepEqual(app.errors, []);
 });
@@ -203,7 +203,7 @@ test('changing size keeps a waiting line, the design, and the view and Turn of t
   const [names, fall] = [await dots(), await page.getAttribute('#main .fall', 'd')];
   for (const size of [COMPUTER, PHONE, COMPUTER]) {
     await resize(app, size);
-    assert.deepEqual([await dots(), await page.getAttribute('#main .fall', 'd'), await app.ready('undo')], [names, fall, true]);
+    assert.deepEqual([await dots(), await page.getAttribute('#main .fall', 'd'), await app.can('undo')], [names, fall, true]);
     const area = await page.locator('#area').boundingBox();
     for (const { at: [x, y] } of await app.dots()) assert.ok(x > area.x && x < area.x + area.width && y > area.y && y < area.y + area.height);
     if (size === PHONE) assert.match(`${await page.textContent('#zoom')} ${await page.getAttribute('#turn', 'aria-label')}`, /^Whole .*between two points/);
@@ -241,6 +241,7 @@ test('a window that grows ends Center and Folded, and what waits stays', async (
   const { page } = app;
   const now = () => page.getAttribute('#main .line', 'd');
   const press = (id) => app.press(`#${id}`);
+  await app.cut(DIAMOND); // which brings Undo and Redo
   await app.drag([polar(24, 0), polar(32, 15), polar(38, 0)]);
   const line = await now();
   await press('undo');
@@ -440,7 +441,7 @@ test('the second half of a double click on Cut or Cut it out does not press Done
       assert.deepEqual([await app.count(), ...await shown(app, 'finish', 'printing')], [1, false, false]);
       await wait(app);
       if (at === x + 5) {
-        await app.press('#undo');
+        await app.step('undo');
         if (shape) await app.shapes('house');
         else await app.drag(DIAMOND);
       }

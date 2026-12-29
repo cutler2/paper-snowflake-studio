@@ -32,12 +32,12 @@ async function go(app, id) {
   await app.press(`#${id}`);
   await pause(app.page);
 }
-const blank = (page) => page.evaluate(() => document.getElementById('undo').hidden && document.getElementById('level').hidden && !document.querySelector('#main .line').getAttribute('d'));
+const blank = (page) => page.evaluate(() => document.getElementById('steps').hidden && document.getElementById('level').hidden && !document.querySelector('#main .line').getAttribute('d'));
 /** Everything in the designer that a person made or chose. */
 const designer = (page) => page.evaluate(() => [
   ...['#main .paper', '#main .line', '#main .fall'].map((s) => document.querySelector(s).getAttribute('d')),
   ...[...document.querySelectorAll('.dot')].map((e) => e.getAttribute('aria-label') + e.style.transform),
-  ...[...document.querySelectorAll('#app button')].map((e) => [e.id, e.hidden, e.getAttribute('aria-checked'), e.getAttribute('aria-pressed'), e.textContent].join()),
+  ...[...document.querySelectorAll('#app button')].map((e) => [e.id, e.hidden, e.getAttribute('aria-disabled'), e.getAttribute('aria-checked'), e.getAttribute('aria-pressed'), e.textContent].join()),
   document.getElementById('app').dataset.view, document.getElementById('hint').textContent, document.getElementById('level').textContent,
 ]);
 
@@ -161,7 +161,7 @@ test('B3: played from How it works, it leaves the flake, the waiting line, the v
       assert.deepEqual(await designer(page), before, how);
     }
     for (let i = 0; i < 2; i++) await go(app, 'undo');
-    assert.ok(await page.isHidden('#undo'));
+    assert.equal(await app.can('undo'), false);
     assert.deepEqual(app.errors, []);
   }
 });

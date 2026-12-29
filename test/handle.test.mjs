@@ -121,7 +121,7 @@ Object.entries(WAYS).forEach(([where, [options, prepare]], way, { length }) => {
       assert.deepEqual([made.ok, await app.ready(id)], [true, true], `${what}: ${await app.message()}`);
       await app.press(`#${id}`);
       if (!folded) assert.ok(apart(await app.flake(), unfold(made.design.outline)) < 0.1, what);
-      await app.press('#undo');
+      await app.step('undo');
       assert.equal(await app.count(), 0);
     }
     assert.deepEqual(app.errors, []);

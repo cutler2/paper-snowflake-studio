@@ -28,44 +28,33 @@ h1, h2, p { margin: 0; }
   display: grid; grid-template: 44px 54px minmax(0, 1fr) 44px minmax(48px, auto) minmax(55px, auto) / minmax(0, 1fr);
   gap: 5px; height: min(100%, 100dvh); max-width: 600px; margin: 0 auto; padding: 4px 0 8px;
 }
-header { grid-row: 1; display: grid; grid-template-columns: 44px 44px minmax(0, 1fr) 44px 44px; gap: 6px; align-items: center; padding: 0 10px; }
-#home { grid-area: 1 / 1; }
-#level { grid-area: 1 / 2 / 2 / 4; }
-#undo { grid-area: 1 / 4; } /* it never moves, so that pressing it again cannot land on Redo */
-#redo { grid-area: 1 / 5; }
+header { grid-row: 1; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; align-items: center; padding: 0 10px; }
 #notes { grid-row: 2; }
 #area { grid-row: 3; }
-#views { grid-row: 4; }
+#views, #steps { grid-area: 4 / 1; }
 #tools { grid-row: 5; }
 #actions { grid-row: 6; }
 #shape-sheet { grid-row: 5 / 7; }
 
 /* How hard the flake is to cut. Solid is the flake as it is, striped what the waiting cut adds, and hollow what it takes away. */
-#scale { position: relative; display: flex; align-items: center; gap: 12px; padding: 0 4px; user-select: none; -webkit-user-select: none; }
-#full-scale { flex: 1; min-width: 0; }
-.bar { position: relative; height: 14px; overflow: hidden; background: #fff; border: 1.5px solid var(--edge); border-radius: 7px; }
-.bar i { position: absolute; top: 0; bottom: 0; left: 0; }
-.bar::after { /* where one label ends and the next begins */
+#level { position: relative; display: flex; align-items: center; gap: 8px; user-select: none; -webkit-user-select: none; }
+#meter { flex: 1; min-width: 0; }
+#bar { position: relative; height: 14px; overflow: hidden; background: #fff; border: 1.5px solid var(--edge); border-radius: 7px; }
+#bar i { position: absolute; top: 0; bottom: 0; left: 0; }
+#bar::after { /* where one label ends and the next begins */
   content: ""; position: absolute; inset: 0;
   background: 25% 0 / 1.5px 100% no-repeat linear-gradient(var(--edge) 0 0), 50% 0 / 1.5px 100% no-repeat linear-gradient(var(--edge) 0 0),
     75% 0 / 1.5px 100% no-repeat linear-gradient(var(--edge) 0 0);
 }
-.full { background: var(--ink); }
-.change.adds { background: repeating-linear-gradient(90deg, var(--live) 0 2px, #fff 2px 4px); }
-.change.goes { border: 1px dashed var(--ink); }
-.labels { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 2px; font-size: 13px; line-height: 17px; text-align: center; }
-.labels span { justify-self: center; padding: 0 7px; border-radius: 9px; }
-.labels .now { background: var(--ink); color: #fff; font-weight: 600; }
-/* The slim one in the designer is lighter than the tools. */
-#level { user-select: none; -webkit-user-select: none; }
-#level .meter { max-width: 230px; margin: 0 auto; }
-#level .bar { height: 7px; border: 1px solid #6a869a; }
-#level .full { background: var(--line); }
-#level .labels { font-size: 11.5px; line-height: 15px; color: var(--line); }
-#level .labels span { padding: 0; }
-#level .labels .now { background: none; color: var(--ink); font-weight: 700; text-decoration: underline 1.5px; text-underline-offset: 2px; }
+#full { background: var(--ink); }
+#change.adds { border: 1.5px solid var(--live); background: repeating-linear-gradient(135deg, var(--live) 0 2px, #fff 2px 5px); }
+#change.goes { border: 1.5px dashed var(--ink); }
+/* On a narrow phone the marker may reach into the empty sides of its neighbors, so that each name stays under its part. */
+#labels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 2px; font-size: 13px; line-height: 17px; text-align: center; }
+#labels span { justify-self: center; padding: 0 7px; border-radius: 9px; }
+#labels .now { background: var(--ink); color: #fff; font-weight: 600; }
 /* Wide enough for "12 cuts", so that the bar keeps its width. */
-#count { min-width: 4em; text-align: right; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#count { min-width: 3.8em; text-align: right; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 button {
   min-height: 44px; min-width: 44px; padding: 0 14px; font: inherit; font-weight: 500; color: var(--ink);
@@ -77,7 +66,7 @@ button[aria-disabled="true"] { background: #edf2f6; border: 1.5px dashed var(--e
 /* What is chosen, or on. Only the next step to take is filled. */
 :is(#sets, #shape, #all-tools, .menu) [aria-checked="true"] { background: var(--pale); border-color: var(--blue); box-shadow: inset 0 0 0 2px var(--blue); }
 @media (hover: hover) {
-  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #views button, #finish-view button, #hero):hover { background: #e9f2f8; }
+  button:not(.main, [aria-disabled="true"], [aria-checked="true"], #views button, #steps button, #finish-view button, #hero):hover { background: #e9f2f8; }
   button.main:not([aria-disabled="true"]):hover { background: #164a70; }
 }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -153,9 +142,10 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   background: var(--alarm); color: #fff; line-height: 17px; font-size: 12px; font-weight: 700;
 }
 .fine #message:not(:empty)::before { content: "i"; background: var(--blue); }
-/* The view buttons are lighter and smaller than the tools, though a finger has as much to touch. However many there are, they
-   are in the middle, with Swap sides last. */
+/* The view buttons are lighter and smaller than the tools, though a finger has as much to touch. They are at the left, with Swap
+   sides last, and the space at the right is for Undo and Redo, also before those are there. */
 :is(#views, #finish-view) { flex: none; display: flex; justify-content: center; gap: 8px; }
+#views { justify-content: start; gap: 6px; padding: 0 108px 0 10px; }
 :is(#views, #finish-view) button {
   position: relative; z-index: 0; flex: 0 1 104px; padding: 0; background: none; border: 0; border-radius: 22px; color: var(--line); font-size: 14px;
 }
@@ -163,6 +153,15 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 :is(#views, #finish-view) button::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid #6a869a; border-radius: 16px; }
 :is(#views, #finish-view) [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
 :is(#views, #finish-view) [aria-pressed="true"]::before { background: var(--pale); border: 2px solid var(--blue); }
+
+/* Undo and Redo are one light control in two halves. */
+#steps { position: relative; justify-self: end; display: flex; margin-right: 10px; }
+#steps button { position: relative; z-index: 0; width: 44px; padding: 0; background: none; border: 0; border-radius: 22px; color: var(--ink); }
+#steps button::before { content: ""; position: absolute; z-index: -1; inset: 5px 0; background: #fff; border: 1px solid #6a869a; border-radius: 17px 0 0 17px; }
+#steps button + button::before { border-left: 0; border-radius: 0 17px 17px 0; }
+#steps button svg { margin: auto; }
+#steps [aria-disabled="true"] { color: #9db0be; }
+#steps [aria-disabled="true"]::before { background: #e9f0f5; }
 
 /* The tools are one control in two halves. */
 #tools { display: grid; grid-template-columns: 1fr 1fr; padding: 0 10px; }
@@ -215,7 +214,16 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .screen p { font-size: 15px; line-height: 1.28; text-align: center; text-wrap: balance; }
 .choices { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .choices button { min-height: 48px; padding: 0 8px; }
-.opening :is(.choices, #finish-view, #opened) { visibility: hidden; }
+.opening :is(.choices, #finish-view, #award, #opened) { visibility: hidden; }
+/* The level as a small award: a medal on a ribbon. It has no edge or shadow, which would make it look like a button. */
+#award { position: relative; justify-self: center; display: flex; align-items: center; }
+#award svg { position: relative; z-index: 1; width: 38px; height: 38px; margin-right: -19px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#award .rim { stroke: var(--blue); stroke-width: 5; stroke-dasharray: 0 7.12; }
+#award .disc { fill: var(--blue); stroke: none; }
+#award b {
+  padding: 0 24px 0 28px; font-size: 17px; line-height: 28px; font-weight: 700; letter-spacing: .02em; background: #c4daeb;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
+}
 .ring { fill: var(--ice); }
 #flake { overflow: visible; fill: none; stroke-width: 0; } /* half folded, a corner goes a little past it */
 #flake path { stroke-linejoin: round; stroke-linecap: round; }
@@ -400,7 +408,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #area { grid-area: 1 / 1 / -1 / 2; position: sticky; top: 0; height: 100vh; height: 100dvh; }
   #app > :not(#area) { grid-column: 2; }
   header { margin-top: 4px; }
-  #views { grid-row: 3; }
+  #views, #steps { grid-row: 3; }
   #tools { grid-row: 4; }
   #actions { grid-row: 5; }
   #shape-sheet { grid-row: 4 / 6; align-self: start; margin: 0; padding-bottom: 6px; border-radius: 14px; }
@@ -423,10 +431,12 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .computer > * { grid-column: 2; }
 .computer #area { grid-area: 1 / 1 / 5 / 2; margin: -8px 8px 0 0; }
 .computer #notes { grid-area: 5 / 1; }
-.computer #views { grid-area: 6 / 1; }
-.computer header { grid-template-rows: 44px 24px; padding: 0 0 8px; }
+.computer :is(#views, #steps) { grid-area: 6 / 1; }
+.computer #views { justify-content: center; padding: 0; }
+.computer #steps { align-self: center; margin-right: 18px; }
+.computer header { grid-template-rows: 44px 33px; padding: 0 0 8px; }
 .computer #level { grid-area: 2 / 1 / 3 / -1; }
-.computer #level .meter { max-width: none; }
+.computer #count { position: absolute; left: 56px; bottom: calc(100% + 8px); line-height: 44px; text-align: left; } /* beside the button for the title */
 .computer #all-tools { grid-row: 2; display: flex; padding: 10px 10px 6px; background: #fff; border-radius: 14px 14px 0 0; margin-bottom: -4px; }
 .computer #shape-sheet { grid-row: 3; margin: 0; padding: 6px 10px 10px; border: 0; border-radius: 0 0 14px 14px; }
 .computer > [inert]:is(#all-tools, #shape-sheet) > * { opacity: .35; }

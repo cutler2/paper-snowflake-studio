@@ -213,22 +213,27 @@ export async function open({ mouse = false, ...options } = {}) {
     count: async () => cutsIn(await page.getAttribute('#folded .paper', 'd')),
     /** The level marked on the meter of the designer, or null while there is none. */
     level: () => page.evaluate(() => { const e = document.getElementById('level'); return e.hidden ? null : e.querySelector('.now').textContent; }),
-    /** The meter of the designer: its label, how much of it is solid, what a waiting cut would change, both as parts of the whole, and what is read out. */
+    /** The meter of the designer: its label, how much of it is solid, what a waiting cut would change, both as parts of the whole, the number beside it, and what is read out. */
     meter: () => page.evaluate(() => {
-      const [full, change, now, words] = ['.full', '.change', '.now', '.words'].map((name) => document.querySelector(`#level ${name}`));
+      const [full, change, now, count, words] = ['#full', '#change', '#labels .now', '#count', '#scale-words'].map((name) => document.querySelector(name));
       const by = change.hidden ? 0 : (parseFloat(change.style.width) / 100) * (change.matches('.adds') ? 1 : -1);
-      return { label: now.textContent, full: parseFloat(full.style.width) / 100, by, words: words.textContent };
+      return { label: now.textContent, full: parseFloat(full.style.width) / 100, by, count: count.textContent, words: words.textContent };
     }),
     message: async () => {
       await page.waitForTimeout(60); // the same message again comes after a short gap
       return page.textContent('#message');
     },
     hint: () => page.evaluate(() => { const e = document.getElementById('hint'); return e.hidden ? null : e.textContent; }),
-    /** The scale on the finish screen: its label, how much of it is full, the number beside it, and what a screen reader reads. */
-    scale: () => page.evaluate(() => ({
-      label: document.querySelector('#scale .now')?.textContent ?? null, full: parseFloat(document.querySelector('#scale .full').style.width) / 100,
-      count: document.getElementById('count').textContent, words: document.querySelector('#scale .words').textContent,
-    })),
+    /** The level that the finish screen awards. */
+    award: () => page.textContent('#achieved'),
+    /** Press Undo or Redo. Before the first cut they are only there by key. */
+    step: async (id) => {
+      if (await page.isVisible('#steps')) await press(`#${id}`);
+      else await page.keyboard.press(id === 'undo' ? 'Control+z' : 'Control+y');
+      await settle();
+    },
+    /** Whether Undo or Redo has a step, also before the buttons are there. */
+    can: async (id) => (await page.getAttribute(`#${id}`, 'aria-disabled')) !== 'true',
     /** Whether a button is there and can be pressed. */
     ready: async (id = 'cut') => await page.isVisible(`#${id}`) && (await page.getAttribute(`#${id}`, 'aria-disabled')) !== 'true',
     /** The flake on screen as loops, y up, and as text to compare. */
@@ -236,7 +241,7 @@ export async function open({ mouse = false, ...options } = {}) {
     drawn: () => page.getAttribute('#main .paper', 'd'),
     /** Everything a refusal or a waiting line must leave alone. */
     design: () => page.evaluate(() => [document.querySelector('#main .paper').getAttribute('d'),
-      ...['level', 'undo', 'redo'].map((id) => document.getElementById(id).hidden)].join()),
+      ...['level', 'steps'].map((id) => document.getElementById(id).hidden), ...['undo', 'redo'].map((id) => document.getElementById(id).getAttribute('aria-disabled'))].join()),
     /** The middle of each dot, on the page. */
     dots: () => page.evaluate(() => [...document.querySelectorAll('.dot')].map((e) => {
       const { x, y, width, height } = e.getBoundingClientRect();
