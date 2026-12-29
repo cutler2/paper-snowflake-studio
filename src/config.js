@@ -1,5 +1,7 @@
 // Every number a paper trial might change lives here. All sizes are mm on the printed paper.
 
+export const DESCRIBE_FOR_ALL = false; // whether everyone has Describe, or only who opens the page with `?beta`. Turning it on needs the CEO's yes
+
 export const RADIUS = 100; // centre to point of the flake
 export const SNAP = 4; // a cut's end jumps to an edge this near, unless the screen says otherwise
 export const SLIT_WIDTH = 1; // a line this near an edge leaves a slit too thin for scissors...

@@ -1,7 +1,8 @@
 // The design with its undo and redo steps, as snapshots that are never changed in place.
 import { newDesign } from './rules.js';
 
-export const start = () => ({ design: newDesign(), past: [], future: [] });
+/** A fresh history, for an uncut flake or for one that is made already. */
+export const start = (design = newDesign()) => ({ design, past: [], future: [] });
 
 /** Move to a new design, which one undo reverses. It clears redo. */
 export const go = ({ design, past }, next) => ({ design: next, past: [...past, design], future: [] });

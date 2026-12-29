@@ -1,6 +1,9 @@
 // The page: turns touch, mouse and keys into cuts, waiting lines and waiting shapes, and says what is going on.
-import { DOTS_APART, SETS, SHAPES } from './config.js';
+import { needsKey } from './ask.js';
+import { drawChoice, onChoice } from './choice.js';
+import { DESCRIBE_FOR_ALL, DOTS_APART, SETS, SHAPES } from './config.js';
 import { createDemo } from './demo.js';
+import { createDescribe } from './describe.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { dist, fromPanel, joinAt, lerp, pathData, toPanel } from './geometry.js';
@@ -10,7 +13,7 @@ import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
 import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
 import { drawScale, inWords } from './scale.js';
 import { score } from './score.js';
-import { SECOND_TAP, appeared, closeScreen, inDesigner, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
+import { COMPUTER, SECOND_TAP, appeared, closeScreen, inDesigner, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
 import { isNew as isDemoNew } from './seen.js';
 import * as history from './state.js';
 import { canWait, cutStroke, foldPoint, onPaper, panelOf } from './strokes.js';
@@ -20,7 +23,6 @@ import { createView } from './view.js';
 const $ = (id) => document.getElementById(id);
 const TAP = 6; // points a finger may move and still be tapping
 const CLOSE = 1.5; // points between two places on a stroke that are worth telling apart
-const COMPUTER = matchMedia('(min-width: 1000px) and (min-height: 600px)'); // room for the whole flake with the tools beside it
 const PRINTING = matchMedia('print');
 const TOUCH = { free: 16, line: 22, curve: 22 }; // how near a dot a finger has to be to take it
 
@@ -30,6 +32,10 @@ const TOOLS = {
   line: { label: 'Line', button: 'Line', icon: icon('M4 19L20 5') },
   curve: { label: 'Curve', button: 'Curve', icon: icon('M4 18C6 3 18 3 20 18') },
 };
+
+// Describe is a beta: it shows with `?beta` in the address. Without it, nothing of it is left in the page.
+const hasDescribe = DESCRIBE_FOR_ALL || new URLSearchParams(location.search).has('beta');
+if (!hasDescribe) for (const e of document.querySelectorAll('[data-beta]')) e.remove();
 
 let state = history.start();
 let tool = 'free';
@@ -41,6 +47,7 @@ let sheet = null;
 let set = 'Basics'; // the shapes in view
 let wanted = 24; // mm, the size last set by hand, which the next shape starts at if it fits
 let verdict = null; // whether what is waiting can be cut, and what that would do
+let picked = null; // the design that was last picked in Describe
 let unfolded = null; // the design that Unfold was last pressed on, which the title shows open
 let scored = score(state.design.outline); // how hard the flake is to cut as it is
 let atLimit = null; // the message about a bend or a size that has just been stopped at its limit
@@ -258,6 +265,7 @@ function layout() {
   const lineWaits = Boolean(waiting.line) && !sheet;
   const waits = lineWaits || Boolean(wide && sheet); // on a computer a shape waits with no sheet over the buttons
   const sheetOpen = !wide && Boolean(sheet);
+  const offered = hasDescribe && !waits && !sheetOpen && (!cuts || state.design === picked);
   return {
     level: cuts,
     steps: state.past.length + state.future.length > 0, // from the first cut on, also when it is undone
@@ -276,6 +284,7 @@ function layout() {
     cancel: waits,
     cut: waits,
     unfold: cuts && !waits,
+    ...(hasDescribe && { describing: offered, 'describe-here': !cuts, 'pick-another': cuts, ...(needsKey && { 'here-needs': !cuts }) }),
   };
 }
 
@@ -288,6 +297,7 @@ function drawControls() {
     if (!yes && $(id).contains(document.activeElement)) $('stage').focus({ preventScroll: true });
     $(id).hidden = !yes;
   }
+  $('app').classList.toggle('offers', Boolean(shown.describing));
   const locked = wide && Boolean(waiting.line) && !sheet; // the tools step aside, but stay in view
   for (const id of ['all-tools', 'shape-sheet']) {
     if (locked && $(id).contains(document.activeElement)) $('stage').focus({ preventScroll: true });
@@ -320,13 +330,6 @@ function drawShapes() {
   drawChoice('sets', set, set);
   drawChoice('shape', sheet?.shape, own.includes(sheet?.shape) ? sheet.shape : own[0]); // with none, Tab goes to the first
   enable('cut-out', sheet?.shape && verdict.ok);
-}
-/** One choice of several buttons: which is chosen, and which Tab goes to. */
-function drawChoice(id, chosen, stop) {
-  for (const button of $(id).children) {
-    button.setAttribute('aria-checked', String(button.value === chosen));
-    button.tabIndex = button.value === stop ? 0 : -1;
-  }
 }
 
 const centered = () => `The fold line ${view.turned ? 'between two points' : 'to a point'} is in the center`;
@@ -778,6 +781,7 @@ document.addEventListener('pointerdown', (event) => {
     byMouse = !byMouse;
     drawWords();
     finish.drawHint();
+    describe?.drawHint();
   }
   if (active && event.pointerId !== active.id) interrupted();
   forget();
@@ -972,23 +976,6 @@ document.addEventListener('keydown', (event) => {
 /** For a button that stays where it is, so that every press counts, however quick. */
 const onPress = (id, action) => $(id).addEventListener('click', action);
 
-/** Choose one of several buttons, by a press or with the arrow keys. */
-function onChoice(id, choose, press = onPress) {
-  press(id, (event) => {
-    const button = event.target.closest('button');
-    if (button) choose(button.value);
-  });
-  $(id).addEventListener('keydown', (event) => {
-    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (!by || !isArrow(event)) return;
-    event.preventDefault();
-    const all = [...$(id).children];
-    const next = all.at((all.indexOf(event.target) + by) % all.length);
-    choose(next.value);
-    next.focus({ preventScroll: true });
-  });
-}
-
 /** A button that leads to a view with other buttons in its place. */
 const onViewPress = (id, change, words) => onPress(id, () => {
   lookAgain(change, words);
@@ -1018,7 +1005,7 @@ onPress('cancel', cancel);
 onPress('flip', flip);
 $('cut').addEventListener('click', () => (sheet ? cutOut() : cutLine())); // even when it cannot cut, to repeat why
 $('all-tools').innerHTML = Object.entries(TOOLS).map(([value, { label }]) => `<button type="button" role="radio" value="${value}">${label}</button>`).join('');
-onChoice('all-tools', chooseTool);
+onChoice('all-tools', chooseTool, onPress);
 $('tool').addEventListener('click', () => openMenu(
   $('tool'), 'Drawing tool', Object.entries(TOOLS).map(([value, { label, icon: picture }]) => ({ value, label, icon: picture })), tool, chooseTool,
 ));
@@ -1069,7 +1056,28 @@ function openDesigner() {
 }
 
 const demo = createDemo(announce, openDesigner);
-const title = createTitle(announce, openDesigner, () => demo.play($('to-how')));
+/** Put a flake that Describe made in place of this one. There is nothing to undo until it is cut. */
+function pick(design) {
+  dropLine();
+  sheet = null;
+  picked = design;
+  change(history.start(design));
+  view.reset();
+  point = [0, 60];
+  if (inDesigner()) draw();
+  else openDesigner();
+  $('stage').focus({ preventScroll: true });
+  announceScale();
+}
+
+const title = createTitle(announce, openDesigner, () => demo.play($('to-how')), hasDescribe && ((...from) => describe.open(...from)));
+const describe = hasDescribe ? createDescribe({
+  announce, forHand, pick, openPrivacy: title.openPrivacy, designMyself: () => { if (!inDesigner()) openDesigner(); },
+}) : null;
+if (describe) {
+  onNewPress('describe-here', () => describe.open($('describe-here')));
+  onNewPress('pick-another', () => describe.again($('pick-another')));
+}
 onNewPress('play-design', () => (isDemoNew() ? demo.play($('play-design')) : openDesigner()));
 onNewPress('keep-going', openDesigner);
 onNewPress('start-over', () => {

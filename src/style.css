@@ -33,7 +33,7 @@ header { grid-row: 1; display: grid; grid-template-columns: 44px minmax(0, 1fr);
 #area { grid-row: 3; }
 #views, #steps { grid-area: 4 / 1; }
 #tools, #flip { grid-area: 5 / 1; }
-#actions { grid-row: 6; }
+#actions { grid-area: 6 / 1; }
 #shape-sheet { grid-row: 5 / 7; }
 
 /* How hard the flake is to cut. Solid is the flake as it is, striped what the waiting cut adds, and hollow what it takes away. */
@@ -64,7 +64,9 @@ button, #feedback a {
 button.main { background: var(--blue); border-color: var(--blue); color: #fff; }
 button[aria-disabled="true"] { background: #edf2f6; border: 1.5px dashed var(--edge); color: #526a7c; cursor: not-allowed; }
 /* What is chosen, or on. Only the next step to take is filled. */
-:is(#sets, #shape, #all-tools, .menu) [aria-checked="true"] { background: var(--pale); border-color: var(--blue); box-shadow: inset 0 0 0 2px var(--blue); }
+/* A small mark for what is not finished for everyone. */
+.tag { display: inline-block; padding: 0 7px; border: 1px solid currentColor; border-radius: 10px; font-size: 13px; font-weight: 500; line-height: 18px; letter-spacing: 0; }
+:is(#sets, #shape, #all-tools, #styles, .menu) [aria-checked="true"] { background: var(--pale); border-color: var(--blue); box-shadow: inset 0 0 0 2px var(--blue); }
 @media (hover: hover) {
   button:not(.main, [aria-disabled="true"], [aria-checked="true"], #views button, #steps button, #finish .top button, #show-folded, #flip, #area button, #hero, #stop-fall):hover, #feedback a:hover { background: #e9f2f8; }
   button.main:not([aria-disabled="true"]):hover { background: #164a70; }
@@ -191,6 +193,13 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #tools button { min-height: 48px; font-size: 17px; font-weight: 600; border: 2px solid var(--line); }
 #tools button:first-child { border-radius: 12px 0 0 12px; }
 #tools button:last-child { border-left: 0; border-radius: 0 12px 12px 0; }
+/* With Describe, or a flake just picked, there is a third part, and the words about it are in the empty row below. */
+#describing { display: contents; }
+#describing button { grid-area: 5 / 1; justify-self: end; width: calc((100% - 20px) * .42); min-height: 48px; margin-right: 10px; padding: 0 4px; font-size: 17px; font-weight: 600; border: 2px solid var(--line); border-left: 0; border-radius: 0 12px 12px 0; white-space: nowrap; }
+#describing .tag { margin-left: 3px; vertical-align: 1px; }
+#describing p { grid-area: 6 / 1; align-self: center; padding: 0 10px; font-size: 15px; text-align: center; }
+.offers #tools { width: calc((100% - 20px) * .58 + 10px); padding-right: 0; }
+.offers #tools button:last-child { border-radius: 0; }
 :is(#message, #keys) { font-size: 14px; line-height: 1.24; }
 #actions { display: flex; align-items: end; gap: 8px; padding: 0 10px; }
 :is(#actions, #shape-sheet) .main { min-height: 52px; font-size: 19px; font-weight: 600; border-radius: 14px; }
@@ -334,6 +343,10 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #play { display: grid; gap: 10px; margin-top: 18px; }
 #play button { min-height: 58px; border-radius: 14px; font-size: 21px; font-weight: 600; box-shadow: 0 3px 8px rgb(27 49 67 / .18); }
 
+#play #describe-title { line-height: 1.2; box-shadow: 0 2px 6px rgb(27 49 67 / .12); }
+#describe-title .tag { margin-left: 4px; vertical-align: 3px; }
+#describe-title small { display: block; font-size: 15px; font-weight: 400; }
+
 #more { display: flex; flex-wrap: wrap; justify-content: space-evenly; margin: 6px 0 -8px; }
 #more button { background: none; border-color: transparent; font-size: 17px; text-decoration: underline 1px; text-underline-offset: 5px; }
 /* ---- How it works and About ---- */
@@ -417,11 +430,81 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #policy section { break-inside: avoid; padding-bottom: 18px; }
 #policy h3 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
 #policy ul { display: grid; gap: 5px; margin: 0; padding-left: 1.2em; }
+#policy p + ul { margin: 8px 0; }
+#policy p + p { margin-top: 8px; }
 #policy .whole { white-space: nowrap; }
 #policy a { position: relative; padding-block: 13px; color: inherit; } /* so that a finger has 44 points, over the lines around it */
 #policy a:focus-visible { padding-block: 0; } /* the ring goes round the words, not through the line above */
 
+/* ---- Describe: the key, the description, and the flakes to pick from ---- */
+:is(#key, #get-key, #describe, #pick) {
+  gap: 10px; overflow: hidden auto; padding: 6px max(16px, calc(50vw - 260px)) max(12px, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at var(--glow, 50% 27%), #b3cfe3, transparent 80vmin), linear-gradient(#edf4f9, #dfeaf3);
+}
+:is(#key, #get-key, #describe, #pick) > * { flex: none; }
+:is(#key, #get-key, #describe, #pick) .top { align-items: start; gap: 10px; }
+:is(#key, #get-key, #describe, #pick) h2 { min-height: 44px; padding: 8px 0; line-height: 28px; line-height: calc(28em / 22); }
+:is(#key, #describe) h2 { min-height: 0; padding-bottom: 0; font-size: min(1.35rem, 5.6vw); }
+:is(#key, #get-key, #describe, #pick) .top button { flex: none; }
+.screen .tag { margin-top: 2px; font-size: 13px; line-height: calc(18em / 13); }
+:is(#key, #get-key, #describe) :is(p, li, label):not(.tag, .message) { font-size: 17px; line-height: 1.4; text-align: left; text-wrap: pretty; }
+#key-why { display: grid; gap: 8px; }
+:is(#key-form, #describe-form) { display: flex; flex-direction: column; gap: 8px; }
+:is(#key-field, #words) {
+  width: 100%; min-height: 48px; padding: 10px 12px; font: inherit; font-size: 17px; line-height: 1.4; color: var(--ink); background: #fff;
+  border: 1.5px solid var(--edge); border-radius: 10px; -webkit-appearance: none; appearance: none;
+}
+#words { display: block; height: calc(5 * 1.4em + 23px); resize: none; }
+#words:read-only { background: #edf2f6; }
+:is(#key-form label, #style-name) { font-weight: 600; }
+:is(#key, #describe) .message { min-height: 0; font-size: 16px; line-height: 1.35; text-align: left; }
+:is(#key, #describe) .message:empty { display: none; }
+:is(#key, #describe) .message::before { text-align: center; }
+:is(#key, #describe, #pick) :is(.main, #stop-asking, #see-flakes, #design-myself) { min-height: 52px; border-radius: 14px; font-size: 19px; font-weight: 600; }
+.links { display: flex; flex-wrap: wrap; justify-content: space-evenly; }
+.links button { background: none; border-color: transparent; font-size: 17px; text-decoration: underline 1px; text-underline-offset: 5px; }
+#design-myself { margin-top: auto; }
+#get-key ol { display: grid; gap: 22px; margin: 6px 0 12px; padding-left: 1.4em; }
+#get-key li::marker { font-weight: 600; }
+#get-key a { position: relative; color: inherit; font-weight: 600; text-underline-offset: 3px; }
+#get-key a::after { content: ""; position: absolute; inset: -11px -9px; } /* so that a finger has 44 points */
+
+#describe #words-left { min-height: 1.4em; margin-top: -4px; font-size: 16px; }
+#words-left.too-long { font-weight: 600; color: var(--alarm); }
+#styles { display: grid; grid-template-columns: repeat(3, auto); }
+#styles button { min-width: 0; padding: 0 4px; font-size: 16px; border-radius: 0; }
+#styles button:first-child { border-radius: 10px 0 0 10px; }
+#styles button:last-child { border-radius: 0 10px 10px 0; }
+#styles button + button { margin-left: -1.5px; }
+#styles :is([aria-checked="true"], :focus-visible) { position: relative; z-index: 1; }
+#wait { display: grid; justify-items: center; gap: 12px; padding: 10px 0 4px; }
+#wait svg { width: 104px; height: 104px; }
+#describe #wait p { text-align: center; text-wrap: balance; }
+#describe-form { flex: 1 0 auto; }
+#describe-form .links { margin-top: auto; }
+#describe-picture { display: none; }
+
+#choices { flex: 1 0 auto; display: flex; flex-direction: column; gap: 6px; }
+#flakes { flex: 1 0 auto; display: grid; grid-template: repeat(2, minmax(min-content, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 6px 10px; }
+#flakes > div { display: grid; min-width: 0; }
+#flakes > div > p { align-self: center; padding: 0 6px; font-size: 16px; }
+#flakes :is(button, .uncut-yet) { display: flex; flex-direction: column; align-items: center; min-width: 0; width: 100%; padding: 4px 4px 6px; background: none; border: 1.5px solid transparent; border-radius: 14px; font-size: 15px; font-weight: 400; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+#flakes svg { flex: 1 1 118px; min-height: 118px; width: 100%; margin-bottom: 4px; fill: none; stroke-width: 0; } /* 113 from point to point */
+#flakes b { font-size: 17px; font-weight: 600; }
+#flakes span, #flakes .uncut-yet::after { content: ""; min-height: 2.5em; } /* two lines, so that nothing moves when a flake comes */
+#flakes .uncut-yet svg { opacity: .5; }
+#flakes button svg { animation: come .4s; }
+#nothing { margin: auto; }
+:is(#describe, #pick) #choices > p { font-size: 16px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+#left-out:empty { display: none; }
+@media (hover: hover) { #flakes button:hover { background: rgb(255 255 255 / .45); border-color: var(--edge); } }
+@media (prefers-reduced-motion: reduce) { #flakes button svg { animation: none; } }
+
 @media (max-height: 600px) and (orientation: portrait) { /* so that the flake stays large on the shortest phones */
+  #words { height: calc(4 * 1.4em + 23px); }
+  #wait { padding-top: 4px; }
+  #wait svg { width: 72px; height: 72px; }
+  #pick { gap: 6px; }
   #title { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   #name { font-size: min(36px, 9.4vw); }
   #what { margin-top: 6px; font-size: 16px; }
@@ -507,6 +590,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   header { margin-top: 4px; }
   #views, #steps { grid-row: 3; }
   #tools, #flip { grid-row: 4; }
+  #describing button { grid-area: 4 / 2; }
+  #describing p { grid-area: 5 / 2; }
   #actions { grid-row: 5; }
   #shape-sheet { grid-row: 4 / 6; align-self: start; margin: 0; padding-bottom: 6px; border-radius: 14px; }
   .screen { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) min(300px, 45%); padding: 6px 10px; column-gap: 16px; }
@@ -529,13 +614,13 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 
 /* A computer: the whole flake, and beside it a panel 280 wide with everything in view. `ui.js` says when. */
 #app.computer {
-  grid-template: auto auto auto minmax(0, 1fr) 40px 52px / minmax(0, 1fr) 280px;
+  grid-template: auto auto auto auto minmax(0, 1fr) 40px 52px / minmax(0, 1fr) 280px;
   gap: 4px; max-width: none; padding: 8px 12px 8px 0;
 }
 .computer > * { grid-column: 2; }
-.computer #area { grid-area: 1 / 1 / 5 / 2; margin: -8px 8px 0 0; }
-.computer #notes { grid-area: 5 / 1; }
-.computer :is(#views, #steps, #flip) { grid-area: 6 / 1; }
+.computer #area { grid-area: 1 / 1 / 6 / 2; margin: -8px 8px 0 0; }
+.computer #notes { grid-area: 6 / 1; }
+.computer :is(#views, #steps, #flip) { grid-area: 7 / 1; }
 .computer #flip { align-self: center; }
 .computer #steps { align-self: center; margin-right: 18px; }
 .computer header { grid-template-rows: 44px 33px; padding: 0 0 8px; }
@@ -544,9 +629,12 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .computer #all-tools { grid-row: 2; display: flex; padding: 10px 10px 6px; background: #fff; border-radius: 14px 14px 0 0; margin-bottom: -4px; }
 .computer #shape-sheet { grid-row: 3; margin: 0; padding: 6px 10px 10px; border: 0; border-radius: 0 0 14px 14px; }
 .computer > [inert]:is(#all-tools, #shape-sheet) > * { opacity: .35; }
-.computer #folded { grid-row: 4 / 6; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; min-height: 0; padding: 8px 0; text-align: center; }
+.computer #describing { grid-row: 4; display: grid; justify-items: stretch; gap: 6px; padding-top: 8px; }
+.computer #describing > * { grid-area: auto; justify-self: stretch; width: auto; margin: 0; padding: 0; }
+.computer #describing button { border: 1.5px solid var(--edge); border-radius: 12px; }
+.computer #folded { grid-row: 5 / 7; margin-top: -4px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; min-height: 0; padding: 8px 0; text-align: center; }
 .computer #folded svg { width: 100%; height: 100%; }
-.computer #actions { grid-row: 6; padding: 0; }
+.computer #actions { grid-area: 7 / 2; padding: 0; }
 #all-tools button { flex: 1 1 0; padding: 0; border-radius: 0; }
 #all-tools button:first-child { border-radius: 9px 0 0 9px; }
 #all-tools button:last-child { border-radius: 0 9px 9px 0; }
@@ -600,10 +688,44 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   #story { gap: 16px; }
   #story p { font-size: 20px; line-height: 1.5; }
   #play button { min-height: 64px; font-size: 23px; }
+  :is(#key, #get-key) { padding-block: 11vh 24px; }
+  #design-myself { margin-top: 14px; }
+  /* The description on the left, and the flakes on the right. Until there are any, one of ours lies there. */
+  #describe { display: grid; grid-template: auto minmax(0, 1fr) / 360px minmax(0, 1fr); gap: 4px clamp(32px, 5vw, 72px); padding: 20px max(24px, calc(50vw - 560px)) 16px; --glow: 68% 50%; }
+  #describe .top { grid-column: 1 / -1; z-index: 1; } /* over the row of Pick one, so that Close can be pressed */
+  #describe-form { padding-top: 10px; }
+  #describe-form .links { margin-bottom: 8px; }
+  #describe-picture { display: block; place-self: center; width: min(100%, 76vh); height: 100%; }
+  #describe #choices { min-height: 0; margin-top: -52px; }
+  #describe #choices h2 { padding-top: 4px; }
   #privacy { --side: max(20px, calc(50vw - 560px)); }
   #policy { columns: 2; column-gap: 48px; }
 }
+/* A phone on its side: what is read or written on the left, and what is pressed on the right. The four flakes stand in a row. */
 @media (orientation: landscape) and (max-height: 480px) {
+  :is(#key, #get-key, #describe, #pick) { padding-inline: 20px; gap: 6px 24px; --glow: 30% 50%; }
+  :is(#key, #describe) .top > div { display: flex; align-items: center; gap: 10px; }
+  :is(#key, #describe) h2 { padding-bottom: 8px; }
+  #key { grid-template: auto auto 1fr / 1fr 1fr; }
+  #key .top { grid-column: 1 / -1; }
+  #key-why { grid-area: 2 / 1; align-content: start; }
+  #key-form { grid-area: 2 / 2 / span 2; }
+  #design-myself { grid-area: 3 / 1; margin: 0; align-self: end; }
+  :is(#get-key, #describe) { display: flex; }
+  #describe-form { display: grid; grid-template: auto auto auto auto auto auto 1fr / 1fr 1fr; gap: 6px 24px; }
+  #describe-form > * { grid-column: 2; }
+  #words { grid-area: 1 / 1 / 8 / 2; height: auto; min-height: 150px; }
+  #describe #words-left { grid-area: 8 / 1; margin: 0; }
+  #describe-form .links { grid-row: 7 / 9; align-self: end; }
+  #wait { grid-template-columns: 60px auto; align-items: center; justify-content: center; }
+  #wait svg { width: 60px; height: 60px; }
+  #describe #wait p { text-align: left; }
+  #pick { grid-template: auto 1fr / 1fr minmax(0, 400px) 1fr; }
+  #pick .top { display: contents; }
+  #pick-styles { grid-area: 1 / 2; }
+  #pick #close-pick { grid-area: 1 / 3; justify-self: end; }
+  #pick #choices { grid-column: 1 / -1; }
+  #flakes { grid-template: minmax(min-content, 1fr) / repeat(4, minmax(0, 1fr)); }
   #about { grid-template: auto minmax(min-content, 1fr) auto / 1fr 1.25fr; }
   #hearts { grid-area: 2 / 1; }
   #story { grid-area: 2 / 2 / -1 / 3; align-self: center; }
