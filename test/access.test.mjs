@@ -163,8 +163,8 @@ test('25: Unfold, Print and back by keyboard alone, with focus kept in the open 
   await tabTo(page, 'start-new');
   await press(page, 'Enter');
   assert.deepEqual([await active(page), await app.count()], ['stage', 0]);
-  await press(page, 'Control+z');
-  assert.equal(await app.count(), 1);
+  await press(page, 'Control+z', 'Control+y');
+  assert.equal(await app.count(), 0, 'nothing brings the old flake back');
 });
 
 test('26: both screens, their pictures and the choice have names for screen readers', async () => {
@@ -567,6 +567,7 @@ test('27: every button that can be pressed does something, and nothing names a l
     'a waiting shape in Folded': async (app) => { await app.view('triangle'); await app.shapes('cross'); },
     'tool menu': async (app) => { await app.page.tap('#tool'); },
     'your snowflake': async (app) => { await app.cut(DIAMOND); await app.unfold(); },
+    'a new flake?, on the title': async (app) => { await app.cut(DIAMOND); await app.page.tap('#home'); await app.page.waitForTimeout(350); await app.page.tap('#start-over'); },
     'a new flake?': async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.page.tap('#new-flake'); },
     print: async (app) => { await app.cut(DIAMOND); await app.unfold(); await app.printScreen(); },
     'Shapes sheet': async (app) => { await app.cut(DIAMOND); await app.shapes(); },
