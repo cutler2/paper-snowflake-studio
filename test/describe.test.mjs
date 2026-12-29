@@ -28,7 +28,7 @@ test('1: without the flag nothing of Describe is in the page or stored, and with
     const seen = await page.evaluate(() => {
       const all = [...document.body.querySelectorAll('*:not(script)')];
       return all.flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data)
-        .concat(['aria-label', 'title', 'alt', 'href', 'placeholder'].map((name) => e.getAttribute(name) ?? ''))).join(' ');
+        .concat(['aria-label', 'title', 'alt', 'href', 'placeholder'].map((name) => (e.getAttribute(name) ?? '').replace(/^data:.*/s, '')))).join(' ');
     });
     assert.equal(seen.match(/describe|chatgpt|claude|gemini|\bAI\b|\bbeta\b/i) !== null, on, `"${query}": ${seen.match(/.{20}(describe|chatgpt|claude|gemini|\bAI\b|\bbeta\b)/i)}`);
     assert.doesNotMatch(seen, /anthropic|api key/i);

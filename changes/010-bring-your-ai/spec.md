@@ -70,7 +70,7 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 - Up to six flakes, only from selected pictures, ranked by score, no two alike by the trial's `alike.js`. Two may have the same level. **(D)**
 - Each appears in its ranked place when made and can be tapped at once. "Making flakes." shows until all are done. If one arrives during a tap, the tap opens the flake it began on, or none.
 - Making ends 10 seconds after it began if there are three flakes, and otherwise with the third or after 20 seconds. **(D)** Then, if so: "Didn't fit: teacups and stars." With no flakes: "Nothing fits this style. Try another, or select more pictures."
-- A new style makes the flakes again. Leaving stops the work and keeps the flakes made. **(D)**
+- A new style makes the flakes again. Leaving stops the work. On return the flakes made are there if there are three or more, and otherwise they are made again. **(D)**
 - Below: "Which AI drew these, and how did it do?", "Send feedback", linked as in About, and "Opens GitHub. Posts are public, so leave out anything personal."
 
 ### What is kept
@@ -114,7 +114,7 @@ The line on Describe under Children stays. In Terms, "You are responsible for yo
 13. With flakes made slowly for the test, each appears in its ranked place and can be opened before the last is done. A press held while another arrives never opens a flake other than the one pressed.
 14. Making ends within 10 seconds if there are three flakes, and within 20 in any case, give or take the try under way. The page answers a tap within 200 ms meanwhile.
 15. Selected pictures in no flake are named after "Didn't fit:". If nothing fits, its line shows.
-16. A new style or selection makes new flakes only from what is then selected. After leaving half way no work goes on, and the flakes made are there on return.
+16. A new style or selection makes new flakes only from what is then selected. After leaving half way no work goes on, and on return three or more flakes are still there, while fewer are made again.
 17. A picked flake has no Undo or Redo, and can be cut, printed and shared like any other. Pick another is there until the first own cut and shows the same flakes.
 18. After a reload in step 2, step 3, Pick your pictures and Pick one, Describe opens there with the same words, pictures, selection and style. A new tab has none of it. With storage blocked, the whole journey works.
 19. New description empties the field and the stored entries, and opens step 1. Copying changed words removes the old pictures and flakes.
