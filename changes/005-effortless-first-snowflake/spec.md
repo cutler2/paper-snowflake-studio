@@ -52,6 +52,15 @@ Other hints stay as they are now, if their state still exists. With a mouse "Tap
 
 **The scale** with its four levels is on the finish screen, in place of the words that say the level there. The spoken sentence after each cut stays.
 
+### Added on 2026-12-29, after the CEO tried parts A and B
+The CEO wants the simple design kept, with two additions (C1, C2). C3 is the change lead's. They win over part A.
+
+- **C1. The meter is back on the design page.** From the first cut on, the four-level scale stands in the top row between home and Undo, in place of the one word. It is slim: a thin bar with its four level names under it, the current one marked. It shows what a waiting line or shape would do, as it did before. No count of cuts there. On a computer it is in the panel under the top row. Its space is kept, so nothing moves when it appears, and the blank first screen is without it. The finish screen keeps the full scale.
+- **C2. Folded on the finish page.** A small Folded button, looking like the one in the designer, just below the flake. The page still opens by unfolding the whole flake. Pressing Folded folds it up to the triangle, and the button is marked as on. Pressing it again plays the unfolding again. With reduced motion the pictures simply change. It changes nothing in the design, the saved picture or the print. Each opening of the page starts unfolded.
+- **C3. The smaller part falls away.** When a new line splits the paper in two, the part with less paper falls away first, and Swap sides gives the other. A loop drawn round the center still means the center. A line that spans less than half of the way between the two folds never runs across if it can be cut any other way. How designs that are already made load does not change.
+
+Criteria: **C1a** at every size the meter is whole, legible, and moves nothing. **C1b** its level equals the finish screen's, and a waiting line shows its effect. **C2a** Folded on the finish page shows the triangle, and back again, by touch and keyboard, at every size, with a double tap counting once. **C2b** the picture saved and the page printed are the same with it on. **C3a** of 400 random small hooks, arcs and lines each, no new line ever starts by taking more than half of the paper, and none that spans less than half of the way runs across if there was another way.
+
 ### B. The demo
 - **A screen of its own,** not the designer: a plain picture, not paper to draw on. It cannot touch the person's flake.
 - **Always there:** "Demo" and "1 of 3" at the top left, **Skip** at the top right. A note above the picture, one large filled button below it. Nothing else.
