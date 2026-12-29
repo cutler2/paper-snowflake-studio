@@ -7,7 +7,7 @@ import { dist, fromPanel, joinAt, lerp, pathData, toPanel } from './geometry.js'
 import { chooseHandle, handleOf, isOnHandle, sizeFor } from './handle.js';
 import { openMenu } from './menu.js';
 import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
-import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
+import { firstFit, hold, message, shapeLine, tryCut } from './rules.js';
 import { drawScale, inWords } from './scale.js';
 import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, inDesigner, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
@@ -260,7 +260,7 @@ function layout() {
   const sheetOpen = !wide && Boolean(sheet);
   return {
     level: cuts,
-    steps: state.past.length + state.future.length > 0, // from the first cut on, also when it is undone
+    steps: state.past.length + state.future.length > 0, // from the first cut on, also when it is undone, until a new flake
     // The view row does not change while a line waits. Zoomed, Zoom reads Whole and is the first part of a switch.
     zoom: !wide && !(folded && sheetOpen),
     fold: !wide && !near && !sheetOpen,
@@ -1031,15 +1031,16 @@ onChoice('sets', chooseSet, onNewPress);
 onChoice('shape', chooseShape, onNewPress);
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
-/** Put an uncut flake in place of this one. */
+/** Put an uncut flake in place of this one, for good: nothing brings the old one back. On the title, its opening then plays. */
 function restart() {
   dropLine(); // a line taken back may still be waiting in Redo
   sheet = null;
-  change(history.go(state, newDesign()));
+  change(history.start());
   view.reset();
   point = [0, 60];
   draw();
-  $('stage').focus({ preventScroll: true });
+  if (!inDesigner()) title.next();
+  $(inDesigner() ? 'stage' : 'name').focus({ preventScroll: true });
   announce('New flake.');
   announceScale();
 }
@@ -1072,11 +1073,6 @@ const demo = createDemo(announce, openDesigner);
 const title = createTitle(announce, openDesigner, () => demo.play($('to-how')));
 onNewPress('play-design', () => (isDemoNew() ? demo.play($('play-design')) : openDesigner()));
 onNewPress('keep-going', openDesigner);
-onNewPress('start-over', () => {
-  restart();
-  title.next();
-  $('name').focus({ preventScroll: true });
-});
 onNewPress('home', () => {
   if (screenOpen()) closeScreen(); // the Shapes sheet
   closeScreen();

@@ -43,7 +43,7 @@ Nothing else new is shown or spoken.
 | Our flake, a button | "Fold and cut another flake" |
 | Said once when it is pressed | "Another flake." |
 | Your flake, a picture | "Your snowflake", or "Your snowflake, still folded" |
-| New flake pressed | "New flake." (as today) |
+| New flake confirmed | "New flake." (as today) |
 | Home button, also its tooltip with a mouse | "Title screen" |
 
 ### Title screen
@@ -66,7 +66,7 @@ Each does what the designer's switch does, then opens the designer. Anything the
 - **Your flake** shows only what is cut. In Design it is open and sways, with no opening. It is not a button.
 - **In Surprise** it is the folded triangle exactly as Surprise draws it, and still. It is open only if Unfold has been pressed on the flake as it is now. Another cut folds it again.
 - **Keep going** returns to the same mode, view, tool and Undo steps.
-- **New flake** does to the design what it does on the finish screen: an uncut flake takes its place, anything waiting is dropped, and one Undo in the designer brings the old one back. There is no question first. The title stays, becomes the ordinary one and plays the opening.
+- **New flake** does to the design what it does on the finish screen: an uncut flake takes its place, anything waiting is dropped, and nothing brings the old one back. So it asks the same question first, over the title. Every way of keeping leaves the title as it was, with focus on New flake. After confirming, the title stays, becomes the ordinary one and plays the opening.
 - **What waits:** a line is kept. An open Shapes sheet closes as with its Close button, which drops its shape. On a computer, which has no sheet, a waiting shape is kept.
 
 ### Home button
@@ -116,7 +116,7 @@ A round 44 pt button with a line drawing of a flake, first in the top row.
 15. The home button is whole, 44 pt, and first in the top row at every size. "Design" and "Surprise" are not clipped, and the drawing area is the same size as before.
 16. With no cuts, home leads to the ordinary title. With one cut, it shows that flake, Keep going and New flake, and no sentence. Undoing the cut and going home shows the ordinary title.
 17. Keep going restores mode, view, Turn, tool, Undo, Redo and a waiting line with its dots. An open sheet is closed and its shape gone. On a computer, a waiting shape is still there.
-18. New flake shows the ordinary title and plays the opening. In the designer the flake is uncut, and one Undo brings back the old one.
+18. New flake asks first, and each way of keeping changes nothing. After confirming, the ordinary title shows and plays the opening. In the designer the flake is uncut, and neither Undo nor Redo brings back the old one.
 19. In Surprise, before Unfold, the title shows the folded triangle, and nothing in picture, page source or spoken names shows the open flake. After Unfold and Keep designing it shows it open. After one more cut it is folded again.
 20. Back goes from Print to finish, designer and title, one press each, and from an open sheet first to the designer. From How it works and About it goes to the title, and after Start designing, from the designer to the title.
 21. In a frame where history throws or does nothing, every screen can still be opened and left with its buttons.

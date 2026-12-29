@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { DIAMOND, openClose as open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { EVERY, calm, fall, faded, finished, middle, pressAt } from './falling.mjs';
-import { active, back, contrast, faults, filled } from './screen.mjs';
+import { active, back, contrast, faults, filled, startsAfresh } from './screen.mjs';
 
 /** On `main` before this change: how large the flake was across. */
 const BEFORE = {
@@ -298,7 +298,7 @@ test('G5: a picture that cannot be made is owned up to, also when it was tried a
   assert.deepEqual([await label(app), downloads.length, app.errors], [['Share', ''], 0, []]);
 });
 
-test('G6: New flake changes nothing until it is confirmed, each way to keep the flake leads back, and one Undo restores it', async () => {
+test('G6: New flake changes nothing until it is confirmed, each way to keep the flake leads back, and nothing restores it after that', async () => {
   const app = await flat(calm, [DIAMOND, [[26, 0], [32, 9], [38, 0]]]);
   const { page, was } = app;
   const showing = () => page.evaluate(() => ['finish', 'ask'].filter((id) => !document.getElementById(id).hidden).join());
@@ -329,9 +329,7 @@ test('G6: New flake changes nothing until it is confirmed, each way to keep the 
   await ask();
   await app.press('#start-new');
   assert.deepEqual([await showing(), await app.count(), await active(page)], ['', 0, 'stage']);
-  await app.step('undo');
-  assert.equal(await app.count(), 2);
-  assert.equal((await app.design()).split(',')[0], was.design.split(',')[0]);
+  await startsAfresh(app);
   assert.deepEqual(app.errors, []);
 });
 

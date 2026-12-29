@@ -86,8 +86,7 @@ for (const [where, options] of Object.entries(PLACES)) {
     await saves(page, () => app.press('#share'));
     await app.newFlake();
     assert.equal(await app.count(), 0);
-    await app.step('undo');
-    assert.deepEqual([await app.count(), await app.drawn()], [3, drawn]);
+    assert.deepEqual([await app.can('undo'), await app.can('redo'), await page.isVisible('#steps')], [false, false, false]);
     await clean(app);
   });
 
@@ -150,7 +149,6 @@ for (const [where, options] of Object.entries(PLACES)) {
       await tabTo(page, 'fold', 'Shift+Tab');
       await press(page, 'Enter');
     }
-    const drawn = await app.drawn();
     // Print without the steps.
     await wait(page);
     await tabTo(page, 'unfold');
@@ -178,8 +176,8 @@ for (const [where, options] of Object.entries(PLACES)) {
     await tabTo(page, 'start-new');
     await press(page, 'Enter');
     assert.deepEqual([await app.count(), await active(page)], [0, 'stage']);
-    await press(page, 'Control+z');
-    assert.deepEqual([await app.count(), await app.drawn()], [3, drawn]);
+    await press(page, 'Control+z', 'Control+y');
+    assert.equal(await app.count(), 0, 'nothing brings the old flake back');
     await clean(app);
   });
 }

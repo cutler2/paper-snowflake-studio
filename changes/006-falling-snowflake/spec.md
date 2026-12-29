@@ -80,7 +80,7 @@ On a phone on its side and on a computer the flake keeps its place, and the rest
 - If the browser cannot share a picture, the button reads "Download" and does what Save picture did. If sharing is refused by the browser, it downloads instead. If the person closes the share menu, nothing is said.
 - While the picture is being made it reads "Preparing…". A failure says so, as before.
 
-**New flake asks first:** a small dialog, "Start a new flake?", with "New flake" and "Keep this one". The focus is on Keep this one. Escape, Back and a tap outside keep the flake. Undo still brings the old flake back after New flake.
+**New flake asks first:** a small dialog, "Start a new flake?", with "New flake" and "Keep this one". The focus is on Keep this one. Escape, Back and a tap outside keep the flake. After New flake nothing brings the old flake back. New flake on the title asks the same.
 
 **Edit** does what Keep designing did.
 
@@ -93,7 +93,7 @@ On a phone on its side and on a computer the flake keeps its place, and the rest
 - G3. The round button never overlaps the pale circle. Its picture is the person's flake, folded or open. It folds and opens the flake with the animation, by touch and key, and a double tap counts once.
 - G4. One second after the flake lies flat no fold line is on it, and none is on the falling flake. The designer, the folded paper and the printed sheet still have theirs.
 - G5. Where a picture can be shared, Share hands over one PNG, the same picture as before. Where it cannot, the button reads Download and downloads it. A refused share downloads. A closed menu says nothing.
-- G6. New flake changes nothing until it is confirmed. Each way of keeping leads back to the page, with focus on New flake. After confirming, one Undo restores the design.
+- G6. New flake changes nothing until it is confirmed. Each way of keeping leads back to the page, with focus on New flake. After confirming, neither Undo nor Redo brings the design back.
 - G7. Nothing of Save picture, Keep designing or the old Folded button on this page is left, in code, styles or words.
 
 "Every size" is `PHONES` and `COMPUTERS` in `test/screen.mjs`, with 844 by 340 and 667 by 331.

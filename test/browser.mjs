@@ -185,11 +185,11 @@ export async function open({ mouse = false, ...options } = {}) {
       await page.waitForSelector('#finish:not(.opening)');
       await page.waitForTimeout(350);
     },
-    /** Press New flake on the finish page, and say yes to the question that follows. */
-    async newFlake(how = press) {
-      await how('#new-flake');
+    /** Press New flake on the finish page, or `start-over` on the title, and say yes to the question that follows. */
+    async newFlake(from = 'new-flake') {
+      await press(`#${from}`);
       await page.waitForTimeout(350);
-      await how('#start-new');
+      await press('#start-new');
     },
     async printScreen() {
       await press('#to-print');

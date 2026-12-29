@@ -80,6 +80,35 @@ export const back = async (page) => {
   await page.waitForTimeout(350);
 };
 
+/**
+ * Just after New flake, in the designer: nothing brings back a cut, a line or a shape, by button or by key. The first cut then has its own Undo
+ * and Redo, which stop at the uncut paper.
+ */
+export async function startsAfresh(app) {
+  const { page } = app;
+  const uncut = async (what) => assert.deepEqual([await app.count(), (await app.flake()).length, await app.level(), await app.ink(), await app.dots(), await page.isVisible('#shape-sheet [aria-checked=true][value=heart]')], [0, 1, null, '', [], false], what);
+  const keys = async (...all) => { for (const key of all) await page.keyboard.press(key); await app.settle(); };
+  assert.deepEqual([await where(page), await app.can('undo'), await app.can('redo'), await page.isVisible('#steps')], [DESIGN, false, false, false]);
+  await uncut('at first');
+  for (const key of ['Control+z', 'Meta+z', 'Control+y', 'Control+Shift+z', 'Meta+Shift+z']) {
+    await keys(key);
+    await uncut(key);
+  }
+  await app.cut([[46, 0], [62, 13], [80, 0]]);
+  const drawn = await app.drawn();
+  assert.equal(await app.count(), 1);
+  await app.press('#undo');
+  await uncut('Undo');
+  await app.press('#undo', { force: true });
+  await keys('Control+z', 'Control+z');
+  await uncut('and no further');
+  assert.deepEqual([await app.can('undo'), await app.can('redo')], [false, true]);
+  await app.press('#redo');
+  assert.deepEqual([await app.drawn(), await app.can('undo'), await app.can('redo')], [drawn, true, false]);
+  await keys('Control+z');
+  await uncut('Undo by key');
+}
+
 /** What has the focus. */
 export const active = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.getAttribute('aria-label') || document.activeElement.textContent);
 /** Focus must always be visible, wherever it is. */
