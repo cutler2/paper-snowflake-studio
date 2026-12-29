@@ -1,6 +1,6 @@
 # Intent: Privacy page
 
-Status: draft
+Status: approved by CEO on 2026-12-28, with the layout and draft text. The build waits for change 005 to merge. Going live, people's own Claude keys, Describe for adults only, and the contact address are still open.
 
 The screens and the full draft text are in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected. The text is a draft, not legal advice.
 
@@ -8,7 +8,7 @@ The screens and the full draft text are in `layout.html` beside this file. Point
 The CEO wants a privacy page with basic terms on the website, so that families, and anyone asked for a Claude API key, can see what happens to their information.
 
 ## Proposed outcome
-1. **Privacy** sits beside How it works and About on the opening screen, and opens one page with the policy and the terms. **(assumption)**
+1. **Privacy** sits beside How it works and About on the opening screen, and opens one page with the policy and the terms. **(CEO, 2026-12-28)**
 2. The Describe key screen, in change 007, links to the part about keys.
 3. The last line of About becomes "No sign-in, no ads and no tracking." **(assumption)** The present line, "we collect nothing about you", could mislead once a host records IP addresses.
 4. The parts about Describe are added in the release that contains Describe, not before.
