@@ -49,7 +49,8 @@ test('a trial that asks in another way and needs no key has no key screen, no wa
     assert.equal(await page.locator('#key, #get-key, #remove-key, #here-needs, #title-needs').count(), 0);
     await app.go('#flakes button');
     await app.go('#home');
-    await app.go('#start-over');
+    await page.waitForTimeout(350);
+    await app.newFlake('start-over');
     await app.go('#play-design');
     assert.ok(await app.shows('describe-here'));
     await page.evaluate(() => dispatchEvent(new Event('pagehide')));

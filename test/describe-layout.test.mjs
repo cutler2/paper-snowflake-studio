@@ -154,10 +154,13 @@ test('27: with letters twice their size everything can still be read and pressed
 
 test('3: Describe is not on the title with a flake on the paper, and is there again after starting over', async () => {
   const app = await beta({ title: false });
+  const { page } = app;
   await app.cut(DIAMOND);
   await app.go('#home');
   assert.deepEqual([await app.shows('keep-going'), await app.shows('describe-title')], [true, false]);
-  await app.go('#start-over');
+  await page.waitForTimeout(350);
+  await app.newFlake('start-over');
+  await page.waitForTimeout(350);
   assert.ok(await app.shows('describe-title'));
 });
 
