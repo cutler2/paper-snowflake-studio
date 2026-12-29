@@ -122,9 +122,25 @@ test('a dialog set to landscape never loses part of the pattern', async () => {
   }
 });
 
+test('the printed sheet gives the document its height, because Safari prints a blank page without one', async () => {
+  const app = await openSheet([SHAPE('heart')]);
+  await app.page.emulateMedia({ media: 'print' });
+  const found = await app.page.evaluate(() => {
+    const paper = document.getElementById('paper');
+    const heights = [document.documentElement, document.body, paper].map((e) => e.getBoundingClientRect().height);
+    // A body with no height of its own shows whether the sheet is in the flow.
+    document.body.style.setProperty('height', 'auto', 'important');
+    paper.style.height = `${innerHeight}px`;
+    return { heights, held: document.body.getBoundingClientRect().height, page: innerHeight };
+  });
+  assert.ok(found.page > 0);
+  assert.deepEqual(found.heights, [found.page, found.page, found.page]);
+  assert.equal(found.held, found.page, 'the sheet is out of the flow');
+});
+
 test('if a browser does not know how tall the page is, the pattern runs on instead of being cut off', async () => {
   const app = await openSheet([SHAPE('heart')]);
-  await app.page.addStyleTag({ content: '@page { size: auto; } @media print { #paper { height: auto !important; inset: auto !important; } }' });
+  await app.page.addStyleTag({ content: '@page { size: auto; } @media print { html, body, #paper { height: auto !important; } }' });
   const file = await app.pdf({ format: 'Letter', landscape: true });
   const words = String(run('pdftotext', file, '-'));
   for (const word of ['Print at 100%', 'Fold in half', 'Chop', 'Unfold']) assert.ok(words.includes(word), word);
