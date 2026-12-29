@@ -208,18 +208,20 @@ const no = (code, rest) => ({ ok: false, code, message: message(code), spot: nul
 /** What tryCut returns for a line whose loose ends go on to an edge, with `joined`, the line as it then is. Its dots stay where they are. */
 function tryJoined(design, line, options) {
   const { outline } = design;
-  const { points, via } = line;
+  const { points, via, falls } = line;
   const loose = [points[0], points.at(-1)].filter((p) => !onEdge(p, outline)).length;
   if (points.length - 1 + loose > LIMITS.maxLines) return no('most-lines');
   if (lengthOf(shapeOf(line)) < JOIN.mark) return no('small');
   const taken = (start, end) => ({
     points: [start, ...points, end].filter(Boolean), via: [...(start ? [null] : []), ...via, ...(end ? [null] : [])],
   });
-  const found = joinEnds(shapeOf(line), outline, MERGE, (start, end) => tryCut(design, cutOf(taken(start, end)), { ...options, quick: true }));
+  // Which way it goes on has nothing to do with the part that was asked for, or Swap sides would move the line.
+  const found = joinEnds(shapeOf(line), outline, MERGE, (start, end) => tryCut(design, cutOf(taken(start, end)), { ...options, falls: null, quick: true }));
   if (!found) return no('off-paper'); // a cut brought back by Redo can take the paper from under an end
   const joined = taken(found.start, found.end);
   // Only one line needs the place where it fails, which is slow to find.
-  return { ...(found.result.ok || options.quick ? found.result : tryCut(design, cutOf(joined), options)), joined };
+  const isDone = !falls && (found.result.ok || options.quick);
+  return { ...(isDone ? found.result : tryCut(design, cutOf(joined), options)), joined };
 }
 
 /**

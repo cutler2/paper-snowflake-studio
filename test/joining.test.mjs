@@ -197,6 +197,51 @@ test('C3: what falls away is the smaller part, Swap sides gives the other, a loo
   assert.equal(cutStroke(fresh, circle([0, 0], 82, 0.1), CLOSE).asked, 'center');
 });
 
+test('C3: Swap sides on a line that was taken on to the edges keeps the line where it is, and twice gives the first part back', (t) => {
+  const paper = fresh.outline.map((v) => v.p);
+  const whole = Math.abs(area(paper));
+    const proveSwap = (drawn, what) => {
+    const first = draft.judge(fresh, drawn);
+    assert.ok(first.splits, what);
+    const swap = (result) => draft.judge(fresh, { ...drawn, falls: result.falls === 'center' ? 'outside' : 'center' });
+    const other = swap(first);
+    assert.deepEqual(other.joined, first.joined, `${what}: the same line`);
+    assert.deepEqual([other.splits, other.falls], [true, first.falls === 'center' ? 'outside' : 'center'], what);
+    const parts = [first, other].map(({ removed }) => Math.abs(area(removed)));
+    assert.ok(Math.abs(parts[0] + parts[1] - whole) < 1e-6, `${what}: ${parts} of ${whole}`);
+    assert.deepEqual(swap(other), draft.judge(fresh, { ...drawn, falls: first.falls }), what);
+    assert.deepEqual(swap(other).design, first.design, `${what}: back again`);
+    return Boolean(first.joined);
+  };
+  assert.ok(proveSwap(line('line', [[47.6, 20.3], [69.1, 0]]), 'the one that was found'));
+  for (const tool of ['line', 'curve', 'free']) {
+    const random = seeded(47);
+    let [made, tried, joined] = [0, 0, 0];
+    while (made < 200) {
+      assert.ok(tried++ < 20000, `${tool}: ${made} in ${tried}`);
+      // Some ends are on a fold, and some inside the paper.
+      const [a, b] = [random() < 0.3 ? 0 : random() * 30, random() < 0.3 ? 30 : random() * 30];
+      const ends = [polar(12 + random() * 78, a), polar(12 + random() * 78, b)];
+      if (!ends.every((p) => inPolygon(p, paper) || nearestOnOutline(p, fresh.outline).dist < 1e-6) || dist(...ends) < JOIN.mark) continue;
+      let drawn = line(tool, ends);
+      if (tool === 'curve') drawn = draft.move(drawn, { kind: 'middle' }, [0, 1].map((k) => (ends[0][k] + ends[1][k]) / 2 + (random() - 0.5) * 12), { outline: fresh.outline, reach: 1 }).line;
+      if (tool === 'free') {
+        const { cut, ok, asked } = cutStroke(fresh, wobbly(through(...ends), random, 0.2), CLOSE);
+        if (!ok) continue;
+        drawn = draft.propose(cut, asked);
+        // Most of them with an end taken off its edge since, which is then joined again.
+        if (made % 4) drawn = draft.move(drawn, { kind: 'end', index: drawn.points.length - 1 }, ends[1], { outline: fresh.outline, reach: 0 }).line;
+      }
+      const first = draft.judge(fresh, drawn);
+      if (!first.ok || !first.splits || (tool !== 'free' && !first.joined)) continue;
+      joined += proveSwap(drawn, `${tool} ${JSON.stringify(drawn)}`);
+      made++;
+    }
+    t.diagnostic(`${made} of ${tried} times a ${tool}, ${joined} of them joined`);
+    assert.ok(joined >= 50, `${joined} joined`);
+  }
+});
+
 /** A stroke that stays on the paper, does not cross itself and is no loop. */
 function openStroke(random, { outline }, flat) {
   const paper = outline.map((corner) => corner.p);
