@@ -61,6 +61,7 @@ The CEO asked on 2026-12-29 for a simple flag, so that the site can go live befo
 - A special link turns Describe on for that visit only, so the CEO and a few testers can try it on the live site. It is not a secret, because the code is public. That is acceptable: anyone who finds it still needs their own key.
 - When Describe is off, no Describe button, key screen or Describe privacy text shows, and the app sends nothing to Anthropic.
 - When it is on, by the setting or by the link, the privacy text about Describe shows too.
+- No key is left behind out of sight. The Keep box shows only when the setting is on for everyone, so a key entered through the link is forgotten on close. If the setting is later turned off, the app deletes any kept key the next time it opens. Test both.
 - Tests: with the setting off, a normal visit shows no trace of Describe and makes no request to Anthropic. The link shows Describe and its privacy text, and the next normal visit does not. With the setting on, everyone sees both.
 - Turning the setting on for everyone is a release, so it needs the CEO's yes.
 
