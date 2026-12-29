@@ -1,6 +1,6 @@
 # Intent: Privacy page
 
-Status: approved by CEO on 2026-12-28, with the layout and draft text. The build waits for change 005 to merge. Going live, people's own Claude keys, Describe for adults only, and the contact address are still open.
+Status: approved by CEO on 2026-12-28, with the layout and draft text. The build waits for change 005 to merge. People submit their own Claude key, with no shared key or server (CEO, 2026-12-28). Going live, Describe for adults only, and the contact address are still open.
 
 The screens and the full draft text are in `layout.html` beside this file. Points marked **(assumption)** are the change lead's and can be corrected. The text is a draft, not legal advice.
 
