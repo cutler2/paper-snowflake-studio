@@ -100,6 +100,12 @@ After 17 more answers from Claude, 2026-12-29:
 - **Measured:** 0 of 440 places empty in each style, over 22 answers and 5 seeds. Before: Natural 10, Geometric 19, Crystal 17.
 - **Answers made to have no picture that stands** still leave gaps at every level, about a quarter at Hard and Expert.
 
+After the review and the full test run, 2026-12-29:
+- **A picture nowhere wider than a stem** can't be given one, so it is only never used as paper. Before, it emptied every level.
+- **What waits behind Privacy** looks at the window's size when Privacy closes, and is forgotten if the description closes too.
+- **Each flake to pick is drawn to fill its place,** with 4 mm of air. Some are smaller since the composer changed, down to about 185 mm, and came out under 110 pt at one fixed scale. So a slightly smaller flake now looks as large as the others.
+- **The `needsKey` branches in `src/` are kept on purpose:** the private trial build swaps `ask.js` for one that needs no key.
+
 ## Risks
 The table is from the trial, before the build.
 

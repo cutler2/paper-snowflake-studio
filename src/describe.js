@@ -4,7 +4,7 @@ import { readAnswer } from './answer.js';
 import { ask, needsKey } from './ask.js';
 import { drawChoice, onChoice } from './choice.js';
 import { LEVELS, compose } from './compose.js';
-import { freshOutline } from './geometry.js';
+import { freshOutline, unfold } from './geometry.js';
 import { drawOpen } from './pictures.js';
 import { COMPUTER, appeared, closeScreen, onPress, openScreen, swapScreen } from './screens.js';
 import { outlineOf } from './title.js';
@@ -14,6 +14,7 @@ const PRINTING = matchMedia('print');
 const MOST = 200; // characters
 const SAID = [40, 20, 10, -1]; // how many are left when that is spoken, the last being the first one too many
 const PATIENCE = 3 * 60 * 1000; // ms to wait for an answer
+const AIR = 4; // mm round a flake to pick, so that a smaller flake is shown as large as any other
 const KEYBOARD = 100; // points. A window lower by more than this has the keyboard in it
 
 const FITTING = 'Fitting them into flakes.';
@@ -53,7 +54,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   let request = null; // the one that is waited for: { control, timer }
   let answer = null; // the last good one: { words, pictures, leftOut, told, made }, where `made` has the flakes of each style so far, null for none
   let fitting = null; // the making of flakes that is going on
-  let later = null; // what waits until Privacy no longer lies over the description
+  let later = null; // what waits until Privacy no longer lies over the description. Leaving the description forgets it
   let band = 0; // how many of `SAID` are passed
   let closed = () => {};
 
@@ -112,11 +113,12 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     if ($('describe').inert) later = act;
     else act();
   }
-  const showPrivacy = (id) => openPrivacy($(id), () => {
+  // Once the closing is done, as Back may close the description too.
+  const showPrivacy = (id) => openPrivacy($(id), () => queueMicrotask(() => {
     const act = later;
     later = null;
-    if (act) queueMicrotask(act); // once the closing is done
-  });
+    act?.();
+  }));
 
   /**
    * On a computer the flakes stand beside the description, and on a phone on a screen of their own, `picking`. The style choices
@@ -135,7 +137,8 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   function openFlakes() {
     arrange(true);
     drawFlakes();
-    openScreen('pick', $('see-flakes'), () => {
+    // See your flakes is not there if the words have changed since.
+    openScreen('pick', $($('see-flakes').hidden ? 'describe-heading' : 'see-flakes'), () => {
       arrange(false);
       draw();
     });
@@ -254,10 +257,8 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     answer = { words: described, pictures: found.pictures, leftOut: found.leftOut, told: false, made: {} };
     draw();
     if (COMPUTER.matches) showFlakes(true);
-    else {
-      fit(true);
-      whenClear(openFlakes);
-    }
+    else fit(true);
+    whenClear(() => { if (!COMPUTER.matches) openFlakes(); }); // the window may have turned by then
     appeared(); // and nobody pressed for them just now
   }
 
@@ -286,8 +287,10 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     const names = picturesIn(flake);
     const frame = document.createElement(flake ? 'button' : 'div');
     const picture = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    for (const [name, value] of [['class', 'white'], ['viewBox', '-104 -104 208 208'], ['aria-hidden', 'true']]) picture.setAttribute(name, value);
-    drawOpen(picture, flake ? flake.design.outline : freshOutline(), `choice-${i}`);
+    const outline = flake ? flake.design.outline : freshOutline();
+    const far = Math.max(...unfold(outline).flat(2).map(Math.abs)) + AIR;
+    for (const [name, value] of [['class', 'white'], ['viewBox', `${-far} ${-far} ${2 * far} ${2 * far}`], ['aria-hidden', 'true']]) picture.setAttribute(name, value);
+    drawOpen(picture, outline, `choice-${i}`);
     frame.append(picture, text('b', LEVELS[i]));
     if (flake) {
       frame.type = 'button';

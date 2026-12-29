@@ -462,6 +462,65 @@ test('an answer that comes while Privacy lies over the description waits until t
   }
 });
 
+test('an answer that comes behind Privacy is shown the way the window is when that closes', async () => {
+  for (const [from, to, at] of [[[768, 1024], [1024, 768], 'choices'], [[1024, 768], [768, 1024], 'pick']]) {
+    for (const turnsFirst of [true, false]) {
+      const app = await beta({ viewport: { width: from[0], height: from[1] } });
+      const { page } = app;
+      const turn = async () => { await page.setViewportSize({ width: to[0], height: to[1] }); await page.waitForTimeout(150); };
+      await app.toDescription();
+      await page.fill('#words', 'Our dog');
+      const answer = app.hold();
+      await app.go('#design-it');
+      await app.go('#describe-privacy');
+      if (turnsFirst) await turn();
+      answer();
+      await page.waitForTimeout(300);
+      if (!turnsFirst) await turn();
+      await app.go('#close-privacy');
+      await page.waitForTimeout(100);
+      assert.deepEqual([await app.shows('describe-form'), await app.shows('pick'), await app.shows('choices')], [true, at === 'pick', true], `${from} to ${to}, ${turnsFirst}`);
+      await app.ready();
+      assert.equal((await app.names()).length, 4);
+      assert.deepEqual(app.faults(), []);
+    }
+  }
+});
+
+test('an answer that comes behind Privacy opens nothing once Back has left the description too', async () => {
+  for (const reply of [answers(saved[3].answer), refuses(401, errorOf('authentication_error'))]) {
+    const app = await beta();
+    const { page } = app;
+    await app.toDescription();
+    await page.fill('#words', 'Our dog');
+    const answer = app.hold(reply);
+    await app.go('#design-it');
+    await app.go('#describe-privacy');
+    answer();
+    await page.waitForTimeout(300);
+    await page.evaluate(() => history.go(-2));
+    await page.waitForTimeout(300);
+    assert.deepEqual([await isTitle(page), await app.shows('pick'), await app.shows('key'), app.faults()], [true, false, false, []]);
+  }
+});
+
+test('Back from the flakes puts the focus on the heading if See your flakes is not there', async () => {
+  const app = await beta();
+  const { page } = app;
+  await app.describe('Our dog');
+  await app.go('#close-pick');
+  assert.equal(await active(page), 'see-flakes');
+  await app.go('#see-flakes');
+  await app.go('#flakes button');
+  await app.go('#pick-another');
+  await app.go('#close-pick');
+  await page.fill('#words', 'Our cat');
+  await app.go('#close-describe');
+  await app.go('#pick-another');
+  await app.go('#close-pick');
+  assert.deepEqual([await app.shows('see-flakes'), await active(page)], [false, 'describe-heading']);
+});
+
 test('21, 22: after a full session the key is found nowhere but in the requests to Anthropic, and is forgotten on removal, on a reload and on leaving', async () => {
   const app = await beta();
   const { page } = app;

@@ -61,10 +61,11 @@ export function standing(half) {
   return half[0][0] > 0.1 && inner.slice(down).every(low) && thick > 0.08 ? { outer, door } : null;
 }
 
-/** The same picture on a short stem, for one that can't stand by itself. */
+/** The same picture on a short stem, for one that can't stand by itself, or null if it is nowhere wider than the stem. */
 export function onStem(half) {
   const [lift, wide] = [0.15, 0.07];
   const next = half.findIndex(([, out]) => out > wide);
+  if (next < 0) return null;
   const [a, b] = [half[next - 1], half[next]];
   const meets = lerp(a, b, (wide - a[1]) / (b[1] - a[1]));
   return [[0, 0], [0, wide], ...[meets, ...half.slice(next)].map(([up, out]) => [up + lift, out])].map((p) => p.map((v) => v / (1 + lift)));
@@ -130,7 +131,10 @@ function maker({ pictures, style, level, random, used, rest }) {
   let all = able.filter(({ stands }) => stands);
   if (all.length < 2) {
     all = able.map((picture) => (picture.stands ? picture : { ...picture, half: onStem(picture.half) }))
-      .flatMap((picture) => (standing(picture.half) ? [{ ...picture, stands: standing(picture.half) }] : []));
+      .flatMap((picture) => {
+        const stands = picture.half && standing(picture.half);
+        return stands ? [{ ...picture, stands }] : [];
+      });
   }
   const neat = all.filter(({ spikes }) => !spikes);
   const standers = neat.length > 1 ? neat : all;
