@@ -8,8 +8,9 @@ The screens are sketched in `layout.html` beside this file. The CEO tried and sh
 Describe needs a Claude API key, which costs extra and is hard to get. Most people who would use it already have ChatGPT, Claude or another AI app. Describe also draws many things that nobody asked for: of 132 pictures in 22 stored answers, 25 showed something the person had named. That is because it asks for six different things every time.
 
 ## Proposed outcome
-1. Describe opens with the reason: "Designing with AI is new here and still an experiment. Please help by bringing your favorite AI: copy a request into ChatGPT, Claude or another app, then paste its answer back here." The CEO wrote the first version and asked for this revision. **(CEO)**
+1. Describe opens with the reason: "Designing with AI is new here and still an experiment. Please help by bringing your favorite AI: copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here." The CEO wrote the first version and asked for this revision. **(CEO)**
 2. Three steps: say what the flake is about and copy the request, paste it into an AI app, and paste the answer here. The site never shows the code. **(CEO)**
+   - ChatGPT, Claude and Gemini each have a main button. On a phone it opens the app if it is there, and the website if not. On a computer it opens the website. **(CEO; computers are an assumption: only Claude documents a link to its computer app, and a browser can't tell whether an app is there.)**
 3. The pictures in the answer are shown, to select or unselect. Those of things the person named start selected. If there are none of those, all start selected. There is no other mark of where a picture came from. **(CEO)**
 4. A mix of up to six flakes made only from the selected pictures, each with its level, from the easiest to the hardest. No level is forced, and no two look alike. **(CEO)**
 5. Tapping a flake opens it in the designer, as today.
@@ -39,7 +40,7 @@ Only people with the special link, as today. Showing it to everyone is a separat
 
 ## How we will know it worked
 - Someone who hasn't seen it gets from a description to a flake with their own AI app, without help.
-- It works on a real iPhone with ChatGPT and with Claude.
+- It works on a real iPhone with ChatGPT, Claude and Gemini, and each button opens the app.
 - Most pictures that start selected show something the person named, and people recognize them.
 
 ## Known risks
