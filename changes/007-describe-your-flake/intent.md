@@ -11,17 +11,17 @@ An exploration on 2026-12-29 showed that this can work. The AI draws a few pictu
 
 ## Proposed outcome
 1. **Describe** sits below Design on the opening screen, and beside the tools while the paper is blank. Both lead to the same designer. **(assumption)**
-2. You write up to 200 characters and can choose a style (geometric, natural, ice crystal) and whether the pictures are holes, half and half, or paper.
-3. You see up to four flakes, from Easy to Expert, and tap one. It says what could not be shown, such as a name. Changing the style or the pictures does not ask the AI again.
-4. The flake opens in the designer as an ordinary flake. You can add cuts, print it and save a picture.
-5. **New in the designer:** tap a picture to change it. A hole can be resized, swapped or removed. A paper picture is part of the edge, so it can only be swapped. **(assumption)**
+2. You write up to 200 characters and can choose a style: geometric, natural or ice crystal.
+3. You see up to four flakes, from Easy to Expert, and tap one. It says what could not be shown, such as a name. Changing the style does not ask the AI again.
+4. The flake opens in the designer as an ordinary flake. You can add cuts, take them back, print it and save a picture.
+5. **The design decides what is a hole and what is paper.** It starts from half and half. Easy uses plain, bold shapes, either way. Hard and Expert always mix the two. **(CEO, 2026-12-29)**
 6. A description that is too long is not sent. One that does not suit a family product gets a kind refusal and a suggestion. Sad family subjects are welcome.
 
 ## What stays, what is replaced, what goes
 | | |
 |---|---|
 | **Stays** | Design as the main button, every tool and shape, the scale, Undo, the cutting rules, the finish screen and the printed page. |
-| **Replaced** | Undo as the only way to take back a finished cut: a picture can be tapped too. |
+| **Replaced** | Nothing. |
 | **Removed** | Nothing. |
 
 ## Who it affects
@@ -36,7 +36,8 @@ Everyone sees Describe. Only people with access to Claude can use it, and everyt
 ## Not doing
 - Changing a finished flake by describing the change.
 - Photos, names, letters or numbers.
-- Moving a paper picture.
+- Moving, resizing, swapping or removing a picture in the flake. The CEO found it more complex than needed for now (2026-12-29).
+- A choice between holes and paper.
 - Random flakes without AI, which is a separate change. It could share the styles.
 
 ## How we will know it worked
