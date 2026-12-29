@@ -4,17 +4,17 @@ import { FLAKES } from './flakes.js';
 import { pathData, unfold } from './geometry.js';
 import { BLADE, drawOpen, drawSteps } from './pictures.js';
 import { appeared, closeScreen, onPress, openScreen } from './screens.js';
-import { CONE_TURN, openPaper } from './unfold.js';
+import { CONE_TURN, RESTS, openPaper } from './unfold.js';
 import { drawTriangle } from './view.js';
 
 const $ = (id) => document.getElementById(id);
-const FROM = [43.3, -37.5]; // mm from where the unfolding has the cone to the middle of the picture
 const SNIPS = [860, 1260]; // ms after the start. The scissors in `style.css` close then
 const UNFOLD = 1500;
 
 /** Half of the scissors. One half lies behind the paper and the other in front. */
 const half = (name) => `<g class="scissors"><g class="${name}">${BLADE}</g></g>`;
-const FOLDED = `<g id="unfolding"></g>${half('under')}<path id="cone" transform="translate(${FROM.join(' ')})"/><g id="falling" transform="translate(${FROM.join(' ')})"></g>
+const THERE = `transform="translate(${RESTS.from.join(' ')})"`;
+const FOLDED = `<g id="unfolding"></g>${half('under')}<path id="cone" ${THERE}/><g id="falling" ${THERE}></g>
   ${half('over')}<circle class="scissors pivot" r="1.6"/>`;
 
 const outlines = new Map(); // each worked out when it is first wanted
@@ -65,7 +65,7 @@ export function createTitle(announce, design, demo) {
       stop = openPaper(stages[2], $('unfolding'), () => {
         settle();
         snow();
-      }, { from: FROM });
+      }, { from: RESTS.from });
     };
     const timers = [];
     const frame = requestAnimationFrame(() => {
