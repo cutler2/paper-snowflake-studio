@@ -12,7 +12,7 @@ The CEO wants a privacy page with basic terms on the website, so that families, 
 2. The Describe key screen, in change 007, links to the part about keys.
 3. The last line of About becomes "No sign-in, no ads and no tracking." **(assumption)** The present line, "we collect nothing about you", could mislead once a host records IP addresses.
 4. The contact on the Privacy page, and a new **Send feedback** in About, both open the project's GitHub Issues page. Each says that posts are public and should not include anything personal. No email address. **(CEO, 2026-12-28)**
-5. The parts about Describe are added in the release that contains Describe, not before. Change 007 adds them for everyone, with Describe marked Beta. Its one setting that hides Describe also hides this text and deletes any kept key. This change leaves them out.
+5. The parts about Describe are added in the release that contains Describe, not before. Change 007 adds them. The normal site hides Describe and this text, and a link with `?beta` shows both for that visit. This change leaves them out.
 
 ## What stays, what is replaced, what goes
 | | |
@@ -34,7 +34,7 @@ Everyone who visits, and parents most of all.
 ## What change 007 must make true
 The Describe text is a set of promises that need building and testing there:
 - The key and the description go from the browser to Anthropic and nowhere else, only when the person asks for a design. A content security policy that allows connections only to `api.anthropic.com` lets the browser enforce this.
-- The key is forgotten when the page closes, unless the person chooses to keep it, and can be removed in the app.
+- The key is forgotten when the page closes, and can be removed in the app. There is no choice to keep it while Describe is only behind the link. If that choice is added later, this text changes with it.
 - No outside code, ads or trackers.
 - On the default `github.io` address, a kept key could be read by any other site under the same account, because browsers separate storage by address and not by folder. Keeping a key needs the site's own address, or has to wait.
 
