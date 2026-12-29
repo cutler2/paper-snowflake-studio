@@ -12,7 +12,7 @@ The unfolding is the CEO's favorite part, and then the finished page goes still.
 2. **A tap lets it fall.** The scene takes the whole screen. The person's own flake sways down in 3D through light snow, lands, melts from its points inward into a puddle, and evaporates.
 3. **Then the folded paper opens again,** and the page is back as it was, with the design unchanged.
 4. **It takes about 11 seconds:** the fall as in the first trial (about 6), and everything after the landing 40% shorter. **(CEO, 2026-12-29)** A tap anywhere ends it early. **(assumption)**
-5. **A light snow pun fills the empty space above the puddle,** in large letters, from when the flake turns to water until it is gone. It is a different one each time. The CEO asked for a happy medium between loud puns and dry lines **(CEO, 2026-12-29)**. These are proposed: "Easy come, easy thaw.", "You'll be mist.", "No two melt alike.", "Ice work.", "That was pretty cool.", "Snow long, for now." **(assumption)**
+5. **A light snow pun fills the empty space above the puddle,** in large letters, from when the flake turns to water until it is gone. It is a different one each time. The CEO chose these: "Easy come, easy thaw.", "You'll be mist.", "No two melt alike.", "Ice work.", "That was pretty cool.", "Snow long, for now." **(CEO, 2026-12-29)**
 6. **One short hint, "Tap the flake",** under the open flake. **(assumption)**
 
 ## What stays, what is replaced, what goes
