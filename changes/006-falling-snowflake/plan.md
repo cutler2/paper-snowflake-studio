@@ -71,7 +71,7 @@ A field of 256 would cost half, but steps make that needless, and 512 keeps the 
 1. `fall.js` with its Node tests. 2. `scene.js`, compared with the trial. 3. The hint, the button and the layer, with their tests. 4. Endings, loss, resize, reduced motion. 5. Speed. 6. Existing tests, and one full `npm run check`.
 
 ## How it is proven
-**Seeking, with no hook in the product.** `page.clock` drives the frames. Drawing 10 s of them takes 13 s, so while a test runs the clock it replaces `drawElements` and `drawArrays` on the browser's own WebGL prototype by nothing, and puts them back for the last frame: about 3 s **(tried)**. Under that clock `Event.timeStamp` must follow it too, or `screens.js` takes every tap for a second half, so the helper replaces that as well. CSS fades are finished with `getAnimations()`. All this is one helper, `test/falling.mjs`.
+**Seeking, with no hook in the product.** `takeTime()` holds the page's time: it replaces `performance.now` and `requestAnimationFrame`, and only `hold.run` moves them on. Timers such as `setTimeout` keep to real time. Drawing 10 s of frames takes 13 s, so `drawElements` and `drawArrays` on the browser's own WebGL prototype do nothing except in the last frame: about 3 s **(tried)**. `Event.timeStamp` must follow the held time too, or `screens.js` takes every tap for a second half, so the helper replaces that as well. CSS fades are finished with `getAnimations()`. All this is one helper, `test/falling.mjs`.
 
 **Flags.** Chromium 159 gives WebGL 2 with no flags **(tried)**. `browser.mjs` still passes the trial's three, so that another version does not quietly skip the scene. So every test that opens the finish page runs with the scene there, as people do.
 

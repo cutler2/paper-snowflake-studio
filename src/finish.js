@@ -137,6 +137,7 @@ export function createFinish({ design, restart, forHand }) {
       stopReadying();
       lieFlat();
     });
+    drawAhead(); // with reduced motion it already lies flat, and only now is the page there
   }
 
   // ---- It falls ----
@@ -359,7 +360,9 @@ export function createFinish({ design, restart, forHand }) {
     foldedAt = event.timeStamp;
     fold();
   });
-  $('show-folded').addEventListener('keydown', (event) => { if (event.repeat && event.key === 'Enter') event.preventDefault(); });
+  for (const id of ['show-folded', 'new-flake', 'ask']) {
+    $(id).addEventListener('keydown', (event) => { if (event.repeat && event.key === 'Enter') event.preventDefault(); });
+  }
 
   // ---- Print ----
 

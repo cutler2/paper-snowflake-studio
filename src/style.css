@@ -243,7 +243,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #finish .top button:last-child { justify-self: end; }
 #edit { text-align: left; }
 #finish h2 { font-size: 1.2rem; }
-#finish #award { flex: none; position: relative; margin-top: -6px; font-size: 26px; font-weight: 700; line-height: 30px; letter-spacing: -.01em; }
+#finish #award { flex: none; position: relative; pointer-events: none; margin-top: -6px; font-size: 26px; font-weight: 700; line-height: 30px; letter-spacing: -.01em; }
 #finish .picture { position: relative; container-type: size; }
 #flake { display: block; width: 100%; height: 100%; }
 /* It stands in the corner that the pale circle leaves free, at the same small distance from it at every size. */

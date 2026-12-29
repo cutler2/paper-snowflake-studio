@@ -252,7 +252,7 @@ test('D-c: the finish screen awards the level the meter had, in one large word u
   const look = () => page.evaluate(() => document.body.outerHTML);
   await page.waitForSelector('#flake[role=button]'); // the hint comes a moment after the rest
   const before = await look();
-  await app.press('#award');
+  await app.press('#award', { force: true }); // it lets the press through to what is under it
   await app.settle();
   assert.equal(await look(), before, name);
   assert.deepEqual(app.errors, []);

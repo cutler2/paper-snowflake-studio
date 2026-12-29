@@ -50,6 +50,11 @@ test('G1, G2, G3: at every size the page holds what it should, in order, with th
   const { edit, award, flake, share } = look;
   const [title, fresh, hint, print] = ['finish-title', 'new-flake', 'tap-hint', 'to-print'].map((id) => look[id]);
   assert.deepEqual([edit.text, title.text, fresh.text, print.text, share.text], ['Edit', 'Your snowflake', 'New flake', 'Print', 'Download'], name);
+  const under = await page.evaluate(() => ['edit', 'new-flake'].map((id) => {
+    const { x, width, bottom } = document.getElementById(id).getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, bottom - 0.5)?.id;
+  }));
+  assert.deepEqual(under, ['edit', 'new-flake'], `${name}: the level covers no button`);
   assert.ok(edit.right <= title.x && title.right <= fresh.x && Math.abs(edit.y - fresh.y) < 1, `${name}: the top row`);
   for (const plain of [edit, fresh]) assert.ok(plain.fill === 'rgba(0, 0, 0, 0)' && !plain.border && plain.font < print.font, `${name}: plain text`);
   assert.ok(award.y >= title.bottom - 8 && Math.abs(award.mid - title.mid) < 1.5, `${name}: the level, centered under the title`);
@@ -214,6 +219,29 @@ test('G5: Share hands one PNG to the device, with no words or link, and it is th
   }
 });
 
+test('G5: with reduced motion and no scene the picture is made ahead all the same, also after Edit and Done again', async () => {
+  const app = await open({ ...calm, ...withMenu('', `
+    const context = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function getContext(type, ...rest) { return type === 'webgl2' ? null : context.call(this, type, ...rest); };
+    window.made = 0;
+    const real = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function toBlob(done, ...rest) { real.call(this, (blob) => { done(blob); window.made++; }, ...rest); };`) });
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.unfold();
+  await app.press('#edit');
+  await app.unfold();
+  await page.waitForFunction(() => window.made, null, { timeout: 5000 });
+  await page.waitForTimeout(1200); // in which a second one would be made
+  const now = await page.evaluate(async () => {
+    document.getElementById('share').click();
+    const words = document.getElementById('share').textContent;
+    for (let i = 0; i < 20; i++) await null; // no timer comes between the press and the menu
+    return [words, window.shares.length, window.made];
+  });
+  assert.deepEqual([now, app.errors], [['Share', 1, 1], []]);
+});
+
 test('G5: a refused share downloads instead, a closed menu says nothing, and a menu still open takes no second press', async () => {
   const app = await flat({ ...calm, ...withMenu('NotAllowedError') });
   const { page } = app;
@@ -323,4 +351,22 @@ test('G6: a double tap on New flake only asks, and a double tap on either answer
   await rest(page);
   await twice('start-new');
   assert.deepEqual([await page.isVisible('#finish'), await app.count(), app.errors], [false, 0, []]);
+});
+
+test('G6: Enter held down on New flake asks once, and held on Keep this one closes the question once', async () => {
+  const app = await flat(calm);
+  const { page, was } = app;
+  const hold = async () => {
+    const seen = [];
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.down('Enter');
+      seen.push(await page.isVisible('#ask'));
+    }
+    await page.keyboard.up('Enter');
+    return seen;
+  };
+  await page.focus('#new-flake');
+  assert.deepEqual([await hold(), await active(page)], [Array(6).fill(true), 'keep-flake']);
+  assert.deepEqual([await hold(), await active(page)], [Array(6).fill(false), 'new-flake']);
+  assert.deepEqual([await app.design(), app.errors], [was.design, []]);
 });
