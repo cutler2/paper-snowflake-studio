@@ -2,7 +2,7 @@
 import { flatten, toPieces } from './bends.js';
 import { JOIN, LIMITS, LOOP, MERGE, ON_SCREEN } from './config.js';
 import { VALLEY, dist, distToLine, inPolygon, lerp, nearestOnOutline, stretchesOnPaper } from './geometry.js';
-import { isAcross, joinEnds } from './joining.js';
+import { isAcross, isShort, joinEnds, takesMost } from './joining.js';
 import { isDeep, message, removedBy, tryCut } from './rules.js';
 
 const DEG = Math.PI / 180;
@@ -98,7 +98,7 @@ export const canWait = ({ cut, code }) => Boolean(cut) && code !== 'crosses';
  * the flake has for each mm. `flat` is for a stroke on the folded paper, where nothing beside the wedge
  * is folded onto it, and all is in panel 0. Returns what tryCut returns, with `panel`, where that part of the stroke
  * was drawn, `notice`, the code of a message about how the cut differs from the stroke, or null, and
- * `asked`, if there is one, the piece that falls away first whatever the line lies nearer to.
+ * `asked`, if there is one, the piece that falls away first however large it is.
  */
 export function cutStroke(design, stroke, scale, { flat = false } = {}) {
   const { outline } = design;
@@ -144,7 +144,7 @@ function nearestCrossed(ring) {
 }
 
 /** Fold a stroke, or a closed loop, where it lies, unless it is `flat` already, and cut the best part of it. */
-function cutFolded(design, line, closed, { other, flat, short, ...sizes }, falls) {
+function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   const { outline } = design;
   // Quick, because a line that waits is judged again, with the place where it fails. That is slow to find.
   const attempt = (points) => tryCut(design, { type: 'free', points }, { ...sizes, quick: true, falls });
@@ -170,14 +170,17 @@ function cutFolded(design, line, closed, { other, flat, short, ...sizes }, falls
 
   const joined = (run, reach) => joinEnds(run.line, outline, reach, (start, end) => attempt([start, ...run.line, end].filter(Boolean))).result;
   /**
-   * What a stretch becomes, once more if taking its ends on made it run from fold to fold and one of them can be seen to have
-   * stopped short: then it only does if that is much the shorter way. A line on a small flake is near every fold.
+   * What a stretch becomes, once more if taking its ends on made it run from fold to fold, or take most of the paper, and one of
+   * them can be seen to have stopped short. Then it only runs across if that is much the shorter way, or for a line that spans
+   * little, the only one. A line on a small flake is near every fold.
    */
   const asMeant = (run, result) => {
-    if (closed || falls || !result.ok || !isAcross(result.cut.points, outline)) return result;
-    if ([run.line[0], run.line.at(-1)].every((p) => nearestOnOutline(p, outline).dist <= short)) return result;
+    if (closed || falls || !result.cut) return result;
+    const [across, most, little] = [isAcross(result.cut.points, outline), takesMost(result, outline), isShort(run.line)];
+    const drawnSo = [run.line[0], run.line.at(-1)].every((p) => nearestOnOutline(p, outline).dist <= sizes.short);
+    if (!(across && little) && (!result.ok || drawnSo || !(across || most))) return result;
     const other = joined(run, MERGE);
-    return other.ok && !isAcross(other.cut.points, outline) ? other : result;
+    return other.ok && !takesMost(other, outline) && (most || !isAcross(other.cut.points, outline)) ? other : result;
   };
 
   /** A cut that can be made of one stretch, with how it differs from the stroke. */

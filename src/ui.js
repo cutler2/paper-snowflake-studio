@@ -616,7 +616,7 @@ function follow(at) {
     panel = draft.panelFor(start, p, on().reach);
     active.making = true;
     const first = draft.begin(tool, fromPanel(start, panel), on());
-    next = draft.extend(first, fromPanel(p, panel), on()) ?? first;
+    next = draft.extend(first, fromPanel(p, panel), on(), fromPanel(start, panel)) ?? first;
   } else {
     // A dot keeps its distance from the finger, so that it can be held from beside and seen.
     const target = dot ? paperAt([0, 1].map((k) => dot.at[k] + at[k] - from[k])) : p;

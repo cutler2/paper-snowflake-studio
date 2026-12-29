@@ -3,10 +3,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { newDesign } from '../src/rules.js';
+import { newDesign, tryCut } from '../src/rules.js';
 import { cutStroke } from '../src/strokes.js';
 import { acrossMiddle, randomStroke, smallStroke } from './drawing.mjs';
-import { randomDesign, seeded } from './support.mjs';
+import { randomCut, randomDesign, seeded } from './support.mjs';
 
 const FILE = fileURLToPath(new URL('old-strokes.json', import.meta.url));
 const SCALES = [1.64, 2.5, 3.4, 3.8];
@@ -15,7 +15,9 @@ const STROKES = 2600;
 /** The strokes, each with its flake, uncut or cut by rules that joining does not touch, and drawn on it open or folded. */
 export function* strokes() {
   const random = seeded(510);
-  const flakes = [newDesign(), ...Array.from({ length: 24 }, (_, i) => randomDesign(i, 25))];
+  // In two flakes a line splits the paper so that its smaller part stayed, which is no longer what a new line does.
+  const asThen = (own, design) => tryCut(design, randomCut(own, design), { falls: 'outside' });
+  const flakes = [newDesign(), ...Array.from({ length: 24 }, (_, i) => randomDesign(i, 25, [15, 16].includes(i) ? asThen : undefined))];
   for (let i = 0; i < STROKES; i++) {
     const draw = [smallStroke, randomStroke, smallStroke, acrossMiddle][i % 4];
     yield { design: i % 3 ? flakes[1 + (i % 24)] : flakes[0], stroke: draw(random), scale: SCALES[Math.floor(i / 4) % 4], how: { flat: i % 5 === 0 } };

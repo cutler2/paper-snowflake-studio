@@ -212,8 +212,9 @@ export const ON_SCREEN = {
 export const LOOP = { length: 12, gap: 0.25, shift: 0.2, near: 0.5 };
 
 // A line that stops short of an edge is taken on to one. `across` is how many times longer a way from fold to fold counts, and
-// `mark` the shortest line, in mm, that is taken on at all.
-export const JOIN = { across: 3, mark: 6 };
+// `mark` the shortest line, in mm, that is taken on at all. A line that spans less than `spans` of the way between the folds
+// only runs across if it cannot be cut any other way.
+export const JOIN = { across: 3, mark: 6, spans: 0.5 };
 
 export const DOTS_APART = 28; // points between two dots on a Freehand line, or a finger cannot tell which it has
 

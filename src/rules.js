@@ -359,8 +359,8 @@ function tidy(points, outline, { wobble, reach, tidied }) {
  * `reach` how far its ends may be from an edge, and `tidied` how much change is worth a message.
  * `strict` takes a cut as it is written, as when loading, and refuses what a hand could never send.
  * `exact` does the same for a waiting line, whose ends are already on an edge.
- * `falls` is which piece of a splitting line was asked for by hand. Without it, the line decides. A
- * loaded cut says so itself, and keeps the centre if it says nothing.
+ * `falls` is which piece of a splitting line was asked for by hand. Without it, the smaller one
+ * goes. A loaded cut says so itself, and keeps the centre if it says nothing.
  * `quick` is for asking whether a cut fits, not where it fails.
  */
 export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, strict = false, exact = false, falls, quick = false } = {}) {
@@ -428,7 +428,7 @@ export function tryCut(design, cut, { wobble = 0, reach = SNAP, tidied = 1, stri
 /**
  * What a line does to the paper: { kept, removed, splits, falls }. If only one piece can make a flake,
  * that one stays. If both can, `splits` is true, and `falls` is the one that comes away: 'center' or
- * 'outside', as asked for, or else whichever the line lies nearer to. `kept` is null if neither can.
+ * 'outside', as asked for, or else the one with less paper. `kept` is null if neither can.
  */
 function divide(outline, line, asked) {
   const [middle, rest] = split(outline, line);
@@ -436,26 +436,9 @@ function divide(outline, line, asked) {
     const [stays, goes] = middle.whole ? [middle, rest] : [rest, middle];
     return { kept: stays.whole, removed: stays.whole && goes.p, splits: false, falls: null };
   }
-  const falls = asked ?? (nearerMiddle(line, outline) ? 'center' : 'outside');
+  const falls = asked ?? (Math.abs(area(middle.p)) < Math.abs(area(rest.p)) ? 'center' : 'outside');
   const [stays, goes] = falls === 'center' ? [rest, middle] : [middle, rest];
   return { kept: stays.whole, removed: goes.p, splits: true, falls };
-}
-
-/** Whether a line lies, on average, nearer to the centre or the hole's edge than to the outside. */
-function nearerMiddle(line, outline) {
-  const edges = openEdges(outline);
-  const from = (side) => edges.find((edge) => sideOf(edge[0]) === side && sideOf(edge.at(-1)) !== side);
-  const [outside, middle] = [from('point'), from('valley') ?? [[0, 0], [0, 0]]];
-  let sum = 0;
-  line.slice(1).forEach((b, i) => {
-    // Its middle, for each short part, weighed by how long that is.
-    const n = Math.ceil(dist(line[i], b));
-    for (let k = 0; k < n; k++) {
-      const p = lerp(line[i], b, (k + 0.5) / n);
-      sum += (dist(line[i], b) / n) * (distToLine(p, outside) - distToLine(p, middle));
-    }
-  });
-  return sum > 0;
 }
 
 /** How much paper a line would take, or 0 if it cannot be a cut, and whether it splits the flake in two. */

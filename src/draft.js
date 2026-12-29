@@ -9,7 +9,7 @@
 import { along, loosen, moveEnds } from './bends.js';
 import { JOIN, LIMITS, MERGE, ON_EDGE } from './config.js';
 import { VALLEY, dist, distToLine, fromPanel, inPolygon, joinAt, lerp, nearestOnOutline, openEdges, toPanel } from './geometry.js';
-import { joinEnds } from './joining.js';
+import { isAcross, isShort, joinEnds } from './joining.js';
 import { message, tryCut } from './rules.js';
 import { foldPoint, lengthOf, panelOf } from './strokes.js';
 
@@ -90,13 +90,22 @@ const isFull = (line) => line.tool === 'curve' || line.points.length > LIMITS.ma
 /** Whether another dot can follow. */
 export const isOpen = (line) => line.points.length < 2 || (!line.finished && !isFull(line));
 
-/** Add the next dot, or return null if it would lie on the last one. */
-export function extend(line, to, on) {
+/**
+ * Add the next dot, or return null if it would lie on the last one. `from` is where the finger went down, if this drag began the
+ * line. If it spans too little to be meant as a line right across, but would be one with its ends on the edges within reach,
+ * they stay where they were drawn.
+ */
+export function extend(line, to, on, from = null) {
   const last = line.points.at(-1);
   const p = leaving(last, to);
   const end = line.tool === 'curve' ? join(p, on) : joinFrom(last, p, on);
+  const ending = (points) => ({ ...line, points, via: [...line.via, null], finished: line.tool === 'curve' || onEdge(points.at(-1), on.outline) });
   if (dist(last, end) < APART) return null;
-  return { ...line, points: [...line.points, end], via: [...line.via, null], finished: line.tool === 'curve' || onEdge(end, on.outline) };
+  const next = ending([...line.points, end]);
+  const drawn = from && [hold(from, on), hold(p, on)];
+  if (!drawn || !isShort(drawn) || dist(...drawn) < APART) return next;
+  const { joined = next } = judge({ cuts: [], outline: on.outline }, next, { quick: true });
+  return isAcross(joined.points, on.outline) ? ending(drawn) : next;
 }
 
 /** Every dot, in order along the line: { id, p, kind, index }, where `index` is a place in `points`, or in `via` for a middle dot. */
@@ -206,7 +215,7 @@ function tryJoined(design, line, options) {
   const taken = (start, end) => ({
     points: [start, ...points, end].filter(Boolean), via: [...(start ? [null] : []), ...via, ...(end ? [null] : [])],
   });
-  const found = joinEnds(points, outline, MERGE, (start, end) => tryCut(design, cutOf(taken(start, end)), { ...options, quick: true }));
+  const found = joinEnds(shapeOf(line), outline, MERGE, (start, end) => tryCut(design, cutOf(taken(start, end)), { ...options, quick: true }));
   if (!found) return no('off-paper'); // a cut brought back by Redo can take the paper from under an end
   const joined = taken(found.start, found.end);
   // Only one line needs the place where it fails, which is slow to find.
