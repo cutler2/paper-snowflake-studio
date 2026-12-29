@@ -74,7 +74,9 @@ The cut drawn ready in the designer, its quiet screen, trace and Skip, the step 
 **Part A**
 - A1. In every state of the table, at every phone size, upright and on its side, exactly the controls named are shown. Nothing scrolls, clips or overlaps, and none lies over the paper.
 - A2. The designer opens on the whole flake, also after New flake. The flake is at least 300 pt across at 390 by 664.
-- A3. Between any two states of one size, no control that is in both moves by even 1 pt, and nor does the paper's area.
+- A3. Between any two states of one size, no control that is in both moves by even 1 pt, and nor does the paper's area. Two exceptions, decided on 2026-12-29:
+  - **The view row** is always centered: one button alone, or Swap sides and the button beside it as a pair.
+  - **Undo** is at the right edge while there is no Redo, and moves left when Redo arrives. The second half of a double tap on Undo does not count as Redo.
 - A4. A line drawn in the whole view, in all twelve panels, waits as a cut. Zoom then shows it, with its dots, whole and reachable. X leaves the paper as it was, and Undo works as today.
 - A5. Swap sides appears only when a line splits the paper, and swaps the blue part. Its place overlaps nothing.
 - A6. Zoom, Whole, Center, Turn and Folded lead where the table says, and Folded never shows the open flake until Unfold.

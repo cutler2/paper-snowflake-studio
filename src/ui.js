@@ -269,6 +269,7 @@ function drawControls() {
   const { wide, shows } = view;
   const shown = layout();
   if (shown.unfold && $('unfold').hidden && !sheet) appeared();
+  if (shown.redo && $('redo').hidden) appeared({ byPress: true }); // it is where Undo was
   for (const [id, yes] of Object.entries(shown)) {
     // A button that goes away gives its focus back to the flake.
     if (!yes && $(id).contains(document.activeElement)) $('stage').focus({ preventScroll: true });
@@ -981,7 +982,7 @@ function lookAgain(change, words) {
 }
 
 onPress('undo', undo);
-onPress('redo', redo);
+onNewPress('redo', redo);
 onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
 onPress('center', () => {
   const near = view.shows === 'center';

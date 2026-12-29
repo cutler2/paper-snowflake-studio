@@ -32,7 +32,7 @@ header { grid-row: 1; display: grid; grid-template-columns: 44px 44px minmax(0, 
 #home { grid-area: 1 / 1; }
 #level { grid-area: 1 / 3; text-align: center; font-size: 17px; font-weight: 600; }
 #undo { grid-area: 1 / 4; }
-#redo { grid-area: 1 / 5; }
+#redo, header:has(#redo[hidden]) #undo { grid-area: 1 / 5; } /* Undo is at the edge until there is a Redo */
 #notes { grid-row: 2; }
 #area { grid-row: 3; }
 #views { grid-row: 4; }
@@ -143,21 +143,16 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   background: var(--alarm); color: #fff; line-height: 17px; font-size: 12px; font-weight: 700;
 }
 .fine #message:not(:empty)::before { content: "i"; background: var(--blue); }
-/* The view buttons are lighter and smaller than the tools, though a finger has as much to touch. In the whole flake and
-   Folded there are two places, and in the close-up and Center three. Each button has a place of its own. */
-#views { display: grid; grid-template-columns: repeat(2, 104px); justify-content: center; gap: 0 8px; }
+/* The view buttons are lighter and smaller than the tools, though a finger has as much to touch. However many there are, they
+   are in the middle, with Swap sides last. */
+#views { display: flex; justify-content: center; gap: 8px; }
 #views button {
-  position: relative; z-index: 0; padding: 0; background: none; border: 0; border-radius: 22px; color: var(--line); font-size: 14px; grid-row: 1;
+  position: relative; z-index: 0; flex: 0 1 104px; padding: 0; background: none; border: 0; border-radius: 22px; color: var(--line); font-size: 14px;
 }
+:is([data-view="close"], [data-view="center"]) #views button { flex-basis: 92px; } /* up to three */
 #views button::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid #8fa8ba; border-radius: 16px; }
 #views [aria-pressed="true"] { color: var(--ink); font-weight: 600; }
 #views [aria-pressed="true"]::before { background: var(--pale); border: 2px solid var(--blue); }
-#zoom { grid-column: 1; }
-:is(#fold, #center, #flip) { grid-column: 2; }
-#turn { grid-column: 3; }
-[data-view="triangle"] #flip { grid-column: 1; }
-:is([data-view="close"], [data-view="center"]) #views { grid-template-columns: repeat(3, 92px); }
-:is([data-view="close"], [data-view="center"]) #flip { grid-column: 2 / 4; justify-self: start; width: 104px; margin-left: 50px; } /* where it is in the whole flake */
 
 /* The tools are one control in two halves. */
 #tools { display: grid; grid-template-columns: 1fr 1fr; padding: 0 10px; }
@@ -168,7 +163,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #actions { display: flex; align-items: end; gap: 8px; padding: 0 10px; }
 :is(#actions, #shape-sheet) .main { min-height: 52px; font-size: 19px; font-weight: 600; border-radius: 14px; }
 #actions .main { flex: 1; }
-#cancel { display: grid; place-items: center; width: 52px; padding: 0; border-radius: 14px; }
+#cancel { display: grid; place-items: center; width: 52px; min-height: 52px; padding: 0; border-radius: 14px; }
 
 /* The Shapes sheet takes the place of the two rows of buttons. */
 #shape-sheet {

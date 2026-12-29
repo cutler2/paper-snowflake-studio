@@ -13,7 +13,6 @@ Built for an early trial of the design section with the same name in `spec.md`. 
 | Spec | Built | Why |
 |---|---|---|
 | A3: the paper's area never moves | On an upright phone it is about 50 pt shorter while the Shapes sheet is open, and the view row moves with it | The sheet has three rows in the place of two. Keeping that space always would make the flake smaller all the time |
-| A3: no control moves | Swap sides is on the left in Folded and on the right elsewhere | Folded keeps its own place |
 | Zoom goes to the piece nearest the line | It always shows the top piece, with the line and its dots on it | All pieces are the same, so the picture is too |
 
 **A short stroke is not taken for a line right across.** On the whole flake a finger's reach is 6 mm on paper, so both ends of a small hook could be near opposite folds, or go on straight to them, before the rule of three was asked. Now, if a line came out from fold to fold and an end can be seen to have stopped short (5 points, held between 1.5 and 3 mm), the ways are compared as in `joinEnds`. It still crosses if that is much the shorter way, or the only one that can be cut.
