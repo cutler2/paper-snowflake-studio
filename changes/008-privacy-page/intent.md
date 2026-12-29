@@ -12,7 +12,7 @@ The CEO wants a privacy page with basic terms on the website, so that families, 
 2. The Describe key screen, in change 007, links to the part about keys.
 3. The last line of About becomes "No sign-in, no ads and no tracking." **(assumption)** The present line, "we collect nothing about you", could mislead once a host records IP addresses.
 4. The contact on the Privacy page, and a new **Send feedback** in About, both open the project's GitHub Issues page. Each says that posts are public and should not include anything personal. No email address. **(CEO, 2026-12-28)**
-5. The parts about Describe are added in the release that contains Describe, not before. Change 007 adds them, and they show only when its switch for Describe is on, or when a key is still kept on the device. This change leaves them out.
+5. The parts about Describe are added in the release that contains Describe, not before. Change 007 adds them for everyone, with Describe marked Beta. Its one setting that hides Describe also hides this text and deletes any kept key. This change leaves them out.
 
 ## What stays, what is replaced, what goes
 | | |
