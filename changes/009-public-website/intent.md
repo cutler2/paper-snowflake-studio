@@ -1,6 +1,6 @@
 # Intent: Public website
 
-Status: draft. On 2026-12-28 the CEO said "When you're ready I'll be good with publishing". The link preview, and the moment of going live, still need the CEO's yes.
+Status: approved by CEO on 2026-12-28, with the shared link sketch. Going live still needs the CEO's yes.
 
 The shared link is sketched in `layout.html`, with a draft of the picture and the icon beside it.
 
