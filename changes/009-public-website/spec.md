@@ -52,7 +52,7 @@ Status: approved by change lead
 5. The preview is a PNG of 1200 by 630 under 1 MB. The icon is a PNG of 180 by 180 with no transparent pixel.
 6. Side by side with `preview-chosen.png`, the preview shows the same flake, words, colors and arrangement, and the icon shows the same flake. The flakes match those in `src/flakes.js`.
 7. At 360 pixels wide, the name in the preview can be read. The tab icon is recognizable as a snowflake at 16 pixels, on a light and a dark tab.
-8. Served over local http from the folder `/paper-snowflake-studio/`, the site is opened and used: demo, a cut, finish, Save picture, Print, About and the privacy page. Every request goes to that local address. The page itself never requests the preview, or anything named in the `og:` tags.
+8. Served over local http from the folder `/paper-snowflake-studio/`, the site is opened and used: demo, a cut, finish, Share or Download, Print, About and the privacy page. Every request goes to that local address. The page itself never requests the preview, or anything named in the `og:` tags.
 9. The same run stores nothing beyond what the one-file app stores, and sets no cookies.
 10. The title screen looks the same in both versions at 390 by 664 and 1280 by 720.
 11. `npm run check` passes and covers 1 to 5, 8 and 9.
