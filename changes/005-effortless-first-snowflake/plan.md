@@ -16,6 +16,15 @@ Built for an early trial of the design section with the same name in `spec.md`. 
 | A3: no control moves | Swap sides is on the left in Folded and on the right elsewhere | Folded keeps its own place |
 | Zoom goes to the piece nearest the line | It always shows the top piece, with the line and its dots on it | All pieces are the same, so the picture is too |
 
+**A short stroke is not taken for a line right across.** On the whole flake a finger's reach is 6 mm on paper, so both ends of a small hook could be near opposite folds, or go on straight to them, before the rule of three was asked. Now, if a line came out from fold to fold and an end can be seen to have stopped short (5 points, held between 1.5 and 3 mm), the ways are compared as in `joinEnds`. It still crosses if that is much the shorter way, or the only one that can be cut.
+
+| At 1.77 points for each mm, 400 each | Across before | Now |
+|---|---|---|
+| Hooks, arcs and lines inside one panel | 66, 84, 73 | 32, 54, 37, of which 49 span two thirds of it |
+| Lines past the folds, on them, and 1 to 3 points short | all | all |
+
+This changes criterion 10 of the older spec for exactly such strokes: 10 of the 2,600 recorded ones, which `joining` lists and proves to be cuts that no longer cross.
+
 **Still to do**
 - **Tests that need new expectations or helpers:** `access`, `computer`, `draw`, `finer`, `finish`, `folded`, `history`, `journey`, `layout`, `lines`, `page`, `print`, `propose`, `scale`, `shape-sheet`, `title`, `title-back`, `view`, the browser half of `handle`, `speed.mjs`, and the shared `browser.mjs` and `screen.mjs`. They still look for the small flake, the scale in the designer, Cancel's word, or the old hints. None has been run since this change, so `npm run check` does not pass yet.
 - **New tests** for A1 to A10.

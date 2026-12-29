@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import { JOIN } from '../src/config.js';
 import * as draft from '../src/draft.js';
 import { VALLEY, dist, inPolygon, nearestOnOutline, selfCrossing, toPanel } from '../src/geometry.js';
+import { isAcross } from '../src/joining.js';
 import { newDesign, tryCut } from '../src/rules.js';
 import { canWait, cutStroke, foldPoint, lengthOf } from '../src/strokes.js';
 import { provePaperMatches, proveReloads, proveWithinLimits } from './designs.mjs';
-import { circle, polar, randomStroke, through, trace, wobbly } from './drawing.mjs';
+import { circle, polar, randomStroke, through, trace, turn, wobbly } from './drawing.mjs';
 import { outcome, recorded, strokes } from './old-strokes.mjs';
 import { randomDesign, randomFrill, seeded } from './support.mjs';
 
@@ -39,7 +40,10 @@ test('9: each of the four refused drawings waits as a cut, in every panel and at
   }
 });
 
-test('10: what the version before cut, or refused for another reason, comes out the same', (t) => {
+/** The strokes, counted from 1, that ran from fold to fold before only because their loose ends lie near folds on a small flake. */
+const ONCE_ACROSS = [184, 304, 520, 532, 998, 1768, 2224, 2308, 2380, 2548];
+
+test('10: what the version before cut, or refused for another reason, comes out the same, but for a few that no longer run across', (t) => {
   const before = recorded();
   let [cuts, others, joined] = [0, 0, 0];
   let i = 0;
@@ -51,6 +55,11 @@ test('10: what the version before cut, or refused for another reason, comes out 
       assert.notEqual(result.code, 'no-edge', `stroke ${i}`);
       continue;
     }
+    if (ONCE_ACROSS.includes(i)) {
+      assert.deepEqual([was[0], result.ok, result.splits, isAcross(result.cut.points, design.outline)], ['+', true, false, false], `stroke ${i}`);
+      assert.notEqual(outcome(result), was, `stroke ${i}`);
+      continue;
+    }
     assert.equal(outcome(result), was, `stroke ${i}: ${result.code}`);
     if (result.ok) cuts++;
     else others++;
@@ -58,6 +67,51 @@ test('10: what the version before cut, or refused for another reason, comes out 
   assert.equal(i, before.length);
   assert.ok(cuts >= 1000, `${cuts} cuts`);
   t.diagnostic(`${cuts} cuts and ${others} refusals as before, and ${joined} new cuts of ${before.filter((one) => !one).length} strokes that reached no edge`);
+});
+
+const SCALES = [1.5, 1.77, 2.5, 3.4]; // points for each mm: the whole flake on two phones, and the close-up on two
+
+test('a small hook on the whole flake, short of both folds, is a notch, and not a line right across', () => {
+  const hook = through(...[[15, -90], [35, -75], [20, -55]].map(([right, down]) => [-down / 1.77, -right / 1.77]));
+  for (const scale of SCALES) {
+    for (let panel = 0; panel < 12; panel++) {
+      const result = cutStroke(fresh, hook.map((p) => toPanel(p, panel)), scale);
+      assert.deepEqual([result.ok, result.splits], [true, false], `panel ${panel}, ${scale}`);
+      if (!panel) prove(result.design, 'a hook');
+    }
+  }
+});
+
+test('small lines, arcs and hooks inside a panel seldom run across it, and a line from fold to fold always does', (t) => {
+  const kinds = {
+    line: (random) => through([0, 0], [7 + random() * 10, 0]),
+    arc: (random) => { const [r, wide] = [4 + random() * 7, 115 + random() * 90]; return trace((f) => polar(r, wide * f), 30); },
+    hook: (random) => { const half = 30 + random() * 50; return through(polar(7 + random() * 9, half), [0, 0], polar(7 + random() * 9, -half)); },
+  };
+  const paper = fresh.outline.map((v) => v.p);
+  for (const scale of SCALES) {
+    const random = seeded(17);
+    let across = 0;
+    for (let tried = 0; tried < 300;) {
+      const [middle, heading] = [polar(22 + random() * 55, random() * 30), random() * 360];
+      const small = turn(Object.values(kinds)[tried % 3](random), heading).map((p) => [0, 1].map((k) => p[k] + middle[k]));
+      if (!small.every((p) => inPolygon(p, paper))) continue;
+      tried++;
+      across += cutStroke(fresh, small, scale).splits;
+    }
+    t.diagnostic(`${across} of 300 across at ${scale}`);
+    assert.ok(across <= 36, `${across} of 300 at ${scale}`);
+    for (let i = 0; i < 200; i++) {
+      // Past the folds, on them, or a few points short of them.
+      const off = () => [-1.5, 0, (3 * random()) / scale][i % 3];
+      const r = 15 + random() * 60;
+      const [a, b] = [r, Math.min(75, Math.max(15, r + (random() - 0.5) * 40))];
+      const from = [Math.sqrt(a * a - 4), 0].map((v, k) => (k ? off() : v));
+      const to = polar(b, 30 - (Math.asin(off() / b) * 180) / Math.PI);
+      const result = cutStroke(fresh, turn(wobbly(through(from, to), random, 0.15), 30 * (i % 12)), scale);
+      assert.deepEqual([canWait(result), result.splits], [true, true], `${from} to ${to} at ${scale}`);
+    }
+  }
 });
 
 /** A stroke that stays on the paper, does not cross itself and is no loop. */

@@ -1,8 +1,8 @@
 // Drawing on the open flake or the folded paper: brings a stroke onto the wedge and makes it one real cut.
 import { flatten, toPieces } from './bends.js';
-import { JOIN, LIMITS, LOOP, ON_SCREEN } from './config.js';
+import { JOIN, LIMITS, LOOP, MERGE, ON_SCREEN } from './config.js';
 import { VALLEY, dist, distToLine, inPolygon, lerp, nearestOnOutline, stretchesOnPaper } from './geometry.js';
-import { joinEnds } from './joining.js';
+import { isAcross, joinEnds } from './joining.js';
 import { isDeep, message, removedBy, tryCut } from './rules.js';
 
 const DEG = Math.PI / 180;
@@ -144,7 +144,7 @@ function nearestCrossed(ring) {
 }
 
 /** Fold a stroke, or a closed loop, where it lies, unless it is `flat` already, and cut the best part of it. */
-function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
+function cutFolded(design, line, closed, { other, flat, short, ...sizes }, falls) {
   const { outline } = design;
   // Quick, because a line that waits is judged again, with the place where it fails. That is slow to find.
   const attempt = (points) => tryCut(design, { type: 'free', points }, { ...sizes, quick: true, falls });
@@ -168,6 +168,18 @@ function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
     nowhere = slid.result;
   }
 
+  const joined = (run, reach) => joinEnds(run.line, outline, reach, (start, end) => attempt([start, ...run.line, end].filter(Boolean))).result;
+  /**
+   * What a stretch becomes, once more if taking its ends on made it run from fold to fold and one of them can be seen to have
+   * stopped short: then it only does if that is much the shorter way. A line on a small flake is near every fold.
+   */
+  const asMeant = (run, result) => {
+    if (closed || falls || !result.ok || !isAcross(result.cut.points, outline)) return result;
+    if ([run.line[0], run.line.at(-1)].every((p) => nearestOnOutline(p, outline).dist <= short)) return result;
+    const other = joined(run, MERGE);
+    return other.ok && !isAcross(other.cut.points, outline) ? other : result;
+  };
+
   /** A cut that can be made of one stretch, with how it differs from the stroke. */
   const made = (run, result) => {
     const { points, via } = result.design.cuts.at(-1);
@@ -190,7 +202,7 @@ function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   }
   let refused = null;
   for (const { run } of tried) {
-    const result = attempt(run.line);
+    const result = asMeant(run, attempt(run.line));
     if (result.ok) return made(run, result);
     if (run === longest) refused = result;
   }
@@ -202,7 +214,7 @@ function cutFolded(design, line, closed, { other, flat, ...sizes }, falls) {
   if (runs.reduce((sum, run) => sum + lengthOf(run.line), 0) < JOIN.mark) return { ...refusal('small', refused), panel: refused.panel };
   let shortest = null;
   for (const run of [longest, ...runs.filter((r) => r !== longest && lengthOf(r.line) >= lengthOf(longest.line) / 2)]) {
-    const { result } = joinEnds(run.line, outline, sizes.reach, (start, end) => attempt([start, ...run.line, end].filter(Boolean)));
+    const result = asMeant(run, joined(run, sizes.reach));
     if (result.ok) return made(run, result);
     shortest ??= { ...result, panel: panelAt(run) };
   }

@@ -200,6 +200,7 @@ export const SETS = {
 // Sizes that matter to a finger: points on the screen, held between two sizes on paper.
 export const ON_SCREEN = {
   reach: { points: 16, least: 4, most: 6 }, // how near an end must be to an edge to join it
+  short: { points: 5, least: 1.5, most: 3 }, // an end this far from every edge can be seen to have stopped before one
   leave: { points: 20, least: 5, most: 8 }, // an end dot taken this far inland is a new stroke instead
   wobble: { points: 3, least: 0.7, most: 1.5 }, // how far a line may stray before that counts
   tidied: { points: 5, least: 1 }, // a cut this far from what was drawn says so

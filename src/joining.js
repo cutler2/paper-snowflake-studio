@@ -27,6 +27,12 @@ function waysOn(p, outline, reach) {
 /** From one fold to the other, a line takes off the whole outside or middle, which few mean, so that counts as longer. */
 const runsAcross = (a, b) => a.side !== b.side && FOLDS.includes(a.side) && FOLDS.includes(b.side);
 
+/** Whether a line that ends on edges runs from one fold to the other. */
+export const isAcross = (points, outline) => {
+  const [a, b] = [points[0], points.at(-1)].map((p) => ({ side: outline[nearestOnOutline(p, outline).index].edge }));
+  return runsAcross(a, b);
+};
+
 /**
  * Join both ends of a line. `attempt(start, end)` tries it with a place added before it and after it, or null for none.
  * Returns { result, start, end } for the shortest way that can be cut, or for the shortest there is, or null if an end is
