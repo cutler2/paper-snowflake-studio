@@ -41,8 +41,8 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 - When Speak fails. Refused: "The microphone isn't allowed. You can change this in your browser's settings." Nothing heard: "Nothing was heard. Try again." Any other failure: "Speak isn't working here. Type instead."
 
 ### Step 2
-- **On an iPhone or iPad**, ChatGPT is a link to `chatgpt://` with no `target`, named "ChatGPT", and under the three buttons stands "No ChatGPT app? Use the website.", whose last three words link to `https://chatgpt.com/` as below. The CEO found that the web address opens the website there and `chatgpt://` the app. iPads that call themselves a Mac are known by their touch points. **(D)**
-- Everywhere else, and for the other two, ordinary links to `https://chatgpt.com/`, `https://claude.ai/new` and `https://gemini.google.com/app`, with `target="_blank"` and `rel="noopener noreferrer"`, named "ChatGPT (opens in a new tab)" and so on. Nothing is added to the address. **(D)** The device decides whether its app opens. All addresses are in one place in the code, as they may change.
+- **On an iPhone or iPad**, ChatGPT is a link to `chatgpt://` and Claude to `claude://`, with no `target`, named "ChatGPT" and "Claude". Under the three buttons stands "No app? Use the website: ChatGPT or Claude.", whose two names link to the web addresses below. The CEO tried both app addresses in Safari on 2026-12-29 and both opened the app. Gemini has none, so it opens the website. iPads that call themselves a Mac are known by their touch points. **(D)**
+- Everywhere else, and for Gemini, ordinary links to `https://chatgpt.com/`, `https://claude.ai/new` and `https://gemini.google.com/app`, with `target="_blank"` and `rel="noopener noreferrer"`, named "ChatGPT (opens in a new tab)" and so on. Nothing is added to the address. **(D)** The device decides whether its app opens. All addresses are in one place in the code, as they may change.
 - On return on a phone, step 3 is scrolled into view.
 
 ### Step 3
@@ -99,12 +99,12 @@ The line on Describe under Children stays. In Terms, "You are responsible for yo
 ## Acceptance criteria
 "Every size" means all sizes above. Tests use saved answers and stand-ins for the clipboard and for speech. 24 and 25 need people, real devices and live AI apps. `npm run check` passes before each hand-over.
 
-1. Without `?beta`, nothing shown or spoken mentions Describe, an AI app or beta, nothing new is stored, and Privacy and Terms are as in change 008. With it, the title and designer buttons say "Describe" and "Beta" only.
+1. Without `?beta`, nothing shown or spoken mentions Describe, an AI app or beta, nothing new is stored, and Privacy and Terms are as in change 008, except the date. With it, the title and designer buttons say "Describe" and "Beta" only.
 2. All words on the new screens and in Privacy and Terms are those above, character for character, and there are no others but the AI's. No screen or built file holds a word about API keys or Anthropic.
 3. On a phone step 1 is open alone, then steps 2 and 3 together after a copy, and not before. On a computer all three are open, with pictures and flakes to their right.
 4. Copy puts the whole request, ending in the description, on the clipboard and opens step 2. With the Clipboard API refused, the older way does the same. With both refused, the message shows and step 1 stays. Empty and 201 characters copy nothing.
 5. The links have exactly the addresses, `target`, `rel` and names above, on an iPhone, an iPad, an Android phone and a computer.
-6. Paste with a saved answer opens Pick your pictures. With reading refused or missing, the box appears with the focus, and pasting there does the same. So does the keyboard shortcut in step 3. No part of the code is ever in the page's text or fields.
+6. Paste with a saved answer opens Pick your pictures. With reading refused or missing, the box appears with the focus, and pasting there does the same. So does the keyboard shortcut in step 3. No part of the code is ever in the page's text or fields, unless someone pastes it into the description themselves.
 7. Each row of the problem table gives its words. An answer with text round it, without a code block, with curly quotes, or after our own request in a copied chat is read.
 8. An answer whose names and sentence hold HTML and a script shows them as plain text and runs nothing. No pasted text, of 5 million characters or of 60,000 brackets, holds up the page for more than a second.
 9. Without speech recognition there is no Speak button and no gap. With it, the microphone starts only on a tap, words are added after those there, and it ends on Stop, over 200, on copying, on Close and when the page is hidden. Each failure shows its words.
@@ -122,11 +122,11 @@ The line on Describe under Children stays. In Terms, "You are responsible for yo
 21. The files and code listed as removed are gone, and nothing refers to them.
 22. By keyboard alone a person gets from the title to a picked flake. The focus is always visible and goes where stated. Each announcement is made once.
 23. At every size, and at twice the text size, everything can be reached with only downwards scrolling and nothing overlaps. Controls are at least 44 by 44 pt, and flakes and pictures at least 110 pt across at normal text size. Text has a contrast of at least 4.5:1, and borders, ticks and the focus ring 3:1. With reduced motion nothing moves. Turning the phone loses nothing.
-24. **Real iPhone, by the CEO:** each button opens its app where installed and the website where not. The request pastes whole. Coming back shows step 3, also after a reload. Paste, its refusal, Speak and VoiceOver work.
+24. **Real iPhone, by the CEO:** ChatGPT and Claude open their apps, the website links and Gemini open the websites. The request pastes whole. Coming back shows step 3, also after a reload. Paste, its refusal, Speak and VoiceOver work.
 25. **Live AI apps, before release:** in ChatGPT, Claude and Gemini, five descriptions each give an answer that is read. Most pictures that start selected show something named, and someone who didn't write the description can name them. An unsuitable description is declined.
 
 ## Concerns
 1. **Closing the tab may not remove everything.** Browsers can restore `sessionStorage` with a reopened tab, so Privacy says so.
 2. **Flakes move as they arrive,** since they are ranked at once. The rule on presses prevents a wrong pick.
 3. **Not yet known.** The new request is barely tested, as `test/answers.json` answers the old one. Criterion 12 uses those until there are answers from the three apps. Speak can show in a browser with no working service behind it.
-4. **`chatgpt://` isn't documented by OpenAI.** It was only tried by typing it in Safari. Without the app Safari shows an error, hence the website link.
+4. **The app addresses aren't documented for this use.** They were only tried by typing them in Safari. Without the app Safari shows an error, hence the website links.
