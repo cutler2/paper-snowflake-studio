@@ -28,7 +28,7 @@ export const faults = (page) => page.evaluate(() => {
   const shown = (e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible';
   const covered = !document.getElementById('over').hidden;
   const screen = [...document.querySelectorAll('.screen:not([hidden])')].at(-1);
-  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, h3, p, button, #flake, li > svg, #hearts, #award)` : covered ? '#over button, #over h2, #over p' : '#app h2, #level, #app button, #area, #message, #hint, #keys, #folded > *')].filter((e) => shown(e) && !e.matches('.unseen'));
+  const all = [...document.querySelectorAll(screen ? `#${screen.id} :is(h2, h3, p, button, a, #flake, li > svg, #hearts, #award)` : covered ? '#over button, #over h2, #over p' : '#app h2, #level, #app button, #area, #message, #hint, #keys, #folded > *')].filter((e) => shown(e) && !e.matches('.unseen'));
   const boxes = all.map((e) => {
     // Words are as large as their letters, not the box they are in.
     const range = document.createRange();
@@ -47,8 +47,8 @@ export const faults = (page) => page.evaluate(() => {
   boxes.forEach(({ e, name, b, cut }, i) => {
     if (cut && !b.width) return;
     if (b.left < 0 || b.top < 0 || b.right > innerWidth + 0.5 || b.bottom > innerHeight + 0.5) found.push(`${name} is off the screen`);
-    if (e.matches('button') && !cut && (b.width < 44 || b.height < 44)) found.push(`${name} is ${b.width} by ${b.height}`);
-    if (e.matches('button') && e.scrollWidth > e.clientWidth + 1) found.push(`${name} is clipped`);
+    if (e.matches('button, #feedback a') && !cut && (b.width < 44 || b.height < 44)) found.push(`${name} is ${b.width} by ${b.height}`);
+    if (e.matches('button, #feedback a') && e.scrollWidth > e.clientWidth + 1) found.push(`${name} is clipped`);
     for (const other of boxes.slice(i + 1)) {
       if (e.id === 'area' && document.getElementById('area').contains(other.e)) continue;
       const o = other.b;

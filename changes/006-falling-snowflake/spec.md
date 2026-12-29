@@ -84,6 +84,8 @@ On a phone on its side and on a computer the flake keeps its place, and the rest
 
 **Edit** does what Keep designing did.
 
+**The privacy page** follows the new names: a design is gone when the page is closed, "unless you print it, or share or download a picture". Nothing new is stored or sent. Sharing hands the picture to the app that the person picks.
+
 ## Acceptance criteria
 **The calmer page**
 - G1. At every size exactly the controls above are shown, in that order. Nothing clips, overlaps or scrolls, and each control is at least 44 by 44 pt. The flake is at least as large across as on `main`. This replaces F2.
