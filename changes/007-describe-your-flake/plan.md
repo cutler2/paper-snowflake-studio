@@ -93,6 +93,13 @@ Steps 3 to 5, 2026-12-29:
 - **`describing.mjs` and `claude.mjs`** in `test/` hold the stand-in for Anthropic.
 - **For the trial build:** a page in a frame made from text has no address, so `?beta` never shows there. It needs `DESCRIBE_FOR_ALL` on, besides the policy.
 
+After 17 more answers from Claude, 2026-12-29:
+- **Hard and Expert were missing** for pictures that are wide at the top. As paper their top always went 97 mm out, where the sheet slopes away, so they hung off it. Now each stands as far out as the sheet allows. The frame round a picture always narrowed towards the top, and now stays wide if the picture is.
+- **A Hard flake with too many lines** drops its second picture, and an ornament becomes the hole. Before, the whole try was thrown away.
+- **If fewer than two pictures can stand,** the others get a short stem. No saved answer needs this.
+- **Measured:** 0 of 440 places empty in each style, over 22 answers and 5 seeds. Before: Natural 10, Geometric 19, Crystal 17.
+- **Answers made to have no picture that stands** still leave gaps at every level, about a quarter at Hard and Expert.
+
 ## Risks
 The table is from the trial, before the build.
 

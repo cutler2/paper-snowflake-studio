@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { readAnswer } from '../src/answer.js';
-import { compose, standing } from '../src/compose.js';
+import { compose, onStem, standing } from '../src/compose.js';
 import { toData } from '../src/design.js';
 import { seeded } from './support.mjs';
 
@@ -20,6 +20,22 @@ test('a picture stands on one foot or on two that close above the gap, and on no
   // Four legs, feet that are points, and nothing that reaches down beside the gap.
   assert.equal(standing(at24([[12, 0], [12, 3], [0, 5], [0, 8], [6, 9], [6, 14], [0, 14], [0, 18], [24, 0]])), null);
   assert.equal(standing(at24([[5, 0], [0, 7.5], [9.3, 5.3], [15.5, 12.5], [16, 3.5], [24, 0]])), null);
+});
+
+test('a picture wide at its top stands as paper inside the sheet, and one that can\'t stand gets a stem', async () => {
+  const all = saved.flatMap(({ answer }) => readAnswer(answer).pictures);
+  const named = (...names) => names.map((name) => all.find((picture) => picture.name === name));
+  const wide = named('pianos', 'soccer jerseys', 'medals', 'ballet dresses');
+  const falling = named('stars', 'dog bones');
+  assert.ok(falling.every(({ half }) => !standing(half) && standing(onStem(half))));
+  for (const [set, style] of [[wide, 'geometric'], [wide, 'natural'], [falling, 'natural']]) {
+    for (const level of ['Hard', 'Expert']) {
+      const flake = await compose({ pictures: set, style, level, random: seeded(1) });
+      const name = `${set[0].name}, ${style}, ${level}`;
+      assert.ok(flake, name);
+      assert.ok(flake.parts.some(({ picture, paper }) => picture && paper) && flake.parts.some(({ paper }) => !paper), name);
+    }
+  }
 });
 
 test('the same chances give the same flake, and no pictures give none', async () => {

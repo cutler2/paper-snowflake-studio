@@ -1,7 +1,7 @@
 // Puts pictures together into whole flakes that can be cut, one for each level. It makes many by chance, with every
 // picture as large as fits, checks each by the app's own rules and scale, and keeps the best.
-import { LIMITS, SCORE } from './config.js';
-import { area, dist, distToLine, freshOutline, inPolygon, offFold, openEdges } from './geometry.js';
+import { LIMITS, RADIUS, SCORE } from './config.js';
+import { VALLEY, area, dist, distToLine, freshOutline, inPolygon, lerp, offFold, openEdges } from './geometry.js';
 import { FOLDS, STYLES } from './lines.js';
 import { holds, newDesign, tryCut } from './rules.js';
 import { score } from './score.js';
@@ -27,6 +27,7 @@ const FINISHED = 3; // of the good ones that get ornaments, or more, up to the l
 const LAST = 8;
 const SLICE = 12; // ms of work between two rests
 const TOP = 97; // how far out a paper picture reaches
+const MARGIN = 1.5; // the least between a paper picture and the edge of the sheet
 const LEAST = 18; // mm. A picture smaller than this across is hard to make out
 const STEM = 2.4; // the least a paper picture may be out from its fold near its foot
 const GAP = 4; // the least air beside a paper picture
@@ -58,6 +59,15 @@ export function standing(half) {
   const door = half.slice(0, down + 1);
   const thick = half[foot][1] - half[down][1];
   return half[0][0] > 0.1 && inner.slice(down).every(low) && thick > 0.08 ? { outer, door } : null;
+}
+
+/** The same picture on a short stem, for one that can't stand by itself. */
+export function onStem(half) {
+  const [lift, wide] = [0.15, 0.07];
+  const next = half.findIndex(([, out]) => out > wide);
+  const [a, b] = [half[next - 1], half[next]];
+  const meets = lerp(a, b, (wide - a[1]) / (b[1] - a[1]));
+  return [[0, 0], [0, wide], ...[meets, ...half.slice(next)].map(([up, out]) => [up + lift, out])].map((p) => p.map((v) => v / (1 + lift)));
 }
 
 /** How many sharp tips a picture has away from the fold. */
@@ -115,8 +125,13 @@ function maker({ pictures, style, level, random, used, rest }) {
   const rules = RULES[level];
   const { outline: draw, edges, lobe, base: plinth, frame, ornaments } = STYLES[style];
   const able = pictures.map((picture) => ({ ...picture, stands: standing(picture.half), spikes: spikesOf(picture.half) }));
-  // As paper, sharp tips look torn, so pictures with any stand only if there are too few without.
-  const all = able.filter(({ stands }) => stands);
+  // As paper, sharp tips look torn, so pictures with any stand only if there are too few without. With fewer than two that
+  // stand, the others get a stem.
+  let all = able.filter(({ stands }) => stands);
+  if (all.length < 2) {
+    all = able.map((picture) => (picture.stands ? picture : { ...picture, half: onStem(picture.half) }))
+      .flatMap((picture) => (standing(picture.half) ? [{ ...picture, stands: standing(picture.half) }] : []));
+  }
   const neat = all.filter(({ spikes }) => !spikes);
   const standers = neat.length > 1 ? neat : all;
 
@@ -209,9 +224,10 @@ function maker({ pictures, style, level, random, used, rest }) {
     const second = crown ? another(first, standers) : null;
     if (crown && !second) return null;
     const height = crown ? from(random, 28, 38) : from(random, 32, 48);
-    const base = TOP - height;
     const shape = figure(first, height);
     const { outer, door } = shape;
+    // The sheet slopes away from its points, so a picture that is wide at its top stands further in.
+    const base = Math.min(TOP - height, ...outer.map(([up, out]) => RADIUS - (MARGIN + out / 2) / VALLEY[0] - up));
     const place = (up, out) => FOLDS.point(base + up, out);
     const line = outer.map(([up, out]) => place(up, out));
     if (line.some((p) => offFold(p, 'valley') < GAP * 0.75)) return null;
@@ -248,7 +264,9 @@ function maker({ pictures, style, level, random, used, rest }) {
     const inside = another(first, able.filter(({ name }) => name !== second?.name));
     if (!inside || level === 'Easy') return flake;
     const fold = random() < 0.7 ? 'valley' : 'point';
-    return await hole(flake, inside, fold, 44, 19) ?? await hole(flake, inside, other[fold], 44, 19) ?? flake;
+    const both = await hole(flake, inside, fold, 44, 19) ?? await hole(flake, inside, other[fold], 44, 19);
+    // In a Hard flake with too many lines, the paper picture goes on alone, and an ornament becomes the hole.
+    return both && (level !== 'Hard' || score(both.design.outline).points <= rules.most) ? both : flake;
   }
 
   /** A picture of paper standing in a hole. */
@@ -272,10 +290,12 @@ function maker({ pictures, style, level, random, used, rest }) {
       const along = (up) => (flipped ? low - up : low + up);
       const place = (up, out) => FOLDS[fold](along(up), out);
       const room = (up) => Math.min(wide, along(up) * Math.tan(Math.PI / 6) - rules.strip / 2 / Math.cos(Math.PI / 6));
-      const corners = [[0, room(0)], [height * 0.6, room(height * 0.6)], [tall, Math.max(2, room(tall) * 0.45)], [tall, 0]];
       const line = outer.map(([up, out]) => place(up, out));
-      const round = frame([[0, outer[0][1]], ...corners]).map(([up, out]) => place(up, out));
-      if (outer.some(([up], i) => up > GAP && distToLine(line[i], round) < 1.2 * GAP)) continue;
+      const isAiry = (edge) => outer.every(([up], i) => up <= GAP || distToLine(line[i], edge) >= 1.2 * GAP);
+      // The frame narrows towards its top, or is wide there if the picture is.
+      const round = [0.45, 1].map((part) => [[0, room(0)], [height * 0.6, room(height * 0.6)], [tall, Math.max(2, room(tall) * part)], [tall, 0]])
+        .map((corners) => frame([[0, outer[0][1]], ...corners]).map(([up, out]) => place(up, out))).find(isAiry);
+      if (!round) continue;
       if (!isClear(round.slice(1), fold, design.outline, rules.strip)) continue;
       let made = cut(design, [...[...round].reverse(), ...line.slice(1)]);
       made &&= doorway(made, door, place);

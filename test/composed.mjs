@@ -19,7 +19,7 @@ const isPaper = ([x, y], loops) => loops.flatMap((loop) => loop.map((p, i) => [p
 
 export function checkStyle(style) {
   test(`15, 16: every ${style} flake can be cut, is of its level, and is paper and hole where it says`, async (t) => {
-    let missing = 0;
+    const missing = [];
     for (const [n, { words, answer }] of saved.entries()) {
       const { pictures } = readAnswer(answer);
       const used = [];
@@ -27,8 +27,7 @@ export function checkStyle(style) {
         const name = `${words}, ${level}`;
         const flake = await compose({ pictures, style, level, random: seeded(100 * n + i), used });
         if (!flake) {
-          assert.notEqual(level, 'Easy', name);
-          missing++;
+          missing.push(name);
           continue;
         }
         const { parts } = flake;
@@ -53,7 +52,8 @@ export function checkStyle(style) {
       }
       assert.ok(new Set(used).size >= Math.min(4, pictures.length), `${words}: only ${[...new Set(used)]}`);
     }
-    t.diagnostic(`${missing} of ${saved.length * LEVELS.length} places are empty`);
-    assert.ok(missing <= saved.length * LEVELS.length * 0.1);
+    t.diagnostic(`${missing.length} of ${saved.length * LEVELS.length} places are empty`);
+    // None is, but a very slow machine tries fewer flakes, so one may be.
+    assert.ok(missing.length <= 1, missing.join('; '));
   });
 }
