@@ -65,3 +65,45 @@ test('the view row is centered, X is level with Cut, and Undo stays where it is,
   }
   assert.deepEqual(app.errors, []);
 })));
+
+test('A6: a double tap on Zoom, Whole or Folded counts once, and a quick press elsewhere still counts', async () => {
+  const app = await open({ ...phone(PHONES[0]), ...calm });
+  const { page } = app;
+  const view = () => page.getAttribute('#app', 'data-view');
+  /** Two real taps on one place on the page, wherever in the button it is, with whatever is there by then. */
+  const twice = async (id, part) => {
+    const { x, y, width, height } = await page.locator(`#${id}`).boundingBox();
+    const at = [x + part * width, y + height / 2];
+    const gap = await page.evaluate(() => { window.taps = []; addEventListener('pointerdown', (e) => window.taps.push(e.timeStamp), true); })
+      .then(() => page.touchscreen.tap(...at)).then(() => page.touchscreen.tap(...at)).then(() => page.evaluate(() => window.taps.at(-1) - window.taps[0]));
+    assert.ok(gap > 0 && gap < 300, `${gap} ms apart`);
+    await pause(page);
+  };
+  for (const part of [0.15, 0.5, 0.85]) {
+    for (const [from, id, to] of [['whole', 'zoom', 'close'], ['close', 'zoom', 'whole'], ['whole', 'fold', 'triangle'], ['triangle', 'fold', 'whole']]) {
+      await app.view(from);
+      await pause(page);
+      await twice(id, part);
+      assert.equal(await view(), to, `${id} from ${from}, ${part} of the way along`);
+    }
+  }
+  // Zoom, and at once Turn, or a line on the paper.
+  await app.view('whole');
+  await pause(page);
+  const turned = await page.getAttribute('#turn', 'aria-label');
+  await page.tap('#zoom');
+  const { x, y, width, height } = await page.locator('#turn').boundingBox();
+  await page.touchscreen.tap(x + width - 6, y + height / 2);
+  assert.deepEqual([await view(), await page.getAttribute('#turn', 'aria-label') === turned], ['close', false], 'Turn, just after Zoom');
+  await pause(page);
+  await page.tap('#zoom');
+  await app.drag(DIAMOND);
+  assert.deepEqual([await view(), await app.ready()], ['whole', true], 'a line, just after Whole');
+  // By key there is no second half to wait for.
+  await page.focus('#zoom');
+  for (const to of ['close', 'whole']) {
+    await page.keyboard.press('Enter');
+    assert.equal(await view(), to, 'by key');
+  }
+  assert.deepEqual(app.errors, []);
+});

@@ -948,10 +948,8 @@ document.addEventListener('keydown', (event) => {
 
 // ---- Controls ----
 
-/** Buttons that cannot be used now stay focusable, so the keyboard never loses its place. */
-const onPress = (id, action) => $(id).addEventListener('click', (event) => {
-  if ($(id).getAttribute('aria-disabled') !== 'true') action(event);
-});
+/** For a button that stays where it is, so that every press counts, however quick. */
+const onPress = (id, action) => $(id).addEventListener('click', action);
 
 /** Choose one of several buttons, by a press or with the arrow keys. */
 function onChoice(id, choose, press = onPress) {
@@ -969,6 +967,12 @@ function onChoice(id, choose, press = onPress) {
     next.focus({ preventScroll: true });
   });
 }
+
+/** A button that leads to a view with other buttons in its place. */
+const onViewPress = (id, change, words) => onPress(id, () => {
+  lookAgain(change, words);
+  appeared({ byPress: true });
+});
 
 /** After the view changes, the dots go to the copy of the line nearest its middle. */
 function lookAgain(change, words) {
@@ -989,11 +993,8 @@ onPress('center', () => {
   const near = view.shows === 'center';
   lookAgain(() => view.look(near ? 'close' : 'center'), () => (near ? 'Close-up.' : 'Center, closer view.'));
 });
-onPress('zoom', () => {
-  const whole = view.shows === 'whole';
-  lookAgain(() => view.look(whole ? 'close' : 'whole'), () => (whole ? 'Close-up.' : 'Whole flake.'));
-});
-onPress('fold', () => lookAgain(view.fold, () => (view.shows === 'triangle' ? 'Folded triangle.' : 'Open flake.')));
+onViewPress('zoom', () => view.look(view.shows === 'whole' ? 'close' : 'whole'), () => (view.shows === 'whole' ? 'Whole flake.' : 'Close-up.'));
+onViewPress('fold', view.fold, () => (view.shows === 'triangle' ? 'Folded triangle.' : 'Open flake.'));
 onPress('cancel', cancel);
 onPress('flip', flip);
 $('cut').addEventListener('click', () => (sheet ? cutOut() : cutLine())); // even when it cannot cut, to repeat why

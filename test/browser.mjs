@@ -202,6 +202,7 @@ export async function open({ mouse = false, ...options } = {}) {
       for (let k = 0; k < 4; k++) {
         const now = await page.getAttribute('#app', 'data-view');
         if (now === to) return;
+        if (k) await page.waitForTimeout(350); // the buttons have changed places, so a press this soon after another counts as a double tap
         if (now === 'triangle' || (now === 'whole' && to === 'triangle')) await press('#fold');
         else await press(now !== 'whole' && ['close', 'center'].includes(to) ? '#center' : '#zoom');
         await page.waitForFunction(AT_REST);
