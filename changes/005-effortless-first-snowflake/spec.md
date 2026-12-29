@@ -25,7 +25,7 @@ Status: approved by change lead, 2026-12-28. The design changed on 2026-12-29 af
 | A line waits, in any of these | As in that view | As in that view | Gone, space kept. Swap sides if the line splits the paper | X, then Cut |
 | Shapes sheet open | Whole flake: Zoom. Top or Center: the switch. Folded: none | As in that view | The sheet | Cut it out, in the sheet |
 
-Bold is marked as on. The meter, and Undo and Redo, are there in every state once they have come.
+Bold is marked as on. Undo and Redo are there in every state once they have come. The meter is there whenever the paper has a cut, so not after undoing every cut or on a new flake.
 
 **The views**
 - **Zoom** opens Top, which shows the two panels at the top. All pieces are the same, so a waiting line and its dots are shown on them. **Whole** always leads to the whole flake and brings Zoom and Folded back. Pressing the part of the switch that is on does nothing.
@@ -97,7 +97,7 @@ The cut drawn ready in the designer, its quiet screen, trace and Skip, the step 
 **Part A, the designer**
 - A1. In every state of the table, at every phone size, upright and on its side, exactly the controls named are shown. Nothing scrolls, clips or overlaps. Nothing lies over the paper but the two corner buttons, in Top and Center.
 - A2. The designer opens on the whole flake, also after New flake. The flake is at least 300 pt across at 390 by 664.
-- A3. Between any two states of one size, no control that is in both moves by even 1 pt, and nor does the paper's area. There are two exceptions. The view buttons share out their part of the view row between them. And on an upright phone the paper's area is about 40 pt shorter while the Shapes sheet is open, and the view row moves with it.
+- A3. Between any two states of one size, no control that is in both moves by even 1 pt, and nor does the paper's area. There are two exceptions. The view buttons share out their part of the view row between them. And on an upright phone the paper's area is about 40 pt shorter while the Shapes sheet is open, and the view row moves with it. The corner buttons are then a little smaller.
 - A4. A line drawn in the whole view, in all twelve panels, waits as a cut. Zoom then shows it, with its dots, whole and reachable. X leaves the paper as it was.
 - A5. Swap sides appears only when a line splits the paper, and swaps the blue part. Its place overlaps nothing.
 - A6. Zoom, Whole, Top, Center, Rotate and Folded lead where the table and "The views" say, and Folded never shows the open flake until Unfold.
