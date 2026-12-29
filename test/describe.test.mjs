@@ -329,7 +329,7 @@ test('11: pictures of what the person named come first and start selected, or al
   await app.paste(answer);
   const rest = [others[0].name, others[1].name, 'palm trees'].map((name) => [name, false]);
   assert.deepEqual(await app.tiles(), [['dogs, 1 of 2', true], ['dogs, 2 of 2', true], ...rest]);
-  const borders = await page.evaluate(() => [...document.querySelectorAll('#tiles button')].map((e) => [getComputedStyle(e).boxShadow !== 'none', getComputedStyle(e, '::after').backgroundImage !== 'none']));
+  const borders = await page.evaluate(() => [...document.querySelectorAll('#tiles button')].map((e) => [getComputedStyle(e).boxShadow !== 'none', getComputedStyle(e, '::before').content !== 'none']));
   assert.deepEqual(borders, [[true, true], [true, true], [false, false], [false, false], [false, false]], 'a thicker border and a tick');
   // With none selected there is nothing to make.
   await app.go('#tiles button >> nth=0');
