@@ -6,14 +6,15 @@ import { score } from './score.js';
 
 const AIMS = [...LEVELS, ...LEVELS, 'Medium', 'Hard', 'Easy', 'Expert']; // the level of each try
 const MOST = 6; // flakes
-const ENOUGH = 3; // flakes, after which those pictures go first that are in none yet, and there is less time for more
+export const ENOUGH = 3; // flakes, after which those pictures go first that are in none yet, and there is less time for more
 const STALE = 6; // tries in a row that give nothing new, after which there is no more to find
 const LONG = 10_000; // ms with enough flakes. Without, it goes on for twice as long, or until there are enough
 
 /**
  * Make the mix. `pictures` are as `readPasted` gives them. `add` gets each flake as it is made, { design, points, level, names, parts },
  * and its place among those made so far. `parts` is as in `compose`. `random` gives numbers from 0 to 1, `now` is a clock in ms, and `rest` is waited for now
- * and then, so that a page stays quick. If `rest` throws, so does this. Returns { missing }, the names that are in no flake.
+ * and then, so that a page stays quick. If `rest` throws, so does this. Returns { missing, isLate }: the names that are
+ * in no flake, and whether time was up before it had tried everything.
  */
 export async function makeMix({ pictures, style, random = Math.random, now = () => performance.now(), rest = () => {}, add }) {
   const began = now();
@@ -37,7 +38,11 @@ export async function makeMix({ pictures, style, random = Math.random, now = () 
   };
 
   for (const aim of AIMS) {
-    if (flakes.length >= MOST || (flakes.length && stale >= STALE) || isLate()) break;
+    if (flakes.length >= MOST || (flakes.length && stale >= STALE)) break;
+    if (isLate()) {
+      ended = {};
+      break;
+    }
     const unseen = pictures.filter((one) => !isShown(one));
     const from = flakes.length >= ENOUGH && unseen.length ? unseen : pictures;
     const key = [aim, ...from.map((one) => pictures.indexOf(one))].join();
@@ -66,5 +71,5 @@ export async function makeMix({ pictures, style, random = Math.random, now = () 
     flakes.splice(index, 0, flake);
     add({ design, points, level: label, names, parts }, index);
   }
-  return { missing: [...new Set(pictures.filter((one) => !isShown(one)).map(({ name }) => name))] };
+  return { missing: [...new Set(pictures.filter((one) => !isShown(one)).map(({ name }) => name))], isLate: Boolean(ended) };
 }

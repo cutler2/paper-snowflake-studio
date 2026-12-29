@@ -3,7 +3,7 @@
 import { isNamed } from './answer.js';
 import { drawChoice, onChoice } from './choice.js';
 import { unfold } from './geometry.js';
-import { makeMix } from './mix.js';
+import { ENOUGH, makeMix } from './mix.js';
 import { drawOpen } from './pictures.js';
 import { onPress } from './screens.js';
 
@@ -22,6 +22,18 @@ const hiddenSvg = (viewBox) => {
   return svg;
 };
 
+// A clock in ms that stands still while the page is hidden.
+let hiddenAt = document.hidden ? performance.now() : null;
+let away = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt ??= performance.now();
+  else if (hiddenAt !== null) {
+    away += performance.now() - hiddenAt;
+    hiddenAt = null;
+  }
+});
+const seenTime = () => (hiddenAt ?? performance.now()) - away;
+
 /** A picture as a silhouette, from the right half of its outline. */
 function silhouette(half) {
   const far = Math.max(0.5, ...half.map(([, out]) => out)) + EDGE;
@@ -39,7 +51,7 @@ function silhouette(half) {
  */
 export function createPicking({ state, save, tell, announce, toFlakes, pick }) {
   let answer = null; // as `readPasted` gives it, with the pictures of things that the person named first
-  let mix = null; // the last one: { key, flakes, missing, isDone }
+  let mix = null; // the last one: { key, flakes, missing, isDone, isLate }
   let making = null; // stands for the work on it that is going on
   let pressed = null; // the flake that the pointer went down on
   const designs = new WeakMap(); // the design that each button stands for
@@ -122,12 +134,15 @@ export function createPicking({ state, save, tell, announce, toFlakes, pick }) {
     $('making').textContent = making ? MAKING : !isDone ? '' : !flakes.length ? NOTHING : missing.length ? `Didn't fit: ${listed(missing)}.` : '';
   }
 
+  /** Whether the mix has to be made again: it was stopped with too few flakes to pick from, or ran out of time with none. */
+  const isWanting = () => !making && (mix.isDone ? mix.isLate && !mix.flakes.length : mix.flakes.length < ENOUGH);
+
   /** Show the flakes for the selection and the style as they are, and make them unless they are made. */
   async function show() {
     const key = `${state.style} ${state.chosen}`;
-    if (mix?.key !== key) {
+    if (mix?.key !== key || isWanting()) {
       stop();
-      mix = { key, flakes: [], missing: [], isDone: false };
+      mix = { key, flakes: [], missing: [], isDone: false, isLate: false };
       $('flakes').replaceChildren();
     }
     drawWords();
@@ -148,9 +163,11 @@ export function createPicking({ state, save, tell, announce, toFlakes, pick }) {
       $('flakes').insertBefore(flakeButton(flake), $('flakes').children[index] ?? null);
     };
     try {
-      const { missing } = await makeMix({ pictures: state.chosen.map((i) => answer.pictures[i]), style: state.style, rest, add });
+      const { missing, isLate } = await makeMix({
+        pictures: state.chosen.map((i) => answer.pictures[i]), style: state.style, now: seenTime, rest, add,
+      });
       if (making !== mine) return;
-      Object.assign(now, { missing, isDone: true });
+      Object.assign(now, { missing, isLate, isDone: true });
     } catch {
       return; // it was stopped
     }

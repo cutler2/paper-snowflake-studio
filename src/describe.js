@@ -71,6 +71,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   // true while a picked flake is in the designer.
   const state = kept.load() ?? { open: false, place: 'steps', step: 1, copied: '', pasted: '', chosen: [], style: 'natural' };
   let isHeld = false; // whether a picked flake is in the designer
+  let isEmptied = false; // whether New description was pressed and nothing copied or pasted since. Nothing is stored then
   let isQuiet = false; // while screens close without the person going back
   let reading = null; // stands for the clipboard that is being read
   let band = 0; // how many of `SAID` are passed
@@ -94,7 +95,8 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   }
   function save() {
     state.open = isOpen('describe') || isHeld;
-    if (state.open || isReached()) kept.save(state);
+    if (isReached()) isEmptied = false;
+    if (!isEmptied && (state.open || isReached())) kept.save(state);
     else kept.forget();
   }
 
@@ -274,7 +276,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
       $('row-1').textContent = $('about-words').textContent;
       $('row-1').removeAttribute('aria-label');
     }
-    $('opening').hidden = !wide && state.step === 2;
+    $('describe-intro').hidden = !wide && state.step === 2;
     $('copy-again').hidden = !state.copied;
     $('new-description').hidden = !isReached();
     $('see-pictures').hidden = wide || !picking.hasAnswer();
@@ -432,9 +434,9 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     quiet();
     for (const id of ['by-hand', 'help']) $(id).hidden = true;
     $('no-code').setAttribute('aria-expanded', 'false');
+    isEmptied = true;
     go('steps');
     $('describe').scrollTop = 0;
-    kept.forget();
   }
   for (const id of ['new-description', 'start-again']) onPress(id, startAgain);
   for (const id of ['close-describe', 'close-pick']) onPress(id, leave);
@@ -443,6 +445,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   onPress('change-pictures', () => (COMPUTER.matches ? go('pictures') : closeScreen()));
   onPress('describe-privacy', () => {
     speak.end();
+    reading = null; // an answer must not open the pictures over Privacy
     // The window may have turned meanwhile. This waits until the closing is done, as Back may close the steps too.
     openPrivacy($('describe-privacy'), () => queueMicrotask(refit));
   });

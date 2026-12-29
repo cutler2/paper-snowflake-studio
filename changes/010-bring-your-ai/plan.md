@@ -97,6 +97,8 @@ Where the spec is silent, confirmed by the change lead:
 2. New description keeps the style on the page, but removes it from storage with the rest.
 3. Leaving Pick one by Change the pictures also stops the mix.
 4. "Didn't fit" goes by name: with two pictures called "dogs", one used is enough.
+5. A mix that was stopped by leaving with fewer than three flakes is made again on return, from the start. With three or more, the flakes made stay and no more are added. Without this, someone who left early had one or two flakes and no way to get more. A mix that ran out of time with no flakes is also made again. Time while the page is hidden doesn't count.
+6. `composed.mjs` no longer checks that at least four pictures are used. The spec has no such criterion: a mix may leave pictures out, and "Didn't fit" names them.
 
 ## Settled while building
 1. `trial/` is gone. The request was the same as its `promptFor`, byte for byte, and `answer.test.mjs` holds a checksum of it.

@@ -95,7 +95,7 @@ test('2, 3: on a computer all three steps are open, with the uncut flake, the pi
   const right = async () => [await shown(app, 'describe-picture', 'picturing', 'choices'), await page.evaluate(() => Math.min(...['describe-picture', 'picturing', 'choices'].map((id) => document.getElementById(id).getBoundingClientRect()).filter(({ width }) => width).map(({ left }) => left)) > document.getElementById('describe-form').getBoundingClientRect().right)];
   assert.deepEqual(await right(), [['describe-picture'], true]);
   await app.request();
-  assert.deepEqual([await active(page), await shown(app, 'copy', 'apps', 'paste', 'row-1', 'row-2', 'opening')], ['title-2', ['copy', 'apps', 'paste', 'opening']]);
+  assert.deepEqual([await active(page), await shown(app, 'copy', 'apps', 'paste', 'row-1', 'row-2', 'describe-intro')], ['title-2', ['copy', 'apps', 'paste', 'describe-intro']]);
   await app.paste();
   assert.deepEqual([await right(), await active(page), await shown(app, 'close-pictures', 'see-pictures')], [[['picturing'], true], 'pictures-title', []]);
   await app.go('#make');
@@ -447,18 +447,20 @@ test('15, 16: what fits nowhere is named, a style or a selection makes new flake
   }
 });
 
-test('16: after leaving half way no work goes on, and the flakes made are there on return', async () => {
-  const url = `${await rebuilt({ 'picking.js': (text) => text.replace('setTimeout(done);', 'setTimeout(done, 40); window.rests = (window.rests ?? 0) + 1;') })}?beta`;
-  for (const [way, options] of [['Close', {}], ['Back', {}], ['Change the pictures', {}], ['Close', wide], ['Change the pictures', wide]]) {
+const RESTING = { 'picking.js': (text) => text.replace('setTimeout(done);', 'setTimeout(done, 40); window.rests = (window.rests ?? 0) + 1;') };
+test('16: after leaving half way no work goes on, and on return three flakes or more are there, and fewer are made again', async () => {
+  const url = `${await rebuilt(RESTING)}?beta`;
+  for (const [way, options, least] of [['Close', {}, 3], ['Back', {}, 1], ['Change the pictures', {}, 3], ['Close', wide, 1], ['Change the pictures', wide, 3]]) {
     const app = await beta({ url, ...options });
     const { page } = app;
     await app.describe({ words: 'Something nice', flakes: 'first' });
-    if (way === 'Close') await app.go(options.mouse ? '#close-describe' : '#close-pick');
-    else if (way === 'Back') await back(page);
-    else await app.go('#change-pictures');
+    await page.waitForSelector(`#flakes button >> nth=${least - 1}`);
+    // At once, before there are more.
+    if (way === 'Back') await back(page);
+    else await page.evaluate((id) => document.getElementById(id).click(), way !== 'Close' ? 'change-pictures' : options.mouse ? 'close-describe' : 'close-pick');
     await page.waitForTimeout(500);
     const [rests, count] = await page.evaluate(() => [window.rests, document.querySelectorAll('#flakes button').length]);
-    assert.ok(count >= 1);
+    assert.equal(count >= 3, least === 3, `${way}: ${count} flakes`);
     await page.waitForTimeout(600);
     assert.equal(await page.evaluate(() => window.rests), rests, way);
     if (way === 'Close') await app.go('#describe-title');
@@ -467,10 +469,69 @@ test('16: after leaving half way no work goes on, and the flakes made are there 
       await app.go('#make');
     }
     await page.waitForTimeout(300);
-    assert.deepEqual([await app.shows('choices'), (await app.names()).length, await page.innerText('#making'), await page.evaluate(() => window.rests)], [true, count, '', rests], way);
+    if (least === 3) assert.deepEqual([await app.shows('choices'), (await app.names()).length, await page.innerText('#making'), await page.evaluate(() => window.rests)], [true, count, '', rests], way);
+    else {
+      assert.equal(await page.innerText('#making'), 'Making flakes.', way);
+      await page.waitForSelector('#flakes button >> nth=2', { timeout: 60_000 });
+    }
     assert.deepEqual(app.errors, []);
     await app.context.close();
   }
+});
+
+test('14: time while the page is hidden is not counted, and a mix that ran out of time with no flakes is made again', async () => {
+  const before = (page) => page.addInitScript(() => {
+    const real = performance.now.bind(performance);
+    window.skip = 0;
+    performance.now = () => real() + window.skip;
+    window.hide = (on) => {
+      Object.defineProperty(document, 'hidden', { value: on, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+  const app = await beta({ url: `${await rebuilt(RESTING)}?beta`, before });
+  const { page } = app;
+  await app.describe({ words: 'Something nice', flakes: false });
+  await page.waitForTimeout(350);
+  await page.evaluate(() => { document.getElementById('make').click(); window.skip = 30_000; });
+  await app.ready();
+  assert.deepEqual([await app.names(), await page.innerText('#making')], [[], 'Nothing fits this style. Try another, or select more pictures.']);
+  await page.evaluate(() => { window.skip = 0; });
+  await app.go('#change-pictures');
+  await app.go('#make');
+  await page.waitForSelector('#flakes button');
+  await page.evaluate(() => { window.hide(true); window.skip = 60_000; window.hide(false); });
+  await page.waitForTimeout(300);
+  assert.equal(await page.innerText('#making'), 'Making flakes.');
+  await app.ready();
+  assert.ok((await app.names()).length >= 3);
+  assert.deepEqual(app.errors, []);
+});
+
+test('6: a clipboard that is read only after Privacy was opened is dropped', async () => {
+  const app = await beta();
+  const { page } = app;
+  await app.request();
+  await page.evaluate(() => { window.clip.wait = new Promise((done) => { window.letGo = done; }); });
+  await app.paste();
+  await app.go('#describe-privacy');
+  await page.evaluate(() => window.letGo());
+  await page.waitForTimeout(100);
+  assert.deepEqual(await shown(app, 'privacy', 'pictures'), ['privacy']);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  assert.deepEqual([await shown(app, 'privacy', 'pictures', 'paste', 'see-pictures'), app.errors], [['paste'], []]);
+});
+
+test('with the flag and motion, Done opens the finish screen, and no id is there twice', async () => {
+  const app = await beta({ title: false, reducedMotion: 'no-preference' });
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.go('#unfold');
+  await page.waitForTimeout(300);
+  assert.deepEqual([await app.shows('finish'), app.errors], [true, []]);
+  await page.waitForSelector('#finish:not(.opening)', { timeout: 20_000 });
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[id]')].map(({ id }) => id).filter((id, i, all) => all.indexOf(id) !== i)), []);
 });
 
 test('17: a picked flake is like any other, with nothing to undo, and Pick another brings back the same flakes until the first own cut', async () => {
@@ -668,4 +729,23 @@ test('20: a full session makes no request but the page itself', async () => {
   const page2 = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
   assert.doesNotMatch(page2, /connect-src/);
   assert.deepEqual(app.errors, []);
+});
+
+test('19: after New description with a picked flake in the designer, nothing is stored until something is copied', async () => {
+  for (const options of BOTH) {
+    const app = await beta(options);
+    const { page } = app;
+    const stored = () => page.evaluate(() => sessionStorage.length);
+    await app.describe({ flakes: 'first' });
+    await app.go('#flakes button');
+    await app.go('#pick-another');
+    await app.go(options.mouse ? '#new-description' : '#start-again');
+    assert.equal(await stored(), 0);
+    await app.go('#close-describe');
+    assert.deepEqual([await where(page), await stored()], [DESIGN, 0]);
+    await app.go('#pick-another');
+    assert.equal(await stored(), 0);
+    await app.request('Our cat');
+    assert.deepEqual([(await app.kept()).copied, app.errors], ['Our cat', []]);
+  }
 });
