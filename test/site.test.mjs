@@ -77,7 +77,7 @@ test('1: the build writes the one-file app and a site of exactly three files, an
 
 test('2, 3: the site has each tag for shared links once, the one-file app has none, and otherwise they are the same', () => {
   assert.deepEqual(tagsOf(app), []);
-  assert.doesNotMatch(headOf(app), /https?:/);
+  assert.doesNotMatch(headOf(app).replace(/<meta http-equiv="Content-Security-Policy" [^>]+>/, ''), /https?:/);
   const tags = tagsOf(site);
   assert.equal(tags.length, Object.keys(TAGS).length);
   assert.deepEqual(Object.fromEntries(tags), TAGS);

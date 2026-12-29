@@ -47,11 +47,12 @@ test('nothing is requested after loading, and nothing is stored but that the dem
   assert.deepEqual(html.match(/(src|href)="\/\/|url\(["']?(https?:)?\/\/|fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|serviceWorker|caches\.|document\.cookie|indexedDB|sessionStorage/g), null);
 });
 
-test('the only web addresses in the built file are the two that the Privacy page and Send feedback link to', async () => {
+test('the only web addresses in the built file are the two that the Privacy page and Send feedback link to, and the one the policy allows', async () => {
   const html = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
-  const found = new Set(html.match(/(https?|wss?):\/\/[^\s"'`<>]+/gi));
+  const found = new Set(html.match(/(https?|wss?):\/\/[^\s"'`<>;]+/gi));
   found.delete('http://www.w3.org/2000/svg'); // the name of a format, which nothing opens
   assert.deepEqual([...found].sort(), [
+    'https://api.anthropic.com',
     'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
     'https://github.com/cutler2/paper-snowflake-studio/issues',
   ]);
