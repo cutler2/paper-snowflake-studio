@@ -25,7 +25,7 @@ An exploration on 2026-12-29 showed that this can work. The AI draws a few pictu
 | **Removed** | Nothing. |
 
 ## Who it affects
-Everyone sees Describe. Only adults with access to Claude can use it, and everything else works for everyone without it. **(CEO, 2026-12-29)** A grown-up does the describing, because Anthropic asks for extra safeguards, such as age checks, when children use its AI directly: https://support.claude.com/en/articles/9307344. The screen says that an AI makes the design.
+At first, only people with the special link see Describe. Only adults with access to Claude can use it, and everything else works for everyone without it. **(CEO, 2026-12-29)** A grown-up does the describing, because Anthropic asks for extra safeguards, such as age checks, when children use its AI directly: https://support.claude.com/en/articles/9307344. The screen says that an AI makes the design.
 
 ## Constraints
 - No spending by the project. Each person uses their own Claude API key, handled as described below. **(CEO, 2026-12-29)**
@@ -34,7 +34,7 @@ Everyone sees Describe. Only adults with access to Claude can use it, and everyt
 - Built after change 005, whose designer it extends.
 
 ## The key: promises and protections
-The key screen says: "Your key goes straight to Anthropic, only to design your snowflake. We never see it. For adults only." It links to the privacy policy as Privacy. A promise appears on the screen or in the policy only if its protection below is built and its test passes.
+The key screen says: "Your key goes straight to Anthropic, only to design your snowflake. We never see it. It is forgotten when you close the page. For adults only." It links to the privacy policy as Privacy. A promise appears on the screen or in the policy only if its protection below is built and its test passes.
 
 | Promise | Protection to build | Test before release |
 |---|---|---|
@@ -54,15 +54,16 @@ What we don't promise:
 
 Before going live: all GitHub Pages sites under one account share the same browser storage, so another project's page there could read a kept key. The Keep box ships only if the product has a web address of its own. Otherwise it is left out, and every key is forgotten on close.
 
-## Marked as Beta, and shown to everyone
-On 2026-12-29 the CEO asked that everyone sees Describe, marked so that people know it is not core and understand why it asks for a Claude key. This replaces the earlier plan of the same day for a hidden Describe with a tester link and an Experimental tag.
+## Beta, shown by a special link
+Settled by the CEO on 2026-12-29: a flag in the link shows beta features, and Describe says upfront that it needs a Claude API key. This replaces that day's earlier versions.
 
-- A small "Beta" tag sits by Describe on the opening screen and in the designer, and at the top of the Describe and key screens. Screen readers hear it too. It comes off when the CEO says so.
+- **Normal site:** no Describe button, key screen or Describe privacy text, and nothing is sent to Anthropic.
+- **With the link** (the site's address with `?beta` added): Describe shows for that visit, with its privacy text. The flag is a general one, so later betas can use it. It is not a secret, because the code is public. That is acceptable: anyone who finds it still needs their own key.
+- Describe carries a small "Beta" tag wherever it is offered, and at the top of its own screens. "Needs a Claude API key" sits at the button, before any tap. Screen readers hear both.
 - The key screen says why it asks: "Describe uses Claude, an AI, so it needs your own API key. Everything else works without one."
-- Describe shows by default once this change ships. One setting in the code can hide it. Then no Describe button, key screen or Describe privacy text shows, the app sends nothing to Anthropic, and any kept key is deleted the next time the app opens.
-- The privacy text about Describe shows whenever Describe does.
-- Tests: with the setting on, everyone sees Describe, its tag and its privacy text. With it off, there is no trace of Describe, no request to Anthropic and no kept key.
-- Putting it on the live site needs the CEO's yes.
+- **For everyone, later:** one setting in the code, off by default. Turning it on needs the CEO's yes. The Beta tag comes off when the CEO says so.
+- No key is left behind out of sight. The Keep box is offered only when the setting is on for everyone, so a key entered through the link is forgotten on close. If the setting is later turned off, the app deletes any kept key the next time it opens.
+- Tests: a normal visit shows no trace of Describe and makes no request to Anthropic. The link shows Describe, its tag, the key notice and its privacy text, and the next normal visit does not. With the setting on, everyone sees them. No key is left after a visit through the link, or after the setting is turned off.
 
 ## Not doing
 - A shared key, a server of our own, or testers using the CEO's account. GitHub alone can't keep a shared key hidden, and the CEO chose people's own keys instead (2026-12-29).
