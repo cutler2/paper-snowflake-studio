@@ -43,7 +43,7 @@ Nothing else new is shown or spoken.
 | Our flake, a button | "Fold and cut another flake" |
 | Said once when it is pressed | "Another flake." |
 | Your flake, a picture | "Your snowflake", or "Your snowflake, still folded" |
-| New flake pressed | "New flake." (as today) |
+| New flake confirmed | "New flake." (as today) |
 | Home button, also its tooltip with a mouse | "Title screen" |
 
 ### Title screen

@@ -1031,7 +1031,7 @@ onChoice('sets', chooseSet, onNewPress);
 onChoice('shape', chooseShape, onNewPress);
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
-/** Put an uncut flake in place of this one, for good: nothing brings the old one back. The title then plays its opening. */
+/** Put an uncut flake in place of this one, for good: nothing brings the old one back. On the title, its opening then plays. */
 function restart() {
   dropLine(); // a line taken back may still be waiting in Redo
   sheet = null;
