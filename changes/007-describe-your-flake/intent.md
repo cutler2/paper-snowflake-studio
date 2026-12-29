@@ -58,7 +58,9 @@ Before going live: all GitHub Pages sites under one account share the same brows
 On 2026-12-29 the CEO asked whether one key of theirs could serve a few testers, and prefers to stay on GitHub. **Nothing here is approved yet.**
 
 - A hidden shared key can't work on GitHub alone. GitHub Pages only serves files, so the key would be in the page for anyone to copy. GitHub Actions can hold a secret, but its terms rule out using it as the server behind an app.
-- **Recommended:** no shared key and no server. The CEO invites each tester to their Claude Console account, in a workspace with a monthly spend limit, and each tester makes a key there. They paste it like anyone else, the CEO pays, and every promise above still holds. Nothing extra is built.
+- **Recommended:** no shared key and no server. The CEO invites each tester to their Claude Console account, in a workspace with a monthly spend limit, and each tester makes a key there. They paste it like anyone else, the CEO pays, and keys and descriptions still go straight to Anthropic. Nothing extra is built.
+- For these testers "We never see it" is not fully true: the CEO pays, owns the account and can see its usage. Whether the Console's Logs page also shows what they typed is not confirmed, so assume it may. Before they start, testers get this note: "This test runs in Carl's Claude account. Carl pays, can see your usage, and may be able to see what you type." Check the Logs page with a made-up description before inviting anyone.
+- Testers need the Workspace Limited Developer role, the narrowest one that can make a key, in a workspace used for nothing else. The role may still show them other things in that workspace, including each other's work.
 - Handing out one key is not recommended: Anthropic says not to share keys.
 - **Later, if pasting a key loses too many people:** a small server on another host, with the key as its secret setting, a test link and daily limits. Descriptions would then pass through our server, and the privacy policy would have to say so.
 
