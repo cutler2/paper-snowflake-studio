@@ -24,6 +24,29 @@ Built for an early trial of the design section with the same name in `spec.md`. 
 
 This changes criterion 10 of the older spec for exactly such strokes: 10 of the 2,600 recorded ones, which `joining` lists and proves to be cuts that no longer cross.
 
+**Added after the CEO tried it: C1, C2 and C3**
+- **C1.** `createScale` in `src/scale.js` draws both meters. The slim one shows from the first cut on, not while the very first line waits. On a computer it is the second row of the header.
+- **C2.** `openPaper` can start part way and bring the triangle nearer, so Folded pressed on the way turns back from there. On the finish page the message about saving takes the place of the scale, as it does on Print, so that the button costs the flake no room.
+- **C3.** `divide` takes the smaller part unless one is asked for. Stored cuts always ask, so they load the same. The half-way rule is `isShort` in `joining.js`, by the angle seen from the center.
+
+| Departure or choice | Why |
+|---|---|
+| On a phone on its side the controls are up to 340 wide, not 300 | Four names have no room between home and Undo otherwise. The whole flake is as large as before, and the close-up at 667 by 331 is 2% smaller |
+| A join that takes more than half of the paper is a last resort, also where nothing runs across | Otherwise the "other way" was often one to the outside, taking up to 80%, with no Swap sides to undo it. So "any other way" means one that takes no more than half |
+| A Line or Curve that spans little keeps its ends where they were drawn, if joining the folds within reach would send it across | The snap to a fold came before any choice of ways |
+| Criterion 10 of the older spec has further exceptions: 47 of the 2,600 strokes only take the other side, and 22 are listed in `joining` | C3 asks for it. In 7 of them the smaller part cannot be cut, and Swap sides gives the larger |
+
+Lines drawn wholly inside one panel, 400 of each. "Short" spans less than half of the way. "Other way" is one that takes no more than half.
+
+| Points for each mm | | Across, before and now | Of those short | Short with another way | Largest share taken |
+|---|---|---|---|---|---|
+| 1.77 | Hooks | 41, 43 | 2, 2 | 1, 0 | 76%, 50% |
+| 1.77 | Arcs | 34, 22 | 12, 0 | 12, 0 | 75%, 50% |
+| 1.77 | Lines | 22, 16 | 8, 2 | 6, 0 | 75%, 48% |
+| 3.4 | Hooks | 41, 43 | 2, 2 | 1, 0 | 76%, 50% |
+| 3.4 | Arcs | 35, 25 | 13, 2 | 12, 0 | 75%, 50% |
+| 3.4 | Lines | 19, 13 | 7, 1 | 6, 0 | 74%, 48% |
+
 **Part B, the demo.** `src/demo.js` is a screen of its own, with its own flake, so it cannot reach the person's. `src/seen.js` keeps the one mark.
 - **Three pictures** in one SVG, from `drawOpen`, `openPaper` and `sheetSvg`. `openPaper` can now run backwards, which folds the paper up.
 - **It opens from the title and closes before the designer opens,** as Start designing does, so Back from either is one step to the title.
