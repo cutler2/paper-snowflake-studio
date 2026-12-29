@@ -12,7 +12,7 @@ The unfolding is the CEO's favorite part, and then the finished page goes still.
 2. **A tap lets it fall.** The scene takes the whole screen. The person's own flake sways down in 3D through light snow, lands, melts from its points inward into a puddle, and evaporates.
 3. **Then the folded paper opens again,** and the page is back as it was, with the design unchanged.
 4. **It takes about 11 seconds:** the fall as in the first trial (about 6), and everything after the landing 40% shorter. **(CEO, 2026-12-29)** A tap anywhere ends it early. **(assumption)**
-5. **A snow pun fills the empty space above the puddle,** in large letters, from when the flake turns to water until it is gone. It is a different one each time. The CEO asked for words there; these are proposed: "You'll be mist.", "Ice work!", "There's snow other like it.", "Easy come, easy thaw.", "Water you making next?", "Snow long!" **(assumption)**
+5. **A short, dry line fills the empty space above the puddle,** in large letters, from when the flake turns to water until it is gone. It is a different one each time. The CEO asked for words there, liked puns, and then asked for less cringy ones **(CEO, 2026-12-29)**. These are proposed: "No two melt alike.", "Easy come, easy thaw.", "Paper doesn't usually do that.", "It will be mist.", "Nice while it lasted.", "The paper one lasts longer." **(assumption)**
 6. **One short hint, "Tap the flake",** under the open flake. **(assumption)**
 
 ## What stays, what is replaced, what goes
@@ -29,7 +29,7 @@ Everyone who finishes a flake. Someone who never taps it sees only the hint.
 - Starts after change 005 is merged, because that change is still working on the same page.
 - iPhones in Safari and Android phones in Chrome are equal targets, and it also works on a computer. It has to run smoothly on a real iPhone. A device that cannot draw the scene keeps the page as it is, without the hint.
 - For people who ask their device for less motion, the flake melts where it lies, with no fall and no snow. **(assumption)**
-- Works by keyboard, and a screen reader is told what is happening, the pun included.
+- Works by keyboard, and a screen reader is told what is happening, the line included.
 - No spending, accounts, personal data or public website.
 
 ## Not doing
