@@ -1,6 +1,5 @@
 // The page: turns touch, mouse and keys into cuts, waiting lines and waiting shapes, and says what is going on.
 import { DOTS_APART, SETS, SHAPES } from './config.js';
-import { DEMO_CUT, isFirstTime } from './demo.js';
 import * as draft from './draft.js';
 import { createFinish } from './finish.js';
 import { dist, fromPanel, joinAt, lerp, pathData, toPanel } from './geometry.js';
@@ -8,7 +7,7 @@ import { chooseHandle, handleOf, isOnHandle, sizeFor } from './handle.js';
 import { openMenu } from './menu.js';
 import { dragTo, grip, otherCrease, resize, slide } from './placing.js';
 import { firstFit, hold, message, newDesign, shapeLine, tryCut } from './rules.js';
-import { drawScale } from './scale.js';
+import { inWords } from './scale.js';
 import { score } from './score.js';
 import { SECOND_TAP, appeared, closeScreen, inDesigner, isArrow, isCovered, isOpen as screenOpen, onPress as onNewPress, openScreen } from './screens.js';
 import * as history from './state.js';
@@ -21,7 +20,6 @@ const TAP = 6; // points a finger may move and still be tapping
 const CLOSE = 1.5; // points between two places on a stroke that are worth telling apart
 const COMPUTER = matchMedia('(min-width: 1000px) and (min-height: 600px)'); // room for the whole flake with the tools beside it
 const PRINTING = matchMedia('print');
-const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 const TOUCH = { free: 16, line: 22, curve: 22 }; // how near a dot a finger has to be to take it
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -33,9 +31,6 @@ const TOOLS = {
 
 let state = history.start();
 let tool = 'free';
-let quiet = false; // whether only the few things that the first cut needs are shown
-let kept = null; // the person's own flake, as `take` gives it, while the demo is played again on other paper
-let tracing = false; // whether a dot runs along the demo cut. Until that ends, the cut has no dots to take
 let waiting = draft.NONE; // the line that is not cut yet, with its own steps. Each version keeps its `panel`
 let panel = 0; // which panel the waiting line's dots are in
 // While the Shapes sheet is open: { shape, cut, near }, the name chosen, the shape waiting, if it fits anywhere, and the
@@ -59,12 +54,9 @@ let byMouse = matchMedia('(hover: hover) and (pointer: fine)').matches; // wheth
 let done = {}; // { key, at }: the key that would do more than was meant if pressed again so soon after a cut, or after closing a sheet
 
 const view = createView($('area'), $('folded').querySelector('svg'));
-const START = take(); // an uncut flake in the close-up, as the page begins
 
 const on = () => ({ outline: state.design.outline, reach: onPaper(view.scale).reach });
 const line = () => active?.line ?? waiting.line;
-/** Whether a line is the demo cut, as it was put there. A dot moved makes it the person's own. */
-const isDemo = (now) => quiet && Boolean(now) && draft.same(now.points, DEMO_CUT);
 /** The place on the paper at a place in the drawing area. */
 const paperAt = (at) => view.hold(view.toFlake(at));
 
@@ -107,18 +99,15 @@ function hint() {
   if (sheet) return sheet.shape ? 'Drag it to move, or the corner to resize' : CHOOSE;
   const now = line();
   if (active?.stroke) return 'Lift your finger to see the cut';
-  if (now && isAway(now)) return 'Tap Back to see your line';
-  if (isDemo(now)) return 'Tap Cut, or draw your own';
-  if (now && verdict?.ok && verdict.splits && !active) return 'The blue part falls away. Flip it, or tap Cut';
-  if (!now && state.design.cuts.length) {
-    if (view.shows === 'triangle') return 'Dotted lines show the paper you cut away';
-    return kept ? 'Every cut repeats all the way around' : 'Cut again, or unfold it';
+  if (now && isAway(now)) return 'Tap Whole to see your line';
+  if (!now) {
+    if (!state.design.cuts.length) return 'Draw on the paper';
+    return view.shows === 'triangle' ? 'Dotted lines show the paper you cut away' : 'Draw another cut';
   }
-  if (!now || (tool === 'curve' && now.points.length < 2)) return 'Draw a line anywhere';
-  if (tool === 'free') return 'Move the dots, draw it again, or tap Cut';
-  if (tool === 'curve') return 'Pull the middle dot to bend it';
-  if (now.finished) return 'Move the dots, then tap Cut';
-  return verdict?.ok ? 'Drag on to add a corner, or tap Cut' : 'Drag on to add a corner';
+  if (verdict?.ok) return verdict.splits && !active ? 'The blue part falls away' : 'Tap Cut, or move the dots';
+  if (tool === 'curve') return now.points.length < 2 ? 'Draw on the paper' : 'Pull the middle dot to bend it';
+  if (tool === 'free' || now.finished) return 'Move the dots, or draw it again';
+  return 'Drag on to add a corner';
 }
 
 /** Why the waiting line or shape cannot be cut, if it is not simply unfinished or still being made. */
@@ -145,7 +134,7 @@ const dots = new Map(); // the dots on the page, by their ids
 /** The dots of the waiting line that a finger or a key can take now. */
 function dotsNow() {
   const now = line();
-  if (!now || active?.stroke || sheet || tracing) return [];
+  if (!now || active?.stroke || sheet) return [];
   const all = draft.dotsOf(now);
   const apart = now.tool === 'free' ? draft.thin(all, DOTS_APART / view.scale, active?.dot?.id ?? nudged?.id) : all;
   // Center shows only a part of the paper.
@@ -209,7 +198,6 @@ function drawInk() {
       fall: verdict?.removed,
       spot: note?.spot ?? (verdict?.spot && !verdict.waiting && !active ? verdict.spot.map((p) => toPanel(p, side)) : null),
       wrong,
-      traced: tracing ? shown.map((p) => toPanel(p, side)) : null,
       kind: verdict?.ok ? 'live' : reason() ? 'waiting' : 'unfinished',
     });
   } else if (wrong) view.drawInk({ wrong, spot: note.spot, kind: 'refused' });
@@ -222,13 +210,6 @@ function drawInk() {
 /** How the flake lies in the drawing area, for the handle. */
 const lie = () => ({ toArea: view.toArea, size: [$('area').clientWidth, $('area').clientHeight], whole: view.shows === 'whole', half: view.shows === 'triangle' });
 
-/** The round buttons over the drawing area. */
-function covers() {
-  const { left, top } = $('area').getBoundingClientRect();
-  return ['small', 'center', 'turn'].map((id) => $(id).getBoundingClientRect()).filter(({ width }) => width)
-    .map((box) => ({ place: [box.left + box.width / 2 - left, box.top + box.height / 2 - top], r: box.width / 2 }));
-}
-
 /** The frame round the waiting shape, and the handle. That is a real slider, so that a screen reader can change the size too. */
 function drawHandle() {
   const cut = sheet?.cut;
@@ -239,7 +220,7 @@ function drawHandle() {
     view.drawFrame(null);
     return;
   }
-  if (!active) handle = chooseHandle(cut, lie(), covers(), sheet.near);
+  if (!active) handle = chooseHandle(cut, lie(), sheet.near);
   const now = handleOf(cut, handle, lie());
   view.drawFrame(now);
   const [x, y] = now.place;
@@ -252,50 +233,68 @@ function drawHandle() {
 
 const enable = (id, yes) => $(id).setAttribute('aria-disabled', String(!yes));
 
-/** The scale shows what the waiting line or shape would do, but not while another is being drawn in its place. */
-const showScale = () => drawScale(scored, verdict?.ok && !active?.stroke ? score(verdict.design.outline) : null);
-const announceScale = () => announce($('scale-words').textContent);
+const announceScale = () => announce(inWords(scored));
+
+/**
+ * What the screen shows in each state, which is the table in the spec: each control by its id, and whether it is there.
+ * Nothing else shows or hides them.
+ */
+function layout() {
+  const { wide, shows } = view;
+  const [folded, near] = [shows === 'triangle', ['close', 'center'].includes(shows)];
+  const cuts = state.design.cuts.length > 0;
+  const lineWaits = Boolean(waiting.line) && !sheet;
+  const waits = lineWaits || Boolean(wide && sheet); // on a computer a shape waits with no sheet over the buttons
+  const sheetOpen = !wide && Boolean(sheet);
+  return {
+    level: cuts,
+    undo: waiting.past.length + state.past.length > 0,
+    redo: waiting.future.length + state.future.length > 0,
+    zoom: !wide && !folded,
+    fold: !wide && !sheetOpen && (folded || (shows === 'whole' && !lineWaits)),
+    center: near && !sheetOpen && !lineWaits,
+    turn: near && !lineWaits,
+    flip: lineWaits && Boolean(verdict?.splits),
+    tools: !wide && !sheetOpen && !lineWaits,
+    'all-tools': wide,
+    folded: wide && cuts,
+    actions: !sheetOpen,
+    cancel: waits,
+    cut: waits,
+    unfold: cuts && !waits,
+  };
+}
 
 function drawControls() {
   const { wide, shows } = view;
-  $('app').classList.toggle('quiet', quiet);
-  $('skip').hidden = !quiet;
-  $('tools').hidden = wide || Boolean(sheet);
-  $('actions').hidden = !wide && Boolean(sheet);
-  $('all-tools').hidden = !wide;
-  $('folded').hidden = !wide;
+  const shown = layout();
+  if (shown.unfold && $('unfold').hidden && !sheet) appeared();
+  for (const [id, yes] of Object.entries(shown)) {
+    // A button that goes away gives its focus back to the flake.
+    if (!yes && $(id).contains(document.activeElement)) $('stage').focus({ preventScroll: true });
+    $(id).hidden = !yes;
+  }
+  const locked = wide && Boolean(waiting.line) && !sheet; // the tools step aside, but stay in view
+  for (const id of ['all-tools', 'shape-sheet']) {
+    if (locked && $(id).contains(document.activeElement)) $('stage').focus({ preventScroll: true });
+    $(id).inert = locked;
+  }
+  $('app').dataset.view = shows;
+  $('level').textContent = scored.label;
   drawShapes();
   drawChoice('all-tools', sheet ? null : tool, tool);
   $('tool').textContent = TOOLS[tool].button;
   $('tool').setAttribute('aria-label', `${TOOLS[tool].button}. Drawing tool: ${TOOLS[tool].label}`);
-  enable('undo', waiting.past.length || state.past.length);
-  enable('redo', waiting.future.length || state.future.length);
   enable('cut', verdict?.ok);
   $('cut').textContent = sheet ? 'Cut it out' : 'Cut';
-  // A button that goes away gives its focus back to the flake.
-  const splits = Boolean(waiting.line && verdict?.splits);
-  const waits = Boolean(waiting.line || (wide && sheet));
-  const cuts = state.design.cuts.length > 0; // until there is one, Cut keeps the place of Unfold
-  const back = Boolean(kept) && !quiet && !waits; // a flake cut in a replay is not unfolded
-  const finished = !kept && !waits && cuts;
-  const showing = { unfold: finished, 'show-print': finished && wide, 'to-flake': back, cancel: waits && !isDemo(waiting.line), flip: splits, cut: waits || !(finished || back) };
-  if (['unfold', 'to-flake'].some((id) => showing[id] && $(id).hidden) && !sheet) appeared();
-  for (const [id, yes] of Object.entries(showing)) {
-    if (!yes && document.activeElement === $(id)) $('stage').focus({ preventScroll: true });
-    $(id).hidden = !yes;
-  }
-  const falls = splits ? verdict.falls : null;
+  $('cancel').setAttribute('aria-label', sheet ? 'Drop this shape' : 'Drop this line');
+  $('unfold').textContent = shows === 'triangle' ? 'Unfold' : 'Done';
+  const falls = shown.flip ? verdict.falls : null;
   if (falls && falls !== fell) announce(falls === 'center' ? 'The middle falls away.' : 'The outside falls away.');
   fell = falls;
-  $('small').hidden = wide || shows === 'triangle';
-  $('small').setAttribute('aria-label', shows === 'whole' ? 'Show close-up' : 'Show whole flake');
-  const near = ['close', 'center'].includes(shows);
-  $('turn').hidden = !near;
-  $('center').hidden = !near || Boolean(sheet);
-  $('center').classList.toggle('on', shows === 'center');
-  $('center').firstChild.textContent = shows === 'center' ? 'Back' : 'Center';
-  $('center').setAttribute('aria-label', shows === 'center' ? 'Back to the close-up' : 'Center, closer view');
-  $('fold').hidden = wide || Boolean(sheet);
+  $('zoom').textContent = shows === 'whole' ? 'Zoom' : 'Whole';
+  $('zoom').setAttribute('aria-label', shows === 'whole' ? 'Zoom in' : 'Whole flake');
+  $('center').setAttribute('aria-pressed', String(shows === 'center'));
   $('fold').setAttribute('aria-pressed', String(shows === 'triangle'));
   $('stage').setAttribute('aria-label', shows === 'triangle' ? 'Folded triangle' : 'Your snowflake');
   $('turn').setAttribute('aria-label', `Turn. ${centered()}`);
@@ -319,7 +318,6 @@ const centered = () => `The fold line ${view.turned ? 'between two points' : 'to
 /** Everything but the paper, which only changes with a cut, Undo or New flake. */
 function draw(again) {
   drawInk();
-  showScale();
   drawWords(again);
   drawControls();
   drawHandle();
@@ -333,7 +331,6 @@ function drawSoon() {
     if (active?.line || active?.shape) judge({ quick: true });
     drawInk();
     drawHandle();
-    showScale();
     drawWords();
   });
 }
@@ -362,13 +359,10 @@ function change(next) {
 
 /** Make a cut that can be made, and say how the scale stands. */
 function commit({ design }) {
-  const isFirst = quiet;
-  quiet = false;
   change(history.go(state, design));
   $('stage').focus({ preventScroll: true });
   draw();
-  if (isFirst && !CALM.matches) view.stepBack();
-  appeared({ byPress: true }); // Unfold is where Cut was
+  appeared({ byPress: true }); // Done is where Cut was
   announceScale();
   done = { key: 'Enter', at: performance.now() };
 }
@@ -424,21 +418,6 @@ function cancel() {
   appeared({ byPress: true });
 }
 
-/** Blank paper, with everything else that the first cut would bring. Or in a replay, the person's own flake. */
-function skip() {
-  if (!view.wide && sheet) closeScreen();
-  if (kept) {
-    backToFlake();
-    return;
-  }
-  cancel();
-  quiet = false;
-  draw();
-  $('stage').focus({ preventScroll: true });
-  appeared({ byPress: true }); // Undo and Redo are where Skip was
-  announce('Blank paper.');
-}
-
 /** Take the other piece away instead. */
 function flip() {
   stop();
@@ -484,7 +463,7 @@ function chooseTool(name) {
 
 function openSheet() {
   stop();
-  if (view.shows === 'center') lookAgain(view.center);
+  if (view.shows === 'center') lookAgain(() => view.look('close'));
   sheet = { shape: null, cut: null };
   showSheet();
 }
@@ -606,13 +585,6 @@ function dotAt(at) {
     .map((dot) => ({ ...dot, at: view.toArea(toPanel(dot.p, panel)) }))
     .sort((a, b) => dist(a.at, at) - dist(b.at, at))[0];
   return near && dist(near.at, at) <= TOUCH[waiting.line.tool] ? near : null;
-}
-
-/** Whether a dot is in view, with no button over it. */
-function isClear({ p }) {
-  const [x, y] = view.toArea(toPanel(p, panel));
-  const { left, top } = $('area').getBoundingClientRect();
-  return document.elementFromPoint(left + x, top + y)?.closest('#stage');
 }
 
 /** Drop whatever the finger was doing, as if it had not begun. */
@@ -749,8 +721,8 @@ $('stage').addEventListener('pointerup', (event) => {
       if (canWait(result)) {
         const next = draft.propose(result.cut, result.asked);
         ({ panel } = result);
-        // A finger can wander off the drawing area, or under its buttons, where no dot could be taken.
-        if (!draft.dotsOf(next).every(isClear)) panel = view.middlePanel(draft.shapeOf(next), panel);
+        // A finger can wander off the drawing area, where no dot could be taken.
+        if (!draft.dotsOf(next).every(({ p }) => inArea(view.toArea(toPanel(p, panel))))) panel = view.middlePanel(draft.shapeOf(next), panel);
         keep(next);
         // Which piece goes matters more than how the line was tidied.
         if (verdict.ok && result.notice && !verdict.splits) say(result.notice, { fine: true });
@@ -941,7 +913,6 @@ $('stage').addEventListener('keydown', (event) => {
 // A screen reader moves the slider by steps of its own. Any counts as one of ours.
 $('size').addEventListener('input', () => changeSize(Math.sign($('size').value - Math.round(sheet.cut.height))));
 $('stage').addEventListener('focusin', (event) => {
-  endTrace();
   // The scissors point and the key guide are for keys, so they stay away while someone uses a finger.
   if (event.target.matches(':focus-visible')) $('stage').classList.add('keyed');
   drawInk();
@@ -1012,10 +983,15 @@ function lookAgain(change, words) {
 onPress('undo', undo);
 onPress('redo', redo);
 onPress('turn', () => lookAgain(view.turn, () => `${centered()}.`));
-onPress('center', () => lookAgain(view.center, () => (view.shows === 'center' ? 'Center, closer view.' : 'Close-up.')));
-onPress('small', () => lookAgain(view.swap, () => (view.shows === 'whole' ? 'Whole flake.' : 'Close-up.')));
+onPress('center', () => {
+  const near = view.shows === 'center';
+  lookAgain(() => view.look(near ? 'close' : 'center'), () => (near ? 'Close-up.' : 'Center, closer view.'));
+});
+onPress('zoom', () => {
+  const whole = view.shows === 'whole';
+  lookAgain(() => view.look(whole ? 'close' : 'whole'), () => (whole ? 'Close-up.' : 'Whole flake.'));
+});
 onPress('fold', () => lookAgain(view.fold, () => (view.shows === 'triangle' ? 'Folded triangle.' : 'Open flake.')));
-onNewPress('skip', skip);
 onPress('cancel', cancel);
 onPress('flip', flip);
 $('cut').addEventListener('click', () => (sheet ? cutOut() : cutLine())); // even when it cannot cut, to repeat why
@@ -1038,6 +1014,8 @@ function restart() {
   dropLine(); // a line taken back may still be waiting in Redo
   sheet = null;
   change(history.go(state, newDesign()));
+  view.reset();
+  point = [0, 60];
   draw();
   $('stage').focus({ preventScroll: true });
   announce('New flake.');
@@ -1049,106 +1027,26 @@ function unfold() {
   finish.unfold();
 }
 onNewPress('unfold', unfold);
-onNewPress('show-print', () => finish.print($('show-print')));
 
 // ---- The title ----
 
-/** Everything about the flake on the screen that `put` needs to bring it back. None of it is ever changed in place. */
-function take() {
-  return { state, waiting, panel, tool, sheet, set, wanted, point, quiet, fell, wide: view.wide, view: view.take() };
-}
-
-/** Put a flake on the screen just as it was taken. */
-function put(saved) {
-  stop();
-  note = null;
-  atLimit = null;
-  nudged = null;
-  tracing = false;
-  ({ state, waiting, panel, tool, sheet, set, wanted, point, quiet, fell } = saved);
-  view.put(saved.view);
-  view.drawPaper(state.design);
-  finish.outdated();
-  scored = score(state.design.outline);
-  showSet();
-  if (saved.wide !== view.wide) lookAgain(() => {}); // the window has changed size since
-  judge();
-  draw();
-}
-
-/** Whether there is anything on the paper that the person would miss. */
-const underWay = () => state.design.cuts.length > 0 || Boolean(sheet || (waiting.line && !isDemo(waiting.line)))
-  || [state, waiting].some(({ past, future }) => past.length + future.length > 0);
-
-/** Put the demo cut on fresh paper, as a line like any other, and show only what it needs. A flake that is under way is kept. */
-function startDemo() {
-  kept = underWay() ? take() : null;
-  put({ ...START, waiting: { ...draft.NONE, line: { ...draft.propose({ points: DEMO_CUT }), panel: START.panel } }, quiet: true, wide: view.wide });
-  announce('A first cut is ready.');
-}
-
-/** End a replay. Its paper is gone. */
-function endReplay() {
-  const flake = kept;
-  kept = null;
-  put(flake);
-}
 /** On a phone a waiting shape needs its sheet, also if it was left waiting on a computer. */
 const showWaitingShape = () => { if (sheet && !view.wide && !screenOpen()) showSheet(); };
 
-function backToFlake() {
-  endReplay();
-  $('stage').focus({ preventScroll: true });
-  appeared({ byPress: true }); // Unfold, or Undo and Redo, are where the button was
-  showWaitingShape();
-  announce('Your flake is back.');
-}
-onNewPress('to-flake', backToFlake);
-
-/** Open the designer as it was left, or the first time, with the demo. */
+/** Open the designer as it was left. */
 function openDesigner() {
-  if (isFirstTime()) startDemo();
-  showDesigner();
-}
-function playDemo() {
-  isFirstTime(); // from now on it is not
-  startDemo();
-  showDesigner();
-}
-
-function showDesigner() {
   openScreen('app', $('name'), () => {
     interrupted();
-    endTrace();
-    if (kept) endReplay();
     const { cuts, outline } = state.design;
     title.show(cuts.length ? { outline, folded: view.shows === 'triangle' && state.design !== unfolded } : null);
   });
   title.leave();
   fitWindow();
-  tracing = isDemo(waiting.line) && !CALM.matches;
   draw();
   showWaitingShape();
 }
 
-function endTrace() {
-  if (!tracing) return;
-  tracing = false;
-  draw();
-}
-// After the drawing area has looked for a dot, so that the touch that shows the dots cannot take one.
-for (const type of ['pointerdown', 'click']) $('app').addEventListener(type, endTrace);
-document.addEventListener('keydown', () => { if (inDesigner()) endTrace(); });
-CALM.addEventListener('change', () => {
-  endTrace();
-  view.stopStepping();
-});
-// Before anything else, so that what is pressed finds the close-up. A key that is still down from the cut is no new one.
-for (const type of ['pointerdown', 'click', 'keydown']) {
-  document.addEventListener(type, (event) => { if (type !== 'keydown' || !isEcho(event)) view.stopStepping(); }, true);
-}
-
-const title = createTitle(announce, openDesigner, playDemo);
+const title = createTitle(announce, openDesigner);
 onNewPress('play-design', openDesigner);
 onNewPress('keep-going', openDesigner);
 onNewPress('start-over', () => {
@@ -1186,7 +1084,7 @@ function fitWindow() {
 for (const query of [COMPUTER, PRINTING]) query.addEventListener('change', fitWindow);
 
 addEventListener('beforeunload', (event) => {
-  if (!(kept?.state ?? state).design.cuts.length) return;
+  if (!state.design.cuts.length) return;
   event.preventDefault();
   event.returnValue = true; // what older browsers look for
 });

@@ -32,9 +32,9 @@ export function handleOf(cut, { copy, corner }, at) {
 
 /**
  * Which copy of a shape has the handle, and at which corner: { copy, corner }. It is the copy nearest the middle of the
- * view, or the top if the whole flake shows. `now` wins a tie. `covers` are the round buttons, as { place, r }.
+ * view, or the top if the whole flake shows. `now` wins a tie.
  */
-export function chooseHandle(cut, at, covers, now = 0) {
+export function chooseHandle(cut, at, now = 0) {
   const { size, whole, half } = at;
   const off = (copy) => {
     const middle = middleAt(cut, copy, at);
@@ -46,7 +46,7 @@ export function chooseHandle(cut, at, covers, now = 0) {
   const corners = half ? [...CORNERS].sort((a, b) => inwards * (b[0] - a[0])) : CORNERS;
   const isClear = (corner) => {
     const { place } = handleOf(cut, { copy, corner }, at);
-    return place.every((v, k) => v >= TOUCH && v <= size[k] - TOUCH) && covers.every((one) => dist(place, one.place) >= TOUCH + one.r);
+    return place.every((v, k) => v >= TOUCH && v <= size[k] - TOUCH);
   };
   return { copy, corner: corners.find(isClear) ?? corners[0] };
 }

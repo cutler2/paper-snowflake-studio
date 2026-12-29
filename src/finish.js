@@ -3,7 +3,7 @@ import { pathData, unfold } from './geometry.js';
 import { savePicture } from './picture.js';
 import { openPrint } from './print.js';
 import { message } from './rules.js';
-import { inWords } from './scale.js';
+import { drawScale } from './scale.js';
 import { score } from './score.js';
 import { appeared, closeScreen, isArrow, onPress, openScreen } from './screens.js';
 import { sheetSvg } from './sheet.js';
@@ -33,8 +33,8 @@ function single(action) {
 }
 
 /**
- * `design` gives the design as it is now, and `restart` puts an uncut one in place. Returns what Unfold does, what the
- * Print beside it does, and `outdated`, to call when the design changes.
+ * `design` gives the design as it is now, and `restart` puts an uncut one in place. Returns what Unfold does,
+ * and `outdated`, to call when the design changes.
  */
 export function createFinish({ design, restart }) {
   const say = (id, code) => { $(id).textContent = code ? message(code) : ''; };
@@ -58,7 +58,7 @@ export function createFinish({ design, restart }) {
     const { outline } = design();
     const d = pathData(unfold(outline));
     for (const name of ['shade', 'paper', 'clip', 'outline']) $('opened').querySelector(`.${name}`).setAttribute('d', d);
-    $('judged').textContent = inWords(score(outline));
+    drawScale(score(outline));
     say('saved');
     showSaving(false);
     save.renew();
@@ -101,20 +101,18 @@ export function createFinish({ design, restart }) {
     restart();
   });
   onPress('save', save.press);
-  onPress('to-print', () => showPrint($('to-print')));
+  onPress('to-print', showPrint);
 
   // ---- Print ----
 
-  /** Open the Print screen from `button`. */
-  function showPrint(button) {
+  function showPrint() {
     for (const steps of [true, false]) {
       $(steps ? 'with-steps' : 'pattern-only').querySelector('image')
         .setAttribute('href', `data:image/svg+xml,${encodeURIComponent(sheetSvg(design().outline, { steps }))}`);
     }
     say('printed');
     printIt.renew();
-    prepare(); // from the drawing, nothing has yet
-    openScreen('printing', button);
+    openScreen('printing', $('to-print'));
   }
 
   let steps = true;
@@ -166,5 +164,5 @@ export function createFinish({ design, restart }) {
     say('printed'); // it did open, only late
   });
 
-  return { unfold: unfoldIt, print: showPrint, outdated };
+  return { unfold: unfoldIt, outdated };
 }

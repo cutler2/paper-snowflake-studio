@@ -1,5 +1,26 @@
 # Plan: Make the first snowflake effortless
 
+## Changed on 2026-12-29: part A, the calmer designer
+Built for an early trial of the design section with the same name in `spec.md`. It wins over the rest of this plan, which describes stages 1 and 2. Part B, the demo, comes next.
+
+- **One table.** `layout()` in `src/ui.js` returns each control and whether it shows, for every state in the spec's table. Only `drawControls` shows and hides, and a control that goes gives its focus to the paper.
+- **Fixed rows.** `#app` is a grid with one row for each kind of control, so an empty row keeps its space. A computer and a phone on its side only place the rows elsewhere.
+- **The view** is one of `whole`, `close`, `center` and `triangle` in `src/view.js`, opening on `whole`. There is one picture. New flake resets the view.
+- **The scale** (`src/scale.js`) is drawn on the finish screen only. The designer shows its label.
+- **Removed:** `src/demo.js`, the quiet screen, trace, Skip, step back, replay, small flake, round buttons, Print in the designer, and Play the demo until part B. `demo.test.mjs` and `replay.test.mjs` went with them.
+
+**Departures from the spec**
+| Spec | Built | Why |
+|---|---|---|
+| A3: the paper's area never moves | On an upright phone it is about 50 pt shorter while the Shapes sheet is open, and the view row moves with it | The sheet has three rows in the place of two. Keeping that space always would make the flake smaller all the time |
+| A3: no control moves | Swap sides is on the left in Folded and on the right elsewhere | Folded keeps its own place |
+| Zoom goes to the piece nearest the line | It always shows the top piece, with the line and its dots on it | All pieces are the same, so the picture is too |
+
+**Still to do**
+- **Tests that need new expectations or helpers:** `access`, `computer`, `draw`, `finer`, `finish`, `folded`, `history`, `journey`, `layout`, `lines`, `page`, `print`, `propose`, `scale`, `shape-sheet`, `title`, `title-back`, `view`, the browser half of `handle`, `speed.mjs`, and the shared `browser.mjs` and `screen.mjs`. They still look for the small flake, the scale in the designer, Cancel's word, or the old hints. None has been run since this change, so `npm run check` does not pass yet.
+- **New tests** for A1 to A10.
+- `README.md` says that the demo being seen is stored. That is true again with part B.
+
 Status: approved by change lead, 2026-12-28
 
 No new dependency. The paper rules (`tryCut`), printed sheet and design format do not change. Points marked **(tried)** come from a throwaway copy, run in Node and not in the page.

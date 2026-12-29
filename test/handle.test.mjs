@@ -2,41 +2,36 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SHAPES } from '../src/config.js';
-import { VALLEY, dist, toPanel, unfold } from '../src/geometry.js';
+import { VALLEY, toPanel, unfold } from '../src/geometry.js';
 import { chooseHandle, handleOf, isOnHandle, sizeFor } from '../src/handle.js';
 import { middleOf, resize } from '../src/placing.js';
 import { newDesign, tryCut } from '../src/rules.js';
-import { arrange, arrangeFolded, arrangeWide } from '../src/view.js';
+import { arrangeClose, arrangeFolded, arrangeWhole } from '../src/view.js';
 import { open } from './browser.mjs';
 import { polar, turn } from './drawing.mjs';
 import { apart, computer } from './screen.mjs';
 import { sizesOf } from './support.mjs';
 
 const EDGES = ['point', 'valley'];
-const PHONE_AREAS = [[390, 344], [375, 230], [360, 242], [360, 322], [412, 430], [544, 340]]; // with the sheet open
+const PHONE_AREAS = [[390, 330], [375, 230], [360, 226], [360, 322], [412, 430], [544, 340]]; // with the sheet open
 const COMPUTER_AREAS = [[688, 536], [712, 704], [968, 656]];
 
-/** Every view of a drawing area, as the handle sees it, with the round buttons there. */
+/** Every view of a drawing area, as the handle sees it. */
 function views() {
   const lie = ({ x, y, scale }, degrees, size, more) => ({
     toArea: (p) => { const [a, b] = turn([p], degrees)[0]; return [x + a * scale, y - b * scale]; }, size, whole: false, half: false, ...more,
   });
-  const small = ([, h]) => ({ place: [52, h - 52], r: 46 });
-  const turnButton = ([w, h]) => ({ place: [w - 38, h - 38], r: 30 });
   return [
     ...PHONE_AREAS.flatMap((size) => [
-      ...[90, 60].map((degrees) => [`the close-up at ${size}, ${degrees}`, lie(arrange(...size, false).main, degrees, size), [small(size), turnButton(size)]]),
-      ...[90, 60].map((degrees) => [`the whole flake at ${size}, ${degrees}`, lie(arrange(...size, true).main, degrees, size, { whole: true }), [small(size)]]),
-      [`folded at ${size}`, lie(arrangeFolded(...size), 75, size, { half: true }), [small(size)]],
+      ...[90, 60].map((degrees) => [`the close-up at ${size}, ${degrees}`, lie(arrangeClose(...size), degrees, size)]),
+      [`the whole flake at ${size}`, lie(arrangeWhole(...size), 90, size, { whole: true })],
+      [`folded at ${size}`, lie(arrangeFolded(...size), 75, size, { half: true })],
     ]),
-    ...COMPUTER_AREAS.flatMap((size) => [
-      [`a computer at ${size}`, lie(arrangeWide(...size), 90, size, { whole: true }), []],
-      [`folded on a computer at ${size}`, lie(arrangeFolded(...size), 75, size, { half: true }), [small(size)]],
-    ]),
+    ...COMPUTER_AREAS.map((size) => [`a computer at ${size}`, lie(arrangeWhole(...size), 90, size, { whole: true })]),
   ];
 }
 
-test('15: every shape at three sizes, anywhere on both creases, in 36 views: the handle is whole, under no button, apart from the middle, and follows the size', (t) => {
+test('15: every shape at three sizes, anywhere on both creases, in 27 views: the handle is whole, apart from the middle, and follows the size', (t) => {
   let seen = 0;
   const corners = new Set();
   const all = views();
@@ -48,13 +43,12 @@ test('15: every shape at three sizes, anywhere on both creases, in 36 views: the
         for (let at = 10; at < length - height; at += 7) {
           const cut = { type: 'shape', shape, edge, at, height };
           if (!tryCut(uncut, cut, { quick: true }).ok) continue;
-          for (const [name, lie, covers] of all) {
+          for (const [name, lie] of all) {
             const what = () => `${name}: ${JSON.stringify(cut)}`;
-            const handle = chooseHandle(cut, lie, covers);
+            const handle = chooseHandle(cut, lie);
             const now = handleOf(cut, handle, lie);
             const { place, frame: [left, top, right, bottom] } = now;
             assert.ok(place.every((v, k) => v >= 22 && v <= lie.size[k] - 22), `${what()} is cut off`);
-            for (const one of covers) assert.ok(dist(place, one.place) >= 22 + one.r, `${what()} is under a button`);
             assert.ok(Math.abs(Math.min(...[left, right].map((x) => Math.abs(place[0] - x))) - 14) < 1e-6 && Math.abs(Math.min(...[top, bottom].map((y) => Math.abs(place[1] - y))) - 14) < 1e-6, what());
             if (lie.half) assert.equal(handle.corner[0], edge === 'point' ? -1 : 1, `${what()} is on the paper side`);
             corners.add(String(handle.corner));
