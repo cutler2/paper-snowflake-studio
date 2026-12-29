@@ -81,7 +81,10 @@ async function through(app, look) {
   answer();
   const flakes = await page.evaluate(() => (matchMedia('(min-width: 1000px) and (min-height: 600px)').matches ? 'describe' : 'pick'));
   await page.waitForSelector('#flakes button', { timeout: 60000 });
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('#flakes > div')].map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round).join(); }));
+  const early = await boxes();
   await app.ready();
+  assert.deepEqual(await boxes(), early, 'nothing moves when a flake comes');
   await look('the flakes', flakes);
   if (flakes === 'pick') {
     await app.go('#close-pick');

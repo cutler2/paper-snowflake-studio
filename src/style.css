@@ -503,6 +503,8 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 @media (hover: hover) { #flakes button:hover { background: rgb(255 255 255 / .45); border-color: var(--edge); } }
 @media (prefers-reduced-motion: reduce) { #flakes button svg { animation: none; } }
 
+@media (max-width: 400px) { #flakes span, #flakes .uncut-yet::after { min-height: 3.75em; } } /* three lines for three pictures */
+
 @media (max-height: 600px) and (orientation: portrait) { /* so that the flake stays large on the shortest phones */
   #words { height: calc(4 * 1.4em + 23px); }
   #wait { padding-top: 4px; }
