@@ -1,6 +1,6 @@
 # Intent: Let the finished snowflake fall and melt
 
-Status: draft
+Status: approved by CEO on 2026-12-29, with the layout
 
 The layout and journey are sketched in `layout.html` beside this file. The CEO tried a rough working trial on 2026-12-29, in a private link, and called it great. Points marked **(assumption)** are the change lead's and can be corrected.
 
