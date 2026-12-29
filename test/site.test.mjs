@@ -120,7 +120,7 @@ test('8, 9: used from end to end, the site asks for nothing but its own page, an
   await hand.cut(DIAMOND);
   assert.equal(await hand.count(), 1);
   await hand.unfold();
-  const [download] = await Promise.all([page.waitForEvent('download'), hand.press('#save')]);
+  const [download] = await Promise.all([page.waitForEvent('download'), hand.press('#share')]);
   assert.equal(download.suggestedFilename(), 'snowflake.png');
   await hand.printScreen();
   await page.evaluate(() => { addEventListener('beforeprint', () => { document.body.dataset.printed = 'yes'; }); });
