@@ -81,6 +81,10 @@ async function seen(page) {
   const ok = await page.evaluate(() => {
     const e = document.activeElement;
     if (e === document.body) return true;
+    if (e.id === 'flake') { // on the finish page. Its ring is a line round the pale circle
+      const { stroke, strokeWidth } = getComputedStyle(e.querySelector('.ring'));
+      return stroke !== 'none' && parseFloat(strokeWidth) >= 2 && e.getBoundingClientRect().width > 0;
+    }
     const { outlineStyle, outlineWidth } = getComputedStyle(e, e.matches('.dot') ? '::before' : null);
     return outlineStyle !== 'none' && parseFloat(outlineWidth) >= 2 && e.getBoundingClientRect().width > 0;
   });
@@ -99,6 +103,16 @@ export async function tabTo(page, name, key = 'Tab') {
   }
   assert.fail(`${key} never reached ${name}`);
 }
+
+const light = (rgb) => {
+  const [R, G, B] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+};
+/** The contrast of two colors, each as red, green and blue. */
+export const contrast = (a, b) => {
+  const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
 
 /** The furthest two flakes are apart, in mm. */
 export function apart(a, b) {

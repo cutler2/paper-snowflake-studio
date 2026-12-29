@@ -15,7 +15,8 @@ import { LETTER, parsePath } from './fold-checker.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const PAGE = new URL('../dist/paper-snowflake-studio.html', import.meta.url).href;
 
-const browser = await chromium.launch();
+// Graphics without a graphics card, so that the flake can fall in every test that finishes one, as it does for people.
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const scratch = mkdtempSync(join(tmpdir(), 'snowflake-'));
 after(async () => {
   await browser.close();

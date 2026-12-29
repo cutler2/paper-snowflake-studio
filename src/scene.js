@@ -3,7 +3,7 @@
 import { AWAY, TIMES, UP, clamp, layOut, pose, smooth } from './fall.js';
 import { creases, facets } from './view.js';
 
-const SHARP = { size: 1536, half: 106, strips: 6 }; // the picture of the flake: pixels, and mm from its middle to its side
+const SHARP = { size: 1536, half: 106, strips: 8 }; // the picture of the flake: pixels, and mm from its middle to its side
 const FIELD = { size: 512, half: 160, strips: 4, blurs: [4, 12, 30] }; // its soft copies, from which it melts
 const GRID = 48; // squares along the sheet, so that it can bend
 const SPECKS = 90;
@@ -22,9 +22,9 @@ const LOOKUPS = `uniform sampler2D uSharp, uField;
   vec4 sharpAt(vec2 p) { return texture(uSharp, vec2(p.x, -p.y) / ${((2 * SHARP.half) / 100).toFixed(2)} + .5); }
   vec4 fieldAt(vec2 p) { return texture(uField, vec2(p.x, -p.y) / ${((2 * FIELD.half) / 100).toFixed(2)} + .5); }`;
 
-/** The flake as a sheet that can bend, its shadow on the ground, or the pool. It never goes below the ground. */
+/** The flake as a sheet that can bend, its shadow on the ground, or the pool. Once the ground holds it, it never goes below. */
 const SHEET = `${HEAD}${SPACE}
-  layout(location=0) in vec2 at; uniform vec3 uAt, uRight, uTop, uOut; uniform vec4 uBend; uniform float uTurn, uSize, uShadow;
+  layout(location=0) in vec2 at; uniform vec3 uAt, uRight, uTop, uOut; uniform vec4 uBend; uniform float uTurn, uSize, uShadow, uHeld;
   out vec2 vP; out vec3 vOut; out float vUp;
   void main() {
     vP = at * uSize;
@@ -37,7 +37,7 @@ const SHEET = `${HEAD}${SPACE}
     vec3 q = uAt + uRadius * (uRight * p.x + uTop * p.y + uOut * bent);
     float up = dot(q - uLand, UP);
     vUp = max(up, 0.) / uRadius;
-    if (up < 0.) q -= UP * up;
+    if (up < 0.) q -= UP * up * uHeld;
     if (uShadow > .5) q += -UP * max(up, 0.) + (vec3(.16, 0., 0.) + AWAY * .1) * max(up, 0.);
     gl_Position = seen(q);
   }`;
@@ -331,7 +331,9 @@ export function createScene(canvas, { lost, restored }) {
 
     const { size } = FIELD;
     const { data } = drawingOf(FIELD)((ctx) => ctx.fill(shape, 'evenodd')).getImageData(0, 0, size, size);
-    const copies = [Float32Array.from({ length: size * size }, (_, i) => data[i * 4 + 3] / 255)];
+    yield;
+    const copies = [new Float32Array(size * size)];
+    for (let i = 0; i < size * size; i++) copies[0][i] = data[i * 4 + 3] / 255;
     yield;
     for (const radius of FIELD.blurs) copies.push(yield* blur(copies[0], radius));
     const part = new Float32Array((size * size * 4) / FIELD.strips);
@@ -342,9 +344,23 @@ export function createScene(canvas, { lost, restored }) {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from / size, size, size / FIELD.strips, gl.RGBA, gl.FLOAT, part);
       yield;
     }
-    // Some devices finish a program only when it first draws. That would show as a stutter where the melting starts.
+    // Some devices finish a program only when it first draws. That would show as a stutter in the scene.
     const place = layOut({ x: 0, y: 0, radius: 1, width: 1, height: 1 });
-    for (const name of ['paper', 'shadow', 'melting']) drawSheet(name, { place, height: 1, dpr: 1 }, pose(0, place), 1);
+    const first = { place, height: 1, dpr: 1 };
+    for (const name of ['paper', 'shadow', 'melting']) {
+      drawSheet(name, first, pose(0, place), 1);
+      yield;
+    }
+    for (const [name, points] of [['snow', kit.flecks], ['mist', kit.puffs]]) {
+      use(name, first);
+      drawPoints(points, Array(points.each).fill(0));
+      yield;
+    }
+    // Asking for errors waits until all this is done, which holds up the page. So let it be done first.
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    do yield; while (!gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED);
+    gl.deleteSync(done);
     if (gl.getError() || gl.isContextLost()) throw new Error('no room for the flake');
     ready = d;
   }
@@ -369,8 +385,8 @@ export function createScene(canvas, { lost, restored }) {
     if (places.uSharp) gl.uniform1i(places.uSharp, 1);
   }
 
-  function drawSheet(name, scene, { at, right, top, out, turn, bend }, size, values) {
-    use(name, scene, { uAt: at, uRight: right, uTop: top, uOut: out, uTurn: turn, uBend: bend, uSize: size, uShadow: Number(name === 'shadow'), ...values });
+  function drawSheet(name, scene, { at, right, top, out, turn, bend, held }, size, values) {
+    use(name, scene, { uAt: at, uRight: right, uTop: top, uOut: out, uTurn: turn, uBend: bend, uHeld: held, uSize: size, uShadow: Number(name === 'shadow'), ...values });
     gl.bindVertexArray(kit.sheet.array);
     gl.drawElements(gl.TRIANGLES, kit.corners, gl.UNSIGNED_SHORT, 0);
   }

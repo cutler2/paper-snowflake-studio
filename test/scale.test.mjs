@@ -232,10 +232,10 @@ test('D-c: the finish screen awards the level the meter had, in one plain word c
     const { nodes } = await cdp.send('Accessibility.getFullAXTree');
     assert.equal(nodes.find((n) => n.role?.value === 'dialog' && n.name?.value === 'Your snowflake').description.value, `Level: ${level}`, name);
     assert.ok(nodes.some((n) => !n.ignored && n.role?.value === 'StaticText' && n.name.value === level), name);
-    const [award, folded, print, title, flake] = await Promise.all(['award', 'show-folded', 'to-print', 'finish-title', 'flake'].map((id) => page.locator(`#${id}`).boundingBox()));
+    const [award, hint, folded, print, title, flake] = await Promise.all(['award', 'tap-hint', 'show-folded', 'to-print', 'finish-title', 'flake'].map((id) => page.locator(`#${id}`).boundingBox()));
     assert.ok(award.y + award.height <= folded.y && folded.y < print.y, `${name}: it is above the buttons`);
     const above = size[0] > size[1] && size[1] < 480 ? title : flake;
-    assert.ok(award.y - above.y - above.height < 24, `${name}: it is close under the flake or the title`);
+    assert.ok(hint.y - above.y - above.height < 24 && award.y - hint.y - hint.height < 4, `${name}: it is close under the flake or the title, with only the hint between them`);
     if (level === 'Easy') {
       await app.press('#keep-designing');
       await page.waitForTimeout(350);
@@ -251,6 +251,7 @@ test('D-c: the finish screen awards the level the meter had, in one plain word c
     assert.equal(await page.evaluate(() => Boolean(document.activeElement.closest('#award'))), false, name);
   }
   const look = () => page.evaluate(() => document.body.outerHTML);
+  await page.waitForSelector('#flake[role=button]'); // the hint comes a moment after the rest
   const before = await look();
   await page.locator('#award').click();
   await app.settle();

@@ -63,7 +63,7 @@ export function layOut({ x, y, radius, width, height }) {
 
 /**
  * How the flake lies at a time: where its middle is, the directions across it (`right` and `top`) and out of it (`out`), how
- * far it has turned, and how it bends.
+ * far it has turned, how it bends, and how much the ground stops it.
  */
 export function pose(time, { width, radius, start, land }) {
   const v = clamp(time / FALL);
@@ -84,6 +84,8 @@ export function pose(time, { width, radius, start, land }) {
     out: [-s, Math.sin(tip) * c, Math.cos(tip) * c],
     turn: 1.15 * smooth(0, 1, v),
     bend: [0.13 * speed, 0.05 * speed, 0.12 * lag, 0.018 * sway * Math.sin(time * 5)],
+    // Whether the ground holds it up. Not at first: where there is little height, the flake on the page reaches lower than that.
+    held: smooth(0.4, 2.4, time),
   };
 }
 

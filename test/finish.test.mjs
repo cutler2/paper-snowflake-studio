@@ -686,9 +686,10 @@ test('C2a: at every size Folded shows the triangle and opens it again, by touch 
   await app.cut(DIAMOND);
   await app.unfold();
   assert.deepEqual([await lies(page), await faults(page)], [OPEN, []], name);
-  const [flake, award, button] = await Promise.all(['#flake', '#award', '#show-folded'].map((id) => page.locator(id).boundingBox()));
-  if (size[0] < size[1] || size[0] >= 1000) { // the award is just below the flake, and Folded just below that
-    assert.ok(award.y >= flake.y + flake.height && award.y <= flake.y + flake.height + 12, `${name}: just below`);
+  const [flake, hint, award, button] = await Promise.all(['#flake', '#tap-hint', '#award', '#show-folded'].map((id) => page.locator(id).boundingBox()));
+  if (size[0] < size[1] || size[0] >= 1000) { // the hint is just below the flake, the award just below that, and then Folded
+    assert.ok(hint.y >= flake.y + flake.height && hint.y <= flake.y + flake.height + 12, `${name}: the hint, just below`);
+    assert.ok(award.y >= hint.y + hint.height && award.y <= hint.y + hint.height + 12, `${name}: just below it`);
     assert.ok(button.y >= award.y + award.height && button.y <= award.y + award.height + 12, `${name}: just below that`);
   }
   await app.press('#show-folded');

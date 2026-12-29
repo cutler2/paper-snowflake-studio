@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, openClose as open } from './browser.mjs';
 import { polar } from './drawing.mjs';
-import { OFF_PAPER, active, computer, press, scaleOf, tabTo } from './screen.mjs';
+import { OFF_PAPER, active, computer, contrast, press, scaleOf, tabTo } from './screen.mjs';
 
 const times = (n, key) => Array(n).fill(key);
 const desktop = { viewport: { width: 390, height: 664 }, hasTouch: false, isMobile: false };
@@ -169,10 +169,14 @@ test('26: both screens, their pictures and the choice have names for screen read
   await app.cut(DIAMOND);
   const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.name?.value).map((n) => `${n.role.value}: ${n.name.value}`);
   await app.unfold();
+  await app.page.waitForSelector('#flake[role=button]');
   let seen = await tree();
   for (const name of ['dialog: Your snowflake', 'heading: Your snowflake', 'button: Print', 'button: Save picture', 'button: Keep designing', 'button: New flake']) assert.ok(seen.includes(name), name);
-  assert.ok(seen.some((name) => /: The finished flake, unfolded$/.test(name)));
+  assert.ok(seen.includes('button: The finished flake, unfolded. Let it fall'), String(seen));
   assert.ok(!seen.some((name) => /Undo|Unfold$/.test(name)), 'the drawing is out of reach');
+  await app.page.tap('#show-folded');
+  assert.ok((await tree()).some((name) => /^(image|img|graphics-document): The finished flake, folded$/i.test(name)), String(await tree()));
+  await app.page.waitForTimeout(350);
   await app.printScreen();
   seen = await tree();
   for (const name of ['dialog: Print', 'radiogroup: What to print', 'radio: With folding steps', 'radio: Pattern only', 'button: Print', 'button: Close']) assert.ok(seen.includes(name), `${name} in ${seen}`);
@@ -355,14 +359,6 @@ test('26: the Shapes sheet, its choice and its buttons have names for screen rea
   assert.deepEqual(nodes.filter((n) => n.role?.value === 'radio' && n.properties.some((p) => p.name === 'checked' && p.value.value === 'true')).map((n) => n.name.value).sort(), ['Holiday', 'Tree']);
 });
 
-const light = (rgb) => {
-  const [R, G, B] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * R + 0.7152 * G + 0.0722 * B;
-};
-const contrast = (a, b) => {
-  const [x, y] = [light(a), light(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-};
 const rgb = (css) => css.match(/[\d.]+/g).slice(0, 3).map(Number);
 
 /** Ways to measure and to check the contrast of all that is on the page now. */

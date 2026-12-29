@@ -266,3 +266,58 @@ for (const strokes of [16, 25]) test(`a shape finds its place, and then that the
   t.diagnostic(`${strokes} strokes: ${times.map((ms) => ms.toFixed(0)).join(', ')} ms`);
   assert.ok(Math.max(...times) < 300, `${times} ms`);
 });
+
+/** In the page: note the page's own work in each frame, in ms, and how long the frame before it was on the screen. */
+function noteFrames() {
+  const real = window.requestAnimationFrame;
+  window.frames = [];
+  window.requestAnimationFrame = (act) => real((now) => {
+    const began = performance.now();
+    act(now);
+    const work = performance.now() - began;
+    const last = window.frames.at(-1);
+    const over = !document.querySelector('.opening, .falling'); // what was moving
+    if (last?.now === now) Object.assign(last, { work: last.work + work, over });
+    else window.frames.push({ now, work, over, long: last ? now - last.now : 0, done: performance.now() });
+  });
+}
+
+for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) test(`006, F24 and F25: the most detailed flake opens smoothly while its scene is made ready, falls within 200 ms of the tap, and takes at most 16 ms of each frame, on a processor 4 times slower, on ${where}`, async (t) => {
+  const app = closed(t, await expert({ more: 13, ...options }));
+  const { page, cdp } = app;
+  await page.waitForTimeout(350);
+  await page.evaluate(noteFrames);
+  await cdp.send('HeapProfiler.collectGarbage'); // what drawing 25 strokes in a few seconds has left behind
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const list = (ms) => [...ms].sort((a, b) => a - b);
+  const of = (ms, part) => list(ms)[Math.min(ms.length - 1, Math.floor(ms.length * part))].toFixed(1);
+
+  const opening = await page.evaluate(async () => {
+    window.frames.length = 0;
+    const began = performance.now();
+    document.getElementById('unfold').click();
+    const pressed = performance.now() - began;
+    const is = (test) => new Promise((ok) => { const look = () => (test() ? ok(performance.now() - began) : setTimeout(look, 5)); look(); });
+    const flat = await is(() => !document.querySelector('#finish.opening'));
+    const frames = window.frames.filter(({ over }) => !over);
+    return { pressed, flat, hint: await is(() => document.getElementById('tap-hint').textContent), frames };
+  });
+  const [long, work] = ['long', 'work'].map((one) => opening.frames.map((frame) => frame[one]));
+  t.diagnostic(`the opening: ${long.length} frames, 95% at most ${of(long, 0.95)} ms, worst ${of(long, 1)}; the page's own work, worst ${of(work, 1)}; flat after ${opening.flat.toFixed(0)} ms, and the hint after ${opening.hint.toFixed(0)}`);
+  await page.waitForTimeout(400);
+
+  const { first, frames } = await page.evaluate(async () => {
+    window.frames.length = 0;
+    const began = performance.now();
+    document.querySelector('#flake .ring').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    while (!document.getElementById('fall').hidden) await new Promise((ok) => { setTimeout(ok, 50); });
+    document.getElementById('finish').classList.remove('opening');
+    return { first: window.frames[0].done - began, frames: window.frames.slice(0, window.frames.findIndex(({ over }) => over)) };
+  });
+  const own = frames.map((frame) => frame.work);
+  t.diagnostic(`the scene: it moves ${first.toFixed(0)} ms after the tap; ${own.length} frames, 95% within ${of(own, 0.95)} ms, worst ${of(own, 1)}`);
+  assert.ok(opening.frames.length > 30 && Math.max(...long) <= 50, `a frame of ${of(long, 1)} ms in the opening`);
+  assert.ok(opening.hint - opening.flat <= 500, `the hint came ${opening.hint - opening.flat} ms after the buttons`);
+  assert.ok(first <= 200, `${first} ms`);
+  assert.ok(own.length > 50 && Math.max(...own) <= 16, `${of(own, 1)} ms`);
+});

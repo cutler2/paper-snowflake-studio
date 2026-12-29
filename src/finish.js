@@ -179,6 +179,10 @@ export function createFinish({ design, restart, forHand }) {
   /** The flake is a button while it can fall, and a picture at all other times. */
   function drawFlake() {
     const can = canFall();
+    if (!can && document.activeElement === $('flake')) { // or the focus would go with the button
+      $('finish-title').focus({ preventScroll: true });
+      returning = true;
+    }
     $('flake').setAttribute('role', can ? 'button' : 'img');
     $('flake').setAttribute('aria-label', `The finished flake, ${isFolded ? 'folded' : 'unfolded'}${can ? '. Let it fall' : ''}`);
     if (can) $('flake').setAttribute('tabindex', '0');
@@ -193,6 +197,7 @@ export function createFinish({ design, restart, forHand }) {
     if (!canFall()) return;
     const calm = isCalm();
     say('saved');
+    $('said').textContent = ''; // the designer's last words, which a screen reader could still find
     spaced = false;
     openScreen('fall', $('finish-title'), landed);
     $('finish').classList.add('falling');
