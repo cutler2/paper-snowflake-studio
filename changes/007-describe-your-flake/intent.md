@@ -54,6 +54,16 @@ What we don't promise:
 
 Before going live: all GitHub Pages sites under one account share the same browser storage, so another project's page there could read a kept key. The Keep box ships only if the product has a web address of its own. Otherwise it is left out, and every key is forgotten on close.
 
+## Switching Describe on
+The CEO asked on 2026-12-29 for a simple flag, so that the site can go live before Describe does. The details are the PM's.
+
+- One setting in the code, off by default, decides whether everyone sees Describe.
+- A special link turns Describe on for that visit only, so the CEO and a few testers can try it on the live site. It is not a secret, because the code is public. That is acceptable: anyone who finds it still needs their own key.
+- When Describe is off, no Describe button, key screen or Describe privacy text shows, and the app sends nothing to Anthropic.
+- When it is on, by the setting or by the link, the privacy text about Describe shows too.
+- Tests: with the setting off, a normal visit shows no trace of Describe and makes no request to Anthropic. The link shows Describe and its privacy text, and the next normal visit does not. With the setting on, everyone sees both.
+- Turning the setting on for everyone is a release, so it needs the CEO's yes.
+
 ## Not doing
 - A shared key, a server of our own, or testers using the CEO's account. GitHub alone can't keep a shared key hidden, and the CEO chose people's own keys instead (2026-12-29).
 - Describing a change to a flake that already has cuts, or adding to one by describing.
