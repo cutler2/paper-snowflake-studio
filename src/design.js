@@ -1,7 +1,8 @@
 // A design as plain data, so that something other than a hand can make one.
 //
-// { version: 4, cuts: [...] } where a cut is
+// { version: 5, cuts: [...] } where a cut is
 //   { type: 'free', points: [[x, y], ...], via: [null, [x, y], ...], falls: 'center' }  or
+//   { type: 'composed', points: [[x, y], ...] }  or
 //   { type: 'shape', shape: 'house' | 'tree' | ..., edge: 'point' | 'valley', at, height }
 // in mm, with the centre at [0, 0], the point edge along x and the valley edge at 30 degrees.
 //
@@ -9,15 +10,17 @@
 // a smooth bend passes through half way along: a quadratic Bezier at t = 0.5. It may be left out if
 // every piece is straight.
 //
+// A composed cut is one the app made itself, from a description. It is a free cut of straight lines, and may have many more.
+//
 // `falls` is there only if a line from fold to fold takes the center away and leaves a hole. Without
 // it, the center stays.
 //
-// Versions 1 to 3 also load. They had three shapes at three heights. Versions 1 and 2 named a difficulty, which is not
-// read, and version 1 has no `via` or `falls`.
+// Versions 1 to 4 also load. They have no composed cuts. Versions 1 to 3 had three shapes at three heights. Versions 1
+// and 2 named a difficulty, which is not read, and version 1 has no `via` or `falls`.
 import { SHAPES } from './config.js';
 import { newDesign, tryCut } from './rules.js';
 
-const VERSION = 4;
+const VERSION = 5;
 
 export const toData = ({ cuts }) => structuredClone({ version: VERSION, cuts });
 
@@ -28,12 +31,13 @@ const isKey = (key, object) => typeof key === 'string' && Object.hasOwn(object, 
 
 /** Copy a cut using only the fields this format names, or return null if one is missing or wrong. */
 function readCut(cut, version) {
-  if (cut?.type === 'free') {
+  if (cut?.type === 'free' || (cut?.type === 'composed' && version === VERSION)) {
     if (!Array.isArray(cut.points) || cut.points.length < 2) return null;
     // Array.from, because an array with holes hides them from most other ways of looking.
     const copy = (list) => Array.from(list, (p) => (isPlace(p) ? [p[0], p[1]] : p));
     const points = copy(cut.points);
     if (!points.every(isPlace)) return null;
+    if (cut.type === 'composed') return { type: 'composed', points };
     if (version === 1) return { type: 'free', points };
     if (cut.falls !== undefined && cut.falls !== 'center') return null;
     const falls = cut.falls && { falls: cut.falls };
@@ -68,7 +72,7 @@ export function fromData(data) {
     const own = { version: data.version, cuts: data.cuts };
     return { ...own, count: Array.isArray(own.cuts) ? own.cuts.length : null };
   }) ?? {};
-  if (![1, 2, 3, VERSION].includes(version)) return unreadable(null, 'This design was made for a different version.');
+  if (![1, 2, 3, 4, VERSION].includes(version)) return unreadable(null, 'This design was made for a different version.');
   if (count === null) return unreadable(null, 'This design has no list of cuts.');
   let design = newDesign();
   for (let i = 0; i < count; i++) {
