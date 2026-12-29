@@ -61,6 +61,16 @@ The CEO wants the simple design kept, with two additions (C1, C2). C3 is the cha
 
 Criteria: **C1a** at every size the meter is whole, legible, and moves nothing. **C1b** its level equals the finish screen's, and a waiting line shows its effect. **C2a** Folded on the finish page shows the triangle, and back again, by touch and keyboard, at every size, with a double tap counting once. **C2b** the picture saved and the page printed are the same with it on. **C3a** of 400 random small hooks, arcs and lines each, no new line ever starts by taking more than half of the paper, and none that spans less than half of the way runs across if there was another way.
 
+### Added later on 2026-12-29, after the CEO tried C1 and C2
+These win over part A, C1 and C2.
+
+- **D1. The meter looks as it did before this change** (`origin/main`): the same bar, level names, dark marker and count of cuts, at the same size. On a phone it fills the top row beside home, which nothing else shares. On a computer it is as on `origin/main`. It still appears with the first cut, with its space kept, and shows what a waiting line would do.
+- **D2. Undo and Redo are a pair beside the paper.** On a phone they stand at the right end of the view row, and the view buttons at its left end. On a computer they are at the right end of the row under the paper, level with Swap sides, whose place does not change. They come together with the first cut and stay from then on, also after undoing every cut and after New flake. The one with nothing to do is greyed out and cannot be pressed, but keeps its place. The keys for Undo work from the start, as today.
+- **D3. Undo does not look like Back.** A round, curved arrow bending over to the left, and its mirror image for Redo. No straight tail.
+- **D4. The finish page shows the level as an achievement,** one badge with a small flake and one word, such as "Expert". No meter and no count. It is set close under the flake or the title, not among the buttons, and does not look like something to press. Folded stays.
+
+Criteria: **D-a** at every size and in every state of the table, the row fits with all its buttons, nothing overlaps or is clipped, and Undo and Redo never move once shown. **D-b** the meter is the same picture as on `origin/main` for the same flake, but for its width. **D-c** the badge names the same level as the meter, is read out, and cannot be focused.
+
 ### B. The demo
 - **A screen of its own,** not the designer: a plain picture, not paper to draw on. It cannot touch the person's flake.
 - **Always there:** "Demo" and "1 of 3" at the top left, **Skip** at the top right. A note above the picture, one large filled button below it. Nothing else.
