@@ -203,9 +203,9 @@ export function createDescribe({ announce, forHand, pick, designMyself }) {
   }
   /** Leave Describe, and stay where the person was for the next time. Returns whether one of its screens was on top. */
   function leave() {
-    const top = ['pick', 'pictures', 'describe'].find(isOpen);
-    if (!top || $(top).inert) return false;
-    quietly(() => { for (const id of ['pick', 'pictures', 'describe']) if (isOpen(id)) closeScreen(); });
+    const ours = ['pick', 'pictures', 'describe'].filter(isOpen);
+    if (!ours.length) return false;
+    quietly(() => { for (const id of ours) if (isOpen(id)) closeScreen(); });
     return true;
   }
   /** Tell whether a picked flake is in the designer. */

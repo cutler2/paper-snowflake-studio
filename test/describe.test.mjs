@@ -235,6 +235,7 @@ test('6: Paste, the box that stands in for it, and the keyboard each take an ans
     await keyed.go('#row-3');
     assert.equal(await keyed.shows('picturing'), false);
     assert.equal(await pasteKey(keyed.page, 'title-3', text), true);
+    if (!options.mouse) assert.equal(await pasteKey(keyed.page, 'pictures-title', text), false, 'under the pictures');
     await taken(keyed, 'the keyboard');
   }
 });
