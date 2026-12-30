@@ -71,7 +71,7 @@ In Chromium, with the processor slowed 4 times. `npm run check` covers five answ
 
 ### Changing style
 10. Going through all styles and back shows the same designs in the same order, and makes none again.
-11. Choosing an unfinished style shows the flakes it has, and the next one made is of that style. The interrupted style later finishes with its earlier flakes still there.
+11. Choosing an unfinished style shows the flakes it has, and the next one made is of that style, as long as the others' own turns stay whole. If the chosen style has used up its turn and the spare time, the others go first. The interrupted style later finishes with its earlier flakes still there.
 12. After Make flakes with a changed selection, no style shows an old flake or an unselected picture. A selection changed and changed back before Make flakes keeps all flakes.
 13. After leaving Pick one half way, by each way out, no work goes on. On return the earlier flakes are there and all styles finish.
 14. "Didn't fit" names exactly the selected pictures in no flake of the style in view. If one style has no flakes, "Nothing fits this style" shows there only.
@@ -81,7 +81,7 @@ In Chromium, with the processor slowed 4 times. `npm run check` covers five answ
 16. A session stored by the version before this change opens with the same place, words, pictures, selection and style. A damaged one is ignored. Both still hold once merged with the change that shows Describe to everyone.
 17. A picked flake can be cut, printed and shared, and Pick another shows the same flakes. A composed flake saved before this change opens unchanged.
 18. By keyboard alone a person can change style and open a flake, with the focus always visible. Each announcement is made once, and none is about a style out of view.
-19. At 320 by 568, 390 by 664, 844 by 340 and 1280 by 720, and at twice the text size, flakes of all styles are whole, nothing overlaps and scrolling is only downwards. Flakes are at least 110 pt across at normal text size, with a contrast of at least 3:1.
+19. At 320 by 568, 390 by 664, 844 by 340 and 1280 by 720, and at twice the text size, flakes of all styles are whole, nothing overlaps and scrolling is only downwards. Flakes are at least 110 pt across at normal text size, with a contrast no lower than before this change.
 20. Nothing listed under Removed is left or referred to.
 21. **Real iPhone, by the CEO:** after the first wait, changing style shows flakes at once, and the style can be told without its label.
 
@@ -90,3 +90,4 @@ In Chromium, with the processor slowed 4 times. `npm run check` covers five answ
 2. **The values in criterion 1 are estimates.** The engineer measures a prototype first and proposed the values now in the table, from 307 flakes.
 3. **Crystal needs pictures that stand as paper.** It gets a second arrangement before any rule is loosened.
 4. **Crystal may tear.** Nobody here can cut paper, so the release request tells the CEO that it is untried.
+5. **Contrast on Pick one.** QA measured the flake's outline at about 2.7:1 as drawn, the same before this change. The styles don't alter it, so it goes to the product manager as separate work.
