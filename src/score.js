@@ -36,6 +36,11 @@ export function score(outline) {
   return { points, ...placeOf(points), cuts, before, lines, corners };
 }
 
+/** The least points a flake can have: those before tightness, which is slow to measure. */
+export const leastPoints = (outline) => cutLinesOf(outline).reduce((sum, { line }) => sum + pointsOf(line), 0);
+/** The same of one line. */
+export const pointsOf = (line) => read(line).points;
+
 /**
  * One cut line: { points, lines, corners, radius }. A line has no direction, but where one part ends and the
  * next begins can depend on it, so it is read both ways and the simpler reading counts.
