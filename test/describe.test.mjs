@@ -666,6 +666,33 @@ test('Back closes the screen on top, Close and Escape leave Describe from each, 
   assert.deepEqual([await app.shows('describe'), await active(page), app.errors], [true, 'describe-privacy', []]);
 });
 
+test('3: a double tap on Copy opens step 2 only, and leaving the page keeps the place in the flakes on a computer', async () => {
+  for (const options of BOTH) {
+    const app = await beta(options);
+    const { page } = app;
+    await app.go('#describe-title');
+    await page.fill('#words', BEACH.words);
+    await page.waitForTimeout(400);
+    await page.dblclick('#copy', { delay: 10 });
+    await page.waitForTimeout(400);
+    assert.deepEqual([(await app.kept()).step, await shown(app, 'apps', 'paste-box')], [2, ['apps']]);
+    await app.go('#row-1');
+    await page.waitForTimeout(400);
+    await page.dblclick('#row-2', { delay: 10 });
+    await page.waitForTimeout(400);
+    assert.deepEqual([(await app.kept()).step, await shown(app, 'apps', 'paste-box')], [2, ['apps']]);
+    assert.deepEqual(app.errors, []);
+  }
+  const app = await beta(wide);
+  const { page } = app;
+  await app.describe({ flakes: 'first' });
+  await app.go('#row-2');
+  await page.locator('#choices button').first().focus();
+  const before = await page.evaluate(() => document.activeElement.outerHTML.slice(0, 80));
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  assert.deepEqual([(await app.kept()).step, await page.evaluate(() => document.activeElement.outerHTML.slice(0, 80))], [3, before]);
+});
+
 test('3: an app or website link opens step 3 and is followed, also on an iPhone, and so does leaving the page in step 2', async () => {
   for (const options of [{}, wide, { userAgent: IPHONE }]) {
     const app = await beta(options);

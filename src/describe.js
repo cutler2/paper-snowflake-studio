@@ -6,7 +6,7 @@ import * as kept from './kept.js';
 import { createPicking } from './picking.js';
 import { drawOpen } from './pictures.js';
 import { requestFor } from './request.js';
-import { COMPUTER, closeScreen, inDesigner, onPress, openScreen } from './screens.js';
+import { COMPUTER, appeared, closeScreen, inDesigner, onPress, openScreen } from './screens.js';
 import { outlineOf } from './title.js';
 
 const $ = (id) => document.getElementById(id);
@@ -274,12 +274,16 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     if (band > before) announce($('words-left').textContent);
   });
 
-  /** Open one step, and close the others. On a computer, what stands beside them stays. */
-  function toStep(step) {
+  /** Open one step, and close the others. On a computer, what stands beside them stays, also the place in it if nothing was pressed. */
+  function toStep(step, byPress = true) {
+    const isElsewhere = !byPress && document.activeElement !== document.body && !$('describe-form').contains(document.activeElement);
+    reading = null;
     state.step = step;
     save();
     arrange();
     draw();
+    if (byPress) appeared({ byPress });
+    if (isElsewhere) return;
     $(STEPS[step - 1][1]).focus({ preventScroll: true });
     $('describe').scrollTop = 0;
   }
@@ -332,9 +336,9 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     $('websites').hidden = false;
   }
   // Back from the AI app, what comes next is step 3, however the person went there. The link itself is followed first.
-  const toAnswer = () => { if (inSteps() && state.step === 2) toStep(3); };
-  for (const id of ['apps', 'websites']) $(id).addEventListener('click', (event) => { if (event.target.closest('a')) setTimeout(toAnswer); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) toAnswer(); });
+  const toAnswer = (byPress) => { if (inSteps() && state.step === 2) toStep(3, byPress); };
+  for (const id of ['apps', 'websites']) $(id).addEventListener('click', (event) => { if (event.target.closest('a')) setTimeout(toAnswer, 0, true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) toAnswer(false); });
 
   /** Take what was pasted. It is never shown. */
   function take(pasted) {
