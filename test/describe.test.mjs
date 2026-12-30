@@ -743,6 +743,10 @@ test('3: an app or website link opens step 3 and is followed, an app that is mis
       await alone.go('#apps a:nth-child(2)');
       await alone.page.waitForTimeout(1300);
       assert.deepEqual([tabs.map((tab) => tab.url()), await tabs[0].evaluate(() => window.opener), await shown(alone, 'apps', 'paste-box'), await alone.page.textContent('#apps-message'), alone.errors], [[sites[1]], null, ['paste-box'], '', []]);
+      // The new tab has no copy of what this tab keeps.
+      assert.equal((await alone.kept()).copied.length > 0, true);
+      await tabs[0].goto(PAGE);
+      assert.equal(await tabs[0].evaluate(() => sessionStorage.length), 0);
       // While it may still open the button is busy, and pressing it again does nothing.
       const busy = await beta(options);
       await busy.request();

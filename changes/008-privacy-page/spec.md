@@ -15,7 +15,7 @@ Status: approved by change lead, 2026-12-29
 These are all the words on the screen except "Close". Each line starting with `> ` is one heading, paragraph or list item, in order. Only this text uses such lines, so tests read it from here and it has one source.
 
 > Privacy
-> Last updated: December 29, 2026
+> Last updated: December 30, 2026
 > Your snowflakes stay on your device, and nothing tracks you.
 > What you make
 > Your designs are never sent to us. A design is gone when you close the page, unless you print it, or share or download a picture.
