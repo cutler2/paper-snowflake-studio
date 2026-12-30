@@ -162,7 +162,7 @@ test('25: Unfold, Print and back by keyboard alone, with focus kept in the open 
   assert.equal(await active(page), 'keep-flake');
   await tabTo(page, 'start-new');
   await press(page, 'Enter');
-  assert.deepEqual([await active(page), await app.count()], ['stage', 0]);
+  assert.deepEqual([await active(page), await app.count()], ['name', 0]);
   await press(page, 'Control+z', 'Control+y');
   assert.equal(await app.count(), 0, 'nothing brings the old flake back');
 });
