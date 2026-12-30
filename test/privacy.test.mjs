@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { DIAMOND, open, pdfPages, readPdf, run } from './browser.mjs';
-import { KEY } from './claude.mjs';
-import { PAGE, SPEC } from './describing.mjs';
+import { SPEC, beta } from './describing.mjs';
 import { COMPUTERS, DESIGN, PHONES, active, computer, isTitle, phone, press, tabTo, where } from './screen.mjs';
 
 const calm = { reducedMotion: 'reduce' };
@@ -47,58 +46,41 @@ test('2, 12: Privacy has the words of the spec and no others, as headings, parag
   assert.deepEqual([link.name, link.description, more, app.errors], ['Send feedback (opens in a new tab)', 'Opens GitHub. Posts are public, so leave out anything personal.', [], []]);
 });
 
-test('007, 25: with Describe, its lines stand in their places, its links lead where the spec says, and the rest is as it was', async () => {
+test('010, 2: with Describe, its lines stand in their places, and the rest is as it was', async () => {
   const added = SPEC.match(/^> .+$/gm).map((line) => line.slice(2));
-  assert.equal(added.length, 12);
+  assert.equal(added.length, 5);
+  const [children, wrong, terms] = ['Describe is for adults. If a child has an idea for a snowflake, a grown-up should type it in.', 'Describe uses AI, which can get a design wrong.', 'You use your AI app under its own terms, and pay anything it charges.'];
   const after = (start, lines) => { const at = all.findIndex((line) => line.startsWith(start)); assert.ok(at > 0, start); all.splice(at + 1, 0, ...lines); };
   const all = [...TEXT];
-  after('GitHub hosts this site.', added.slice(0, 9));
-  after('This app is made for families.', added.slice(9, 10));
-  all.push(...added.slice(10));
-  const links = [
-    ['deletes what you send within 30 days', 'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-api-data'],
-    ["doesn't train its AI on it", 'https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training'],
-  ];
+  after('GitHub hosts this site.', ['Describe', ...added]);
+  after("We don't ask anyone", [children]);
+  all.push(wrong, terms);
   for (const [size, options] of SIZES) {
-    const app = await at({ url: `${PAGE}?beta`, ...options });
-    const { page, context } = app;
-    await context.route(/^https:/, (route) => route.fulfill({ contentType: 'text/html', body: '<title>there</title>' }));
+    const app = await beta(options);
+    const { page } = app;
     await go(app, 'to-privacy');
     assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.getElementById('privacy').scrollTop]), ['privacy-title', 0]);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#privacy :is(h2, h3, p, li)')].map((e) => e.innerText)), all);
     assert.ok(await page.evaluate(() => { const e = document.getElementById('privacy'); return e.scrollWidth <= e.clientWidth; }), `${size}`);
     await go(app, 'close-privacy');
-    // From the key and from the description it opens at its own heading, and leads back to where it was opened.
-    for (const from of ['key-privacy', 'describe-privacy']) {
-      if (from === 'key-privacy') await go(app, 'describe-title');
-      else {
-        await page.fill('#key-field', KEY);
-        await go(app, 'continue');
-      }
-      await go(app, from);
-      const { focus, top, row } = await page.evaluate(() => ({ focus: document.activeElement.id, top: document.activeElement.getBoundingClientRect().top, row: document.querySelector('#privacy .top').getBoundingClientRect().bottom }));
-      assert.equal(focus, 'about-describe');
-      assert.ok(top >= row - 1 && top < size[1] - 40, `${size}: the heading is at ${top}, below ${row}`);
-      if (size === PHONES[0]) for (const [words, address] of links) {
-        const link = page.getByRole('link', { name: `${words} (opens in a new tab)`, exact: true });
-        assert.deepEqual(await link.evaluate((e) => [e.textContent, e.href, e.target, e.rel]), [words, address, '_blank', 'noopener noreferrer']);
-        const middle = await link.evaluate((e) => { e.scrollIntoView({ block: 'center' }); const b = e.getClientRects()[0]; return [b.x + b.width / 2, b.y + b.height / 2]; }); // it goes over two lines
-        const [tab] = await Promise.all([context.waitForEvent('page'), page.touchscreen.tap(...middle)]);
-        await tab.close();
-      }
-      await go(app, 'close-privacy');
-      assert.equal(await active(page), from);
-    }
+    // From the steps it opens at its own heading, and leads back to where it was opened.
+    await go(app, 'describe-title');
+    await go(app, 'describe-privacy');
+    const { focus, top, row } = await page.evaluate(() => ({ focus: document.activeElement.id, top: document.activeElement.getBoundingClientRect().top, row: document.querySelector('#privacy .top').getBoundingClientRect().bottom }));
+    assert.equal(focus, 'about-describe');
+    assert.ok(top >= row - 1 && top < size[1] - 40, `${size}: the heading is at ${top}, below ${row}`);
+    await go(app, 'close-privacy');
+    assert.equal(await active(page), 'describe-privacy');
     assert.deepEqual(app.errors, []);
   }
 });
 
-test('3: nothing shown or spoken on the title, About or Privacy is about Describe, Claude, Anthropic or keys', async () => {
+test('3: nothing shown or spoken on the title, About or Privacy is about Describe, an AI app or beta', async () => {
   const { page } = await at();
   for (const id of ['title', 'about', 'privacy']) {
     const words = await page.evaluate((name) => { const e = document.getElementById(name); return e.textContent + [...e.querySelectorAll('[aria-label], [title], [alt]')].map((x) => ['aria-label', 'title', 'alt'].map((a) => x.getAttribute(a)).join(' ')).join(' '); }, id);
     assert.ok(words.length > 50);
-    assert.doesNotMatch(words, /describe|claude|anthropic|\bkeys?\b/i, id);
+    assert.doesNotMatch(words, /describe|chatgpt|claude|gemini|\bAI\b|\bbeta\b/i, id);
   }
 });
 

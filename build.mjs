@@ -42,13 +42,12 @@ const TAGS = `<meta name="description" content="${LINE}">
 <meta name="apple-mobile-web-app-title" content="Snowflakes">
 `;
 
-/** What the page may load and reach: its own script and pictures, and Anthropic for Describe. Its styles are set inline in places. */
+/** What the page may load: its own script and pictures. It may reach nothing, which `default-src` sees to. Its styles are set inline in places. */
 const policyFor = (script) => [
   "default-src 'none'",
   `script-src 'sha256-${createHash('sha256').update(script).digest('base64')}'`,
   "style-src 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  'connect-src https://api.anthropic.com',
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');

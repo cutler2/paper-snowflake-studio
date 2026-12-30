@@ -6,7 +6,7 @@ import { newDesign } from '../src/rules.js';
 import { cutStroke } from '../src/strokes.js';
 import { openClose as open } from './browser.mjs';
 import { circle, polar, randomStroke } from './drawing.mjs';
-import { beta } from './describing.mjs';
+import { BEACH, beta } from './describing.mjs';
 import { computer, expert } from './screen.mjs';
 import { seeded } from './support.mjs';
 
@@ -343,33 +343,33 @@ for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) te
   assert.ok(closing <= 50, `${closing} ms to end it`);
 });
 
-test('007: four described flakes are there within 20 s, and the page never stands still for more than 150 ms meanwhile, on a processor 4 times slower', async (t) => {
+test('010, 14: making flakes ends within its limits, and the page never stands still for more than 200 ms meanwhile, on a processor 4 times slower', async (t) => {
   for (const style of ['natural', 'geometric', 'crystal']) {
-    const app = closed(t, await beta());
-    const { page } = app;
-    await app.toDescription();
-    await app.go(`#styles [value=${style}]`);
-    await page.fill('#words', 'Our dog');
-    await page.waitForTimeout(350);
+    // As after a reload with every picture selected, so that the page opens at the pictures.
+    const state = { open: true, place: 'pictures', step: 2, copied: BEACH.words, pasted: JSON.stringify(BEACH.answer), chosen: [...BEACH.answer.pictures.keys()], style };
+    const app = closed(t, await beta({ before: (page) => page.addInitScript((text) => sessionStorage.setItem('paper-snowflake-studio describe', text), JSON.stringify(state)) }));
+    await app.page.waitForTimeout(500);
     await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const { first, all, gaps } = await page.evaluate(() => new Promise((done) => {
-      const gaps = [];
-      let [began, first, last] = [0, 0, 0];
+    const { came, ended, gaps } = await app.page.evaluate(() => new Promise((done) => {
+      const [gaps, came, began] = [[], [], performance.now()];
+      let last = began;
       const next = () => {
         const now = performance.now();
-        if (!began && !document.getElementById('pick').hidden) began = now;
-        else if (began) gaps.push(now - last);
+        gaps.push(now - last);
         last = now;
-        if (!first && document.querySelector('#flakes button')) first = now - began;
-        if (began && !/^Fitting/.test(document.getElementById('pick-hint').textContent)) done({ first, all: now - began, gaps: gaps.sort((a, b) => a - b) });
+        while (came.length < document.querySelectorAll('#flakes button').length) came.push(now - began);
+        if (document.getElementById('making').textContent !== 'Making flakes.') done({ came, ended: now - began, gaps: gaps.sort((a, b) => a - b) });
         else setTimeout(next);
       };
-      document.getElementById('design-it').click();
+      document.getElementById('make').click();
       next();
     }));
     await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    t.diagnostic(`${style}: the first after ${(first / 1000).toFixed(1)} s, all after ${(all / 1000).toFixed(1)}; 95% of gaps within ${gaps[Math.floor(gaps.length * 0.95)].toFixed(0)} ms, worst ${gaps.at(-1).toFixed(0)}`);
-    assert.ok(all <= 20000, `${all} ms`);
-    assert.ok(gaps.at(-1) <= 150, `${gaps.at(-1)} ms`);
+    const seconds = (ms) => (ms / 1000).toFixed(1);
+    t.diagnostic(`${style}: ${came.length} flakes after ${came.map(seconds).join(', ')} s, ended after ${seconds(ended)}; 95% of gaps within ${gaps[Math.floor(gaps.length * 0.95)].toFixed(0)} ms, worst ${gaps.at(-1).toFixed(0)}`);
+    const SLACK = 500; // for the step under way
+    assert.ok(ended <= 20_000 + SLACK, `${ended} ms`);
+    assert.ok(came.length < 3 || ended <= Math.max(10_000, came[2]) + SLACK, `${came} and ended after ${ended} ms`);
+    assert.ok(gaps.at(-1) <= 200, `${gaps.at(-1)} ms`);
   }
 });

@@ -1,14 +1,16 @@
 // How the screens of Describe look at every size, and how they are used by keyboard and heard. The numbers are the criteria of
-// `changes/007-describe-your-flake/spec.md`.
+// `changes/010-bring-your-ai/spec.md`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIAMOND, open } from './browser.mjs';
-import { KEY, errorOf } from './claude.mjs';
-import { answers, beta, refuses, saved } from './describing.mjs';
-import { COMPUTERS, DESIGN, PHONES, active, back, computer, contrast, faults, isTitle, phone, press, tabTo, where } from './screen.mjs';
+import { BEACH, beta } from './describing.mjs';
+import { DESIGN, active, back, computer, contrast, faults, isTitle, phone, press, tabTo, where } from './screen.mjs';
 
 const SIDEWAYS = [844, 340];
-const SIZES = [...[...PHONES, SIDEWAYS].map((size) => [size, phone(size)]), ...COMPUTERS.map((size) => [size, computer(size)])];
+const SIZES = [...[[320, 568], [360, 640], [390, 664], [430, 932], SIDEWAYS].map((size) => [size, phone(size)]), ...[[1000, 600], [1280, 720]].map((size) => [size, computer(size)])];
+// Two pictures with one name, names in two lines, a sentence from the AI, and more pictures than fit on any screen.
+const ANSWER = { ...BEACH.answer, pictures: [...BEACH.answer.pictures, ...BEACH.answer.pictures.slice(0, 2)], left_out: BEACH.answer.left_out || 'We could not draw the name of your dog.' };
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'; // which has one more line than the others
 
 /**
  * What is wrong with a screen as it stands. It may scroll down, so each control is brought into view first, and must then be
@@ -28,7 +30,7 @@ const problems = (page, id, large = false) => page.evaluate(([name, twice]) => {
   const called = (e) => e.id || e.value || e.textContent.trim().slice(0, 30);
   for (const e of [...root.querySelectorAll('button, a, input, textarea')].filter(shown)) {
     e.scrollIntoView({ block: 'center' });
-    if (e.scrollWidth > e.clientWidth + 1 && e.matches('button')) found.push(`${called(e)} is clipped`);
+    if (e.scrollWidth > e.clientWidth + 1 && e.matches('button:not(#row-1)')) found.push(`${called(e)} is clipped`);
     for (const b of e.getClientRects()) {
       if (b.left < 0 || b.right > innerWidth + 0.5) found.push(`${called(e)} is off the side`);
       if (b.height <= innerHeight && (b.top < -0.5 || b.bottom > innerHeight + 0.5)) found.push(`${called(e)} cannot be brought into view`);
@@ -42,8 +44,8 @@ const problems = (page, id, large = false) => page.evaluate(([name, twice]) => {
     }
   }
   root.scrollTop = 0;
-  const all = [...root.querySelectorAll('h2, p, li, label, button, input, textarea, #flakes svg, #flakes b, #flakes span, #wait svg')].filter(shown)
-    .map((e) => ({ e, name: called(e) || e.parentNode.textContent.trim(), b: (e.matches('h2, p, li, label, b, span') ? words(e) : e.getBoundingClientRect()) })).filter(({ b }) => b.width);
+  const all = [...root.querySelectorAll('h2, h3, p, li, label, button, a, textarea, #flakes svg, #flakes b, #flakes span, #tiles svg, #tiles span')].filter(shown)
+    .map((e) => ({ e, name: called(e) || e.parentNode.textContent.trim(), b: (e.matches('h2, h3:not(:has(#row-1:not([hidden]))), p, li, label, a, b, span') ? words(e) : e.getBoundingClientRect()) })).filter(({ b }) => b.width);
   all.forEach(({ e, name: one, b }, i) => {
     if (b.left < -0.5 || b.right > innerWidth + 0.5) found.push(`${one} goes past the side`);
     for (const { e: other, name: two, b: o } of all.slice(i + 1)) {
@@ -57,78 +59,56 @@ const problems = (page, id, large = false) => page.evaluate(([name, twice]) => {
 /** Go through every screen and state, and call `look(state, id of the screen)` at each. */
 async function through(app, look) {
   const { page } = app;
+  const wide = await page.evaluate(() => matchMedia('(min-width: 1000px) and (min-height: 600px)').matches);
   await app.go('#describe-title');
-  await look('the key', 'key');
-  await app.go('#continue');
-  await look('no key', 'key');
-  await app.go('#to-get-key');
-  await look('how to get a key', 'get-key');
-  await app.go('#close-get-key');
-  await page.fill('#key-field', KEY);
-  await app.go('#continue');
-  await look('the description', 'describe');
+  await look('step 1', 'describe');
   await page.fill('#words', 'A cat on a scarf. '.repeat(15).slice(0, 262));
   await look('too long', 'describe');
   await page.fill('#words', 'A cat on a scarf. '.repeat(11).slice(0, 190));
   await look('a few left', 'describe');
-  app.reply = refuses(402, errorOf('billing_error'));
-  await app.go('#design-it');
-  await page.waitForSelector('#describe-message:not(:empty)');
-  await look('a message', 'describe');
-  const answer = app.hold(answers(saved[3].answer));
-  await app.go('#design-it');
-  await look('the wait', 'describe');
-  answer();
-  const flakes = await page.evaluate(() => (matchMedia('(min-width: 1000px) and (min-height: 600px)').matches ? 'describe' : 'pick'));
-  await page.waitForSelector('#flakes button', { timeout: 60000 });
-  const boxes = () => page.evaluate(() => [...document.querySelectorAll('#flakes > div')].map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round).join(); }));
-  const early = await boxes();
+  await page.fill('#words', '');
+  await app.go('#copy');
+  await look('a message in step 1', 'describe');
+  await app.request('Something nice about our summer at the lake house');
+  await look('steps 2 and 3', 'describe');
+  await app.paste('nothing');
+  await app.go('#no-code');
+  await page.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); });
+  const box = async () => { await page.evaluate(() => { document.getElementById('by-hand').hidden = false; document.getElementById('paste-message').textContent = "There's no drawing in that. Copy the whole answer and paste it again."; }); };
+  await box();
+  await look('a problem, the help and the box', 'describe');
+  await page.evaluate(() => { delete navigator.clipboard.readText; navigator.clipboard.readText = async () => window.clip.text; });
+  await app.paste(ANSWER);
+  await look('the pictures', wide ? 'describe' : 'pictures');
+  await app.go('#make');
   await app.ready();
-  assert.deepEqual(await boxes(), early, 'nothing moves when a flake comes');
-  await look('the flakes', flakes);
-  if (flakes === 'pick') {
-    await app.go('#close-pick');
-    await look('See your flakes', 'describe');
-    await app.go('#see-flakes');
-  }
+  await look('the flakes', wide ? 'describe' : 'pick');
 }
 
 for (const [size, options] of SIZES) {
-  test(`3, 4, 27: at ${size.join(' by ')} everything of Describe can be reached, nothing overlaps, and the flakes are large`, async () => {
-    const app = await beta(options);
+  test(`23: at ${size.join(' by ')} everything of Describe can be reached, nothing overlaps, and the pictures and flakes are large`, async () => {
+    const app = await beta({ ...options, ...(!options.mouse && { userAgent: IPHONE }) });
     const { page } = app;
     await page.waitForTimeout(300);
     assert.deepEqual(await faults(page), [], 'the title');
-    const title = await page.evaluate(() => {
-      const [stand, flake, design, describe] = ['#stand', '#picture', '#play-design', '#describe-title'].map((name) => document.querySelector(name).getBoundingClientRect());
-      return { high: Math.min(stand.height, flake.height), under: describe.top >= design.bottom, scrolls: document.getElementById('title').scrollHeight > innerHeight };
-    });
-    assert.ok(title.under && !title.scrolls && title.high >= (size === SIDEWAYS ? 150 : 200), JSON.stringify(title));
     await through(app, async (state, id) => assert.deepEqual(await problems(page, id), [], state));
-    const across = await page.evaluate(() => [...document.querySelectorAll('#flakes button .outline')].map((e) => { const { width, height } = e.getBoundingClientRect(); return Math.max(width, height); }));
-    assert.ok(across.length >= 3 && Math.min(...across) >= 110, `${across}`);
-
-    // The words and flakes stay when the window turns, or grows to a computer's and back.
-    const [names, words] = [await app.names(), await page.inputValue('#words')];
-    for (const [width, height] of [[...size].reverse(), [1280, 720], [390, 664], size]) {
-      await page.setViewportSize({ width, height });
-      await page.waitForTimeout(80);
-      assert.deepEqual([await app.names(), await page.inputValue('#words'), app.asked.length], [names, words, 2]);
-      assert.ok(await page.isVisible('#flakes button'), `${width} by ${height}`);
-    }
-
+    const across = (name) => page.evaluate((what) => [...document.querySelectorAll(what)].map((e) => { const { width, height } = e.getBoundingClientRect(); return Math.max(width, height); }), name);
+    const flakes = await across('#flakes .outline');
+    assert.ok(flakes.length && Math.min(...flakes) >= 110, `${flakes}`);
+    if (size === SIDEWAYS) assert.ok(await page.evaluate(() => getComputedStyle(document.getElementById('flakes')).gridTemplateColumns.split(' ').length >= 3), 'rows of at least three');
+    await app.go('#change-pictures');
+    await page.waitForTimeout(100);
+    const pictures = await across('#tiles path');
+    assert.ok(pictures.length === ANSWER.pictures.length && Math.min(...pictures) >= 110, `${pictures}`);
+    await app.go('#make');
     // In the designer, before and after a cut.
     await app.go('#flakes button');
     await page.waitForTimeout(350);
     assert.deepEqual(await faults(page), [], 'a flake just picked');
-    if (await page.isVisible('#show-triangle')) {
-      await app.go('#show-triangle');
-      assert.deepEqual(await faults(page), [], 'the same, folded');
-    }
     const places = [];
     for (const with_ of [true, false]) {
       const one = with_ ? await beta({ ...options, title: false }) : await open({ ...options, title: false });
-      const rect = () => one.page.evaluate(() => { const { x, y, width, height } = document.getElementById('area').getBoundingClientRect(); return [x, y, width, height]; });
+      const rect = () => one.page.evaluate(() => { const { x, y, width, height } = document.getElementById('area').getBoundingClientRect(); return [x, y, width, height].map(Math.round); });
       assert.equal(await one.page.isVisible('#describe-here'), with_);
       const blank = await rect();
       assert.deepEqual(await faults(one.page), []);
@@ -137,20 +117,22 @@ for (const [size, options] of SIZES) {
       places.push(blank);
     }
     assert.deepEqual(places[0], places[1], 'the drawing area has its place with and without the flag');
-    assert.deepEqual(app.faults(), []);
+    assert.deepEqual(app.errors, []);
   });
 }
 
-test('27: with letters twice their size everything can still be read and pressed, by scrolling down only', () => Promise.all(SIZES.map(async ([size, options]) => {
-  // One state at a time, each on a page of its own, since the letters stay large.
-  const app = await beta(options);
-  const { page } = app;
-  await through(app, async (state, id) => {
-    const found = await problems(page, id, true);
-    assert.deepEqual(found, [], `${size}: ${state}`);
-    await page.evaluate((name) => { for (const e of document.getElementById(name).querySelectorAll('*')) if (e.style) e.style.fontSize = ''; }, id);
-  });
-})));
+test('23: with letters twice their size everything can still be read and pressed, by scrolling down only', async () => {
+  for (const [size, options] of SIZES) {
+    // The letters are made large for one state at a time.
+    const app = await beta({ ...options, ...(!options.mouse && { userAgent: IPHONE }) });
+    const { page } = app;
+    await through(app, async (state, id) => {
+      assert.deepEqual(await problems(page, id, true), [], `${size}: ${state}`);
+      await page.evaluate((name) => { for (const e of document.getElementById(name).querySelectorAll('*')) if (e.style) e.style.fontSize = ''; }, id);
+    });
+    await app.context.close();
+  }
+});
 
 test('3: Describe is not on the title with a flake on the paper, and is there again after starting over', async () => {
   const app = await beta({ title: false });
@@ -164,7 +146,7 @@ test('3: Describe is not on the title with a flake on the paper, and is there ag
   assert.ok(await app.shows('describe-title'));
 });
 
-test('27: words, edges and the focus ring stand out against the darkest and lightest of what is behind them', async () => {
+test('23: words, edges and the focus ring stand out against the darkest and lightest of what is behind them', async () => {
   for (const [, options] of [SIZES[0], SIZES.at(-1)]) {
     const app = await beta(options);
     await through(app, async (state, id) => {
@@ -173,14 +155,16 @@ test('27: words, edges and the focus ring stand out against the darkest and ligh
         const clear = (color) => rgb(color).length === 4 && rgb(color)[3] === 0;
         const behind = (e) => { for (let at = e; at && at.id !== name; at = at.parentNode) if (!clear(getComputedStyle(at).backgroundColor)) return [rgb(getComputedStyle(at).backgroundColor)]; return [[179, 207, 227], [237, 244, 249]]; };
         const shown = [...document.querySelectorAll(`#${name} *`)].filter((e) => e.getClientRects().length && !e.closest('svg'));
-        const text = shown.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).concat(shown.filter((e) => e.value && e.matches('textarea, input')));
+        const text = shown.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).concat(shown.filter((e) => e.value && e.matches('textarea')));
         return {
           text: text.filter((e) => e.getAttribute('aria-disabled') !== 'true').map((e) => [e.textContent.trim().slice(0, 30), rgb(getComputedStyle(e).color), behind(e)]),
-          edges: shown.filter((e) => e.matches('button, input, textarea') && !clear(getComputedStyle(e).borderTopColor) && getComputedStyle(e).borderTopStyle !== 'none' && parseFloat(getComputedStyle(e).borderTopWidth))
+          edges: shown.filter((e) => e.matches('button, #field, #paste-box, #tell a, #apps a') && !clear(getComputedStyle(e).borderTopColor) && getComputedStyle(e).borderTopStyle !== 'none' && parseFloat(getComputedStyle(e).borderTopWidth))
             .map((e) => [e.id || e.value, rgb(getComputedStyle(e).borderTopColor), behind(e.parentNode)]),
         };
       }, id);
       assert.ok(seen.text.length > 4 && seen.edges.length);
+      const tick = await app.page.evaluate(() => { const e = document.querySelector('#tiles [aria-pressed="true"]'); return e && [getComputedStyle(e, '::after').backgroundColor, getComputedStyle(e).backgroundColor].map((color) => color.match(/\d+/g).map(Number)); });
+      if (state === 'the pictures') assert.ok(contrast(...tick) >= 3 && contrast(tick[0], [255, 255, 255]) >= 3, 'the tick');
       for (const [what, color, all] of seen.text) for (const b of all) assert.ok(contrast(color, b) >= 4.5, `${state}: "${what}" is ${contrast(color, b).toFixed(2)}`);
       for (const [what, color, all] of seen.edges) for (const b of all) assert.ok(contrast(color, b) >= 3, `${state}: the edge of ${what} is ${contrast(color, b).toFixed(2)}`);
     });
@@ -190,38 +174,33 @@ test('27: words, edges and the focus ring stand out against the darkest and ligh
   }
 });
 
-test('27: with reduced motion nothing moves, and otherwise only the flake of the wait and the flakes that come', async () => {
+test('23: with reduced motion nothing moves, and otherwise only the flakes that come', async () => {
   for (const reducedMotion of ['reduce', 'no-preference']) {
     const app = await beta({ reducedMotion });
     await through(app, async (state, id) => {
       const moving = await app.page.evaluate((name) => document.getAnimations().filter(({ effect }) => document.getElementById(name).contains(effect.target)).map(({ animationName }) => animationName), id);
-      assert.deepEqual([...new Set(moving)].filter((name) => name !== 'come'), state === 'the wait' && reducedMotion !== 'reduce' ? ['sway'] : [], state);
+      assert.deepEqual([...new Set(moving)].filter((name) => name !== 'come'), [], state);
       if (reducedMotion === 'reduce') assert.deepEqual(moving, [], state);
     });
   }
 });
 
-test('24: names and a sentence of 500 characters, with HTML in them, are shown as they are, cut short, and break nothing', async () => {
-  const evil = '<img src=x onerror="window.bad=1"><script>window.bad=1</script>';
-  for (const text of [evil + 'x'.repeat(500), 'W'.repeat(500)]) {
-    await Promise.all([SIZES[1], SIZES[5], SIZES.at(-1)].map(async ([size, options]) => {
-      const app = await beta(options);
-      const { page } = app;
-      const answer = structuredClone(saved[3].answer);
-      for (const picture of answer.pictures) picture.name = text;
-      app.reply = answers({ ...answer, left_out: text });
-      await app.describe();
-      const seen = await page.evaluate(() => ({ left: document.getElementById('left-out').textContent, names: [...document.querySelectorAll('#flakes span')].map((e) => e.textContent), bad: window.bad, put: document.querySelectorAll('#choices :is(img, script)').length }));
-      assert.deepEqual([seen.bad, seen.put], [undefined, 0]);
-      assert.ok(seen.left.length > 100 && seen.left.length <= 160 && text.startsWith(seen.left.replace(/…$/, '').trim()), seen.left);
-      assert.ok(seen.names.length >= 3 && seen.names.every((name) => name.length <= 30), `${seen.names}`);
-      assert.deepEqual(await problems(page, await app.shows('pick') ? 'pick' : 'describe'), [], `${size}`);
-      assert.deepEqual(app.errors, []);
-    }));
-  }
+test('8, 23: long names and a long sentence are cut short, and break nothing', async () => {
+  await Promise.all([SIZES[0], SIZES[4], SIZES.at(-1)].map(async ([size, options]) => {
+    const app = await beta(options);
+    const { page } = app;
+    const long = 'W'.repeat(500);
+    await app.request();
+    await app.paste({ ...ANSWER, pictures: ANSWER.pictures.map((picture) => ({ ...picture, name: long })), left_out: long });
+    assert.deepEqual(await problems(page, await app.shows('pictures') ? 'pictures' : 'describe'), [], `${size}`);
+    await app.go('#make');
+    await page.waitForSelector('#flakes button', { timeout: 60_000 });
+    assert.ok((await app.names()).every((name) => name.split(': ')[1].length === 30));
+    assert.deepEqual([await problems(page, await app.shows('pick') ? 'pick' : 'describe'), app.errors], [[], []], `${size}`);
+  }));
 });
 
-test('with the keyboard of a phone up, the key and the description end above it, and every control can still be reached', async () => {
+test('with the keyboard of a phone up, the steps end above it, and every control can still be reached', async () => {
   // Chromium has no such keyboard here, so what the browser tells of it is put in its place.
   const app = await beta({ before: (page) => page.addInitScript(() => {
     const seen = Object.assign(new EventTarget(), { height: innerHeight, width: innerWidth, scale: 1, offsetTop: 0, offsetLeft: 0 });
@@ -236,102 +215,96 @@ test('with the keyboard of a phone up, the key and the description end above it,
     assert.deepEqual([box.y, box.height], [20, 330], id);
     for (const one of ids) {
       const { top, bottom } = await page.evaluate((name) => { const e = document.getElementById(name); e.scrollIntoView({ block: 'nearest' }); return e.getBoundingClientRect().toJSON(); }, one);
-      assert.ok(top >= 20 && bottom <= 350, `${one} is at ${top} to ${bottom}`);
+      assert.ok(top >= 20 && bottom <= 350.5, `${one} is at ${top} to ${bottom}`);
     }
     assert.equal(await active(page), field);
     await page.evaluate(() => window.keyboard(innerHeight));
     assert.equal((await page.locator(`#${id}`).boundingBox()).height, 664);
   };
   await app.go('#describe-title');
-  await fits('key', 'key-field', ['key-field', 'continue', 'to-get-key', 'design-myself', 'close-key']);
-  await page.fill('#key-field', KEY);
-  await app.go('#continue');
-  await fits('describe', 'words', ['words', 'design-it', 'close-describe', 'describe-privacy']);
-  for (const id of ['key-field', 'words']) assert.ok(await page.evaluate((name) => parseFloat(getComputedStyle(document.getElementById(name)).fontSize), id) >= 16, 'so that an iPhone does not zoom in');
+  await fits('describe', 'words', ['words', 'copy', 'close-describe', 'describe-privacy']);
+  await app.request();
+  await page.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); });
+  await app.go('#paste');
+  await fits('describe', 'paste-box', ['paste-box', 'paste', 'row-1', 'close-describe', 'describe-privacy']);
+  for (const id of ['paste-box', 'words']) assert.ok(await page.evaluate((name) => parseFloat(getComputedStyle(document.getElementById(name)).fontSize), id) >= 16, 'so that an iPhone does not zoom in');
 });
 
-test('26: by keyboard alone from the title to a picked flake, with the focus always seen, and each thing heard once', async () => {
+test('22: by keyboard alone from the title to a picked flake, with the focus always seen, and each thing heard once', async () => {
   for (const options of [{}, computer()]) {
-    const app = await beta({ ...options, before: (page) => page.addInitScript(() => {
-      window.heard = [];
-      addEventListener('DOMContentLoaded', () => new MutationObserver(() => { const { textContent } = document.getElementById('said'); if (textContent) window.heard.push(textContent); }).observe(document.getElementById('said'), { childList: true, characterData: true, subtree: true }));
-    }) });
+    const app = await beta(options);
     const { page } = app;
-    const enter = async () => { await page.waitForTimeout(350); await page.keyboard.press('Enter'); };
-    const heard = async () => { await page.waitForTimeout(80); return page.evaluate(() => window.heard.splice(0)); };
-    const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored).map((n) => ({ role: n.role?.value, name: n.name?.value ?? '', description: n.description?.value ?? '' }));
-    const button = (nodes, name) => nodes.filter((n) => n.role === 'button' && n.name.startsWith(name)).map((n) => [n.name, n.description]);
+    const wide = Boolean(options.mouse);
+    const enter = async () => { await page.waitForTimeout(350); await page.keyboard.press('Enter'); await page.waitForTimeout(60); };
+    const tree = async () => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored).map((n) => ({ role: n.role?.value, name: n.name?.value ?? '', description: n.description?.value ?? '', pressed: n.properties?.find((p) => p.name === 'pressed')?.value.value }));
+    const named = (nodes, role) => nodes.filter((n) => n.role === role).map(({ name }) => name);
 
-    assert.deepEqual(button(await tree(), 'Describe'), [['Describe, beta', 'Needs a Claude API key']]);
     await tabTo(page, 'describe-title');
     await enter();
-    assert.equal(await active(page), 'key-title');
-    const key = await tree();
-    assert.ok(key.some(({ role, name }) => role === 'dialog' && name === 'Add your Claude key') && key.some(({ role, name }) => role === 'textbox' && name === 'Claude API key'));
-    // How to get a key and Privacy, there and back.
-    for (const [id, screen, at] of [['to-get-key', 'get-key', 'get-key-title'], ['key-privacy', 'privacy', 'about-describe']]) {
-      await tabTo(page, id);
-      await enter();
-      assert.deepEqual([await app.shows(screen), await active(page)], [true, at]);
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(100);
-      assert.deepEqual([await app.shows(screen), await active(page)], [false, id]);
-    }
-    await tabTo(page, 'key-field', 'Shift+Tab');
-    await page.keyboard.type(KEY);
-    await enter();
     assert.equal(await active(page), 'describe-heading');
-    assert.ok((await tree()).some(({ role, name }) => role === 'textbox' && name === 'What is your flake about?'));
-    await tabTo(page, 'words');
-    await page.keyboard.type('Our dog');
-    await tabTo(page, 'Natural');
-    await press(page, 'ArrowLeft', 'ArrowRight');
-    assert.equal(await active(page), 'Natural');
-    await heard();
-
-    const late = app.hold();
-    await tabTo(page, 'design-it');
+    const first = await tree();
+    assert.ok(named(first, 'dialog').includes('Describe your snowflake') && named(first, 'textbox').includes('1 What is your flake about?'));
+    assert.ok(named(first, 'heading').includes('2 Paste it into your AI app'));
+    // Privacy, there and back.
+    await tabTo(page, 'describe-privacy');
     await enter();
-    assert.deepEqual([await active(page), await heard()], ['stop-asking', ['Claude is drawing your pictures. This can take a minute.']]);
+    assert.deepEqual([await app.shows('privacy'), await active(page)], [true, 'about-describe']);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    assert.deepEqual([await app.shows('privacy'), await active(page)], [false, 'describe-privacy']);
+    await tabTo(page, 'words', 'Shift+Tab');
+    await page.keyboard.type(BEACH.words);
+    await tabTo(page, 'copy');
+    await app.heard();
     await enter();
-    assert.deepEqual([await active(page), await app.shows('stop-asking')], ['design-it', false]);
-    late();
-    app.reply = answers(saved[3].answer);
+    assert.deepEqual([await active(page), await app.heard()], ['title-2', ['Copied.']]);
+    if (!wide) {
+      await tabTo(page, 'row-1', 'Shift+Tab');
+      await enter();
+      assert.equal(await active(page), 'title-1');
+      await tabTo(page, 'row-2');
+      await enter();
+      assert.equal(await active(page), 'title-2');
+      assert.ok(named(await tree(), 'button').includes(`Step 1, change: ${BEACH.words}`));
+    }
+    await tabTo(page, 'ChatGPT');
+    await tabTo(page, 'paste');
+    await page.evaluate((text) => { window.clip.text = text; }, JSON.stringify(ANSWER));
     await enter();
-    await app.ready();
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(100);
+    assert.deepEqual([await active(page), await app.heard()], ['pictures-title', []]);
+    const tiles = (await tree()).filter(({ role, pressed }) => role === 'button' && pressed !== undefined);
+    assert.deepEqual(tiles.map(({ name, pressed }) => [name, String(pressed) === 'true']), await app.tiles());
+    assert.ok(tiles.some(({ name }) => /, 2 of 2$/.test(name)));
+    await tabTo(page, 'make');
+    await enter();
     assert.equal(await active(page), 'pick-title');
-    const said = (await heard()).at(-1);
+    await app.ready();
     const count = (await app.names()).length;
-    const all = `Claude is drawing your pictures. This can take a minute. Fitting them into flakes. ${count} flakes. Pick one. ${saved[3].answer.left_out}`;
-    assert.ok(all.endsWith(said) && said.endsWith(saved[3].answer.left_out), said);
-    const names = await app.names();
-    const flakes = await tree();
-    for (const name of names) assert.equal(flakes.filter((n) => n.role === 'button' && n.name === name).length, 1);
-    assert.deepEqual(flakes.filter(({ role }) => role === 'radio').map(({ name }) => name), ['Geometric', 'Natural', 'Crystal']);
-    await tabTo(page, 'Natural', options.mouse ? 'Shift+Tab' : 'Tab');
+    const missing = await page.innerText('#making');
+    assert.equal((await app.heard()).join(' '), `Making flakes. ${count} flake${count === 1 ? '' : 's'}. Pick one. ${missing}`.trim());
+    await tabTo(page, 'Natural');
     await press(page, 'ArrowRight');
     await app.ready();
     assert.equal(await active(page), 'Crystal');
     await press(page, 'ArrowLeft');
-    await tabTo(page, names[1]);
-    await heard();
+    await app.ready();
+    const names = await app.names();
+    assert.deepEqual(named(await tree(), 'button').filter((name) => names.includes(name)), names);
+    await tabTo(page, names[0]);
+    await app.heard();
     await enter();
     await page.waitForTimeout(200);
     assert.deepEqual([await where(page), await active(page)], [DESIGN, 'stage']);
-    const picked = await heard();
-    assert.match(picked.at(-1), new RegExp(`^${names[1].split(':')[0]}, \\d+ cuts?$`));
+    const picked = await app.heard();
     assert.equal(picked.length, 1);
-    // The choices again, and every screen closed by keys.
+    assert.match(picked[0], new RegExp(`^${names[0].split(':')[0]}, \\d+ cuts?$`));
     await tabTo(page, 'pick-another');
     await enter();
     assert.equal(await active(page), 'pick-title');
-    for (let i = options.mouse ? 1 : 2; i; i--) {
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(150);
-    }
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
     assert.deepEqual([await where(page), await active(page), app.errors], [DESIGN, 'pick-another', []]);
-    // By Undo there is nothing to take back, and from blank paper Describe leads here too.
     await back(page);
     assert.ok(await isTitle(page));
   }

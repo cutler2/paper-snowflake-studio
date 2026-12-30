@@ -1,19 +1,24 @@
-// Describe, from the button to the flake in the designer. The numbers are the criteria of `changes/007-describe-your-flake/spec.md`.
+// Describe, from the button to the flake in the designer. The numbers are the criteria of `changes/010-bring-your-ai/spec.md`.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { requestFor } from '../src/request.js';
 import { DIAMOND, open } from './browser.mjs';
-import { KEY, MARK, errorOf } from './claude.mjs';
-import { PAGE, SPEC, answers, beta, rebuilt, refuses, saved } from './describing.mjs';
+import { BEACH, PAGE, SPEC, beta, rebuilt, saved } from './describing.mjs';
 import { DESIGN, active, back, computer, isTitle, where } from './screen.mjs';
 
 const wide = computer();
-const FITTING = 'Fitting them into flakes.';
-const WAITING = 'Claude is drawing your pictures. This can take a minute.';
+const BOTH = [{}, wide];
 const wordsOf = (page, id) => page.evaluate((name) => document.getElementById(name).innerText.split(/\n+/).map((line) => line.trim()).filter(Boolean), id);
 const value = (page) => page.inputValue('#words');
+const shown = async (app, ...ids) => { const all = []; for (const id of ids) if (await app.shows(id)) all.push(id); return all; };
+const OPENING = ['Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This feature is still in beta.'];
+const HELP = "Send this in the same chat: Reply with only the JSON, in one code block. If that doesn't help, try another AI app.";
+const FEEDBACK = ['Which AI drew these, and how did it do?', 'Send feedback', 'Opens GitHub. Posts are public, so leave out anything personal.'];
+/** A build whose flakes come slowly: each step of making one rests this long. */
+const slowly = (ms) => rebuilt({ 'picking.js': (text) => text.replace('setTimeout(done);', `setTimeout(done, ${ms});`) });
 
-test('1: without the flag nothing of Describe is in the page, and with it in any form it shows for that visit only', async () => {
+test('1: without the flag nothing of Describe is in the page or stored, and with it in any form it shows for that visit only', async () => {
   const context = await open({ title: true });
   const { page } = context;
   for (const query of ['', '?other=1', '?beta', '?beta=1', '?x=1&beta', '']) {
@@ -23,10 +28,13 @@ test('1: without the flag nothing of Describe is in the page, and with it in any
     const seen = await page.evaluate(() => {
       const all = [...document.body.querySelectorAll('*:not(script)')];
       return all.flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data)
-        .concat(['aria-label', 'title', 'alt', 'href', 'placeholder'].map((name) => e.getAttribute(name) ?? ''))).join(' ');
+        .concat(['aria-label', 'title', 'alt', 'href', 'placeholder'].map((name) => (e.getAttribute(name) ?? '').replace(/^data:.*/s, '')))).join(' ');
     });
-    assert.equal(/describe|claude|anthropic|\bbeta\b|api key/i.test(seen), on, query);
+    assert.equal(seen.match(/describe|chatgpt|claude|gemini|\bAI\b|\bbeta\b/i) !== null, on, `"${query}": ${seen.match(/.{20}(describe|chatgpt|claude|gemini|\bAI\b|\bbeta\b)/i)}`);
+    assert.doesNotMatch(seen, /anthropic|api key/i);
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0, query);
     if (!on) assert.equal(await page.locator('[data-beta]').count(), 0);
+    else assert.deepEqual([(await wordsOf(page, 'describe-title')).join(' '), await page.evaluate(() => ['describe-title', 'describe-here'].map((id) => { const e = document.getElementById(id); return [e.getAttribute('aria-label'), e.getAttribute('aria-describedby')]; }))], ['Describe Beta', [['Describe, beta', null], ['Describe, beta', null]]]);
   }
   assert.deepEqual([context.requests.filter((url) => !/^(file|data|blob):/.test(url)), context.errors], [[], []]);
 });
@@ -37,154 +45,108 @@ test('1: with the setting on, everyone has it', async () => {
   assert.ok(await page.isVisible('#describe-title'));
 });
 
-test('a trial that asks in another way and needs no key has no key screen, no way to remove one and no notice', async () => {
-  const url = await rebuilt({ 'ask.js': () => `export const needsKey = false;
-    export const ask = async (words, key, signal) => { window.got = [words, key, signal instanceof AbortSignal]; return ${JSON.stringify(saved[0].answer)}; };` });
-  for (const options of [{}, wide]) {
-    const app = await beta({ url: `${url}?beta`, ...options });
-    const { page } = app;
-    assert.deepEqual((await wordsOf(page, 'describe-title')).join(' '), 'Describe Beta');
-    await app.describe('A dog');
-    assert.deepEqual(await page.evaluate(() => window.got), ['A dog', '', true]);
-    assert.equal(await page.locator('#key, #get-key, #remove-key, #here-needs, #title-needs').count(), 0);
-    await app.go('#flakes button');
-    await app.go('#home');
-    await page.waitForTimeout(350);
-    await app.newFlake('start-over');
-    await app.go('#play-design');
-    assert.ok(await app.shows('describe-here'));
-    await page.evaluate(() => dispatchEvent(new Event('pagehide')));
-    assert.deepEqual([app.asked, app.errors], [[], []]);
+test('2, 3: on a phone each screen has the words of the spec and no others, with step 1 alone, and then steps 2 and 3 together', async () => {
+  for (const words of [...OPENING, HELP, ...FEEDBACK]) assert.ok(SPEC.includes(words), words);
+  const app = await beta();
+  const { page } = app;
+  const top = ['Describe your snowflake', 'Beta'];
+  const [two, three] = ['2 Paste it into your AI app', '3 Paste the answer here'];
+  await app.go('#describe-title');
+  assert.deepEqual(await wordsOf(page, 'describe'), [...top, ...OPENING, '1 What is your flake about?', 'Copy the request', two, three, 'Design it myself', 'Privacy']);
+  assert.deepEqual(await shown(app, 'row-1', 'row-2', 'row-3'), [], 'nothing opens steps 2 and 3');
+  await app.request();
+  const steps = [...top, `1 ${BEACH.words}`, two, 'Start a new chat, paste and send.', 'Copy again', 'ChatGPT', 'Claude', 'Gemini', three, 'The answer is a block of code. Tap its Copy button.', 'Paste', "I didn't get code"];
+  const bottom = ['Design it myself', 'New description', 'Privacy'];
+  assert.deepEqual(await wordsOf(page, 'describe'), [...steps, ...bottom]);
+  assert.equal(await page.getAttribute('#row-1', 'aria-label'), `Step 1, change: ${BEACH.words}`);
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#describe h3')].map((e) => e.innerText)), [`1 ${BEACH.words}`, two, three]);
+  await app.go('#no-code');
+  assert.deepEqual(await wordsOf(page, 'describe'), [...steps, HELP, ...bottom]);
+  await app.go('#no-code');
+  // Step 1 opens again with what is in it, and the others by either row.
+  await app.go('#row-1');
+  assert.deepEqual([await active(page), await value(page), await shown(app, 'copy', 'paste', 'row-2', 'row-3')], ['title-1', BEACH.words, ['copy', 'row-2', 'row-3']]);
+  for (const n of [3, 2]) {
+    await app.go(`#row-${n}`);
+    assert.deepEqual([await active(page), await shown(app, 'copy', 'apps', 'paste')], [`title-${n}`, ['apps', 'paste']]);
+    if (n === 3) await app.go('#row-1');
   }
+  await app.paste();
+  const names = (await app.tiles()).map(([name]) => name);
+  assert.deepEqual(await wordsOf(page, 'pictures'), ['Pick your pictures', 'Back', ...names, 'Make flakes', BEACH.answer.left_out].filter(Boolean));
+  await app.go('#make');
+  await app.ready();
+  const flakes = (await app.names()).flatMap((name) => name.split(': '));
+  const missing = await page.innerText('#making');
+  assert.deepEqual(await wordsOf(page, 'pick'), ['Pick one', 'Geometric', 'Natural', 'Crystal', ...flakes, missing, 'Change the pictures', 'New description', ...FEEDBACK].filter(Boolean));
+  await app.go('#change-pictures');
+  await app.go('#close-pictures');
+  assert.deepEqual([await active(page), await app.shows('see-pictures')], ['title-3', true]);
+  await app.go('#see-pictures');
+  assert.deepEqual([await app.shows('pictures'), await active(page), app.errors], [true, 'pictures-title', []]);
 });
 
-test('2, 8: every screen has the words of the spec and no others, and the links lead where it says, each in a new tab', async () => {
-  const app = await beta();
-  const { page, context } = app;
-  assert.deepEqual(await wordsOf(page, 'describe-title'), ['Describe Beta', 'Needs a Claude API key']);
+test('2, 3: on a computer all three steps are open, with the uncut flake, the pictures and the flakes to their right, one at a time', async () => {
+  const app = await beta(wide);
+  const { page } = app;
   await app.go('#describe-title');
-  const [, uses, straight] = SPEC.match(/- "(Describe uses Claude[^"]+)"\n- "(Your key goes[^"]+)"/);
-  assert.deepEqual(await wordsOf(page, 'key'), ['Add your Claude key', 'Beta', 'Close', uses, straight, 'Claude API key', 'Continue', 'How to get a key', 'Privacy', 'Design it myself']);
-  await page.fill('#key-field', 'half a k');
-  await app.go('#to-get-key');
-  const steps = [...SPEC.matchAll(/^\d\. "(.+)" (https:\S+)$/gm)];
-  assert.equal(steps.length, 4);
-  assert.deepEqual(await wordsOf(page, 'get-key'), ['How to get a key', 'Close', ...steps.map(([, words]) => words.replace(/[[\]]/g, '')), 'Each design costs less than 50 cents, paid to Anthropic.']);
-  for (const [, words, address] of steps) {
-    const name = words.match(/\[(.+)\]/)[1];
-    const link = page.getByRole('link', { name: `${name} (opens in a new tab)`, exact: true });
-    assert.deepEqual(await link.evaluate((e) => [e.textContent, e.getAttribute('href'), e.rel]), [name, address, 'noopener noreferrer']);
-    const [tab] = await Promise.all([context.waitForEvent('page'), link.tap()]);
-    assert.equal(context.pages().length, 2);
-    await tab.close();
-  }
-  await app.go('#close-get-key');
-  assert.deepEqual([await page.inputValue('#key-field'), await active(page)], ['half a k', 'to-get-key']);
-  await page.fill('#key-field', KEY);
-  await app.go('#continue');
-  assert.deepEqual(await wordsOf(page, 'describe'), ['What is your flake about?', 'Beta', 'Close', 'Style', 'Geometric', 'Natural', 'Crystal', 'Design it', 'Remove my key', 'Privacy']);
-  assert.deepEqual(await page.evaluate(() => [document.querySelector('#styles [aria-checked=true]').value, document.getElementById('words').placeholder]), ['natural', '']);
-  const answer = app.hold();
-  await page.fill('#words', 'A cat');
-  await app.go('#design-it');
-  assert.deepEqual(await wordsOf(page, 'describe'), ['What is your flake about?', 'Beta', 'Close', 'Style', 'Geometric', 'Natural', 'Crystal', WAITING, 'Stop', 'Remove my key', 'Privacy']);
-  answer();
-  await page.waitForSelector('#pick:not([hidden])');
+  const open3 = ['1 What is your flake about?', 'Copy the request', '2 Paste it into your AI app', 'Start a new chat, paste and send.', 'ChatGPT', 'Claude', 'Gemini', '3 Paste the answer here', 'The answer is a block of code. Click its Copy button.', 'Paste', "I didn't get code"];
+  assert.deepEqual(await wordsOf(page, 'describe'), ['Describe your snowflake', 'Beta', ...OPENING, ...open3, 'Design it myself', 'Privacy']);
+  const right = async () => [await shown(app, 'describe-picture', 'picturing', 'choices'), await page.evaluate(() => Math.min(...['describe-picture', 'picturing', 'choices'].map((id) => document.getElementById(id).getBoundingClientRect()).filter(({ width }) => width).map(({ left }) => left)) > document.getElementById('describe-form').getBoundingClientRect().right)];
+  assert.deepEqual(await right(), [['describe-picture'], true]);
+  await app.request();
+  assert.deepEqual([await active(page), await shown(app, 'copy', 'apps', 'paste', 'row-1', 'row-2', 'describe-intro')], ['title-2', ['copy', 'apps', 'paste', 'describe-intro']]);
+  await app.paste();
+  assert.deepEqual([await right(), await active(page), await shown(app, 'close-pictures', 'see-pictures')], [[['picturing'], true], 'pictures-title', []]);
+  await app.go('#make');
+  assert.deepEqual([await right(), await active(page)], [[['choices'], true], 'pick-title']);
   await app.ready();
-  const shown = await wordsOf(page, 'pick');
-  assert.deepEqual([shown.slice(0, 5), shown.slice(-2)], [['Pick one', 'Back', 'Geometric', 'Natural', 'Crystal'], ['Tap the one you like', saved[3].answer.left_out]]);
+  await app.go('#change-pictures');
+  assert.deepEqual([await right(), await active(page)], [[['picturing'], true], 'pictures-title']);
+  // Close and Escape keep everything for the next time, and Back too.
+  for (const leave of [() => app.go('#close-describe'), () => page.keyboard.press('Escape'), () => back(page)]) {
+    await leave();
+    await page.waitForTimeout(100);
+    assert.deepEqual([await isTitle(page), await active(page)], [true, 'describe-title']);
+    await app.go('#describe-title');
+    assert.deepEqual(await right(), [['picturing'], true]);
+  }
   assert.deepEqual(app.errors, []);
 });
 
-test('5, 6, 22: the key is asked for once a visit, hidden, and gone from the page after Continue, also from what the field can take back', async () => {
-  for (const options of [{}, wide]) {
-    const app = await beta(options);
-    const { page } = app;
-    await app.go('#describe-title');
-    assert.deepEqual([await active(page), await page.evaluate(() => { const e = document.getElementById('key-field'); return [e.type, e.form, e.autocomplete, e.spellcheck]; })], ['key-title', ['password', null, 'off', false]]);
-    for (const typed of ['', '   ']) {
-      await page.fill('#key-field', typed);
-      await app.go('#continue');
-      assert.deepEqual([await page.innerText('#key-message'), await app.said(), await app.shows('key')], ['Paste your key first.', 'Paste your key first.', true]);
+test('4: Copy puts the whole request on the clipboard, also the older way, and opens step 2 only if that worked', async () => {
+  for (const options of BOTH) {
+    for (const [clipboard, works] of [[{}, true], [{ write: false }, true], [{ write: false, older: false }, false]]) {
+      const app = await beta({ clipboard, ...options });
+      const { page } = app;
+      await app.request('  Our dog,\n and  Grandma\u2019s pies ');
+      const message = "Your browser didn't allow copying. Try another browser.";
+      if (works) {
+        assert.equal(await app.clip(), requestFor('Our dog, and Grandma\u2019s pies'));
+        assert.ok((await app.clip()).endsWith('\nOur dog, and Grandma\u2019s pies'));
+        assert.deepEqual([await active(page), await app.shows('paste'), await app.heard()], ['title-2', true, ['Copied.']]);
+        await page.evaluate(() => { window.clip.text = ''; });
+        await app.go('#copy-again');
+        await page.waitForTimeout(50);
+        assert.deepEqual([await page.innerText('#copy-again'), await app.clip(), await app.heard(), await active(page)], ['Copied', requestFor('Our dog, and Grandma\u2019s pies'), ['Copied.'], 'copy-again']);
+        await page.waitForTimeout(2100);
+        assert.equal(await page.innerText('#copy-again'), 'Copy again');
+      } else {
+        assert.deepEqual([await page.innerText('#words-message'), await app.heard(), await active(page), await app.clip()], [message, [message], 'copy', '']);
+        assert.deepEqual([await app.shows('copy-again'), await app.shows('new-description'), await app.shows('paste')], [false, false, Boolean(options.mouse)]);
+      }
+      assert.deepEqual([await page.locator('body > textarea').count(), app.errors], [0, []]);
+      await app.context.close();
     }
-    // A press, as by a finger or a mouse, puts the focus in the field.
-    await app.go('#key-field');
-    assert.equal(await active(page), 'key-field');
-    await page.keyboard.type(`  ${KEY} `);
-    await page.keyboard.press('Enter');
-    assert.deepEqual([await app.shows('key'), await app.shows('describe'), await active(page), app.asked.length], [false, true, 'describe-heading', 0]);
-    const html = () => page.evaluate(() => document.documentElement.outerHTML + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join());
-    assert.ok(!(await html()).includes(KEY));
-    // Close leads to the button, and then the description opens at once.
-    await app.go('#words');
-    assert.equal(await active(page), 'words');
-    await app.go('#close-describe');
-    assert.deepEqual([await isTitle(page), await active(page)], [true, 'describe-title']);
-    await app.go('#describe-title');
-    assert.ok(await app.shows('describe'));
-    await app.go('#remove-key');
-    await page.focus('#key-field');
-    for (const undo of ['Control+z', 'Control+z', 'Control+z']) await page.keyboard.press(undo);
-    assert.equal(await page.inputValue('#key-field'), '');
-    // Closed half way, the field is empty.
-    await page.fill('#key-field', KEY);
-    await app.go('#close-key');
-    assert.ok(!(await html()).includes(KEY));
-    assert.deepEqual(app.errors, []);
   }
 });
 
-test('3, 7: neither Describe nor Design it myself plays the demo, and Design still does', async () => {
-  for (const way of ['title', 'designer']) {
-    const app = await beta({ demo: true });
-    const { page } = app;
-    if (way === 'designer') {
-      await app.go('#play-design');
-      await app.go('#skip-demo');
-      await app.go('#describe-here');
-    } else await app.go('#describe-title');
-    await app.go('#design-myself');
-    assert.deepEqual([await where(page), await app.shows('demo'), await app.shows('level')], [DESIGN, false, false]);
-    if (way === 'designer') continue;
-    await app.go('#home');
-    await app.go('#play-design');
-    assert.ok(await app.shows('demo'));
-  }
-});
-
-test('4: in the designer Describe is there on blank paper only, and never while something waits', async () => {
-  for (const options of [{}, wide]) {
-    const app = await beta({ title: false, ...options });
-    const { page } = app;
-    const there = () => Promise.all(['describe-here', 'here-needs', 'pick-another'].map(app.shows));
-    const [yes, no] = [[true, true, false], [false, false, false]];
-    assert.deepEqual(await there(), yes);
-    await app.drag([[30, 0], [36, 10], [44, 0]]);
-    assert.ok(await app.shows('cancel'));
-    assert.deepEqual(await there(), no, 'a line waits');
-    await app.go('#cut');
-    assert.deepEqual(await there(), no, 'a cut');
-    await app.step('undo');
-    assert.deepEqual(await there(), yes, 'after Undo');
-    await app.shapes(options.mouse ? 'house' : undefined);
-    assert.deepEqual(await there(), no, 'a shape or the sheet');
-    await app.go(options.mouse ? '#cancel' : '#close-shapes');
-    await app.cut(DIAMOND);
-    await app.unfold();
-    await app.newFlake();
-    assert.deepEqual(await there(), yes, 'after New flake');
-    await app.go('#describe-here');
-    await app.go('#close-key');
-    assert.deepEqual([await where(page), await active(page), app.errors], [DESIGN, 'describe-here', []]);
-  }
-});
-
-test('9: characters are counted without the spaces round them, an emoji as one, and more than 200 are not sent', async () => {
+test('4: characters are counted without the spaces round them, an emoji as one, and nothing or more than 200 is not copied', async () => {
   const app = await beta();
   const { page } = app;
-  await app.toDescription();
+  await app.go('#describe-title');
   const counter = () => page.innerText('#words-left');
-  const can = async () => await page.getAttribute('#design-it', 'aria-disabled') !== 'true';
+  const can = async () => await page.getAttribute('#copy', 'aria-disabled') !== 'true';
   const TOO = 'too long. Pick the one or two things that matter most.';
   for (const one of ['a', '\u{1F431}', '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}']) {
     for (const [count, words] of [[159, ''], [160, '40 characters left'], [199, '1 character left'], [200, '0 characters left'], [201, `1 character ${TOO}`], [262, `62 characters ${TOO}`]]) {
@@ -193,480 +155,605 @@ test('9: characters are counted without the spaces round them, an emoji as one, 
     }
   }
   await page.waitForTimeout(350);
-  await page.locator('#design-it').tap({ force: true });
-  assert.equal(await app.said(), `62 characters ${TOO}`);
+  await app.heard();
+  await page.locator('#copy').tap({ force: true });
+  assert.deepEqual(await app.heard(), [`62 characters ${TOO}`]);
   for (const empty of ['', ' \n ']) {
     await page.fill('#words', empty);
-    await app.go('#design-it');
-    assert.deepEqual([await page.innerText('#describe-message'), await app.said()], ['Write something first.', 'Write something first.']);
+    await app.go('#copy');
+    assert.deepEqual([await page.innerText('#words-message'), await app.heard()], ['Write something first.', ['Write something first.']]);
   }
   await page.fill('#words', 'A');
-  assert.equal(await page.innerText('#describe-message'), '', 'typing takes the message away');
+  assert.equal(await page.innerText('#words-message'), '', 'typing takes the message away');
+  assert.deepEqual([await app.clip(), await app.shows('paste')], ['', false]);
   // It is spoken at 40, 20 and 10 left and on going over, and at no other key.
   await page.fill('#words', 'a'.repeat(158));
-  await page.evaluate(() => {
-    window.heard = [];
-    new MutationObserver(() => { const { textContent } = document.getElementById('said'); if (textContent) window.heard.push(textContent); }).observe(document.getElementById('said'), { childList: true });
-  });
   await page.focus('#words');
   await page.keyboard.press('Control+End');
   for (let i = 0; i < 45; i++) await page.keyboard.type('b', { delay: i % 5 ? 0 : 60 });
-  await page.waitForTimeout(80);
-  assert.deepEqual(await page.evaluate(() => window.heard), ['40 characters left', '20 characters left', '10 characters left', `1 character ${TOO}`]);
-  assert.deepEqual([app.asked, app.errors], [[], []]);
+  assert.deepEqual(await app.heard(), ['40 characters left', '20 characters left', '10 characters left', `1 character ${TOO}`]);
+  assert.deepEqual(app.errors, []);
 });
 
-test('10, 11: one press or a double tap makes one request, and Stop, Close, Back and Escape each end it and keep the words', async () => {
-  for (const options of [{}, wide]) {
-    const app = await beta(options);
-    const { page } = app;
-    await app.toDescription();
-    await page.fill('#words', 'A cat');
-    await page.waitForTimeout(350);
-    const ended = () => page.evaluate(() => ['design-it', 'stop-asking', 'wait'].map((id) => !document.getElementById(id).hidden).concat(document.getElementById('words').readOnly));
-    const late = [];
-    for (const [i, end] of [() => app.go('#stop-asking'), () => app.go('#close-describe'), () => back(page), () => page.keyboard.press('Escape')].entries()) {
-      if (!await app.shows('describe')) await app.go('#describe-title');
-      late.push(app.hold());
-      const { x, y, width, height } = await page.locator('#design-it').boundingBox();
-      await page.waitForTimeout(350);
-      for (let k = 0; k < 2; k++) await (options.mouse ? page.mouse.click(x + width / 2, y + height / 2) : page.touchscreen.tap(x + width / 2, y + height / 2));
-      assert.deepEqual([await ended(), await active(page), await app.said()], [[false, true, true, true], 'stop-asking', WAITING]);
-      await page.waitForTimeout(100);
-      assert.equal(app.asked.length, i + 1);
-      await end();
-      if (!i) assert.equal(await active(page), 'design-it');
-      assert.deepEqual([await ended(), await value(page)], [[true, false, false, false], 'A cat']);
-    }
-    for (const answer of late) answer();
-    await page.waitForTimeout(300);
-    assert.deepEqual([await isTitle(page), await page.innerText('#describe-message'), await page.locator('#flakes button').count(), app.faults()], [true, '', 0, []]);
+test('5: the links to the AI apps have their addresses and names, and on an iPhone or iPad two of them open the app', async () => {
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  const as = (platform, touches) => (page) => page.addInitScript(([name, most]) => {
+    Object.defineProperty(Navigator.prototype, 'platform', { get: () => name });
+    Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => most });
+  }, [platform, touches]);
+  const web = (name, href) => [name, href, '_blank', 'noopener noreferrer', `${name} (opens in a new tab)`];
+  const app = (name, href) => [name, href, null, null, null];
+  const [chatgpt, claude, gemini] = [web('ChatGPT', 'https://chatgpt.com/'), web('Claude', 'https://claude.ai/new'), web('Gemini', 'https://gemini.google.com/app')];
+  const apple = [app('ChatGPT', 'chatgpt://'), app('Claude', 'claude://'), gemini, chatgpt, claude];
+  for (const [what, options, expected] of [
+    ['an iPhone', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', before: as('iPhone', 5) }, apple],
+    ['an iPad that calls itself a Mac', { userAgent: MAC, before: as('MacIntel', 5) }, apple],
+    ['an Android phone', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36', before: as('Linux armv81', 5) }, [chatgpt, claude, gemini]],
+    ['a Mac', { ...wide, userAgent: MAC, before: as('MacIntel', 0) }, [chatgpt, claude, gemini]],
+  ]) {
+    const one = await beta(options);
+    await one.request();
+    const links = await one.page.evaluate(() => [...document.querySelectorAll('#describe-form a')].map((e) => [e.textContent, ...['href', 'target', 'rel', 'aria-label'].map((name) => e.getAttribute(name))]));
+    assert.deepEqual(links, expected, what);
+    assert.deepEqual(await one.shows('websites') ? await one.page.innerText('#websites') : null, expected === apple ? 'No app? Use the website: ChatGPT or Claude.' : null, what);
+    const [tab] = await Promise.all([one.context.waitForEvent('page'), one.press('#apps a >> nth=2')]);
+    await tab.waitForURL('https://gemini.google.com/app');
+    assert.equal(await tab.evaluate(() => window.opener), null);
   }
 });
 
-test('12: flakes come one by one, each in its own place, move nothing, and can be picked before the last is there', async () => {
-  for (const options of [{}, wide]) {
+test('6: Paste, the box that stands in for it, and the keyboard each take an answer, and no part of it is ever in the page', async () => {
+  const text = JSON.stringify(BEACH.answer);
+  const pasteKey = (page, target, data) => page.evaluate(([id, words]) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', words);
+    const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+    (document.getElementById(id) ?? document.body).dispatchEvent(event);
+    return event.defaultPrevented;
+  }, [target, data]);
+  for (const options of BOTH) {
+    const taken = async (app, how) => {
+      await app.page.waitForTimeout(100);
+      assert.deepEqual([(await app.tiles()).length, await active(app.page), await app.shows('by-hand')], [BEACH.answer.pictures.length, 'pictures-title', false], how);
+      const all = await app.page.evaluate(() => document.documentElement.outerHTML.replace(/<script>[^]*<\/script>/, '') + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join());
+      assert.doesNotMatch(all, /"half"|"declined"|"pictures":|\[\[/, how);
+      assert.deepEqual(app.errors, []);
+      await app.context.close();
+    };
     const app = await beta(options);
-    const { page } = app;
-    await app.toDescription();
-    await page.fill('#words', 'Our beach trip and our dog');
-    app.reply = answers(saved[0].answer);
-    await page.waitForTimeout(350);
-    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 5 });
-    await app.press('#design-it');
-    const seen = await page.evaluate(() => new Promise((done) => {
-      const all = [];
-      const look = () => {
-        const places = [...document.querySelectorAll('#flakes > div')];
-        if (places.every((e) => e.firstChild) && places[0].getClientRects().length) {
-          const now = { ready: places.map((e) => Boolean(e.querySelector('button'))), levels: places.map((e) => e.querySelector('b')?.textContent), boxes: places.map((e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(); }).join(' '), hint: document.getElementById('pick-hint').textContent };
-          if (all.at(-1)?.ready.join() !== now.ready.join()) all.push(now);
-        }
-        if (all.at(-1)?.ready.filter(Boolean).length === 2) done(all);
-        else requestAnimationFrame(look);
-      };
-      look();
-    }));
-    assert.deepEqual(seen.map(({ ready }) => ready), [[false, false, false, false], [true, false, false, false], [true, true, false, false]]);
-    assert.deepEqual(seen[0].levels, ['Easy', 'Medium', 'Hard', 'Expert']);
-    assert.ok(seen.every(({ hint, boxes }) => hint === FITTING && boxes === seen[0].boxes));
-    await app.press('#flakes button');
-    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    assert.deepEqual([await where(page), await app.level(), app.errors], [DESIGN, 'Easy', []]);
-  }
-});
-
-test('13, 14, 17, 18: the flakes by level, styles without a request, picking, Undo down to the picked flake, and Pick another', async () => {
-  for (const options of [{}, wide]) {
-    const app = await beta(options);
-    const { page } = app;
-    await app.describe('Grandma’s garden');
-    assert.equal(await active(page), 'pick-title');
-    const natural = [await app.names(), await app.pictures()];
-    const LEVELS = ['Easy', 'Medium', 'Hard', 'Expert'];
-    const levels = natural[0].map((name) => name.match(/^(\w+): .+/)[1]);
-    assert.ok(levels.length >= 3);
-    assert.deepEqual(levels, LEVELS.filter((level) => levels.includes(level)));
-    assert.equal(await app.said(), `${levels.length} flakes. Pick one. ${saved[3].answer.left_out}`);
-    // By the arrow keys, and back within a second.
-    await page.focus('#styles [value=natural]');
-    await page.keyboard.press('ArrowRight');
-    assert.equal(await active(page), 'Crystal');
-    await app.ready();
-    const crystal = await app.pictures();
-    assert.notDeepEqual(crystal, natural[1]);
-    assert.match(await app.said(), /^\d flakes?\. Pick one\.$/, 'what was left out is said once');
-    const began = Date.now();
-    await app.go('#styles [value=natural]');
-    assert.deepEqual([await app.names(), await app.pictures()], natural);
-    assert.ok(Date.now() - began < 1350);
-    assert.equal(app.asked.length, 1);
-
-    const pickLast = async () => { await app.go('#flakes button >> nth=-1'); await page.waitForTimeout(100); };
-    await pickLast();
-    const chosen = async () => [await where(page), await active(page), await app.level(), await app.shows('steps'), await app.shows('pick-another'), await app.shows('here-needs'), await page.getAttribute('#app', 'data-view')];
-    assert.deepEqual(await chosen(), [DESIGN, 'stage', levels.at(-1), false, true, false, 'whole']);
-    assert.match(await app.said(), new RegExp(`^${levels.at(-1)}, \\d+ cuts?$`));
-    const flake = await app.drawn();
-    assert.equal(flake, natural[1].at(-1));
-
-    // Closing the choices leaves it, and picking another replaces it.
-    await app.go('#pick-another');
-    assert.deepEqual([[await app.names(), await app.pictures()], await value(page), await active(page)], [natural, 'Grandma’s garden', 'pick-title']);
-    if (!options.mouse) await app.go('#close-pick');
-    await app.go('#close-describe');
-    assert.deepEqual([await where(page), await app.drawn(), await active(page)], [DESIGN, flake, 'pick-another']);
-    await app.go('#pick-another');
-    await app.go('#flakes button');
-    assert.deepEqual([await app.level(), await app.shows('steps')], [levels[0], false]);
-    const easy = await app.drawn();
-    let own = 0;
-    for (const [from, to] of [[88, 97], [70, 76], [60, 66], [50, 56], [40, 46], [30, 36], [20, 26]]) {
-      for (const turn of [0, Math.PI / 6]) {
-        if (own === 2) break;
-        const before = await app.drawn();
-        const at = ([r, a]) => [r * Math.cos(turn + a), r * Math.sin(turn + a)];
-        await app.cut([[from, 0], [(from + to) / 2, 7 / from], [to, 0]].map(at));
-        if (await app.shows('cancel')) await app.press('#cancel');
-        if (await app.drawn() !== before) own++;
-        assert.equal(await app.shows('pick-another'), own === 0);
+    await app.request();
+    assert.equal(await app.page.evaluate(() => window.clip.reads), 0, 'the clipboard is only read on a press');
+    await app.paste();
+    assert.equal(await app.page.evaluate(() => window.clip.reads), 1);
+    await taken(app, 'Paste');
+    for (const read of [false, null]) {
+      for (const way of ['paste', 'input']) {
+        const other = await beta({ clipboard: { read }, ...options });
+        const { page } = other;
+        await other.request();
+        await other.paste();
+        assert.deepEqual([await active(page), await page.evaluate(() => document.querySelector('[for="paste-box"]').innerText)], ['paste-box', 'Paste it here']);
+        await page.keyboard.type('hello');
+        assert.deepEqual([await page.inputValue('#paste-box'), await other.shows('picturing')], ['', false], 'it stays empty');
+        if (way === 'paste') assert.equal(await pasteKey(page, 'paste-box', text), true);
+        else await page.fill('#paste-box', text);
+        await taken(other, `the box, ${read}, ${way}`);
       }
     }
-    assert.equal(own, 2);
-    for (let i = 0; i < 2; i++) await app.step('undo');
-    assert.deepEqual([await app.drawn(), await app.can('undo'), await app.shows('pick-another')], [easy, false, true]);
-    await page.keyboard.press('Control+z');
-    assert.equal(await app.drawn(), easy);
-    // Finished, shared and printed like any other. Leaving asks first.
-    await app.unfold();
-    const [file] = await Promise.all([page.waitForEvent('download'), app.press('#share')]);
-    assert.equal(file.suggestedFilename(), 'snowflake.png');
-    await app.printScreen();
-    assert.equal(await page.evaluate(() => document.querySelectorAll('#paper svg').length > 0), true);
-    const asks = [];
-    page.on('dialog', (d) => { asks.push(d.type()); d.accept(); });
-    await page.reload();
-    assert.deepEqual([asks, app.asked.length, app.errors], [['beforeunload'], 1, []]);
+    const keyed = await beta(options);
+    await keyed.go('#describe-title');
+    if (!options.mouse) {
+      assert.equal(await pasteKey(keyed.page, 'title-1', text), false, 'step 3 is not open yet');
+      await keyed.request();
+    }
+    assert.equal(await pasteKey(keyed.page, 'words', text), false, 'in the description it is pasted as words') ;
+    assert.equal(await keyed.shows('picturing'), false);
+    await keyed.go('#describe-privacy');
+    assert.equal(await pasteKey(keyed.page, 'about-describe', text), false, 'under Privacy');
+    await keyed.go('#close-privacy');
+    assert.equal(await pasteKey(keyed.page, 'title-2', text), true);
+    await taken(keyed, 'the keyboard');
   }
 });
 
-test('14: a level with nothing and a style with nothing have their lines', async () => {
-  const url = (when) => rebuilt({ 'compose.js': (text) => text.replace('if (!pictures.length) return null;', `if (${when}) return null;`) });
-  const never = `${await url('true')}?beta`;
-  for (const options of [{}, wide]) {
-    const app = await beta({ url: never, ...options });
-    app.reply = answers({ ...saved[3].answer, left_out: '' });
-    await app.toDescription();
-    await app.page.fill('#words', 'Needles');
-    await app.go('#design-it');
-    await app.page.waitForSelector('#nothing:not([hidden])', { timeout: 60000 });
-    assert.deepEqual([await app.page.innerText('#choices').then((text) => text.replace(/^Pick one\s+/, '').trim()), (await app.said()).split(`${FITTING} `).at(-1)], ['Nothing fits this style. Try another.', 'Nothing fits this style. Try another.']);
-  }
-  const app = await beta({ url: `${await url("level === 'Hard'")}?beta` });
-  await app.describe();
-  assert.equal(await app.page.innerText('#flakes > div >> nth=2'), 'Nothing fits Hard in this style.');
-});
-
-test('19: on a phone, Back and See your flakes show the same flakes again, until the words change', async () => {
-  const app = await beta();
+test('6: on a computer an answer can be pasted before anything was copied, and one that comes after Describe was left is dropped', async () => {
+  const app = await beta(wide);
   const { page } = app;
-  await app.describe();
-  const flakes = await app.pictures();
-  await app.go('#close-pick');
-  assert.deepEqual([await app.shows('describe'), await active(page)], [true, 'see-flakes']);
-  await app.go('#see-flakes');
-  assert.deepEqual(await app.pictures(), flakes);
-  await back(page);
-  await page.fill('#words', 'Something else');
-  assert.equal(await app.shows('see-flakes'), false);
-  await page.fill('#words', 'Hockey season and our cat Milo ');
-  assert.equal(await app.shows('see-flakes'), true);
-  assert.equal(app.asked.length, 1);
+  await app.go('#describe-title');
+  await page.fill('#words', ' Our  dog ');
+  await app.paste();
+  assert.deepEqual([(await app.kept()).copied, await app.shows('new-description'), (await app.tiles()).filter(([, on]) => on).length], ['Our dog', true, 1]);
+  const late = await beta();
+  await late.request();
+  await late.page.evaluate(() => { window.clip.wait = new Promise((done) => { window.letGo = done; }); });
+  await late.paste();
+  await late.go('#close-describe');
+  await late.page.evaluate(() => window.letGo());
+  await late.page.waitForTimeout(100);
+  await late.go('#describe-title');
+  assert.deepEqual([await late.shows('paste'), await late.shows('pictures'), await late.shows('see-pictures')], [true, false, false]);
 });
 
-test('20: each failure has its words, keeps the description, asks nothing again and shows nothing of the error', async () => {
-  const [, table] = SPEC.match(/\| What happened \| Words \|\n\|---\|---\|\n([^]+?)\n\n/);
-  const rows = table.split('\n').map((row) => row.split('|')[2].trim().replace(/^"|"$/g, ''));
-  assert.equal(rows.length, 10);
-  const [declined, offline, busy, limit, turnedDown, notAllowed, unusable, late, other] = rows;
-  const cases = [
-    [declined, answers({ declined: true, pictures: saved[0].answer.pictures, left_out: `${MARK} no` })], [declined, answers('', { stop: 'refusal' })],
-    [offline, (route) => route.abort()], [offline, answers(saved[0].answer, { end: false })],
-    ...[429, 500, 529].map((status) => [busy, refuses(status, errorOf('api_error'))]),
-    [limit, refuses(402, errorOf('billing_error'))], [limit, refuses(429, errorOf('rate_limit_error', 'enforced_spend_limit_reached'))],
-    [turnedDown, refuses(400, errorOf('invalid_request_error'))], [notAllowed, refuses(403, errorOf('permission_error'))],
-    [unusable, answers(`{"declined": "${MARK}`)], [unusable, answers({ declined: false, pictures: [], left_out: MARK })], [unusable, answers(null)],
-    [other, refuses(404, errorOf('not_found_error'))],
-  ];
-  const app = await beta();
-  const { page } = app;
-  await app.toDescription();
-  await page.fill('#words', 'Our dog');
-  const nothingOfIt = async () => assert.ok(!(await page.evaluate(() => document.documentElement.outerHTML)).includes(MARK) && !app.errors.join().includes(MARK) && !app.errors.join().includes(KEY));
-  for (const [i, [words, reply]] of cases.entries()) {
-    app.reply = reply;
-    await app.go('#design-it');
-    await page.waitForSelector('#describe-message:not(:empty)');
-    assert.deepEqual([await page.innerText('#describe-message'), (await app.said()).replace(`${WAITING} `, ''), await active(page), await value(page), app.asked.length], [words, words, 'design-it', 'Our dog', i + 1], words);
-    await nothingOfIt();
-  }
-  // A key that is not accepted is forgotten, and another leads back to the words.
-  app.reply = refuses(401, errorOf('authentication_error'));
-  await app.go('#design-it');
-  await page.waitForSelector('#key:not([hidden])');
-  const REFUSED = 'Claude did not accept this key. Check it, or make a new one.';
-  assert.deepEqual([await page.innerText('#key-message'), (await app.said()).replace(`${WAITING} `, ''), await active(page), await page.inputValue('#key-field')], [REFUSED, REFUSED, 'key-title', '']);
-  await nothingOfIt();
-  await page.fill('#key-field', 'another');
-  await app.go('#continue');
-  assert.deepEqual([await app.shows('describe'), await value(page)], [true, 'Our dog']);
-  // 3 minutes without an answer.
-  app.hold();
-  await page.clock.install();
-  const asked = app.asked.length;
-  await page.focus('#design-it');
-  await page.keyboard.press('Enter'); // the clock of a tap is not the one that is stopped
-  for (let i = 0; i < 100 && app.asked.length === asked; i++) await new Promise((done) => { setTimeout(done, 20); });
-  assert.equal(app.asked.at(-1).headers['x-api-key'], 'another');
-  await page.clock.runFor(179000);
-  assert.ok(await app.shows('stop-asking'));
-  await page.clock.runFor(1500);
-  assert.deepEqual([await page.innerText('#describe-message'), app.faults()], [late, []]);
-});
-
-test('an answer that comes while Privacy lies over the description waits until that closes', async () => {
-  for (const options of [{}, wide]) {
+test('7: each problem has its words above Paste, spoken once, with the focus on Paste, and earlier pictures stay', async () => {
+  const rows = [...SPEC.matchAll(/^\| (Nothing|Our own request|No drawing|Declined by the AI|No picture that can be cut) \| "(.+)" \|$/gm)].map(([, , words]) => words);
+  assert.equal(rows.length, 5);
+  const pasted = ['', requestFor('Our dog'), 'What a lovely idea!', { declined: true, pictures: [], left_out: '' }, { declined: false, pictures: [{ name: 'dots', half: [[0, 0]] }], left_out: '' }];
+  for (const options of BOTH) {
     const app = await beta(options);
     const { page } = app;
-    await app.toDescription();
-    await page.fill('#words', 'Our dog');
-    for (const [reply, shown] of [[refuses(401, errorOf('authentication_error')), 'key'], [answers(saved[3].answer), 'choices']]) {
-      const answer = app.hold(reply);
-      await app.go('#design-it');
-      await app.go('#describe-privacy');
-      answer();
-      await page.waitForTimeout(300);
-      assert.deepEqual([await active(page), await page.evaluate(() => document.getElementById('privacy').inert)], ['about-describe', false]);
-      if (shown === 'key') await app.go('#close-privacy');
-      else await back(page);
-      await page.waitForTimeout(100);
-      assert.ok(await app.shows(shown), shown);
-      if (shown === 'key') {
-        await page.fill('#key-field', KEY);
-        await app.go('#continue');
-      }
+    await app.request();
+    for (const [i, words] of rows.entries()) {
+      await app.heard();
+      await app.paste(pasted[i]);
+      assert.deepEqual([await page.innerText('#paste-message'), await app.heard(), await active(page)], [words, [words], 'paste']);
+      assert.ok(await page.evaluate(() => document.getElementById('paste-message').getBoundingClientRect().bottom <= document.getElementById('paste').getBoundingClientRect().top));
     }
-    // And Back still takes one screen at a time.
-    if (!options.mouse) await back(page);
-    await back(page);
-    assert.deepEqual([await isTitle(page), app.faults()], [true, []]);
+    await app.paste();
+    if (!options.mouse) await app.go('#close-pictures');
+    assert.equal(await page.innerText('#paste-message'), '');
+    await app.paste('nothing');
+    if (!options.mouse) await app.go('#see-pictures');
+    assert.equal((await app.tiles()).length, BEACH.answer.pictures.length);
+    if (!options.mouse) await app.go('#close-pictures');
+    // With a part missing, what is there is used.
+    const whole = JSON.stringify(BEACH.answer);
+    await app.heard();
+    await app.paste(whole.slice(0, whole.lastIndexOf('"idea"')));
+    assert.deepEqual([(await app.tiles()).length, await page.innerText('#partly'), await app.heard()], [BEACH.answer.pictures.length - 1, 'Part of the answer was missing.', ['Part of the answer was missing.']]);
   }
 });
 
-test('an answer that comes behind Privacy is shown the way the window is when that closes', async () => {
-  for (const [from, to, at] of [[[768, 1024], [1024, 768], 'choices'], [[1024, 768], [768, 1024], 'pick']]) {
-    for (const turnsFirst of [true, false]) {
-      const app = await beta({ viewport: { width: from[0], height: from[1] } });
-      const { page } = app;
-      const turn = async () => { await page.setViewportSize({ width: to[0], height: to[1] }); await page.waitForTimeout(150); };
-      await app.toDescription();
-      await page.fill('#words', 'Our dog');
-      const answer = app.hold();
-      await app.go('#design-it');
-      await app.go('#describe-privacy');
-      if (turnsFirst) await turn();
-      answer();
-      await page.waitForTimeout(300);
-      if (!turnsFirst) await turn();
-      await app.go('#close-privacy');
-      await page.waitForTimeout(100);
-      assert.deepEqual([await app.shows('describe-form'), await app.shows('pick'), await app.shows('choices')], [true, at === 'pick', true], `${from} to ${to}, ${turnsFirst}`);
-      await app.ready();
-      assert.equal((await app.names()).length, 4);
-      assert.deepEqual(app.faults(), []);
-    }
-  }
-});
-
-test('an answer that comes behind Privacy opens nothing once Back has left the description too', async () => {
-  for (const reply of [answers(saved[3].answer), refuses(401, errorOf('authentication_error'))]) {
-    const app = await beta();
-    const { page } = app;
-    await app.toDescription();
-    await page.fill('#words', 'Our dog');
-    const answer = app.hold(reply);
-    await app.go('#design-it');
-    await app.go('#describe-privacy');
-    answer();
-    await page.waitForTimeout(300);
-    await page.evaluate(() => history.go(-2));
-    await page.waitForTimeout(300);
-    assert.deepEqual([await isTitle(page), await app.shows('pick'), await app.shows('key'), app.faults()], [true, false, false, []]);
-  }
-});
-
-test('Back from the flakes puts the focus on the heading if See your flakes is not there', async () => {
-  const app = await beta();
-  const { page } = app;
-  await app.describe('Our dog');
-  await app.go('#close-pick');
-  assert.equal(await active(page), 'see-flakes');
-  await app.go('#see-flakes');
-  await app.go('#flakes button');
-  await app.go('#pick-another');
-  await app.go('#close-pick');
-  await page.fill('#words', 'Our cat');
-  await app.go('#close-describe');
-  await app.go('#pick-another');
-  await app.go('#close-pick');
-  assert.deepEqual([await app.shows('see-flakes'), await active(page)], [false, 'describe-heading']);
-});
-
-test('21, 22: after a full session the key is found nowhere but in the requests to Anthropic, and is forgotten on removal, on a reload and on leaving', async () => {
-  const app = await beta();
-  const { page } = app;
-  const logs = [];
-  page.on('console', (m) => logs.push(m.text()));
-  await app.toDescription();
-  await page.fill('#words', 'Our dog');
-  app.reply = refuses(529, errorOf('overloaded_error'));
-  await app.go('#design-it');
-  await page.waitForSelector('#describe-message:not(:empty)');
-  app.reply = answers(saved[3].answer);
-  await app.describe('Our dog');
-  await app.go('#flakes button');
-  await app.unfold();
-  const [file] = await Promise.all([page.waitForEvent('download'), app.press('#share')]);
-  const picture = await readFile(await file.path(), 'latin1');
-  await app.printScreen();
-  const sheet = await readFile(await app.pdf({ format: 'Letter' }), 'latin1');
-  const sheetText = await page.innerHTML('#paper');
-  await app.go('#close');
-  await app.go('#edit');
-  await app.go('#pick-another');
-  await app.go('#close-pick');
-  await app.go('#remove-key');
-  assert.deepEqual([await page.innerText('#key-message'), await app.said()], ['Your key is removed.', 'Your key is removed.']);
-  const kept = await page.evaluate(async () => JSON.stringify([
-    document.documentElement.outerHTML, [...document.querySelectorAll('input, textarea')].map((e) => e.value), location.href, history.state, { ...localStorage }, { ...sessionStorage },
-    document.cookie, await indexedDB.databases(), await caches.keys().catch(() => []), window.name,
-  ]));
-  for (const [name, text] of Object.entries({ kept, picture, sheet, sheetText, logs: logs.join(), errors: app.errors.join(), cookies: JSON.stringify(await app.context.cookies()) })) assert.ok(!text.includes(KEY), name);
-  assert.ok(app.asked.length === 2 && app.asked.every(({ headers, body }) => headers['x-api-key'] === KEY && !body.includes(KEY) && !Object.entries(headers).some(([name, text]) => name !== 'x-api-key' && text.includes(KEY))));
-  assert.ok(app.requests.every((url) => !url.includes(KEY)));
-  await app.go('#close-key');
-  assert.ok(!await app.shows('pick') && !await app.shows('key'));
-
-  const other = await beta();
-  await other.toDescription();
-  await other.page.reload();
-  await other.go('#describe-title');
-  assert.ok(await other.shows('key'), 'after a reload');
-  await other.page.fill('#key-field', KEY);
-  await other.go('#continue');
-  await other.page.goto('about:blank');
-  await other.page.goBack();
-  if (!await other.shows('describe')) await other.go('#describe-title');
-  else {
-    await other.page.fill('#words', 'Our dog');
-    await other.go('#design-it');
-  }
-  assert.ok(await other.shows('key'), 'after Back');
-  // As when the browser keeps the page: the description is still open, and no longer has a key.
-  await other.page.fill('#key-field', KEY);
-  await other.go('#continue');
-  await other.page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
-  assert.equal(await other.shows('remove-key'), false);
-  await other.page.fill('#words', 'Our dog');
-  await other.go('#design-it');
-  assert.deepEqual([await other.shows('key'), other.asked], [true, []]);
-});
-
-test('24: what Claude writes is shown as plain text, cut short, and runs nothing', async () => {
+test('8: names and the sentence with HTML and a script in them are plain text and run nothing', async () => {
   const nasty = `<img src=x onerror="window.ran=1"><script>window.ran=1</script>${'x'.repeat(500)}`;
-  const pictures = saved[3].answer.pictures.map((picture) => ({ ...picture, name: nasty, idea: nasty }));
-  for (const options of [{}, wide]) {
+  const pictures = BEACH.answer.pictures.map((picture) => ({ ...picture, name: nasty, idea: nasty }));
+  for (const options of BOTH) {
     const app = await beta(options);
     const { page } = app;
-    app.reply = answers({ declined: false, pictures, left_out: nasty });
-    await app.describe();
+    await app.describe({ answer: { declined: false, pictures, left_out: nasty }, flakes: 'first' });
     const seen = await page.evaluate(() => ({
-      name: document.querySelector('#flakes span').textContent, left: document.getElementById('left-out').textContent, ran: window.ran,
-      made: document.querySelectorAll('#choices :is(img, script)').length, wide: document.querySelector('.screen:not([hidden]) #choices').scrollWidth > document.getElementById('choices').clientWidth,
+      names: ['#tiles span', '#flakes span'].map((name) => document.querySelector(name).textContent), left: document.getElementById('left-out').textContent, ran: window.ran,
+      made: document.querySelectorAll(':is(#picturing, #choices) :is(img, script)').length,
     }));
-    assert.deepEqual(seen, { name: nasty.slice(0, 30), left: nasty.slice(0, 160), ran: undefined, made: 0, wide: false });
+    assert.deepEqual(seen, { names: [nasty.slice(0, 30), nasty.slice(0, 30)], left: nasty.slice(0, 160), ran: undefined, made: 0 });
     assert.deepEqual(app.errors, []);
   }
 });
 
-test('27: turning a phone or resizing a window loses no words, flakes or request', async () => {
+test('11: pictures of what the person named come first and start selected, or all if there is none, and each says whether it is', async () => {
+  const [dog, ...others] = BEACH.answer.pictures;
+  const pictures = [...others.slice(0, 2), { ...dog, name: 'dogs' }, { ...dog, name: 'palm trees' }, { ...dog, name: 'dogs' }];
+  const answer = { ...BEACH.answer, pictures };
+  const app = await beta();
+  const { page } = app;
+  await app.request();
+  await app.paste(answer);
+  const rest = [others[0].name, others[1].name, 'palm trees'].map((name) => [name, false]);
+  assert.deepEqual(await app.tiles(), [['dogs, 1 of 2', true], ['dogs, 2 of 2', true], ...rest]);
+  const borders = await page.evaluate(() => [...document.querySelectorAll('#tiles button')].map((e) => [getComputedStyle(e).boxShadow !== 'none', getComputedStyle(e, '::before').content !== 'none']));
+  assert.deepEqual(borders, [[true, true], [true, true], [false, false], [false, false], [false, false]], 'a thicker border and a tick');
+  // With none selected there is nothing to make.
+  await app.go('#tiles button >> nth=0');
+  await app.go('#tiles button >> nth=1');
+  assert.equal(await page.getAttribute('#make', 'aria-disabled'), 'true');
+  await app.heard();
+  await app.go('#make >> visible=true').catch(() => {});
+  await page.waitForTimeout(350);
+  await page.locator('#make').tap({ force: true });
+  assert.ok((await app.heard()).every((words) => words === 'Select a picture first.'));
+  assert.deepEqual([await page.innerText('#pictures-message'), await app.shows('pick')], ['Select a picture first.', false]);
+  await app.go('#tiles button >> nth=3');
+  assert.deepEqual([await page.innerText('#pictures-message'), await page.getAttribute('#make', 'aria-disabled')], ['', 'false']);
+  const none = await beta();
+  await none.request('Something nice');
+  await none.paste(answer);
+  assert.deepEqual((await none.tiles()).map(([, on]) => on), [true, true, true, true, true]);
+});
+
+test('13: with flakes made slowly, each comes in its ranked place, and can be opened before the last is done', async () => {
+  const url = `${await slowly(60)}?beta`;
+  for (const options of BOTH) {
+    const app = await beta({ url, ...options });
+    const { page } = app;
+    await app.request('Something nice');
+    await app.paste();
+    await page.evaluate(() => {
+      window.orders = [];
+      new MutationObserver((all) => { window.orders.push([all.length, all.every(({ addedNodes, removedNodes }) => addedNodes.length + removedNodes.length === 1), [...document.querySelectorAll('#flakes b')].map((e) => e.textContent)]); }).observe(document.getElementById('flakes'), { childList: true });
+    });
+    await app.go('#make');
+    assert.equal(await page.innerText('#making'), 'Making flakes.');
+    await page.waitForFunction(() => document.querySelectorAll('#flakes button').length === 2, null, { timeout: 60_000 });
+    // The focus stays on its flake when others come.
+    await page.focus('#flakes button');
+    const focused = await active(page);
+    await page.waitForFunction(() => document.querySelectorAll('#flakes button').length === 3 || document.getElementById('making').textContent !== 'Making flakes.', null, { timeout: 60_000 });
+    assert.equal(await active(page), focused);
+    const orders = await page.evaluate(() => window.orders);
+    const RANK = ['Easy', 'Medium', 'Hard', 'Expert'];
+    for (const [, single, levels] of orders) assert.ok(single && levels.every((level, i) => !i || RANK.indexOf(level) >= RANK.indexOf(levels[i - 1])), JSON.stringify(orders));
+    const level = await page.innerText('#flakes button >> nth=-1 >> b');
+    await app.go('#flakes button >> nth=-1');
+    await page.waitForTimeout(100);
+    assert.equal((await where(page)).join(), DESIGN.join());
+    assert.ok(RANK.indexOf(await app.level()) >= RANK.indexOf(level));
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  }
+});
+
+test('13: a press held while another flake arrives opens the flake it began on, or none', async () => {
+  const app = await beta(wide);
+  const { page } = app;
+  await app.describe();
+  const drawn = await app.pictures();
+  assert.ok(drawn.length >= 2);
+  const at = await page.evaluate(() => { const b = document.querySelector('#flakes button').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+  await page.waitForTimeout(350);
+  await page.mouse.move(...at);
+  await page.mouse.down();
+  await page.evaluate(() => { const [first, second] = document.querySelectorAll('#flakes button'); first.before(second); }); // as when one comes before it
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  assert.ok(await app.shows('choices'), 'nothing opened');
+  // A tap that lands on another than it began on, as some browsers have it.
+  await page.evaluate(() => {
+    const [first, second] = document.querySelectorAll('#flakes button');
+    first.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true }));
+    second.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+  });
+  assert.ok(await app.shows('choices'));
+  await page.mouse.click(...at);
+  await page.waitForTimeout(100);
+  assert.deepEqual([await where(page), await app.drawn()], [DESIGN, drawn[1]]);
+});
+
+test('15, 16: what fits nowhere is named, a style or a selection makes new flakes from what is then selected, and the same ones are not made again', async () => {
+  const url = `${await rebuilt({ 'compose.js': (text) => text.replace('if (!pictures.length) return null;', "pictures = pictures.filter(({ name }) => !/teacups|stars/.test(name)); if (!pictures.length || style === 'crystal') return null;") })}?beta`;
+  const [dog, house] = BEACH.answer.pictures;
+  const answer = { ...BEACH.answer, pictures: [{ ...dog, name: 'dogs' }, { ...house, name: 'umbrellas' }, { ...dog, name: 'teacups' }, { ...dog, name: 'stars' }] };
+  for (const options of BOTH) {
+    const app = await beta({ url, ...options });
+    const { page } = app;
+    await app.request('Something nice');
+    await app.paste(answer);
+    await app.heard();
+    await app.go('#make');
+    await app.ready();
+    const count = (await app.names()).length;
+    const words = "Didn't fit: teacups and stars.";
+    assert.deepEqual([await page.innerText('#making'), (await app.heard()).join(' ')], [words, `Making flakes. ${count} flakes. Pick one. ${words}`]);
+    const flakes = await app.pictures();
+    // The same selection shows them again.
+    await app.go('#change-pictures');
+    await app.go('#tiles button >> nth=0');
+    await app.go('#tiles button >> nth=0');
+    await app.go('#make');
+    assert.deepEqual([await app.pictures(), await app.heard()], [flakes, []]);
+    await app.go('#change-pictures');
+    await app.go('#tiles button >> nth=0');
+    await app.go('#make');
+    await app.ready();
+    assert.ok((await app.names()).length && (await app.names()).every((name) => name.endsWith(': umbrellas')), `${await app.names()}`);
+    await app.heard();
+    await app.go('#styles [value=crystal]');
+    await app.ready();
+    const nothing = 'Nothing fits this style. Try another, or select more pictures.';
+    assert.deepEqual([await app.names(), await page.innerText('#making'), (await app.heard()).join(' ')], [[], nothing, `Making flakes. ${nothing}`]);
+    await app.go('#styles [value=geometric]');
+    await app.ready();
+    assert.ok((await app.names()).length);
+    assert.deepEqual([(await app.kept()).style, app.errors], ['geometric', []]);
+    await app.context.close();
+  }
+});
+
+const RESTING = { 'picking.js': (text) => text.replace('setTimeout(done);', 'setTimeout(done, 40); window.rests = (window.rests ?? 0) + 1;') };
+test('16: after leaving half way no work goes on, and on return three flakes or more are there, and fewer are made again', async () => {
+  const url = `${await rebuilt(RESTING)}?beta`;
+  for (const [way, options, least] of [['Close', {}, 3], ['Back', {}, 1], ['Change the pictures', {}, 3], ['Close', wide, 1], ['Change the pictures', wide, 3]]) {
+    const app = await beta({ url, ...options });
+    const { page } = app;
+    await app.describe({ words: 'Something nice', flakes: 'first' });
+    await page.waitForSelector(`#flakes button >> nth=${least - 1}`);
+    // At once, before there are more.
+    if (way === 'Back') await back(page);
+    else await page.evaluate((id) => document.getElementById(id).click(), way !== 'Close' ? 'change-pictures' : options.mouse ? 'close-describe' : 'close-pick');
+    await page.waitForTimeout(500);
+    const [rests, count] = await page.evaluate(() => [window.rests, document.querySelectorAll('#flakes button').length]);
+    assert.equal(count >= 3, least === 3, `${way}: ${count} flakes`);
+    await page.waitForTimeout(600);
+    assert.equal(await page.evaluate(() => window.rests), rests, way);
+    if (way === 'Close') await app.go('#describe-title');
+    else {
+      assert.ok(await app.shows('picturing'), way);
+      await app.go('#make');
+    }
+    await page.waitForTimeout(300);
+    if (least === 3) assert.deepEqual([await app.shows('choices'), (await app.names()).length, await page.innerText('#making'), await page.evaluate(() => window.rests)], [true, count, '', rests], way);
+    else {
+      assert.equal(await page.innerText('#making'), 'Making flakes.', way);
+      await page.waitForSelector('#flakes button >> nth=2', { timeout: 60_000 });
+    }
+    assert.deepEqual(app.errors, []);
+    await app.context.close();
+  }
+});
+
+test('14: time while the page is hidden is not counted, and a mix that ran out of time with no flakes is made again', async () => {
+  const before = (page) => page.addInitScript(() => {
+    const real = performance.now.bind(performance);
+    window.skip = 0;
+    performance.now = () => real() + window.skip;
+    window.hide = (on) => {
+      Object.defineProperty(document, 'hidden', { value: on, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+  const app = await beta({ url: `${await rebuilt(RESTING)}?beta`, before });
+  const { page } = app;
+  await app.describe({ words: 'Something nice', flakes: false });
+  await page.waitForTimeout(350);
+  await page.evaluate(() => { document.getElementById('make').click(); window.skip = 30_000; });
+  await app.ready();
+  assert.deepEqual([await app.names(), await page.innerText('#making')], [[], 'Nothing fits this style. Try another, or select more pictures.']);
+  await page.evaluate(() => { window.skip = 0; });
+  await app.go('#change-pictures');
+  await app.go('#make');
+  await page.waitForSelector('#flakes button');
+  await page.evaluate(() => { window.hide(true); window.skip = 60_000; window.hide(false); });
+  await page.waitForTimeout(300);
+  assert.equal(await page.innerText('#making'), 'Making flakes.');
+  await app.ready();
+  assert.ok((await app.names()).length >= 3);
+  assert.deepEqual(app.errors, []);
+});
+
+test('6: a clipboard that is read only after Privacy was opened is dropped', async () => {
+  const app = await beta();
+  const { page } = app;
+  await app.request();
+  await page.evaluate(() => { window.clip.wait = new Promise((done) => { window.letGo = done; }); });
+  await app.paste();
+  await app.go('#describe-privacy');
+  await page.evaluate(() => window.letGo());
+  await page.waitForTimeout(100);
+  assert.deepEqual(await shown(app, 'privacy', 'pictures'), ['privacy']);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  assert.deepEqual([await shown(app, 'privacy', 'pictures', 'paste', 'see-pictures'), app.errors], [['paste'], []]);
+});
+
+test('with the flag and motion, Done opens the finish screen, and no id is there twice', async () => {
+  const app = await beta({ title: false, reducedMotion: 'no-preference' });
+  const { page } = app;
+  await app.cut(DIAMOND);
+  await app.go('#unfold');
+  await page.waitForTimeout(300);
+  assert.deepEqual([await app.shows('finish'), app.errors], [true, []]);
+  await page.waitForSelector('#finish:not(.opening)', { timeout: 20_000 });
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[id]')].map(({ id }) => id).filter((id, i, all) => all.indexOf(id) !== i)), []);
+});
+
+test('17: a picked flake is like any other, with nothing to undo, and Pick another brings back the same flakes until the first own cut', async () => {
+  for (const options of BOTH) {
+    const app = await beta(options);
+    const { page } = app;
+    await app.describe();
+    const all = [await app.names(), await app.pictures()];
+    await app.go('#flakes button >> nth=-1');
+    await page.waitForTimeout(100);
+    assert.deepEqual([await where(page), await active(page), await app.shows('steps'), await app.shows('pick-another'), await page.getAttribute('#app', 'data-view'), await app.drawn()], [DESIGN, 'stage', false, true, 'whole', all[1].at(-1)]);
+    await app.go('#pick-another');
+    assert.deepEqual([[await app.names(), await app.pictures()], await active(page)], [all, 'pick-title']);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    assert.deepEqual([await where(page), await active(page)], [DESIGN, 'pick-another']);
+    // The flake button goes past the designer to the title, as the designer's own does.
+    await app.go('#pick-another');
+    await app.go(options.mouse ? '#close-describe' : '#close-pick');
+    assert.equal(await isTitle(page), true);
+    await app.go('#keep-going');
+    assert.deepEqual([await where(page), await app.drawn()], [DESIGN, all[1].at(-1)]);
+    // Also from the pictures, where it was left.
+    await app.go('#pick-another');
+    await app.go('#change-pictures');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    assert.deepEqual([await where(page), await active(page)], [DESIGN, 'pick-another']);
+    await app.go('#pick-another');
+    assert.deepEqual(await app.pictures(), all[1]);
+    await app.go('#flakes button');
+    const picked = await app.drawn();
+    assert.equal(picked, all[1][0]);
+    let own = false;
+    for (const from of [88, 80, 70, 60, 50, 40, 30, 20]) for (const turn of [0, Math.PI / 6]) {
+      if (own) continue;
+      const at = ([r, a]) => [r * Math.cos(turn + a), r * Math.sin(turn + a)];
+      await app.cut([[from, 0], [from + 4, 7 / from], [from + 8, 0]].map(at));
+      if (await app.shows('cancel')) await app.press('#cancel');
+      own = await app.drawn() !== picked;
+    }
+    assert.ok(own);
+    assert.equal(await app.shows('pick-another'), false);
+    await app.step('undo');
+    assert.deepEqual([await app.drawn(), await app.can('undo'), await app.shows('pick-another')], [picked, false, true]);
+    await app.unfold();
+    const [file] = await Promise.all([page.waitForEvent('download'), app.press('#share')]);
+    assert.equal(file.suggestedFilename(), 'snowflake.png');
+    await app.printScreen();
+    assert.ok(await page.evaluate(() => document.querySelectorAll('#paper svg').length > 0));
+    await app.go('#close');
+    await page.waitForTimeout(350);
+    await app.newFlake();
+    assert.deepEqual([await app.shows('describe-here'), await app.shows('pick-another'), (await app.kept()).open, app.errors], [true, false, false, []]);
+  }
+});
+
+test('19: New description empties everything, and copying other words forgets the old pictures and flakes, but not the same words', async () => {
+  for (const options of BOTH) {
+    const app = await beta(options);
+    const { page } = app;
+    const toSteps = async () => { if (!options.mouse) { await app.go('#change-pictures'); await app.go('#close-pictures'); } };
+    await app.describe({ flakes: 'first' });
+    await toSteps();
+    await app.request(` ${BEACH.words.replace(' ', '\n')} `);
+    assert.equal((await app.tiles()).length, BEACH.answer.pictures.length);
+    assert.equal(await app.shows(options.mouse ? 'picturing' : 'see-pictures') || await app.shows('choices'), true);
+    await app.request('Our cat');
+    assert.deepEqual([await app.tiles(), await app.names(), await app.shows('see-pictures'), (await app.kept()).pasted, (await app.kept()).copied], [[], [], false, '', 'Our cat']);
+    if (options.mouse) assert.ok(await app.shows('describe-picture'));
+    for (const from of ['start-again', 'new-description']) {
+      if (from === 'start-again' && options.mouse) continue; // a computer has the other in view
+      await app.describe({ words: 'Something nice', flakes: from === 'start-again' && 'first' });
+      if (from === 'new-description' && !options.mouse) await app.go('#close-pictures');
+      await app.go(`#${from}`);
+      assert.deepEqual([await value(page), await active(page), await page.evaluate(() => sessionStorage.length), await app.tiles(), await app.names(), await shown(app, 'pictures', 'pick', 'new-description')], ['', 'title-1', 0, [], [], []], from);
+      assert.deepEqual([await app.shows('copy'), await app.shows('paste')], [true, Boolean(options.mouse)]);
+      await app.go('#close-describe');
+      assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+    }
+    assert.deepEqual(app.errors, []);
+  }
+});
+
+test('Design it myself opens the designer as it is and never plays the demo, and in the designer Describe is there on blank paper only', async () => {
+  const fresh = await beta({ demo: true });
+  await fresh.go('#describe-title');
+  await fresh.go('#design-myself');
+  assert.deepEqual([await where(fresh.page), await fresh.shows('demo')], [DESIGN, false]);
+  for (const options of BOTH) {
+    const app = await beta({ title: false, ...options });
+    const { page } = app;
+    const there = () => shown(app, 'describe-here', 'pick-another');
+    assert.deepEqual(await there(), ['describe-here']);
+    await app.go('#describe-here');
+    await app.go('#design-myself');
+    assert.deepEqual([await where(page), await active(page)], [DESIGN, 'describe-here']);
+    await app.drag([[30, 0], [36, 10], [44, 0]]);
+    assert.deepEqual([await app.shows('cancel'), await there()], [true, []], 'a line waits');
+    await app.go('#cut');
+    assert.deepEqual(await there(), [], 'a cut');
+    await app.step('undo');
+    assert.deepEqual(await there(), ['describe-here'], 'after Undo');
+    await app.shapes(options.mouse ? 'house' : undefined);
+    assert.deepEqual(await there(), [], 'a shape or the sheet');
+    await app.go(options.mouse ? '#cancel' : '#close-shapes');
+    await app.cut(DIAMOND);
+    await app.unfold();
+    await app.newFlake();
+    assert.deepEqual([await there(), app.errors], [['describe-here'], []]);
+  }
+});
+
+test('Back closes the screen on top, Close and Escape leave Describe from each, and it opens again where the person was', async () => {
+  const app = await beta();
+  const { page } = app;
+  await app.describe({ flakes: 'first' });
+  for (const [screen, close] of [['pick', '#close-pick'], ['pictures', null], ['describe', '#close-describe']]) {
+    for (const leave of [close && (() => app.go(close)), () => page.keyboard.press('Escape')].filter(Boolean)) {
+      await leave();
+      await page.waitForTimeout(150);
+      assert.deepEqual([await isTitle(page), await active(page), await shown(app, 'pick', 'pictures', 'describe')], [true, 'describe-title', []], screen);
+      await app.go('#describe-title');
+      assert.ok(await app.shows(screen), screen);
+    }
+    await back(page);
+    assert.equal(await app.shows(screen), false);
+  }
+  assert.ok(await isTitle(page));
+  // Privacy lies over the steps, and only it closes.
+  await app.go('#describe-title');
+  assert.ok(await app.shows('paste'));
+  await app.go('#describe-privacy');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(100);
+  assert.deepEqual([await app.shows('describe'), await active(page), app.errors], [true, 'describe-privacy', []]);
+});
+
+test('coming back from the AI app on a phone brings step 3 into view', async () => {
+  const app = await beta({ viewport: { width: 360, height: 420 } });
+  const { page } = app;
+  await app.request();
+  await page.evaluate(() => { document.getElementById('describe').scrollTop = 0; });
+  for (const hidden of [true, false]) await page.evaluate((is) => { Object.defineProperty(document, 'hidden', { value: is, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
+  const { top, bottom } = await page.evaluate(() => ({ top: document.getElementById('title-3').getBoundingClientRect().top, bottom: document.getElementById('paste').getBoundingClientRect().bottom }));
+  assert.ok(top >= 0 && bottom <= 420, `${top} to ${bottom}`);
+});
+
+test('23: turning a phone or resizing a window loses nothing, at each place, also while Privacy lies over it', async () => {
   const app = await beta(wide);
   const { page } = app;
   const size = async (width, height) => { await page.setViewportSize({ width, height }); await page.waitForTimeout(150); };
-  await app.toDescription();
-  await page.fill('#words', 'Our dog');
-  const answer = app.hold();
-  await app.go('#design-it');
+  const places = () => shown(app, 'pick', 'pictures', 'describe-form', 'picturing', 'choices');
+  await app.request();
   await size(390, 664);
-  assert.deepEqual([await app.shows('stop-asking'), await value(page), await active(page)], [true, 'Our dog', 'stop-asking']);
-  answer();
-  await page.waitForSelector('#pick:not([hidden])');
+  assert.deepEqual([await shown(app, 'copy', 'paste'), await active(page)], [['paste'], 'title-2']);
+  await size(1280, 720);
+  await app.paste();
+  const tiles = await app.tiles();
+  await size(844, 340);
+  assert.deepEqual([(await places()).slice(0, 2), await app.tiles(), await active(page)], [['pictures', 'describe-form'], tiles, 'pictures-title']);
+  await app.go('#make');
+  await size(1280, 720); // while they are made
   await app.ready();
   const flakes = await app.pictures();
-  await size(844, 340);
-  assert.ok(await app.shows('pick'));
-  await size(1280, 720);
-  assert.deepEqual([await app.shows('pick'), await app.shows('choices'), await app.shows('see-flakes'), await app.pictures(), await active(page)], [false, true, false, flakes, 'pick-title']);
+  assert.ok(flakes.length);
+  assert.deepEqual([await places(), await active(page)], [['describe-form', 'choices'], 'pick-title']);
   await size(390, 664);
-  assert.deepEqual([await app.shows('pick'), await app.pictures()], [true, flakes]);
+  assert.deepEqual([(await places())[0], await app.pictures(), await active(page)], ['pick', flakes, 'pick-title']);
+  await back(page);
+  await back(page);
+  assert.deepEqual([await places(), await app.shows('paste')], [['describe-form'], true]);
+  // Someone who writes stays at the steps when the window gets narrow.
   await size(1280, 720);
+  await app.go('#make');
   await page.focus('#words');
   await size(390, 664);
-  assert.deepEqual([await app.shows('describe'), await app.shows('pick'), await app.shows('see-flakes'), await active(page)], [true, false, true, 'words']);
-  await app.go('#see-flakes');
-  await app.go('#flakes button');
-  assert.deepEqual([await where(page), app.asked.length, app.errors], [DESIGN, 1, []]);
+  assert.deepEqual([await places(), await active(page), await app.shows('copy')], [['describe-form'], 'words', true]);
+  await app.go('#row-2');
+  await size(1280, 720);
+  await app.go('#make');
+  await app.go('#describe-privacy');
+  await size(390, 664);
+  assert.deepEqual([await app.shows('privacy'), await active(page)], [true, 'about-describe']);
+  await app.go('#close-privacy');
+  await page.waitForTimeout(100);
+  assert.deepEqual([await app.shows('describe'), await value(page), await app.tiles()], [true, BEACH.words, tiles]);
+  assert.deepEqual(app.errors, []);
 });
 
-test('27: a window that gets smaller during a second request keeps the wait, whatever ends it, and never leaves old flakes to press', async () => {
-  const second = { ...saved[0].answer, left_out: 'The second answer.' };
-  for (const [from, to] of [[[1280, 720], [390, 664]], [[1024, 768], [768, 1024]]]) {
-    for (const end of ['answer', 'failure', 'stop']) {
-      const at = `${from} to ${to}, ${end}`;
-      const app = await beta(computer(from));
-      const { page } = app;
-      await app.describe('Our dog');
-      const old = await app.names();
-      const release = app.hold(end === 'failure' ? refuses(529, errorOf('overloaded_error')) : answers(second));
-      await app.go('#design-it');
-      await page.focus('#flakes button');
-      await page.setViewportSize({ width: to[0], height: to[1] });
-      await page.waitForTimeout(150);
-      assert.deepEqual([await app.shows('pick'), await app.shows('stop-asking'), await app.shows('see-flakes'), await active(page)], [false, true, false, 'describe-heading'], at);
-      if (end === 'stop') await app.go('#stop-asking');
-      release();
-      if (end === 'answer') {
-        await page.waitForSelector('#pick:not([hidden])');
-        assert.deepEqual([await page.innerText('#left-out'), await active(page)], ['The second answer.', 'pick-title'], at);
-        await app.ready();
-        assert.notDeepEqual(await app.names(), old, at);
-        await app.go('#close-pick');
-      } else {
-        await page.waitForSelector('#design-it:not([hidden])');
-        await page.waitForTimeout(300);
-        assert.deepEqual([await app.shows('pick'), await active(page)], [false, 'design-it'], at);
-      }
-      // Nothing is left waiting for Privacy to close.
-      await app.go('#describe-privacy');
-      await app.go('#close-privacy');
-      await page.waitForTimeout(100);
-      assert.deepEqual([await app.shows('describe'), await app.shows('pick')], [true, false], at);
-      await app.go('#see-flakes');
-      const shown = await app.names();
-      if (end !== 'answer') assert.deepEqual(shown, old, at);
-      await app.go('#flakes button');
-      assert.deepEqual([await where(page), app.asked.length, app.faults()], [DESIGN, 2, []], at);
-      await app.context.close();
-    }
+test('20: a full session makes no request but the page itself', async () => {
+  const app = await beta();
+  const { page } = app;
+  await app.describe({ answer: saved[0].answer });
+  await app.go('#flakes button');
+  await app.unfold();
+  await Promise.all([page.waitForEvent('download'), app.press('#share')]);
+  await app.printScreen();
+  await app.press('#print');
+  assert.deepEqual(app.requests.filter((url) => !/^(data|blob):/.test(url)), [`${PAGE}?beta`]);
+  assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage)), ['paper-snowflake-studio describe']);
+  const page2 = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(page2, /connect-src/);
+  assert.deepEqual(app.errors, []);
+});
+
+test('19: after New description with a picked flake in the designer, nothing is stored until something is copied', async () => {
+  for (const options of BOTH) {
+    const app = await beta(options);
+    const { page } = app;
+    const stored = () => page.evaluate(() => sessionStorage.length);
+    await app.describe({ flakes: 'first' });
+    await app.go('#flakes button');
+    await app.go('#pick-another');
+    await app.go(options.mouse ? '#new-description' : '#start-again');
+    assert.equal(await stored(), 0);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    assert.deepEqual([await where(page), await stored()], [DESIGN, 0]);
+    await app.go('#pick-another');
+    assert.equal(await stored(), 0);
+    await app.request('Our cat');
+    assert.deepEqual([(await app.kept()).copied, app.errors], ['Our cat', []]);
   }
 });

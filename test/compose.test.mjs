@@ -68,3 +68,12 @@ test('it rests often, and stops at once if resting throws', async () => {
   assert.ok(longest < 200, `${Math.round(longest)} ms without a rest`); // about 30 on a quiet machine. `speed` has the real limit
   await assert.rejects(compose({ pictures, style: 'natural', level: 'Hard', random: seeded(1), rest: () => { throw new Error('stopped'); } }), /stopped/);
 });
+
+test('a flake near its limit of points soon stops looking for ornaments', async () => {
+  // It counts the numbers drawn, which are the same on any machine. Before there was a limit, this took 6772.
+  const jerseys = readAnswer(saved[3].answer).pictures.filter(({ name }) => name === 'hockey jerseys');
+  const random = seeded(3);
+  let drawn = 0;
+  assert.ok(await compose({ pictures: jerseys, style: 'crystal', level: 'Easy', random: () => { drawn++; return random(); } }));
+  assert.ok(drawn < 3400, `${drawn}`);
+});
