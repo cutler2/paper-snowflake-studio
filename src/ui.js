@@ -1,6 +1,6 @@
 // The page: turns touch, mouse and keys into cuts, waiting lines and waiting shapes, and says what is going on.
 import { drawChoice, onChoice } from './choice.js';
-import { DESCRIBE_FOR_ALL, DOTS_APART, SETS, SHAPES } from './config.js';
+import { DOTS_APART, SETS, SHAPES } from './config.js';
 import { createDemo } from './demo.js';
 import { createDescribe } from './describe.js';
 import * as draft from './draft.js';
@@ -31,10 +31,6 @@ const TOOLS = {
   line: { label: 'Line', button: 'Line', icon: icon('M4 19L20 5') },
   curve: { label: 'Curve', button: 'Curve', icon: icon('M4 18C6 3 18 3 20 18') },
 };
-
-// Describe is a beta: it shows with `?beta` in the address. Without it, nothing of it is left in the page.
-const hasDescribe = DESCRIBE_FOR_ALL || new URLSearchParams(location.search).has('beta');
-if (!hasDescribe) for (const e of document.querySelectorAll('[data-beta]')) e.remove();
 
 let state = history.start();
 let tool = 'free';
@@ -264,7 +260,7 @@ function layout() {
   const lineWaits = Boolean(waiting.line) && !sheet;
   const waits = lineWaits || Boolean(wide && sheet); // on a computer a shape waits with no sheet over the buttons
   const sheetOpen = !wide && Boolean(sheet);
-  const offered = hasDescribe && !waits && !sheetOpen && (!cuts || state.design === picked);
+  const offered = !waits && !sheetOpen && (!cuts || state.design === picked);
   return {
     level: cuts,
     steps: state.past.length + state.future.length > 0, // from the first cut on, also when it is undone, until a new flake
@@ -283,7 +279,9 @@ function layout() {
     cancel: waits,
     cut: waits,
     unfold: cuts && !waits,
-    ...(hasDescribe && { describing: offered, 'describe-here': !cuts, 'pick-another': cuts }),
+    describing: offered,
+    'describe-here': !cuts,
+    'pick-another': cuts,
   };
 }
 
@@ -780,7 +778,7 @@ document.addEventListener('pointerdown', (event) => {
     byMouse = !byMouse;
     drawWords();
     finish.drawHint();
-    describe?.drawHint();
+    describe.drawHint();
   }
   if (active && event.pointerId !== active.id) interrupted();
   forget();
@@ -957,7 +955,7 @@ document.addEventListener('keydown', (event) => {
   if (key === 'escape' && event.repeat) return;
   if (key === 'escape' && screenOpen()) {
     if (!$('demo').hidden) demo.end();
-    else if (!describe?.leave()) closeScreen();
+    else if (!describe.leave()) closeScreen();
     done = { key: event.key, at: performance.now() };
   } else if (isCovered()) return;
   else if (key === 'escape') {
@@ -1022,7 +1020,7 @@ function restart() {
   dropLine(); // a line taken back may still be waiting in Redo
   sheet = null;
   picked = null;
-  describe?.forget();
+  describe.forget();
   change(history.start());
   view.reset();
   point = [0, 60];
@@ -1074,14 +1072,12 @@ function pick(design) {
   announceScale();
 }
 
-const title = createTitle(announce, openDesigner, () => demo.play($('to-how')), hasDescribe && ((...from) => describe.open(...from)));
-const describe = hasDescribe ? createDescribe({
+const title = createTitle(announce, openDesigner, () => demo.play($('to-how')), (...from) => describe.open(...from));
+const describe = createDescribe({
   announce, forHand, pick, openPrivacy: title.openPrivacy, designMyself: () => { if (!inDesigner()) openDesigner(); },
-}) : null;
-if (describe) {
-  onNewPress('describe-here', () => describe.open($('describe-here')));
-  onNewPress('pick-another', () => describe.again($('pick-another')));
-}
+});
+onNewPress('describe-here', () => describe.open($('describe-here')));
+onNewPress('pick-another', () => describe.again($('pick-another')));
 onNewPress('play-design', () => (isDemoNew() ? demo.play($('play-design')) : openDesigner()));
 onNewPress('keep-going', openDesigner);
 onNewPress('home', () => {
@@ -1157,5 +1153,5 @@ function paperGrain() {
 paperGrain();
 view.drawPaper(state.design);
 draw();
-if (describe?.resume()) title.show(null);
+if (describe.resume()) title.show(null);
 else title.play();

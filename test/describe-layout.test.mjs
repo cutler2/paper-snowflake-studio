@@ -2,7 +2,7 @@
 // `changes/010-bring-your-ai/spec.md`.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIAMOND, open } from './browser.mjs';
+import { DIAMOND } from './browser.mjs';
 import { BEACH, beta } from './describing.mjs';
 import { DESIGN, active, back, computer, contrast, faults, isTitle, phone, press, tabTo, where } from './screen.mjs';
 
@@ -105,19 +105,14 @@ for (const [size, options] of SIZES) {
     await app.go('#flakes button');
     await page.waitForTimeout(350);
     assert.deepEqual(await faults(page), [], 'a flake just picked');
-    const places = [];
-    for (const with_ of [true, false]) {
-      const one = with_ ? await beta({ ...options, title: false }) : await open({ ...options, title: false });
-      const rect = () => one.page.evaluate(() => { const { x, y, width, height } = document.getElementById('area').getBoundingClientRect(); return [x, y, width, height].map(Math.round); });
-      assert.equal(await one.page.isVisible('#describe-here'), with_);
-      const blank = await rect();
-      assert.deepEqual(await faults(one.page), []);
-      await one.cut(DIAMOND);
-      assert.deepEqual(await rect(), blank);
-      places.push(blank);
-    }
-    assert.deepEqual(places[0], places[1], 'the drawing area has its place with and without the flag');
-    assert.deepEqual(app.errors, []);
+    const one = await beta({ ...options, title: false });
+    const rect = () => one.page.evaluate(() => { const { x, y, width, height } = document.getElementById('area').getBoundingClientRect(); return [x, y, width, height].map(Math.round); });
+    assert.ok(await one.page.isVisible('#describe-here'));
+    const blank = await rect();
+    assert.deepEqual(await faults(one.page), []);
+    await one.cut(DIAMOND);
+    assert.deepEqual(await rect(), blank, 'the paper stays where it is when Describe leaves');
+    assert.deepEqual([app.errors, one.errors], [[], []]);
   });
 }
 

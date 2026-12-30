@@ -35,8 +35,10 @@ function table(app, what) {
     for (const [id, { box }] of Object.entries(now)) {
       // The view buttons share their row out. On an upright phone the sheet is taller than the rows it stands in, and the row above it goes up.
       if (VIEWS.includes(id) || (sheet && ['area', 'undo', 'redo', 'small', 'rotate'].includes(id))) continue;
-      if (!places.has(id)) places.set(id, box);
-      assert.deepEqual(box, places.get(id), `${name}: ${id} has moved`);
+      // On a phone the first cut takes Describe away, and Draw and Shapes share its room. They stay in their row.
+      const place = ['tool', 'shapes'].includes(id) ? [box[1], box[3]] : box;
+      if (!places.has(id)) places.set(id, place);
+      assert.deepEqual(place, places.get(id), `${name}: ${id} has moved`);
     }
     if (!sheet) for (const id of VIEWS.filter((one) => now[one])) {
       if (!places.has('row')) places.set('row', now[id].box[1]);
@@ -54,14 +56,14 @@ test('A1, A3, A6: at every phone size each state has its controls and no others,
   const WAITS = ['cancel', 'cut'];
   const upright = size[0] < size[1];
   await pause(page);
-  await is('blank', ['home', 'zoom', 'fold', ...TOOLS], { zoom: 'Zoom', fold: 'Folded', tool: 'Draw', shapes: 'Shapes' });
+  await is('blank', ['home', 'zoom', 'fold', ...TOOLS, 'describe-here'], { zoom: 'Zoom', fold: 'Folded', tool: 'Draw', shapes: 'Shapes' });
   await app.drag(DIAMOND);
   await is('a line', ['home', 'zoom', 'fold', ...WAITS], { cut: 'Cut' });
   await go(app, 'cut');
   await shows('whole');
   await is('a cut', ['home', 'level', 'undo', 'redo', 'zoom', 'fold', ...TOOLS, 'unfold'], { unfold: 'Done' });
   await go(app, 'undo');
-  await is('undone', ['home', 'undo', 'redo', 'zoom', 'fold', ...TOOLS]);
+  await is('undone', ['home', 'undo', 'redo', 'zoom', 'fold', ...TOOLS, 'describe-here']);
   await go(app, 'redo');
   await app.drag(SPLITS);
   await is('a line that splits', ['home', 'level', 'undo', 'redo', 'zoom', 'fold', 'flip', ...WAITS], { flip: 'Swap sides' });
@@ -114,7 +116,7 @@ test('A3, A10: at every computer size the panel has its controls in order, dimme
     return Boolean(e.closest('[inert]')) && Math.min(...seen) < 0.6;
   }));
   await pause(page);
-  await is('blank', ['home', ...GROUP]);
+  await is('blank', ['home', ...GROUP, 'describe-here']);
   await app.drag(DIAMOND);
   await is('a line', ['home', ...GROUP, 'cancel', 'cut'], { cut: 'Cut' });
   assert.deepEqual(await dimmed(), [true, true, true]);
@@ -139,7 +141,7 @@ test('A3, A10: at every computer size the panel has its controls in order, dimme
   assert.deepEqual(await dimmed(), [false, false, false], 'the shapes stay usable');
   await go(app, 'cancel');
   await go(app, 'undo');
-  await is('undone', ['home', 'undo', 'redo', ...GROUP]);
+  await is('undone', ['home', 'undo', 'redo', ...GROUP, 'describe-here']);
   assert.deepEqual(app.errors, []);
 })));
 

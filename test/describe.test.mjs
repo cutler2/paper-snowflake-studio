@@ -20,31 +20,16 @@ const FEEDBACK = ['Which AI drew these, and how did it do?', 'Send feedback', 'O
 /** A build whose flakes come slowly: each step of making one rests this long. */
 const slowly = (ms) => rebuilt({ 'picking.js': (text) => text.replace('setTimeout(done);', `setTimeout(done, ${ms});`) });
 
-test('1: without the flag nothing of Describe is in the page or stored, and with it in any form it shows for that visit only', async () => {
+test('1: everyone has Describe, marked Beta, and an old link with ?beta opens the same page', async () => {
   const context = await open({ title: true });
   const { page } = context;
-  for (const query of ['', '?other=1', '?beta', '?beta=1', '?x=1&beta', '']) {
+  for (const query of ['', '?beta']) {
     await page.goto(PAGE + query);
-    const on = /beta/.test(query);
-    assert.equal(await page.isVisible('#describe-title'), on, query);
-    const seen = await page.evaluate(() => {
-      const all = [...document.body.querySelectorAll('*:not(script)')];
-      return all.flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data)
-        .concat(['aria-label', 'title', 'alt', 'href', 'placeholder'].map((name) => (e.getAttribute(name) ?? '').replace(/^data:.*/s, '')))).join(' ');
-    });
-    assert.equal(seen.match(/describe|chatgpt|claude|gemini|\bAI\b|\bbeta\b/i) !== null, on, `"${query}": ${seen.match(/.{20}(describe|chatgpt|claude|gemini|\bAI\b|\bbeta\b)/i)}`);
-    assert.doesNotMatch(seen, /anthropic|api key/i);
+    assert.deepEqual([(await wordsOf(page, 'describe-title')).join(' '), await page.evaluate(() => ['describe-title', 'describe-here'].map((id) => { const e = document.getElementById(id); return [e.getAttribute('aria-label'), e.getAttribute('aria-describedby')]; }))], ['Describe Beta', [['Describe, beta', null], ['Describe, beta', null]]], query);
     assert.equal(await page.evaluate(() => sessionStorage.length), 0, query);
-    if (!on) assert.equal(await page.locator('[data-beta]').count(), 0);
-    else assert.deepEqual([(await wordsOf(page, 'describe-title')).join(' '), await page.evaluate(() => ['describe-title', 'describe-here'].map((id) => { const e = document.getElementById(id); return [e.getAttribute('aria-label'), e.getAttribute('aria-describedby')]; }))], ['Describe Beta', [['Describe, beta', null], ['Describe, beta', null]]]);
+    assert.doesNotMatch(await page.content(), /api key/i);
   }
   assert.deepEqual([context.requests.filter((url) => !/^(file|data|blob):/.test(url)), context.errors], [[], []]);
-});
-
-test('1: with the setting on, everyone has it', async () => {
-  const url = await rebuilt({ 'config.js': (text) => text.replace('DESCRIBE_FOR_ALL = false', 'DESCRIBE_FOR_ALL = true') });
-  const { page } = await open({ url, title: true });
-  assert.ok(await page.isVisible('#describe-title'));
 });
 
 test('2, 3: on a phone each screen has the words of the spec and no others, with step 1 alone, and then one step at a time', async () => {
@@ -345,7 +330,7 @@ test('11: pictures of what the person named come first and start selected, or al
 });
 
 test('13: with flakes made slowly, each comes in its ranked place, and can be opened before the last is done', async () => {
-  const url = `${await slowly(60)}?beta`;
+  const url = await slowly(60);
   for (const options of BOTH) {
     const app = await beta({ url, ...options });
     const { page } = app;
@@ -403,7 +388,7 @@ test('13: a press held while another flake arrives opens the flake it began on, 
 });
 
 test('15, 16: what fits nowhere is named, a style or a selection makes new flakes from what is then selected, and the same ones are not made again', async () => {
-  const url = `${await rebuilt({ 'compose.js': (text) => text.replace('if (!pictures.length) return null;', "pictures = pictures.filter(({ name }) => !/teacups|stars/.test(name)); if (!pictures.length || style === 'crystal') return null;") })}?beta`;
+  const url = await rebuilt({ 'compose.js': (text) => text.replace('if (!pictures.length) return null;', "pictures = pictures.filter(({ name }) => !/teacups|stars/.test(name)); if (!pictures.length || style === 'crystal') return null;") });
   const [dog, house] = BEACH.answer.pictures;
   const answer = { ...BEACH.answer, pictures: [{ ...dog, name: 'dogs' }, { ...house, name: 'umbrellas' }, { ...dog, name: 'teacups' }, { ...dog, name: 'stars' }] };
   for (const options of BOTH) {
@@ -444,7 +429,7 @@ test('15, 16: what fits nowhere is named, a style or a selection makes new flake
 
 const RESTING = { 'picking.js': (text) => text.replace('setTimeout(done);', 'setTimeout(done, 40); window.rests = (window.rests ?? 0) + 1;') };
 test('16: after leaving half way no work goes on, and on return three flakes or more are there, and fewer are made again', async () => {
-  const url = `${await rebuilt(RESTING)}?beta`;
+  const url = await rebuilt(RESTING);
   for (const [way, options, least] of [['Close', {}, 3], ['Back', {}, 1], ['Change the pictures', {}, 3], ['Close', wide, 1], ['Change the pictures', wide, 3]]) {
     const app = await beta({ url, ...options });
     const { page } = app;
@@ -484,7 +469,7 @@ test('14: time while the page is hidden is not counted, and a mix that ran out o
       document.dispatchEvent(new Event('visibilitychange'));
     };
   });
-  const app = await beta({ url: `${await rebuilt(RESTING)}?beta`, before });
+  const app = await beta({ url: await rebuilt(RESTING), before });
   const { page } = app;
   await app.describe({ words: 'Something nice', flakes: false });
   await page.waitForTimeout(350);
@@ -758,6 +743,10 @@ test('3: an app or website link opens step 3 and is followed, an app that is mis
       await alone.go('#apps a:nth-child(2)');
       await alone.page.waitForTimeout(1300);
       assert.deepEqual([tabs.map((tab) => tab.url()), await tabs[0].evaluate(() => window.opener), await shown(alone, 'apps', 'paste-box'), await alone.page.textContent('#apps-message'), alone.errors], [[sites[1]], null, ['paste-box'], '', []]);
+      // The new tab has no copy of what this tab keeps.
+      assert.equal((await alone.kept()).copied.length > 0, true);
+      await tabs[0].goto(PAGE);
+      assert.equal(await tabs[0].evaluate(() => sessionStorage.length), 0);
       // While it may still open the button is busy, and pressing it again does nothing.
       const busy = await beta(options);
       await busy.request();
@@ -852,7 +841,7 @@ test('20: a full session makes no request but the page itself', async () => {
   await Promise.all([page.waitForEvent('download'), app.press('#share')]);
   await app.printScreen();
   await app.press('#print');
-  assert.deepEqual(app.requests.filter((url) => !/^(data|blob):/.test(url)), [`${PAGE}?beta`]);
+  assert.deepEqual(app.requests.filter((url) => !/^(data|blob):/.test(url)), [PAGE]);
   assert.deepEqual(await page.evaluate(() => Object.keys(sessionStorage)), ['paper-snowflake-studio describe']);
   const page2 = await readFile(new URL('../dist/paper-snowflake-studio.html', import.meta.url), 'utf8');
   assert.doesNotMatch(page2, /connect-src/);

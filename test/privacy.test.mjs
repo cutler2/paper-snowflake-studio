@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { DIAMOND, open, pdfPages, readPdf, run } from './browser.mjs';
-import { SPEC, beta } from './describing.mjs';
+import { beta } from './describing.mjs';
 import { COMPUTERS, DESIGN, PHONES, active, computer, isTitle, phone, press, tabTo, where } from './screen.mjs';
 
 const calm = { reducedMotion: 'reduce' };
@@ -24,8 +24,8 @@ async function go(app, id) {
 const heard = async (app) => (await app.cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored)
   .map((n) => ({ role: n.role?.value, name: n.name?.value ?? '', description: n.description?.value ?? '', level: n.properties?.find((p) => p.name === 'level')?.value.value }));
 
-test('2, 12: Privacy has the words of the spec and no others, as headings, paragraphs and one list, and its links say that they open a new tab', async () => {
-  assert.equal(TEXT.length, 20);
+test('2, 12: Privacy has the words of the spec and no others, as headings, paragraphs and two lists, and its links say that they open a new tab', async () => {
+  assert.equal(TEXT.length, 29);
   const app = await at();
   await go(app, 'to-privacy');
   const seen = await app.page.evaluate(() => [...document.querySelectorAll('#privacy :is(h2, h3, p, li, button)')].map((e) => [e.tagName, e.innerText]));
@@ -34,11 +34,11 @@ test('2, 12: Privacy has the words of the spec and no others, as headings, parag
   const tree = await heard(app);
   assert.ok(tree.some(({ role, name }) => role === 'dialog' && name === 'Privacy'));
   assert.deepEqual(tree.filter(({ role }) => role === 'heading').map(({ name, level }) => [name, level]), [
-    ['Privacy', 2], ['What you make', 3], ['What stays on your device', 3], ['Who runs the website', 3], ['Children', 3], ['Changes', 3], ['Questions', 3], ['Terms', 2],
+    ['Privacy', 2], ['What you make', 3], ['What stays on your device', 3], ['Who runs the website', 3], ['Describe', 3], ['Children', 3], ['Changes', 3], ['Questions', 3], ['Terms', 2],
   ]);
-  assert.equal(tree.filter(({ role }) => role === 'list').length, 1);
-  assert.equal(tree.filter(({ role }) => role === 'listitem').length, 4);
-  assert.deepEqual(seen.slice(-4).map(([tag]) => tag), ['LI', 'LI', 'LI', 'LI']);
+  assert.equal(tree.filter(({ role }) => role === 'list').length, 2);
+  assert.equal(tree.filter(({ role }) => role === 'listitem').length, 9);
+  assert.deepEqual(seen.slice(-6).map(([tag]) => tag), Array(6).fill('LI'));
   assert.deepEqual(tree.filter(({ role }) => role === 'link').map(({ name }) => name), LINKS.slice(1).map(([, words]) => `${words} (opens in a new tab)`));
   await go(app, 'close-privacy');
   await go(app, 'to-about');
@@ -46,24 +46,10 @@ test('2, 12: Privacy has the words of the spec and no others, as headings, parag
   assert.deepEqual([link.name, link.description, more, app.errors], ['Send feedback (opens in a new tab)', 'Opens GitHub. Posts are public, so leave out anything personal.', [], []]);
 });
 
-test('010, 2: with Describe, its lines stand in their places, and the rest is as it was', async () => {
-  const added = SPEC.match(/^> .+$/gm).map((line) => line.slice(2));
-  assert.equal(added.length, 5);
-  const [children, wrong, terms] = ['Describe is for adults. If a child has an idea for a snowflake, a grown-up should type it in.', 'Describe uses AI, which can get a design wrong.', 'You use your AI app under its own terms, and pay anything it charges.'];
-  const after = (start, lines) => { const at = all.findIndex((line) => line.startsWith(start)); assert.ok(at > 0, start); all.splice(at + 1, 0, ...lines); };
-  const all = [...TEXT];
-  after('GitHub hosts this site.', ['Describe', ...added]);
-  after("We don't ask anyone", [children]);
-  all.push(wrong, terms);
+test('010: Privacy on the steps opens the same page, at its heading Describe, and leads back', async () => {
   for (const [size, options] of SIZES) {
     const app = await beta(options);
     const { page } = app;
-    await go(app, 'to-privacy');
-    assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.getElementById('privacy').scrollTop]), ['privacy-title', 0]);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#privacy :is(h2, h3, p, li)')].map((e) => e.innerText)), all);
-    assert.ok(await page.evaluate(() => { const e = document.getElementById('privacy'); return e.scrollWidth <= e.clientWidth; }), `${size}`);
-    await go(app, 'close-privacy');
-    // From the steps it opens at its own heading, and leads back to where it was opened.
     await go(app, 'describe-title');
     await go(app, 'describe-privacy');
     const { focus, top, row } = await page.evaluate(() => ({ focus: document.activeElement.id, top: document.activeElement.getBoundingClientRect().top, row: document.querySelector('#privacy .top').getBoundingClientRect().bottom }));
@@ -72,15 +58,6 @@ test('010, 2: with Describe, its lines stand in their places, and the rest is as
     await go(app, 'close-privacy');
     assert.equal(await active(page), 'describe-privacy');
     assert.deepEqual(app.errors, []);
-  }
-});
-
-test('3: nothing shown or spoken on the title, About or Privacy is about Describe, an AI app or beta', async () => {
-  const { page } = await at();
-  for (const id of ['title', 'about', 'privacy']) {
-    const words = await page.evaluate((name) => { const e = document.getElementById(name); return e.textContent + [...e.querySelectorAll('[aria-label], [title], [alt]')].map((x) => ['aria-label', 'title', 'alt'].map((a) => x.getAttribute(a)).join(' ')).join(' '); }, id);
-    assert.ok(words.length > 50);
-    assert.doesNotMatch(words, /describe|chatgpt|claude|gemini|\bAI\b|\bbeta\b/i, id);
   }
 });
 
