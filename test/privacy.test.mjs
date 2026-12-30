@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { DIAMOND, open, pdfPages, readPdf, run } from './browser.mjs';
-import { beta } from './describing.mjs';
 import { COMPUTERS, DESIGN, PHONES, active, computer, isTitle, phone, press, tabTo, where } from './screen.mjs';
 
 const calm = { reducedMotion: 'reduce' };
@@ -44,21 +43,6 @@ test('2, 12: Privacy has the words of the spec and no others, as headings, parag
   await go(app, 'to-about');
   const [link, ...more] = (await heard(app)).filter(({ role }) => role === 'link');
   assert.deepEqual([link.name, link.description, more, app.errors], ['Send feedback (opens in a new tab)', 'Opens GitHub. Posts are public, so leave out anything personal.', [], []]);
-});
-
-test('010: Privacy on the steps opens the same page, at its heading Describe, and leads back', async () => {
-  for (const [size, options] of SIZES) {
-    const app = await beta(options);
-    const { page } = app;
-    await go(app, 'describe-title');
-    await go(app, 'describe-privacy');
-    const { focus, top, row } = await page.evaluate(() => ({ focus: document.activeElement.id, top: document.activeElement.getBoundingClientRect().top, row: document.querySelector('#privacy .top').getBoundingClientRect().bottom }));
-    assert.equal(focus, 'about-describe');
-    assert.ok(top >= row - 1 && top < size[1] - 40, `${size}: the heading is at ${top}, below ${row}`);
-    await go(app, 'close-privacy');
-    assert.equal(await active(page), 'describe-privacy');
-    assert.deepEqual(app.errors, []);
-  }
 });
 
 test('5: the flake with hearts in About is at least 64 points across at every size', () => Promise.all(SIZES.map(async ([size, options]) => {

@@ -233,7 +233,7 @@ test('with the keyboard of a phone up, the steps end above it, and every control
     assert.equal((await page.locator(`#${id}`).boundingBox()).height, 664);
   };
   await app.go('#describe-title');
-  await fits('describe', 'words', ['words', 'copy', 'close-describe', 'describe-privacy']);
+  await fits('describe', 'words', ['words', 'copy', 'close-describe']);
   // On its side there is only room for the description.
   await page.setViewportSize({ width: 844, height: 340 });
   await page.evaluate(() => { document.getElementById('describe').scrollTop = 0; window.keyboard(150); });
@@ -245,7 +245,7 @@ test('with the keyboard of a phone up, the steps end above it, and every control
   await page.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); });
   await app.go('#row-3');
   await app.go('#paste');
-  await fits('describe', 'paste-box', ['paste-box', 'paste', 'row-1', 'close-describe', 'describe-privacy']);
+  await fits('describe', 'paste-box', ['paste-box', 'paste', 'row-1', 'close-describe']);
   for (const id of ['paste-box', 'words']) assert.ok(await page.evaluate((name) => parseFloat(getComputedStyle(document.getElementById(name)).fontSize), id) >= 16, 'so that an iPhone does not zoom in');
 });
 
@@ -264,14 +264,7 @@ test('22: by keyboard alone from the title to a picked flake, with the focus alw
     const first = await tree();
     assert.ok(named(first, 'dialog').includes('Describe your snowflake') && named(first, 'textbox').includes('1 What is your flake about?'));
     assert.ok(named(first, 'heading').includes('2 Open your AI app'));
-    // Privacy, there and back.
-    await tabTo(page, 'describe-privacy');
-    await enter();
-    assert.deepEqual([await app.shows('privacy'), await active(page)], [true, 'about-describe']);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(100);
-    assert.deepEqual([await app.shows('privacy'), await active(page)], [false, 'describe-privacy']);
-    await tabTo(page, 'words', 'Shift+Tab');
+    await tabTo(page, 'words');
     await page.keyboard.type(BEACH.words);
     await tabTo(page, 'copy');
     await app.heard();

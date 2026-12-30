@@ -30,7 +30,7 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 | Step 2 | "2 Open your AI app". "Your request is copied. Paste it into a new chat and send it." "ChatGPT", "Claude", "Gemini". "Copy again", which says "Copied" for 2 seconds |
 | Step 3 | "3 Paste the answer". "The answer is a block of code. Tap its Copy button." ("Click" for a mouse.) "Paste it here", in the box. "Paste". "I didn't get code". "See your pictures", on a phone once there is an answer |
 | Help, under "I didn't get code" | "Send this in the same chat: Reply with only the JSON, in one code block. If that doesn't help, try another AI app." |
-| Bottom | "Design it myself", "New description", "Privacy", which look like links |
+| Bottom | "Design it myself" and "New description", which look like links |
 
 ### Step 1
 - The counter, its words and its limit of 200 are as in 007. Over 200, Copy the request is spoken as unavailable, and pressing it repeats why. With nothing written: "Write something first."
@@ -78,7 +78,7 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 - **Removed in this change (D):** `src/ask.js`, `SCHEMA` and the old instructions, the key screens, the wait, Remove my key, and their styles, tests and words, then `changes/010-bring-your-ai/trial/`.
 
 ### Privacy and Terms
-All privacy text is on the one Privacy page, opened from the title **(CEO, 2026-12-30)**. Its words are in `changes/008-privacy-page/spec.md`. Privacy on the steps opens the same page, at the heading Describe.
+All privacy text is on the one Privacy page, opened from the title **(CEO, 2026-12-30)**. Its words are in `changes/008-privacy-page/spec.md`. Nothing in Describe links to it.
 
 ### Looks, keyboard and speech
 - Focus goes to the heading of whatever opens: step 2 after Copy, Pick your pictures after a good paste, Pick one after Make flakes. After a problem it stays on the button pressed. Closing returns it to what opened Describe. It stays on its flake when others arrive.

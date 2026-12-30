@@ -39,13 +39,13 @@ test('2, 3: on a phone each screen has the words of the spec and no others, with
   const top = ['Describe your snowflake', 'Beta'];
   const [two, three] = ['2 Open your AI app', '3 Paste the answer'];
   await app.go('#describe-title');
-  assert.deepEqual(await wordsOf(page, 'describe'), [...top, ...OPENING, '1 What is your flake about?', 'Copy the request', two, three, 'Design it myself', 'Privacy']);
+  assert.deepEqual(await wordsOf(page, 'describe'), [...top, ...OPENING, '1 What is your flake about?', 'Copy the request', two, three, 'Design it myself']);
   assert.deepEqual(await shown(app, 'row-1', 'row-2', 'row-3'), [], 'nothing opens steps 2 and 3');
   await app.request();
-  assert.deepEqual(await wordsOf(page, 'describe'), [...top, `1 ${BEACH.words}`, two, ...APPS, three, 'Design it myself', 'New description', 'Privacy']);
+  assert.deepEqual(await wordsOf(page, 'describe'), [...top, `1 ${BEACH.words}`, two, ...APPS, three, 'Design it myself', 'New description']);
   await app.go('#row-3');
   const steps = [...top, `1 ${BEACH.words}`, two, three, 'The answer is a block of code. Tap its Copy button.', 'Paste', "I didn't get code"];
-  const bottom = ['Design it myself', 'New description', 'Privacy'];
+  const bottom = ['Design it myself', 'New description'];
   assert.deepEqual(await wordsOf(page, 'describe'), [...steps, ...bottom]);
   assert.equal(await page.getAttribute('#row-1', 'aria-label'), `Step 1, change: ${BEACH.words}`);
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#describe h3')].map((e) => e.innerText)), [`1 ${BEACH.words}`, two, three]);
@@ -78,7 +78,7 @@ test('2, 3: on a computer one step is open at a time too, with the uncut flake, 
   const app = await beta(wide);
   const { page } = app;
   await app.go('#describe-title');
-  assert.deepEqual(await wordsOf(page, 'describe'), ['Describe your snowflake', 'Beta', ...OPENING, '1 What is your flake about?', 'Copy the request', '2 Open your AI app', '3 Paste the answer', 'Design it myself', 'Privacy']);
+  assert.deepEqual(await wordsOf(page, 'describe'), ['Describe your snowflake', 'Beta', ...OPENING, '1 What is your flake about?', 'Copy the request', '2 Open your AI app', '3 Paste the answer', 'Design it myself']);
   const right = async () => [await shown(app, 'describe-picture', 'picturing', 'choices'), await page.evaluate(() => Math.min(...['describe-picture', 'picturing', 'choices'].map((id) => document.getElementById(id).getBoundingClientRect()).filter(({ width }) => width).map(({ left }) => left)) > document.getElementById('describe-form').getBoundingClientRect().right)];
   assert.deepEqual(await right(), [['describe-picture'], true]);
   await app.request();
@@ -234,9 +234,6 @@ test('6: Paste, the box that stands in for it, and the keyboard each take an ans
     await keyed.request();
     await keyed.go('#row-3');
     assert.equal(await keyed.shows('picturing'), false);
-    await keyed.go('#describe-privacy');
-    assert.equal(await pasteKey(keyed.page, 'about-describe', text), false, 'under Privacy');
-    await keyed.go('#close-privacy');
     assert.equal(await pasteKey(keyed.page, 'title-3', text), true);
     await taken(keyed, 'the keyboard');
   }
@@ -559,21 +556,6 @@ test('14: time while the page is hidden is not counted, and a mix that ran out o
   assert.deepEqual(app.errors, []);
 });
 
-test('6: a clipboard that is read only after Privacy was opened is dropped', async () => {
-  const app = await beta();
-  const { page } = app;
-  await app.request();
-  await page.evaluate(() => { window.clip.wait = new Promise((done) => { window.letGo = done; }); });
-  await app.paste();
-  await app.go('#describe-privacy');
-  await page.evaluate(() => window.letGo());
-  await page.waitForTimeout(100);
-  assert.deepEqual(await shown(app, 'privacy', 'pictures'), ['privacy']);
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(100);
-  assert.deepEqual([await shown(app, 'privacy', 'pictures', 'paste', 'see-pictures'), app.errors], [['paste'], []]);
-});
-
 test('with the flag and motion, Done opens the finish screen, and no id is there twice', async () => {
   const app = await beta({ title: false, reducedMotion: 'no-preference' });
   const { page } = app;
@@ -736,13 +718,7 @@ test('Back closes the screen on top, Close and Escape leave Describe from each, 
     assert.equal(await app.shows(screen), false);
   }
   assert.ok(await isTitle(page));
-  // Privacy lies over the steps, and only it closes.
-  await app.go('#describe-title');
-  assert.ok(await app.shows('paste'));
-  await app.go('#describe-privacy');
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(100);
-  assert.deepEqual([await app.shows('describe'), await active(page), app.errors], [true, 'describe-privacy', []]);
+  assert.deepEqual(app.errors, []);
 });
 
 test('3: a double tap on Copy opens step 2 only, and leaving the page keeps the place in the flakes on a computer', async () => {
@@ -860,7 +836,7 @@ test('3: an app or website link opens step 3 and is followed, an app that is mis
   assert.ok(top >= 0 && bottom <= 420, `${top} to ${bottom}`);
 });
 
-test('23: turning a phone or resizing a window loses nothing, at each place, also while Privacy lies over it', async () => {
+test('23: turning a phone or resizing a window loses nothing, at each place', async () => {
   const app = await beta(wide);
   const { page } = app;
   const size = async (width, height) => { await page.setViewportSize({ width, height }); await page.waitForTimeout(150); };
@@ -894,11 +870,7 @@ test('23: turning a phone or resizing a window loses nothing, at each place, als
   await app.go('#row-2');
   await size(1280, 720);
   await app.go('#make');
-  await app.go('#describe-privacy');
   await size(390, 664);
-  assert.deepEqual([await app.shows('privacy'), await active(page)], [true, 'about-describe']);
-  await app.go('#close-privacy');
-  await page.waitForTimeout(100);
   assert.deepEqual([await app.shows('describe'), await value(page), await app.tiles()], [true, BEACH.words, tiles]);
   assert.deepEqual(app.errors, []);
 });

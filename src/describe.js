@@ -64,10 +64,10 @@ async function copy(text) {
 
 /**
  * `announce` says something to a screen reader, `forHand` turns words for a finger into words for what is used, `pick` opens
- * a design in the designer, `openPrivacy` opens Privacy over these screens, and `designMyself` opens the designer. The functions
- * it returns are described where they are.
+ * a design in the designer, and `designMyself` opens the designer. The functions it returns
+ * are described where they are.
  */
-export function createDescribe({ announce, forHand, pick, openPrivacy, designMyself }) {
+export function createDescribe({ announce, forHand, pick, designMyself }) {
   // What is kept for a reload. `place` is 'steps', 'pictures' or 'flakes', `step` is the one that is open, and `open` is also
   // true while a picked flake is in the designer.
   const state = kept.load() ?? { open: false, place: 'steps', step: 1, copied: '', pasted: '', chosen: [], style: 'natural' };
@@ -216,7 +216,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
 
   /** The window has changed between a phone's and a computer's. Nothing is lost, and no work stops. */
   function refit() {
-    if (PRINTING.matches || !isOpen('describe') || isOpen('privacy')) return;
+    if (PRINTING.matches || !isOpen('describe')) return;
     const focused = document.activeElement;
     // Someone who is at the steps stays there, though more stands beside them on a computer.
     if (!COMPUTER.matches && state.place !== 'steps' && $('describe-form').contains(focused)) {
@@ -479,11 +479,6 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   onPress('close-pictures', closeScreen);
   onPress('see-pictures', () => go('pictures'));
   onPress('change-pictures', () => (COMPUTER.matches ? go('pictures') : closeScreen()));
-  onPress('describe-privacy', () => {
-    reading = null; // an answer must not open the pictures over Privacy
-    // The window may have turned meanwhile. This waits until the closing is done, as Back may close the steps too.
-    openPrivacy($('describe-privacy'), () => queueMicrotask(refit));
-  });
   onPress('design-myself', () => {
     leave();
     designMyself();

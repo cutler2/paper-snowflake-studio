@@ -28,20 +28,19 @@ function show(id, on) {
 
 /**
  * Show a screen, or the designer. When it closes, `closed` is called and then `back` gets the focus, or the flake if `back` is gone. With
- * `beside`, what was there can still be used. The focus goes to the heading or first button, or to the place `at`, which comes into view.
+ * `beside`, what was there can still be used. The focus goes to the heading or first button.
  */
-export function openScreen(id, back, closed = () => {}, { beside = false, at } = {}) {
+export function openScreen(id, back, closed = () => {}, { beside = false } = {}) {
   under().inert = !beside;
   open.push({ id, back, closed, beside });
-  enter(id, at);
+  enter(id);
   settle();
 }
 
-function enter(id, at) {
+function enter(id) {
   show(id, true);
   $(id).scrollTop = 0;
-  at?.scrollIntoView();
-  (at ?? $(id).querySelector('#home, #demo-next, #stop-fall, #keep-flake, h2[tabindex], [aria-checked="true"]')).focus({ preventScroll: true });
+  $(id).querySelector('#home, #demo-next, #stop-fall, #keep-flake, h2[tabindex], [aria-checked="true"]').focus({ preventScroll: true });
   appeared({ byPress: true });
 }
 
