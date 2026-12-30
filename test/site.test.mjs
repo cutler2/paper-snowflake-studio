@@ -36,7 +36,7 @@ const headOf = (html) => html.slice(0, html.indexOf('</head>'));
 const tagsOf = (html) => [...headOf(html).matchAll(/<(?:meta|link)\b[^>]*>/g)].map(([tag]) => {
   const get = (name) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
   return [get('name') ?? get('property') ?? get('rel') ?? 'charset', get('content') ?? get('href') ?? get('charset')];
-}).filter(([name]) => !['charset', 'viewport', 'icon'].includes(name));
+}).filter(([name]) => !['charset', 'referrer', 'viewport', 'icon'].includes(name));
 
 /** The header of a PNG, and whether any of it can be transparent. */
 function png(bytes) {

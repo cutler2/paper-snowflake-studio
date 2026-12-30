@@ -14,8 +14,8 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 
 ### Getting around
 - Only with `?beta`, or the constant in `src/config.js`. The normal address shows, stores and does nothing new. **(D)** The Describe buttons keep the tag "Beta" and lose "Needs a Claude API key", shown and spoken. **(D)**
-- **Phone:** step 1 is open alone, and steps 2 and 3 are open together once a request was copied, as in the layout. A step that isn't open is a row. **(D)** Steps 2 and 3 can't be opened until then. A step already reached opens again by its row and keeps what is in it. Pick your pictures and Pick one are screens of their own.
-- **Computer:** all three steps are open on the left. The right shows the uncut flake of today, then Pick your pictures, then Pick one in the same place. **(D)**
+- One step is open at a time, on a phone and on a computer. The others are rows. **(CEO)** Steps 2 and 3 can't be opened until a request was copied. A step already reached opens again by its row and keeps what is in it. Pick your pictures and Pick one are screens of their own.
+- **Computer:** the steps are on the left. The right shows the uncut flake of today, then Pick your pictures, then Pick one in the same place. **(D)**
 - **The snowflake button** goes to the title from any of Describe's screens, as it does in the designer. Escape goes back to what opened Describe. Both keep everything for the next time. On a phone, Pick your pictures has **Back** instead, to step 3. The browser's Back closes the screen on top. Describe opens again where the person was: the step, the pictures or the flakes.
 - **New description** forgets the words, answer, selection and flakes, and opens step 1. It shows once a request was copied. Copying changed words forgets the old answer and flakes. Copying the same words keeps them until a new answer is accepted.
 - **Design it myself** opens the designer as it is, without the demo. **(D)**
@@ -24,11 +24,11 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 | Where | Text |
 |---|---|
 | Heading, tag, button | "Describe your snowflake", "Beta". The button is the round snowflake of the designer, first in the row, named "Title screen" |
-| Opening, on a phone only with step 1 | "Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This feature is still in beta." |
+| Opening, only with step 1 | "Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This feature is still in beta." |
 | Step 1 | "1 What is your flake about?", which labels the field. "Copy the request" |
 | Step 1 as a row | "1 " and the copied words, cut to one line. Spoken: "Step 1, change: " and the words |
-| Step 2 | "2 Paste it into your AI app". "Start a new chat, paste and send." "ChatGPT", "Claude", "Gemini". "Copy again", which says "Copied" for 2 seconds |
-| Step 3 | "3 Paste the answer here". "The answer is a block of code. Tap its Copy button." ("Click" for a mouse.) "Paste". "I didn't get code". "See your pictures", on a phone once there is an answer |
+| Step 2 | "2 Open your AI app". "Your request is copied. Paste it into a new chat and send it." "ChatGPT", "Claude", "Gemini". "Copy again", which says "Copied" for 2 seconds |
+| Step 3 | "3 Paste the answer". "The answer is a block of code. Tap its Copy button." ("Click" for a mouse.) "Paste it here", in the box. "Paste". "I didn't get code". "See your pictures", on a phone once there is an answer |
 | Help, under "I didn't get code" | "Send this in the same chat: Reply with only the JSON, in one code block. If that doesn't help, try another AI app." |
 | Bottom | "Design it myself", "New description", "Privacy", which look like links |
 
@@ -39,12 +39,12 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 - There is no button for speech. The CEO dropped Speak on 2026-12-29, as it can't be relied on in every browser. A keyboard's own microphone works as in any field.
 
 ### Step 2
-- **On an iPhone or iPad**, ChatGPT is a link to `chatgpt://` and Claude to `claude://`, with no `target`, named "ChatGPT" and "Claude". Under the three buttons stands "No app? Use the website: ChatGPT or Claude.", whose two names link to the web addresses below. The CEO tried both app addresses in Safari on 2026-12-29 and both opened the app. Gemini has none, so it opens the website. iPads that call themselves a Mac are known by their touch points. **(D)**
+- **On an iPhone or iPad**, ChatGPT is a link to `chatgpt://` and Claude to `claude://`, with no `target`, named "ChatGPT" and "Claude". Under the three buttons stands "No app? Use the website: ChatGPT or Claude.", whose two names link to the web addresses below. The CEO tried both app addresses in Safari on 2026-12-29 and both opened the app. Gemini has none, so it opens the website. A pressed app button shows a spinner in place of its name, still with reduced motion, and further taps on it do nothing. If the page is still there after 0.8 seconds, the website opens by itself in a new tab and step 3 opens **(CEO, 2026-12-29)**. If the browser blocks that, step 2 stays, the button becomes a link to the website, and "ChatGPT didn't open. Tap it again for the website." shows. iPads that call themselves a Mac are known by their touch points. **(D)**
 - Everywhere else, and for Gemini, ordinary links to `https://chatgpt.com/`, `https://claude.ai/new` and `https://gemini.google.com/app`, with `target="_blank"` and `rel="noopener noreferrer"`, named "ChatGPT (opens in a new tab)" and so on. Nothing is added to the address. **(D)** The device decides whether its app opens. All addresses are in one place in the code, as they may change.
-- On return on a phone, step 3 is scrolled into view.
+- Tapping a website link opens step 3, and so does an app that opens. So does leaving the page for another app or tab, so that a person who goes there by hand comes back to step 3. Step 2 can be opened again by its row. **(CEO, 2026-12-29, `layout-steps.html`)**
 
 ### Step 3
-- Paste reads the clipboard on that tap. If reading is missing or refused, a box labelled "Paste it here" appears with the focus. It takes what is pasted and stays empty. **(D)**
+- Paste reads the clipboard on that tap. The box above it always shows, takes what is pasted by hand and stays empty. It gets the focus if reading is missing or refused. **(D)**
 - The keyboard shortcut for pasting works anywhere on the screen while step 3 is open. In the description field it pastes into the description. The last 60,000 characters are looked at. The code is never shown. **(D)**
 - Problems are shown above Paste, and any earlier pictures stay:
 
@@ -98,10 +98,10 @@ The line on Describe under Children stays. In Terms, "You are responsible for yo
 
 1. Without `?beta`, nothing shown or spoken mentions Describe, an AI app or beta, nothing new is stored, and Privacy and Terms are as in change 008, except the date. With it, the title and designer buttons say "Describe" and "Beta" only.
 2. All words on the new screens and in Privacy and Terms are those above, character for character, and there are no others but the AI's. No screen or built file holds a word about API keys or Anthropic.
-3. On a phone step 1 is open alone, then steps 2 and 3 together after a copy, and not before. On a computer all three are open, with pictures and flakes to their right.
+3. One step is open at a time, and steps 2 and 3 can't be opened before a copy. An app link, or leaving the page in step 2, opens step 3. On a computer the pictures and flakes are to the right of the steps.
 4. Copy puts the whole request, ending in the description, on the clipboard and opens step 2. With the Clipboard API refused, the older way does the same. With both refused, the message shows and step 1 stays. Empty and 201 characters copy nothing.
 5. The links have exactly the addresses, `target`, `rel` and names above, on an iPhone, an iPad, an Android phone and a computer.
-6. Paste with a saved answer opens Pick your pictures. With reading refused or missing, the box appears with the focus, and pasting there does the same. So does the keyboard shortcut in step 3. No part of the code is ever in the page's text or fields, unless someone pastes it into the description themselves.
+6. Paste with a saved answer opens Pick your pictures. With reading refused or missing, the box gets the focus, and pasting there does the same. So does the keyboard shortcut in step 3. No part of the code is ever in the page's text or fields, unless someone pastes it into the description themselves.
 7. Each row of the problem table gives its words. An answer with text round it, without a code block, with curly quotes, or after our own request in a copied chat is read.
 8. An answer whose names and sentence hold HTML and a script shows them as plain text and runs nothing. No pasted text, of 5 million characters or of 60,000 brackets, holds up the page for more than a second.
 9. No page asks for the microphone, and there is no Speak button.
@@ -114,7 +114,7 @@ The line on Describe under Children stays. In Terms, "You are responsible for yo
 16. A new style or selection makes new flakes only from what is then selected. After leaving half way no work goes on, and on return three or more flakes are still there, while fewer are made again.
 17. A picked flake has no Undo or Redo, and can be cut, printed and shared like any other. Pick another is there until the first own cut and shows the same flakes.
 18. After a reload in step 2, step 3, Pick your pictures and Pick one, Describe opens there with the same words, pictures, selection and style. A new tab has none of it. With storage blocked, the whole journey works.
-19. New description empties the field and the stored entries, and opens step 1. Copying changed words removes the old pictures and flakes.
+19. New description empties the field and the stored entries, and opens step 1. Copying changed words removes the old pictures and flakes. **New flake**, once confirmed, does the same, clears the drawing and leads to the title, from the finished page too (this replaces what changes 005 and 006 say of it).
 20. A full session makes no request but the page itself. The policy has `default-src 'none'` and no `connect-src`, and a request made by the test is blocked. Print, Share and Download still work.
 21. The files and code listed as removed are gone, and nothing refers to them.
 22. By keyboard alone a person gets from the title to a picked flake. The focus is always visible and goes where stated. Each announcement is made once.

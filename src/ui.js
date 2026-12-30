@@ -1017,18 +1017,19 @@ onChoice('sets', chooseSet, onNewPress);
 onChoice('shape', chooseShape, onNewPress);
 onNewPress('cut-out', cutOut); // even when it cannot cut, to repeat why
 
-/** Put an uncut flake in place of this one, for good: nothing brings the old one back. On the title, its opening then plays. */
+/** Start over from the title, where its opening plays. Nothing brings the old flake back, or what Describe made it from. */
 function restart() {
   dropLine(); // a line taken back may still be waiting in Redo
   sheet = null;
   picked = null;
-  describe?.holds(false);
+  describe?.forget();
   change(history.start());
   view.reset();
   point = [0, 60];
   draw();
-  if (!inDesigner()) title.next();
-  $(inDesigner() ? 'stage' : 'name').focus({ preventScroll: true });
+  if (inDesigner()) closeScreen();
+  title.next();
+  $('name').focus({ preventScroll: true });
   announce('New flake.');
   announceScale();
 }
