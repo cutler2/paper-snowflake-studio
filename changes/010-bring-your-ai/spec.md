@@ -80,10 +80,10 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 ### Privacy and Terms, when Describe shows
 The section "Describe and your Claude key" becomes "Describe": a paragraph, a list of three and a paragraph. Privacy on the steps opens there.
 
-> Describe is optional, and the rest of the app works without it. You copy a request into an AI app that you choose, and paste its answer back here.
+> You copy a request into an AI app that you choose, and paste its answer back here.
 > The request holds your description. What the AI app does with it is up to that app's own terms and privacy policy.
-> Your description, the pasted answer and your choices are kept in this browser tab, so that they are still there if the page reloads. Closing the tab or tapping New description removes them. Some browsers bring them back if you reopen the tab.
-> When you tap Paste, the app reads what you last copied. It doesn't read it at any other time.
+> This browser tab keeps your description, the answer and your choices until you close it or tap New description. Some browsers bring them back if you reopen the tab.
+> When you tap Paste, the app reads what you last copied.
 > Leave out full names, addresses and anything else private when you describe your snowflake.
 
 The line on Describe under Children stays. In Terms, "You are responsible for your Claude key and for what it costs." becomes "You use your AI app under its own terms, and pay anything it charges." The date is the release date.

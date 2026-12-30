@@ -16,7 +16,7 @@ These are all the words on the screen except "Close". Each line starting with `>
 
 > Privacy
 > Last updated: December 29, 2026
-> Your snowflakes stay on your device. There is no sign-in, no ads and no tracking.
+> Your snowflakes stay on your device, and nothing tracks you.
 > What you make
 > Your designs are never sent to us. A design is gone when you close the page, unless you print it, or share or download a picture.
 > What stays on your device
@@ -24,7 +24,7 @@ These are all the words on the screen except "Close". Each line starting with `>
 > Who runs the website
 > GitHub hosts this site. It records each visitor's IP address, a number that identifies an internet connection, for security. We don't receive those records. GitHub's privacy statement says more.
 > Children
-> This app is made for families. We don't ask anyone for a name, an email address or any other personal information.
+> We don't ask anyone for a name, an email address or any other personal information.
 > Changes
 > If anything here changes, we'll update this page and the date at the top.
 > Questions

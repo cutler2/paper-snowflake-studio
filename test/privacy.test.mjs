@@ -53,7 +53,7 @@ test('010, 2: with Describe, its lines stand in their places, and the rest is as
   const after = (start, lines) => { const at = all.findIndex((line) => line.startsWith(start)); assert.ok(at > 0, start); all.splice(at + 1, 0, ...lines); };
   const all = [...TEXT];
   after('GitHub hosts this site.', ['Describe', ...added]);
-  after('This app is made for families.', [children]);
+  after("We don't ask anyone", [children]);
   all.push(wrong, terms);
   for (const [size, options] of SIZES) {
     const app = await beta(options);
