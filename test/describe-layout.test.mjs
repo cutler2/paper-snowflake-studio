@@ -233,6 +233,13 @@ test('with the keyboard of a phone up, the steps end above it, and every control
   };
   await app.go('#describe-title');
   await fits('describe', 'words', ['words', 'copy', 'close-describe', 'describe-privacy']);
+  // On its side there is only room for the description.
+  await page.setViewportSize({ width: 844, height: 340 });
+  await page.evaluate(() => { document.getElementById('describe').scrollTop = 0; window.keyboard(150); });
+  const field = await page.locator('#words').boundingBox();
+  assert.ok(field.y >= 0 && field.y + field.height <= 150.5, `the description is at ${field.y}`);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.evaluate(() => window.keyboard(innerHeight));
   await app.request();
   await page.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); });
   await app.go('#paste');
