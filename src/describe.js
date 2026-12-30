@@ -6,7 +6,7 @@ import * as kept from './kept.js';
 import { createPicking } from './picking.js';
 import { drawOpen } from './pictures.js';
 import { requestFor } from './request.js';
-import { COMPUTER, closeScreen, inDesigner, onPress, openScreen } from './screens.js';
+import { COMPUTER, appeared, closeScreen, inDesigner, onPress, openScreen } from './screens.js';
 import { outlineOf } from './title.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +18,7 @@ const TYPED = 20; // characters. Fewer than this in the box for pasting were typ
 const COPIED = 2000; // ms that Copy again says so
 
 const NO_COPY = "Your browser didn't allow copying. Try another browser.";
+const STEPS = [['row-1', 'title-1'], ['row-2', 'title-2'], ['row-3', 'title-3']]; // the row of each when it is not open, and its heading
 const PROBLEM = {
   empty: "There's nothing to paste. Copy the answer in your AI app first.",
   request: "That's the request. Send it in your AI app, then copy the answer.",
@@ -66,7 +67,7 @@ async function copy(text) {
  * it returns are described where they are.
  */
 export function createDescribe({ announce, forHand, pick, openPrivacy, designMyself }) {
-  // What is kept for a reload. `place` is 'steps', 'pictures' or 'flakes', `step` 2 stands for steps 2 and 3, and `open` is also
+  // What is kept for a reload. `place` is 'steps', 'pictures' or 'flakes', `step` is the one that is open, and `open` is also
   // true while a picked flake is in the designer.
   const state = kept.load() ?? { open: false, place: 'steps', step: 1, copied: '', pasted: '', chosen: [], style: 'natural' };
   let isHeld = false; // whether a picked flake is in the designer
@@ -82,7 +83,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   /** Whether the steps themselves can be used, with nothing over them. */
   const inSteps = () => isOpen('describe') && !$('describe').inert;
   /** Whether steps 2 and 3 can be opened. */
-  const isReached = () => Boolean(state.copied || state.pasted);
+  const isReached = () => Boolean(state.copied);
 
   /** Show a message, and say it, also if it is the same again. */
   function tell(id, text) {
@@ -119,10 +120,9 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   const CLOSED = {
     pictures() {
       if (isQuiet) return;
-      Object.assign(state, { place: 'steps', step: 2 });
+      Object.assign(state, { place: 'steps', step: 3 });
       save();
       draw();
-      $('step-3').scrollIntoView({ block: 'nearest' });
     },
     pick() {
       if (isQuiet) return;
@@ -165,7 +165,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     arrange();
     draw();
     stack();
-    const heading = HEADING[place] ?? `title-${state.step}`;
+    const heading = HEADING[place] ?? STEPS[state.step - 1][1];
     $(heading).focus({ preventScroll: true });
     if (COMPUTER.matches || place === 'steps') $(heading).scrollIntoView({ block: 'nearest' });
     if (place === 'flakes') picking.show();
@@ -220,7 +220,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     // Someone who is at the steps stays there, though more stands beside them on a computer.
     if (!COMPUTER.matches && state.place !== 'steps' && $('describe-form').contains(focused)) {
       picking.stop();
-      Object.assign(state, { place: 'steps', step: isReached() && !$('title-1').parentNode.contains(focused) ? 2 : 1 });
+      state.place = 'steps';
       save();
     }
     arrange();
@@ -246,7 +246,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   function draw() {
     const wide = COMPUTER.matches;
     for (const [i, step] of [...document.querySelectorAll('#describe .step')].entries()) {
-      const isShown = wide || (i === 0) === (state.step === 1);
+      const isShown = i + 1 === state.step;
       const [name, row] = step.querySelector('h3').children;
       step.classList.toggle('closed', !isShown);
       step.querySelector('.body').hidden = !isShown;
@@ -254,15 +254,9 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
       row.hidden = isShown || !isReached();
       name.hidden = !row.hidden;
     }
-    if (state.copied) {
-      $('row-1').textContent = `1 ${state.copied}`;
-      $('row-1').setAttribute('aria-label', `Step 1, change: ${state.copied}`);
-    } else {
-      $('row-1').textContent = $('about-words').textContent;
-      $('row-1').removeAttribute('aria-label');
-    }
-    $('describe-intro').hidden = !wide && state.step === 2;
-    $('copy-again').hidden = !state.copied;
+    $('row-1').textContent = `1 ${state.copied}`;
+    $('row-1').setAttribute('aria-label', `Step 1, change: ${state.copied}`);
+    $('describe-intro').hidden = state.step !== 1;
     $('new-description').hidden = !isReached();
     $('see-pictures').hidden = wide || !picking.hasAnswer();
     drawCount();
@@ -280,16 +274,20 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     if (band > before) announce($('words-left').textContent);
   });
 
-  function openStep(step) {
+  /** Open one step, and close the others. On a computer, what stands beside them stays, also the place in it if nothing was pressed. */
+  function toStep(step, byPress = true) {
+    const isElsewhere = !byPress && document.activeElement !== document.body && !$('describe-form').contains(document.activeElement);
+    reading = null;
     state.step = step;
-    go('steps');
+    save();
+    arrange();
+    draw();
+    if (byPress) appeared({ byPress });
+    if (isElsewhere) return;
+    $(STEPS[step - 1][1]).focus({ preventScroll: true });
+    $('describe').scrollTop = 0;
   }
-  for (const [row, step, title] of [['row-1', 1, 'title-1'], ['row-2', 2, 'title-2'], ['row-3', 2, 'title-3']]) {
-    onPress(row, () => {
-      openStep(step);
-      $(title).focus({ preventScroll: true });
-    });
-  }
+  STEPS.forEach(([row], i) => onPress(row, () => toStep(i + 1)));
 
   onPress('copy', async () => {
     if (countLeft() < 0) {
@@ -311,18 +309,12 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     }
     announce('Copied.');
     quiet();
-    state.step = 2;
-    if (inSteps()) toStep2();
-    else save(); // it was left meanwhile
+    if (inSteps()) toStep(2);
+    else { // it was left meanwhile
+      state.step = 2;
+      save();
+    }
   });
-  /** Show steps 2 and 3. On a computer, what stands beside them stays. */
-  function toStep2() {
-    save();
-    arrange();
-    draw();
-    $('title-2').focus({ preventScroll: true });
-    $('title-2').scrollIntoView({ block: 'nearest' });
-  }
 
   let copiedFor = 0; // a timer, while Copy again says "Copied"
   onPress('copy-again', async () => {
@@ -343,10 +335,10 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     $('websites').append('No app? Use the website: ', first, ' or ', second, '.');
     $('websites').hidden = false;
   }
-  // Back from the AI app, what comes next is step 3.
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && inSteps() && !COMPUTER.matches && state.step === 2) $('step-3').scrollIntoView();
-  });
+  // Back from the AI app, what comes next is step 3, however the person went there. The link itself is followed first.
+  const toAnswer = (byPress) => { if (inSteps() && state.step === 2) toStep(3, byPress); };
+  for (const id of ['apps', 'websites']) $(id).addEventListener('click', (event) => { if (event.target.closest('a')) setTimeout(toAnswer, 0, true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) toAnswer(false); });
 
   /** Take what was pasted. It is never shown. */
   function take(pasted) {
@@ -357,16 +349,13 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
       return;
     }
     quiet();
-    $('by-hand').hidden = true;
-    // On a computer an answer can come before anything was copied.
-    Object.assign(state, { copied: state.copied || joined(words.value), step: 2, pasted: endOf(pasted) });
+    Object.assign(state, { step: 3, pasted: endOf(pasted) });
     picking.accept(read, state.copied);
     go('pictures');
     if (read.partly) announce($('partly').textContent);
   }
   function pasteByHand() {
     reading = null;
-    $('by-hand').hidden = false;
     $('paste-box').focus();
   }
   onPress('paste', () => {
@@ -410,7 +399,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     words.value = '';
     band = 0;
     quiet();
-    for (const id of ['by-hand', 'help']) $(id).hidden = true;
+    $('help').hidden = true;
     $('no-code').setAttribute('aria-expanded', 'false');
     isEmptied = true;
     go('steps');

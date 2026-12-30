@@ -6,7 +6,7 @@ const isText = (value) => typeof value === 'string';
 const SOUND = {
   open: (value) => typeof value === 'boolean',
   place: (value) => ['steps', 'pictures', 'flakes'].includes(value),
-  step: (value) => value === 1 || value === 2,
+  step: (value) => [1, 2, 3].includes(value),
   copied: isText,
   pasted: isText,
   chosen: (value) => Array.isArray(value) && value.every((i) => Number.isInteger(i) && i >= 0),

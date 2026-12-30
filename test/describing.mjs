@@ -69,9 +69,10 @@ export async function beta({ url = `${PAGE}?beta`, title = true, clipboard, ...o
     await app.go('#copy');
     await page.waitForTimeout(50);
   };
-  /** Press Paste with this on the clipboard. */
+  /** Press Paste with this on the clipboard, in step 3. */
   app.paste = async (answer = BEACH.answer) => {
     await page.evaluate((text) => { window.clip.text = text; }, typeof answer === 'string' ? answer : JSON.stringify(answer));
+    if (await app.shows('row-3')) await app.go('#row-3');
     await app.go('#paste');
     await page.waitForTimeout(80);
   };
