@@ -64,8 +64,8 @@ All three are real links (`<a>`) that open in a new tab, with `rel="noopener nor
 - **Computers:** the date and the opening sentence go across the top, with two columns below. A section is never split between columns, so no heading is separated from its text. The whole screen scrolls if the window is too short.
 
 ### About
-- The three story paragraphs stay word for word. The last line becomes "No sign-in, no ads and no tracking."
-- Below it come **Send feedback**, a link that looks like the app's outlined buttons, and the note "Opens GitHub. Posts are public, so leave out anything personal." A screen reader hears the note as the link's description.
+- The three story paragraphs stay word for word. The line after them, "No sign-in, no ads and no tracking.", was removed at the CEO's request on 2026-12-30.
+- Below them come **Send feedback**, a link that looks like the app's outlined buttons, and the note "Opens GitHub. Posts are public, so leave out anything personal." A screen reader hears the note as the link's description.
 - **What gives way on the smallest phones:** first the hearts flake shrinks, to no less than 64 pt across. Then the gaps shrink, to no less than 6 pt. Words, text size and touch areas do not give way.
 - **A phone on its side:** Send feedback and its note go under the flake, on the left, because the story already fills the height on the right. The flake shrinks to make room.
 
@@ -78,7 +78,7 @@ The three links share one row, in both states: ordinary, and with the person's o
 1. In both states, the opening screen's links read "How it works", "About", "Privacy", in that order. At every size they are in one row, nothing scrolls, clips or overlaps, and the flake and large buttons are where they were before this change.
 2. The Privacy screen shows "Close" and the `> ` lines above, character for character, in order, and no other words. Headings and list items have the roles described above.
 3. The one Privacy page holds all privacy text, also on Describe, which everyone has since change 010. Nothing mentions Anthropic or keys.
-4. About shows its heading, "Close", the three story paragraphs of `changes/004-splash-screen/intent.md` unchanged, the new last line, "Send feedback" and the note, and nothing else. "We collect nothing about you" is nowhere in the built file.
+4. About shows its heading, "Close", the three story paragraphs of `changes/004-splash-screen/intent.md` unchanged, "Send feedback" and the note, and nothing else. "We collect nothing about you" is nowhere in the built file.
 5. About fits without scrolling, clipping or overlap at every size. The hearts flake is at least 64 pt across, and someone shown a screenshot at 375 by 548 can say that it is a snowflake with hearts.
 6. Privacy never scrolls sideways, and its last line can be scrolled fully into view at every size. Close stays in view and works from the bottom. After closing and reopening, it is at the top.
 7. At computer sizes the sections are in two columns, and each heading is in the same column as all of its text. At phone sizes there is one column.
