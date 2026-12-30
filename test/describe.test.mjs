@@ -12,7 +12,7 @@ const BOTH = [{}, wide];
 const wordsOf = (page, id) => page.evaluate((name) => document.getElementById(name).innerText.split(/\n+/).map((line) => line.trim()).filter(Boolean), id);
 const value = (page) => page.inputValue('#words');
 const shown = async (app, ...ids) => { const all = []; for (const id of ids) if (await app.shows(id)) all.push(id); return all; };
-const OPENING = ['Designing with AI is new here and still an experiment. Please help by bringing your favorite AI: copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here.', 'For adults only.'];
+const OPENING = ['Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This is still an experiment.'];
 const HELP = "Send this in the same chat: Reply with only the JSON, in one code block. If that doesn't help, try another AI app.";
 const FEEDBACK = ['Which AI drew these, and how did it do?', 'Send feedback', 'Opens GitHub. Posts are public, so leave out anything personal.'];
 /** A build whose flakes come slowly: each step of making one rests this long. */

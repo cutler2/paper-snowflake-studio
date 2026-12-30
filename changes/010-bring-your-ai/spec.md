@@ -24,7 +24,7 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 | Where | Text |
 |---|---|
 | Heading, tag, button | "Describe your snowflake", "Beta", "Close" |
-| Opening, on a phone only with step 1 | "Designing with AI is new here and still an experiment. Please help by bringing your favorite AI: copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here." Then, on its own line, "For adults only." |
+| Opening, on a phone only with step 1 | "Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This is still an experiment." |
 | Step 1 | "1 What is your flake about?", which labels the field. "Speak" or "Stop". "Copy the request" |
 | Step 1 as a row | "1 " and the copied words, cut to one line. Spoken: "Step 1, change: " and the words |
 | Step 2 | "2 Paste it into your AI app". "Start a new chat, paste and send." "ChatGPT", "Claude", "Gemini". "Copy again", which says "Copied" for 2 seconds |

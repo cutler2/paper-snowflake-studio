@@ -452,7 +452,6 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 :is(#describe, #pictures) .message { min-height: 0; font-size: 16px; line-height: 1.35; text-align: left; }
 :is(#describe, #pictures) .message:empty { display: none; }
 :is(#describe, #pictures) .message::before { text-align: center; }
-#describe-intro { display: grid; gap: 4px; }
 #describe-form { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; }
 #describe-form > * { flex: none; }
 .step h3 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.4; }
