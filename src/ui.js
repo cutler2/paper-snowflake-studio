@@ -1074,7 +1074,7 @@ function pick(design) {
 
 const title = createTitle(announce, openDesigner, () => demo.play($('to-how')), (...from) => describe.open(...from));
 const describe = createDescribe({
-  announce, forHand, pick, openPrivacy: title.openPrivacy, designMyself: () => { if (!inDesigner()) openDesigner(); },
+  announce, forHand, pick, designMyself: () => { if (!inDesigner()) openDesigner(); },
 });
 onNewPress('describe-here', () => describe.open($('describe-here')));
 onNewPress('pick-another', () => describe.again($('pick-another')));

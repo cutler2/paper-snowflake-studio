@@ -28,8 +28,7 @@ export function outlineOf(n, count = FLAKES[n].length) {
 /**
  * `announce` says something to a screen reader. Returns `play`, `next`, which plays another flake, `show`, for coming back,
  * and `leave`. `show` is given the person's own flake, if there is one: its `outline`, and whether it is `folded`.
- * `design` opens the designer and `demo` plays the demo, for the buttons on How it works. `describe` opens Describe,
- * and `openPrivacy` opens Privacy over other screens, at what it says about Describe.
+ * `design` opens the designer and `demo` plays the demo, for the buttons on How it works. `describe` opens Describe.
  */
 export function createTitle(announce, design, demo, describe) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -140,7 +139,6 @@ export function createTitle(announce, design, demo, describe) {
     endOpening();
     describe($('describe-title'), snow);
   });
-  const openPrivacy = (back, closed) => openScreen('privacy', back, closed, { at: $('about-describe') });
   for (const [id, act] of [['start', design], ['play-demo', demo]]) {
     onPress(id, () => {
       closeScreen();
@@ -165,5 +163,5 @@ export function createTitle(announce, design, demo, describe) {
     next();
     announce('Another flake.');
   });
-  return { play, next, show, leave, openPrivacy };
+  return { play, next, show, leave };
 }

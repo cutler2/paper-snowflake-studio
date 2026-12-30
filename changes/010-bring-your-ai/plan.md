@@ -27,7 +27,7 @@ Read `spec.md` first. `trial/` holds working code for the hard parts: lift it, b
 ## How it works
 **State** in `describe.js`, which is what `kept.js` saves: `{ open, place: 'steps' | 'pictures' | 'flakes', step: 1 | 2, copied, pasted, chosen: [index], style }`. `step` 2 means steps 2 and 3. `pasted` is the last 60,000 characters. `open` is true while Describe is open or a picked flake is in the designer. In memory only: `answer`, from `readPasted(pasted)`, with the named pictures first (a stable sort, so that `chosen` holds after a reload), and `mix = { key, flakes, missing, isDone }`, where `key` is the style and the selection. Only the last mix is kept.
 
-**Screens.** On a phone `describe`, `pictures` and `pick` are stacked with `openScreen`, so the browser's Back works by itself. `open()` puts the stack back up to `place`. `leave()` closes all of ours that are on top without changing `place`, and returns false if none is, as when Privacy lies over them. Closing one by Back sets `place` to the one under it. On a computer the parts of `#pictures` and `#pick` sit in the right side of `#describe`, one at a time.
+**Screens.** On a phone `describe`, `pictures` and `pick` are stacked with `openScreen`, so the browser's Back works by itself. `open()` puts the stack back up to `place`. `leave()` closes all of ours that are on top without changing `place`, and returns false if none is. Closing one by Back sets `place` to the one under it. On a computer the parts of `#pictures` and `#pick` sit in the right side of `#describe`, one at a time.
 
 **Steps on a phone.** Each is an `h3`, a row button and a body. Open: heading and body. Reached but closed: the button, inside the `h3`. Not reached: only the heading. The row of step 2 or 3 opens both.
 
