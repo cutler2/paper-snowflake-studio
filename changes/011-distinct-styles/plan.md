@@ -99,3 +99,5 @@ Measured again, on the test set with the clock stopped:
 | Curve | 0% | 34 to 94% | 0 to 10% |
 
 Pictures are at least 18.0 mm tall, and the largest in each flake at least 24.0 mm.
+
+With the real clock and the processor slowed 4 times: the first flake after 2.6 s at most, all styles done within 20 s, a ready style shown within 50 ms, and at most 165 ms without a rest. All 22 answers ran before the ring was moved, and the answers with the fewest pictures again after it (13 runs). There one mix was short by chance: teeth in Natural, two flakes instead of three.
