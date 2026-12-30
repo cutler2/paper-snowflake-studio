@@ -721,6 +721,7 @@ test('3: an app or website link opens step 3 and is followed, an app that is mis
     const app = await beta(options);
     const { page } = app;
     await app.request();
+    if (options.userAgent) await page.evaluate(() => { window.open = () => null; }); // blocked
     const followed = [];
     await page.exposeFunction('follows', (href) => followed.push(href));
     await page.evaluate(() => addEventListener('click', (event) => { const link = event.target.closest('a'); if (link) { window.follows(link.href); if (!link.target) event.preventDefault(); } }));
@@ -736,8 +737,7 @@ test('3: an app or website link opens step 3 and is followed, an app that is mis
       for (const [i, name] of names.entries()) {
         const link = `#apps a:nth-child(${i + 1})`;
         if (i) await app.go(link);
-        assert.deepEqual([await shown(app, 'apps', 'websites', 'paste-box'), await page.innerText('#apps-message')], [['apps', 'websites'], ''], name);
-        await page.waitForTimeout(1700);
+        await page.waitForTimeout(1000);
         assert.deepEqual([await page.innerText('#apps-message'), await page.getAttribute(link, 'href'), await shown(app, 'apps', 'paste-box')], [`${name} didn't open. Tap it again for the website.`, sites[i], ['apps']]);
         const popup = page.waitForEvent('popup');
         await app.go(link);
@@ -749,19 +749,43 @@ test('3: an app or website link opens step 3 and is followed, an app that is mis
       await app.go('#websites a');
       await page.waitForTimeout(100);
       assert.deepEqual([followed, await shown(app, 'apps', 'paste-box')], [['chatgpt://', sites[0], 'claude://', sites[1], sites[0]], ['paste-box']]);
+      // Where it isn't blocked, the website opens by itself, once, and can't reach this page.
+      const alone = await beta(options);
+      await alone.request();
+      await alone.page.evaluate(() => addEventListener('click', (event) => { if (event.target.closest('a')) event.preventDefault(); }));
+      const tabs = [];
+      alone.context.on('page', (tab) => tabs.push(tab));
+      await alone.go('#apps a:nth-child(2)');
+      await alone.page.waitForTimeout(1300);
+      assert.deepEqual([tabs.map((tab) => tab.url()), await tabs[0].evaluate(() => window.opener), await shown(alone, 'apps', 'paste-box'), await alone.page.textContent('#apps-message'), alone.errors], [[sites[1]], null, ['paste-box'], '', []]);
+      // While it may still open the button is busy, and pressing it again does nothing.
+      const busy = await beta(options);
+      await busy.request();
+      await busy.page.evaluate(() => { window.open = () => null; });
+      const seen = await busy.page.evaluate(() => {
+        let count = 0;
+        addEventListener('click', (event) => { if (event.target.closest('a') && !event.defaultPrevented) { count += 1; event.preventDefault(); } });
+        const link = document.querySelector('#apps a');
+        for (let i = 0; i < 3; i++) link.click();
+        return [count, link.getAttribute('aria-busy'), getComputedStyle(link, '::after').width, document.getElementById('apps-message').textContent];
+      });
+      assert.deepEqual([seen, await shown(busy, 'apps', 'websites', 'paste-box')], [[1, 'true', '22px', ''], ['apps', 'websites']]);
+      await busy.page.waitForTimeout(1000);
+      assert.deepEqual([await busy.page.locator('#apps [aria-busy]').count(), await busy.page.getAttribute('#apps a', 'href')], [0, sites[0]]);
       // An app that opens hides the page, and nothing is said about it.
       const other = await beta(options);
       await other.request();
+      await other.page.evaluate(() => { window.open = () => null; });
       await other.page.evaluate(() => addEventListener('click', (event) => { if (event.target.closest('a')) event.preventDefault(); }));
       await other.go('#apps a');
       await other.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
-      await other.page.waitForTimeout(1700);
+      await other.page.waitForTimeout(1000);
       assert.deepEqual([await shown(other, 'apps', 'paste-box'), await other.page.textContent('#apps-message'), await other.page.getAttribute('#apps a', 'href')], [['paste-box'], '', 'chatgpt://']);
       // The same when it opens late, because the iPhone asked first.
       await other.page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true }));
       await other.go('#row-2');
       await other.go('#apps a');
-      await other.page.waitForTimeout(1700);
+      await other.page.waitForTimeout(1000);
       assert.equal(await other.page.getAttribute('#apps a', 'href'), sites[0]);
       await other.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
       assert.deepEqual([await shown(other, 'apps', 'paste-box'), await other.page.textContent('#apps-message'), await other.page.getAttribute('#apps a', 'href'), other.errors], [['paste-box'], '', 'chatgpt://', []]);

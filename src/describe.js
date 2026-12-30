@@ -27,7 +27,7 @@ const PROBLEM = {
   uncut: 'None of its pictures can be cut. Copy the request again and use it in a new chat.',
 };
 
-const OPENS = 1500; // ms for an app to open
+const OPENS = 800; // ms for an app to open
 // An iPad may call itself a Mac, but a Mac has no touch screen.
 const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -338,19 +338,33 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   }
   // Back from the AI app, what comes next is step 3, however the person went there. The link itself is followed first.
   const toAnswer = (byPress) => {
-    clearTimeout(opening);
+    stopWaiting();
     if (!inSteps() || state.step !== 2) return;
     $('apps-message').textContent = '';
     toStep(3, byPress);
   };
-  // An app that opens hides the page. If that doesn't happen, it is not there, and its button becomes a link to the website.
+  // An app that opens hides the page. If that doesn't happen, it is taken as missing and the website opens. Where
+  // the browser blocks that, because the press was too long ago, the button becomes a link to the website.
   let opening = 0; // a timer, while an app may still open
   let bringBack = () => {}; // puts the button of the app back, if it opens after all, as when the iPhone asks first
-  function awaitApp(link) {
+  function stopWaiting() {
     clearTimeout(opening);
+    $('apps').querySelector('[aria-busy]')?.removeAttribute('aria-busy');
+  }
+  function awaitApp(link) {
+    stopWaiting();
+    $('apps-message').textContent = '';
+    link.setAttribute('aria-busy', 'true');
     opening = setTimeout(() => {
+      stopWaiting();
       if (!inSteps() || state.step !== 2) return;
       const one = AI_APPS.find(({ app }) => app === link.getAttribute('href'));
+      const tab = window.open(one.website, '_blank'); // with 'noopener' it would not tell whether it was blocked
+      if (tab) {
+        tab.opener = null;
+        toAnswer(false);
+        return;
+      }
       const isFocused = document.activeElement === link;
       const website = websiteLink(one);
       link.replaceWith(website);
@@ -362,6 +376,10 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   for (const id of ['apps', 'websites']) {
     $(id).addEventListener('click', (event) => {
       const link = event.target.closest('a');
+      if (link?.ariaBusy) { // pressed again while it may still open
+        event.preventDefault();
+        return;
+      }
       if (link) bringBack = () => {};
       if (link?.target) setTimeout(toAnswer, 0, true);
       else if (link) awaitApp(link);
