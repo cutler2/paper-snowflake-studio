@@ -14,16 +14,17 @@ async function until(isTrue) {
 
 /**
  * Styles that are made on a clock that goes on by 100 ms at each rest. `wanted` is how many flakes each has, `rests` how many rests
- * each flake takes, and `most` how many rests a style takes before it has tried everything.
+ * each flake takes, and `most` how many rests a style takes before it has tried everything. `told` is called with each new flake.
  */
-function madeUp({ wanted = {}, rests = 5, most = 30 } = {}) {
+function madeUp({ wanted = {}, rests = 5, most = 30, told = () => {} } = {}) {
   let clock = 0;
-  const [made, ended, begun] = [[], [], []];
+  const [made, ended, begun, turns] = [[], [], [], []]; // `turns` has a style once for each time that it goes on
   const make = async ({ style, rest, isOver, add }) => {
     begun.push(style);
     let count = 0;
     for (let i = 1; i <= most; i++) {
       await rest();
+      if (turns.at(-1) !== style) turns.push(style);
       if (isOver()) return { missing: ['late'], isLate: true };
       if (i % rests || count >= (wanted[style] ?? 6)) continue;
       made.push(style);
@@ -34,10 +35,13 @@ function madeUp({ wanted = {}, rests = 5, most = 30 } = {}) {
   const styles = createStyles({
     pictures: [], now: () => clock, make,
     breathe: async () => { clock += 100; await new Promise((done) => { setImmediate(done); }); },
-    changed: (style, added) => { if (!added) ended.push([style, clock]); },
+    changed: (style, added) => {
+      if (added) told(style, added);
+      else ended.push([style, clock]);
+    },
   });
   const allDone = () => until(() => STYLE_NAMES.every((name) => styles.of(name).isDone));
-  return { styles, made, ended, begun, allDone, clock: () => clock };
+  return { styles, made, ended, begun, turns, allDone, clock: () => clock };
 }
 const counts = (styles) => STYLE_NAMES.map((name) => styles.of(name).flakes.length);
 
@@ -109,7 +113,8 @@ test('7: each style has its own 5 s, and what is left of 19 s goes to those with
   assert.ok(slow.clock() >= 18_900 && slow.clock() <= 19_300, `${slow.clock()} ms`);
   assert.deepEqual(counts(slow.styles), [4, 1, 0]);
   const at = Object.fromEntries(slow.ended);
-  assert.ok(at.geometric >= 9_900 && at.geometric <= 10_200, `Geometric ended after ${at.geometric} ms`); // after Natural's turn and its own
+  // After its own turn, and Natural's with the 4 s that the turns leave, as Natural is in view and has too few.
+  assert.ok(at.geometric >= 13_900 && at.geometric <= 14_300, `Geometric ended after ${at.geometric} ms`);
   // The third flake of a style that had too few ends it, if its turn is over.
   const late = madeUp({ wanted: { geometric: 6, natural: 6, crystal: 3 }, rests: 18, most: 1000 });
   late.styles.view('crystal');
@@ -133,4 +138,41 @@ test('a style that ran out of time with no flakes is made again when it is chose
   await done.allDone();
   done.styles.view('crystal');
   assert.deepEqual([done.styles.of('crystal').isDone, done.begun.length], [true, 3]);
+});
+
+test('11: a chosen style that used up its turn goes next while there is spare time, and then the others have their whole turns', async () => {
+  const { styles, turns, allDone, clock } = madeUp({ wanted: { geometric: 0, natural: 1, crystal: 0 }, most: 1000 });
+  const spent = (name) => styles.of(name).spent;
+  styles.view('natural');
+  await until(() => clock() >= 6000);
+  assert.ok(spent('natural') >= 5800, `Natural had ${spent('natural')} ms`);
+  styles.view('crystal');
+  await until(() => spent('crystal') >= 1000);
+  const before = [spent('geometric'), spent('crystal')];
+  styles.view('natural');
+  await until(() => spent('natural') >= 8000);
+  assert.ok(spent('geometric') === before[0] && spent('crystal') <= before[1] + 100, 'the others wait');
+  await allDone();
+  for (const name of STYLE_NAMES) assert.ok(spent(name) >= 5000, `${name} had ${spent(name)} ms`);
+  assert.ok(clock() >= 18_900 && clock() <= 19_500, `${clock()} ms`);
+  assert.ok(turns.length <= 7, `it went ${turns.join(', ')}`); // not to and fro at every rest. The last two only end
+});
+
+test('11: once the turns are over, the spare time goes to the chosen style first', async () => {
+  const { styles, allDone, clock } = madeUp({ wanted: { geometric: 1, natural: 6, crystal: 1 }, most: 1000 });
+  styles.view('natural');
+  await until(() => clock() >= 15_500);
+  const before = styles.of('geometric').spent;
+  styles.view('crystal');
+  await allDone();
+  assert.ok(styles.of('geometric').spent <= before + 200, `Geometric had ${before} ms, and then ${styles.of('geometric').spent}`);
+  assert.ok(styles.of('crystal').spent >= 8000 && clock() <= 19_300, `Crystal had ${styles.of('crystal').spent} ms of ${clock()}`);
+});
+
+test('a style whose making or showing fails ends with what it has, and the others go on', async () => {
+  const { styles, ended, allDone } = madeUp({ told: (style, { index }) => { if (style === 'natural' && index === 1) throw new Error('no'); } });
+  styles.view('natural');
+  await allDone();
+  assert.deepEqual([counts(styles), styles.of('natural').missing], [[6, 2, 6], []]);
+  assert.deepEqual(ended.map(([name]) => name), ['natural', 'geometric', 'crystal']);
 });

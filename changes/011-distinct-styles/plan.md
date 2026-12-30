@@ -22,7 +22,7 @@ No edit in `ui.js`, `title.js`, `describe.js`, `index.html`, `describing.mjs`, `
 ## How one session keeps three styles
 `picking.js` holds one session for each answer and selection, in memory only. For each style it keeps the flakes, their buttons, `missing` and whether it is done.
 
-- **Turns.** Each style has 5 s of its own work, the one in view first. What is left of 19 s then goes to styles with fewer than three flakes.
+- **Turns.** Each style has 5 s of its own work, the one in view first. What is left of 19 s goes to styles with fewer than three flakes: the one in view first, also before the others' turns, which stay whole.
 - **Switching.** Each style is one running `makeMix`. At its next rest (at most 130 ms, measured) it waits, and the chosen style runs. Later it goes on from the same place, with its flakes.
 - **Leaving** stops all at their next rest, and time stands still. `show()` goes on.
 - **Reset.** The key is the selection. `show()` compares it, so a selection changed and changed back keeps everything. A changed one, a new answer or New description ends the session and its work.
@@ -87,6 +87,10 @@ Changed because the behaviour is replaced:
 - **Needles between the arms** were too thin for the rules at Hard and Expert, so they never came. They are now as broad as an arm up to their tip. Hard and Expert Crystal flakes of one picture come from this.
 - **Flakes that show at once don't fade in.** Only one that has just been made does.
 - `compose` also takes `isLast`, for the ring alone.
+- **After review:**
+  - The style in view goes on past its turn while there is spare time, as criterion 11 now says. So in `styles.test.mjs` "7", Geometric ends after 14 s, not 10: Natural, in view with one flake, has the spare 4 s first.
+  - The ring never makes a seventh flake, and a style without a last resort skips it, so that it costs no later tries. `makeMix` takes `make`, for the tests of this.
+  - A style that fails with an error ends with the flakes it has, and the others go on.
 - `EVERY_ANSWER=1 node --test --test-name-pattern="^011" test/speed.mjs` runs criteria 6 to 9 on all answers.
 
 Measured again, on the test set with the clock stopped:

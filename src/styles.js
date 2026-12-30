@@ -3,7 +3,7 @@ import { ENOUGH, makeMix } from './mix.js';
 
 export const STYLE_NAMES = ['geometric', 'natural', 'crystal']; // in the order of the buttons
 const TURN = 5000; // ms of work that each style may have
-const ALL = 19_000; // ms for all. What is left after the turns goes to the styles with too few flakes
+const ALL = 19_000; // ms for all. What the turns leave is spare, for the styles with too few flakes
 
 /**
  * `pictures` are as for `makeMix`. `now` is a clock in ms that stands still while the page is hidden, and `breathe` lets the page do
@@ -25,9 +25,16 @@ export function createStyles({ pictures, now, breathe, changed, make = makeMix }
   /** Whether a style that is being made has to end: it had its turn, and there is nothing more for it. */
   const isOver = (name) => all[name].spent >= TURN && (!isShort(name) || spentByAll() >= ALL);
 
-  /** Whose turn it is: the style in view, and then the others in order. After that those with too few flakes, the least worked on first. */
+  /** Whether there is time that no style needs for its own turn. Work within a turn leaves this as it is, so it can't go to and fro. */
+  const isSpare = () => spentByAll() + STYLE_NAMES.reduce((sum, name) => sum + (all[name].isDone ? 0 : Math.max(0, TURN - all[name].spent)), 0) < ALL;
+
+  /**
+   * Whose turn it is: the style in view, also past its turn if it has too few flakes and there is spare time. Then the others in
+   * order, and after their turns those with too few flakes, the least worked on first.
+   */
   function next() {
     const left = [viewed, ...STYLE_NAMES.filter((name) => name !== viewed)].filter((name) => !all[name].isDone);
+    if (left[0] === viewed && isShort(viewed) && isSpare()) return viewed;
     const waiting = left.find((name) => all[name].spent < TURN) ?? left.find(isOver); // which only has to end
     return waiting ?? left.sort((a, b) => all[a].spent - all[b].spent)[0] ?? null;
   }
@@ -70,10 +77,14 @@ export function createStyles({ pictures, now, breathe, changed, make = makeMix }
       if (isDropped()) return;
       Object.assign(one, { missing, isLate, isDone: true });
     } catch {
-      return; // it was dropped
+      if (isDropped()) return;
+      one.isDone = true; // it failed, and must not hold up the others
     }
-    changed(name);
-    if (active === name) go();
+    try {
+      changed(name);
+    } finally {
+      if (active === name) go();
+    }
   }
 
   return {
