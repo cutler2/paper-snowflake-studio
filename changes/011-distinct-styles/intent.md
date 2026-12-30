@@ -1,6 +1,6 @@
 # Intent: Three styles that look different
 
-Status: draft. The CEO asked for the real fix on 2026-12-30. The sketch in `layout.html` is not approved yet.
+Status: approved by CEO on 2026-12-30, with the layout. Merging and going live need a separate yes.
 
 Points marked **(assumption)** are the change lead's and can be corrected.
 
