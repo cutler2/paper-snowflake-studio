@@ -23,37 +23,35 @@ test('23: the policy names the page\'s one script and nothing to connect to, and
   }
 });
 
-test('23: with and without the flag, nothing from another address runs, loads or is reached', async () => {
-  for (const flag of ['', '?beta']) {
-    const url = new URL(`../dist/paper-snowflake-studio.html${flag}`, import.meta.url).href;
-    const reached = [];
-    const { page } = await open({
-      url,
-      before: (page) => page.context().route(/^(https?|wss?):/, (route) => {
-        reached.push(new URL(route.request().url()).origin);
-        return route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: 'ok' });
-      }),
+test('23: nothing from another address runs, loads or is reached', async () => {
+  const url = new URL('../dist/paper-snowflake-studio.html', import.meta.url).href;
+  const reached = [];
+  const { page } = await open({
+    url,
+    before: (page) => page.context().route(/^(https?|wss?):/, (route) => {
+      reached.push(new URL(route.request().url()).origin);
+      return route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: 'ok' });
+    }),
+  });
+  const found = await page.evaluate(async () => {
+    const ask = (address) => fetch(address, { method: 'POST' }).then((r) => r.status, () => 'blocked');
+    const load = (tag, fields) => new Promise((done) => {
+      const element = Object.assign(document.createElement(tag), fields, { onload: () => done('loaded'), onerror: () => done('blocked') });
+      document.body.append(element);
     });
-    const found = await page.evaluate(async () => {
-      const ask = (address) => fetch(address, { method: 'POST' }).then((r) => r.status, () => 'blocked');
-      const load = (tag, fields) => new Promise((done) => {
-        const element = Object.assign(document.createElement(tag), fields, { onload: () => done('loaded'), onerror: () => done('blocked') });
-        document.body.append(element);
-      });
-      const inline = document.createElement('script');
-      inline.textContent = 'window.ran = true';
-      document.body.append(inline);
-      return {
-        request: await ask('https://example.com/collect'),
-        app: await ask('https://chatgpt.com/'),
-        socket: await new Promise((done) => { const one = new WebSocket('wss://example.com'); one.onopen = () => done('open'); one.onerror = () => done('blocked'); }),
-        script: await load('script', { src: 'https://example.com/a.js' }),
-        image: await load('img', { src: 'https://example.com/a.png' }),
-        style: await load('link', { rel: 'stylesheet', href: 'https://example.com/a.css' }),
-        inline: window.ran ?? 'blocked',
-      };
-    });
-    assert.deepEqual(found, { request: 'blocked', app: 'blocked', socket: 'blocked', script: 'blocked', image: 'blocked', style: 'blocked', inline: 'blocked' }, flag);
-    assert.deepEqual(reached, [], flag);
-  }
+    const inline = document.createElement('script');
+    inline.textContent = 'window.ran = true';
+    document.body.append(inline);
+    return {
+      request: await ask('https://example.com/collect'),
+      app: await ask('https://chatgpt.com/'),
+      socket: await new Promise((done) => { const one = new WebSocket('wss://example.com'); one.onopen = () => done('open'); one.onerror = () => done('blocked'); }),
+      script: await load('script', { src: 'https://example.com/a.js' }),
+      image: await load('img', { src: 'https://example.com/a.png' }),
+      style: await load('link', { rel: 'stylesheet', href: 'https://example.com/a.css' }),
+      inline: window.ran ?? 'blocked',
+    };
+  });
+  assert.deepEqual(found, { request: 'blocked', app: 'blocked', socket: 'blocked', script: 'blocked', image: 'blocked', style: 'blocked', inline: 'blocked' });
+  assert.deepEqual(reached, []);
 });

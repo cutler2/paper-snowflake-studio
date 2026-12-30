@@ -65,7 +65,7 @@
     <div id="shape" role="radiogroup" aria-label="Shape"></div>
     <button type="button" id="cut-out" class="main">Cut it out</button>
   </section>
-  <div id="describing" data-beta hidden>
+  <div id="describing" hidden>
     <button type="button" id="describe-here" aria-label="Describe, beta">Describe <span class="tag">Beta</span></button>
     <button type="button" id="pick-another">Pick another</button>
   </div>
@@ -91,7 +91,7 @@
     <button type="button" id="keep-going" class="main" hidden>Keep going</button>
     <button type="button" id="start-over" aria-haspopup="dialog" hidden>New flake</button>
     <button type="button" id="play-design" class="main">Design</button>
-    <button type="button" id="describe-title" aria-label="Describe, beta" data-beta hidden>Describe <span class="tag">Beta</span></button>
+    <button type="button" id="describe-title" aria-label="Describe, beta">Describe <span class="tag">Beta</span></button>
   </div>
   <div id="more">
     <button type="button" id="to-how">How it works</button>
@@ -134,7 +134,7 @@
     <p id="public">Opens GitHub. Posts are public, so leave out anything personal.</p>
   </div>
 </section>
-<section id="describe" class="screen" role="dialog" aria-modal="true" aria-labelledby="describe-heading" data-beta hidden>
+<section id="describe" class="screen" role="dialog" aria-modal="true" aria-labelledby="describe-heading" hidden>
   <div class="top"><button type="button" id="close-describe" class="round" aria-label="Title screen" title="Title screen"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flake-icon"/></svg></button><div><h2 id="describe-heading" tabindex="-1">Describe your snowflake</h2><p class="tag">Beta</p></div></div>
   <div id="describe-intro">
     <p>Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This feature is still in beta.</p>
@@ -176,7 +176,7 @@
   </div>
   <svg id="describe-picture" class="white" viewBox="-104 -104 208 208" aria-hidden="true"></svg>
 </section>
-<section id="pictures" class="screen" role="dialog" aria-modal="true" aria-labelledby="pictures-title" data-beta hidden>
+<section id="pictures" class="screen" role="dialog" aria-modal="true" aria-labelledby="pictures-title" hidden>
   <div class="top"><h2 id="pictures-title" tabindex="-1">Pick your pictures</h2><button type="button" id="close-pictures">Back</button></div>
   <div id="picturing">
     <div id="tiles" role="group" aria-labelledby="pictures-title"></div>
@@ -186,7 +186,7 @@
     <p id="left-out"></p>
   </div>
 </section>
-<section id="pick" class="screen" role="dialog" aria-modal="true" aria-labelledby="pick-title" data-beta hidden>
+<section id="pick" class="screen" role="dialog" aria-modal="true" aria-labelledby="pick-title" hidden>
   <div class="top"><button type="button" id="close-pick" class="round" aria-label="Title screen" title="Title screen"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#flake-icon"/></svg></button><h2 id="pick-title" tabindex="-1">Pick one</h2></div>
   <div id="choices">
     <div id="styles" role="radiogroup" aria-label="Style">
@@ -212,17 +212,17 @@
     <section><h3>What you make</h3><p>Your designs are never sent to us. A design is gone when you close the page, unless you print it, or share or download a picture.</p></section>
     <section><h3>What stays on your device</h3><p>The app remembers that you have seen the demo, so that it doesn't play every time. You can remove this by clearing your browser's data for this site. The app doesn't use cookies.</p></section>
     <section><h3>Who runs the website</h3><p>GitHub hosts this site. It records each visitor's IP address, a number that identifies an internet connection, for security. We don't receive those records. <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer" aria-label="GitHub's privacy statement (opens in a new tab)">GitHub's privacy statement</a> says more.</p></section>
-    <section data-beta>
+    <section>
       <h3 id="about-describe" tabindex="-1">Describe</h3>
       <p>You copy a request into an AI app that you choose, and paste its answer back here.</p>
       <ul>
         <li>The request holds your description. What the AI app does with it is up to that app's own terms and privacy policy.</li>
-        <li>This browser tab keeps your description, the answer and your choices until you close it or tap New description. Some browsers bring them back if you reopen the tab.</li>
+        <li>This browser tab keeps your description, the answer and your choices until you close it, or tap New description or New flake. Some browsers bring them back if you reopen the tab.</li>
         <li>When you tap Paste, the app reads what you last copied.</li>
       </ul>
       <p>Leave out full names, addresses and anything else private when you describe your snowflake.</p>
     </section>
-    <section><h3>Children</h3><p>We don't ask anyone for a name, an email address or any other personal information.</p><p data-beta>Describe is for adults. If a child has an idea for a snowflake, a grown-up should type it in.</p></section>
+    <section><h3>Children</h3><p>We don't ask anyone for a name, an email address or any other personal information.</p><p>Describe is for adults. If a child has an idea for a snowflake, a grown-up should type it in.</p></section>
     <section><h3>Changes</h3><p>If anything here changes, we'll update this page and the date at the top.</p></section>
     <section><h3>Questions</h3><p>Ask on <a href="https://github.com/cutler2/paper-snowflake-studio/issues" target="_blank" rel="noopener noreferrer" aria-label="our GitHub page (opens in a new tab)">our GitHub page</a>. You need a GitHub account, and posts are public, so leave out anything personal.</p></section>
     <section>
@@ -232,8 +232,8 @@
         <li>The snowflakes you make are yours to print, cut and share.</li>
         <li>Scissors are sharp, so children should cut with a <span class="whole">grown-up's</span> help.</li>
         <li>We offer the app as it is, and can't promise that it will always work or stay online.</li>
-        <li data-beta>Describe uses AI, which can get a design wrong.</li>
-        <li data-beta>You use your AI app under its own terms, and pay anything it charges.</li>
+        <li>Describe uses AI, which can get a design wrong.</li>
+        <li>You use your AI app under its own terms, and pay anything it charges.</li>
       </ul>
     </section>
   </div>

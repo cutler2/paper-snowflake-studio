@@ -28,8 +28,8 @@ export function outlineOf(n, count = FLAKES[n].length) {
 /**
  * `announce` says something to a screen reader. Returns `play`, `next`, which plays another flake, `show`, for coming back,
  * and `leave`. `show` is given the person's own flake, if there is one: its `outline`, and whether it is `folded`.
- * `design` opens the designer and `demo` plays the demo, for the buttons on How it works. `describe` opens Describe, if that
- * is offered, and `openPrivacy` opens Privacy over other screens, at what it says about Describe.
+ * `design` opens the designer and `demo` plays the demo, for the buttons on How it works. `describe` opens Describe,
+ * and `openPrivacy` opens Privacy over other screens, at what it says about Describe.
  */
 export function createTitle(announce, design, demo, describe) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -86,7 +86,7 @@ export function createTitle(announce, design, demo, describe) {
 
   /** Put the ordinary title there, or the one with the person's own flake. */
   function arrange(mine) {
-    for (const id of ['hero', 'what', 'play-design', ...(describe ? ['describe-title'] : [])]) $(id).toggleAttribute('hidden', Boolean(mine));
+    for (const id of ['hero', 'what', 'play-design', 'describe-title']) $(id).toggleAttribute('hidden', Boolean(mine));
     for (const id of ['yours', 'keep-going', 'start-over']) $(id).toggleAttribute('hidden', !mine);
     $('start').textContent = mine ? 'Keep going' : 'Start designing';
   }
@@ -136,13 +136,10 @@ export function createTitle(announce, design, demo, describe) {
     });
     onPress(close, closeScreen);
   }
-  if (describe) {
-    $('describe-title').hidden = false;
-    onPress('describe-title', () => {
-      endOpening();
-      describe($('describe-title'), snow);
-    });
-  }
+  onPress('describe-title', () => {
+    endOpening();
+    describe($('describe-title'), snow);
+  });
   const openPrivacy = (back, closed) => openScreen('privacy', back, closed, { at: $('about-describe') });
   for (const [id, act] of [['start', design], ['play-demo', demo]]) {
     onPress(id, () => {
