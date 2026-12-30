@@ -487,6 +487,10 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #paste { flex: 1 1 120px; margin-right: 8px; }
 #apps { display: flex; flex-wrap: wrap; gap: 8px; }
 #apps a { flex: 1 0 auto; display: grid; place-content: center; min-height: 52px; padding: 0 10px; border-radius: 14px; font-size: 18px; font-weight: 600; text-decoration: none; }
+#apps [aria-busy] { position: relative; color: transparent; }
+#apps [aria-busy]::after { content: ''; position: absolute; inset: 0; width: 22px; height: 22px; margin: auto; border: 3px solid #fff; border-top-color: transparent; border-radius: 50%; animation: wait .8s linear infinite; }
+@keyframes wait { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #apps [aria-busy]::after { animation: none; } }
 #websites a { position: relative; padding-block: 13px; color: inherit; font-weight: 600; text-underline-offset: 3px; } /* so that a finger has 44 points */
 #websites a:focus-visible { padding-block: 0; }
 .links { display: flex; flex-wrap: wrap; justify-content: space-evenly; }
