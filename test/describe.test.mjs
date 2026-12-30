@@ -716,7 +716,7 @@ test('3: a double tap on Copy opens step 2 only, and leaving the page keeps the 
   assert.deepEqual([(await app.kept()).step, await page.evaluate(() => document.activeElement.outerHTML.slice(0, 80))], [3, before]);
 });
 
-test('3: an app or website link opens step 3 and is followed, also on an iPhone, and so does leaving the page in step 2', async () => {
+test('3: an app or website link opens step 3 and is followed, an app that is missing on an iPhone gives way to its website, and so does leaving the page in step 2', async () => {
   for (const options of [{}, wide, { userAgent: IPHONE }]) {
     const app = await beta(options);
     const { page } = app;
@@ -728,12 +728,43 @@ test('3: an app or website link opens step 3 and is followed, also on an iPhone,
     await app.go('#apps a');
     if (opens) assert.equal((await opens).url(), 'https://chatgpt.com/');
     await page.waitForTimeout(100);
-    assert.deepEqual([followed.length, await shown(app, 'copy', 'apps', 'paste-box'), (await app.kept()).step], [1, ['paste-box'], 3]);
-    if (options.userAgent) {
-      await app.go('#row-2');
+    if (!options.userAgent) assert.deepEqual([followed.length, await shown(app, 'copy', 'apps', 'paste-box'), (await app.kept()).step], [1, ['paste-box'], 3]);
+    else {
+      // An app that isn't installed: nothing opens, so the website takes its place.
+      const names = ['ChatGPT', 'Claude'];
+      const sites = ['https://chatgpt.com/', 'https://claude.ai/new'];
+      for (const [i, name] of names.entries()) {
+        const link = `#apps a:nth-child(${i + 1})`;
+        if (i) await app.go(link);
+        assert.deepEqual([await shown(app, 'apps', 'websites', 'paste-box'), await page.innerText('#apps-message')], [['apps', 'websites'], ''], name);
+        await page.waitForTimeout(1700);
+        assert.deepEqual([await page.innerText('#apps-message'), await page.getAttribute(link, 'href'), await shown(app, 'apps', 'paste-box')], [`${name} didn't open. Tap it again for the website.`, sites[i], ['apps']]);
+        const popup = page.waitForEvent('popup');
+        await app.go(link);
+        await popup;
+        await page.waitForTimeout(100);
+        assert.deepEqual([await shown(app, 'apps', 'paste-box'), await page.textContent('#apps-message')], [['paste-box'], '']);
+        await app.go('#row-2');
+      }
       await app.go('#websites a');
       await page.waitForTimeout(100);
-      assert.deepEqual([followed, await shown(app, 'apps', 'paste-box')], [['chatgpt://', 'https://chatgpt.com/'], ['paste-box']]);
+      assert.deepEqual([followed, await shown(app, 'apps', 'paste-box')], [['chatgpt://', sites[0], 'claude://', sites[1], sites[0]], ['paste-box']]);
+      // An app that opens hides the page, and nothing is said about it.
+      const other = await beta(options);
+      await other.request();
+      await other.page.evaluate(() => addEventListener('click', (event) => { if (event.target.closest('a')) event.preventDefault(); }));
+      await other.go('#apps a');
+      await other.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+      await other.page.waitForTimeout(1700);
+      assert.deepEqual([await shown(other, 'apps', 'paste-box'), await other.page.textContent('#apps-message'), await other.page.getAttribute('#apps a', 'href')], [['paste-box'], '', 'chatgpt://']);
+      // The same when it opens late, because the iPhone asked first.
+      await other.page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true }));
+      await other.go('#row-2');
+      await other.go('#apps a');
+      await other.page.waitForTimeout(1700);
+      assert.equal(await other.page.getAttribute('#apps a', 'href'), sites[0]);
+      await other.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+      assert.deepEqual([await shown(other, 'apps', 'paste-box'), await other.page.textContent('#apps-message'), await other.page.getAttribute('#apps a', 'href'), other.errors], [['paste-box'], '', 'chatgpt://', []]);
     }
     assert.deepEqual(app.errors, []);
   }
