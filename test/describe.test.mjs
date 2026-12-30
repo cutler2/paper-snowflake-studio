@@ -757,6 +757,14 @@ test('3: an app or website link opens step 3 and is followed, an app that is mis
       await other.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
       await other.page.waitForTimeout(1700);
       assert.deepEqual([await shown(other, 'apps', 'paste-box'), await other.page.textContent('#apps-message'), await other.page.getAttribute('#apps a', 'href')], [['paste-box'], '', 'chatgpt://']);
+      // The same when it opens late, because the iPhone asked first.
+      await other.page.evaluate(() => Object.defineProperty(document, 'hidden', { value: false, configurable: true }));
+      await other.go('#row-2');
+      await other.go('#apps a');
+      await other.page.waitForTimeout(1700);
+      assert.equal(await other.page.getAttribute('#apps a', 'href'), sites[0]);
+      await other.page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+      assert.deepEqual([await shown(other, 'apps', 'paste-box'), await other.page.textContent('#apps-message'), await other.page.getAttribute('#apps a', 'href'), other.errors], [['paste-box'], '', 'chatgpt://', []]);
     }
     assert.deepEqual(app.errors, []);
   }

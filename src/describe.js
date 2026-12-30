@@ -27,8 +27,8 @@ const PROBLEM = {
   uncut: 'None of its pictures can be cut. Copy the request again and use it in a new chat.',
 };
 
-// An iPad may call itself a Mac, but a Mac has no touch screen.
 const OPENS = 1500; // ms for an app to open
+// An iPad may call itself a Mac, but a Mac has no touch screen.
 const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const letters = Intl.Segmenter && new Intl.Segmenter();
@@ -345,6 +345,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   };
   // An app that opens hides the page. If that doesn't happen, it is not there, and its button becomes a link to the website.
   let opening = 0; // a timer, while an app may still open
+  let bringBack = () => {}; // puts the button of the app back, if it opens after all, as when the iPhone asks first
   function awaitApp(link) {
     clearTimeout(opening);
     opening = setTimeout(() => {
@@ -353,6 +354,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
       const isFocused = document.activeElement === link;
       const website = websiteLink(one);
       link.replaceWith(website);
+      bringBack = () => website.replaceWith(link);
       if (isFocused) website.focus({ preventScroll: true });
       tell('apps-message', forHand(`${one.name} didn't open. Tap it again for the website.`));
     }, OPENS);
@@ -360,11 +362,16 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   for (const id of ['apps', 'websites']) {
     $(id).addEventListener('click', (event) => {
       const link = event.target.closest('a');
+      if (link) bringBack = () => {};
       if (link?.target) setTimeout(toAnswer, 0, true);
       else if (link) awaitApp(link);
     });
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) toAnswer(false); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    if (inSteps() && state.step === 2) bringBack();
+    toAnswer(false);
+  });
 
   /** Take what was pasted. It is never shown. */
   function take(pasted) {
