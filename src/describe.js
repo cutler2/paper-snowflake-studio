@@ -451,6 +451,11 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     $('describe').style.top = covered ? `${seen.offsetTop}px` : '';
   };
   for (const type of ['resize', 'scroll']) seen?.addEventListener(type, aboveKeyboard);
+  // Bring Copy the request into view with the description, where there is room for both.
+  seen?.addEventListener('resize', () => {
+    if (!$('describe').style.height || document.activeElement !== words) return;
+    if ($('copy').getBoundingClientRect().bottom - words.getBoundingClientRect().top < seen.height) $('copy').scrollIntoView({ block: 'nearest' });
+  });
 
   // ---- What was kept ----
 

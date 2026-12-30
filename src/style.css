@@ -441,6 +441,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
   gap: 10px; overflow: hidden auto; padding: 6px max(16px, calc(50vw - 260px)) max(12px, env(safe-area-inset-bottom));
   background: radial-gradient(circle at var(--glow, 50% 27%), #b3cfe3, transparent 80vmin), linear-gradient(#edf4f9, #dfeaf3);
 }
+#describe { box-shadow: 0 0 0 100vmax #dfeaf3; } /* with a phone's keyboard up it ends above it, and what is behind must not show below */
 :is(#describe, #pictures, #pick) > * { flex: none; }
 :is(#describe, #pictures, #pick) .top { align-items: start; gap: 10px; }
 :is(#describe, #pick) .top { align-items: center; justify-content: start; }
@@ -470,6 +471,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 }
 #words { height: calc(3 * 1.4em + 20px); }
 #words:focus-visible { outline-offset: -2px; }
+#copy { scroll-margin-bottom: 10px; }
 #paste-box { height: 48px; background: #fff; border: 1.5px solid var(--edge); }
 #by-hand { display: grid; gap: 4px; }
 #describe #words-left { flex: 1 1 150px; padding: 0 0 6px 12px; font-size: 16px; }
