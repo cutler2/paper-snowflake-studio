@@ -70,11 +70,11 @@ async function through(app, look) {
   await app.go('#copy');
   await look('a message in step 1', 'describe');
   await app.request('Something nice about our summer at the lake house');
-  await look('steps 2 and 3', 'describe');
+  await look('step 2', 'describe');
   await app.paste('nothing');
   await app.go('#no-code');
   await page.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); });
-  const box = async () => { await page.evaluate(() => { document.getElementById('by-hand').hidden = false; document.getElementById('paste-message').textContent = "There's no drawing in that. Copy the whole answer and paste it again."; }); };
+  const box = async () => { await page.evaluate(() => { document.getElementById('paste-message').textContent = "There's no drawing in that. Copy the whole answer and paste it again."; }); };
   await box();
   await look('a problem, the help and the box', 'describe');
   await page.evaluate(() => { delete navigator.clipboard.readText; navigator.clipboard.readText = async () => window.clip.text; });
@@ -242,6 +242,7 @@ test('with the keyboard of a phone up, the steps end above it, and every control
   await page.evaluate(() => window.keyboard(innerHeight));
   await app.request();
   await page.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); });
+  await app.go('#row-3');
   await app.go('#paste');
   await fits('describe', 'paste-box', ['paste-box', 'paste', 'row-1', 'close-describe', 'describe-privacy']);
   for (const id of ['paste-box', 'words']) assert.ok(await page.evaluate((name) => parseFloat(getComputedStyle(document.getElementById(name)).fontSize), id) >= 16, 'so that an iPhone does not zoom in');
@@ -261,7 +262,7 @@ test('22: by keyboard alone from the title to a picked flake, with the focus alw
     assert.equal(await active(page), 'describe-heading');
     const first = await tree();
     assert.ok(named(first, 'dialog').includes('Describe your snowflake') && named(first, 'textbox').includes('1 What is your flake about?'));
-    assert.ok(named(first, 'heading').includes('2 Paste it into your AI app'));
+    assert.ok(named(first, 'heading').includes('2 Open your AI app'));
     // Privacy, there and back.
     await tabTo(page, 'describe-privacy');
     await enter();
@@ -275,17 +276,20 @@ test('22: by keyboard alone from the title to a picked flake, with the focus alw
     await app.heard();
     await enter();
     assert.deepEqual([await active(page), await app.heard()], ['title-2', ['Copied.']]);
-    if (!wide) {
-      await tabTo(page, 'row-1', 'Shift+Tab');
-      await enter();
-      assert.equal(await active(page), 'title-1');
-      await tabTo(page, 'row-2');
-      await enter();
-      assert.equal(await active(page), 'title-2');
-      assert.ok(named(await tree(), 'button').includes(`Step 1, change: ${BEACH.words}`));
-    }
+    await tabTo(page, 'row-1', 'Shift+Tab');
+    await enter();
+    assert.equal(await active(page), 'title-1');
+    await tabTo(page, 'row-2');
+    await enter();
+    assert.equal(await active(page), 'title-2');
+    assert.ok(named(await tree(), 'button').includes(`Step 1, change: ${BEACH.words}`));
     await tabTo(page, 'ChatGPT');
-    await tabTo(page, 'paste');
+    await tabTo(page, 'row-3');
+    await enter();
+    assert.equal(await active(page), 'title-3');
+    await tabTo(page, 'paste-box');
+    await press(page, 'Tab');
+    assert.equal(await active(page), 'paste');
     await page.evaluate((text) => { window.clip.text = text; }, JSON.stringify(ANSWER));
     await enter();
     await page.waitForTimeout(100);

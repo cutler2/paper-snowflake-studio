@@ -21,9 +21,10 @@ test('18: after a reload at any place, Describe opens there with the same words,
     assert.deepEqual([await app.shows('describe'), await app.shows('copy')], [true, true]);
     await app.request();
     await reload(app);
-    assert.deepEqual([await app.shows('paste'), await app.shows('copy'), await page.inputValue('#words')], [true, wide, BEACH.words]);
+    // Leaving the page, as the reload does here, is on the way to step 3.
+    assert.deepEqual([await app.shows('paste'), await app.shows('copy'), await page.inputValue('#words')], [true, false, BEACH.words]);
     const { top, bottom } = await page.evaluate(() => document.getElementById('paste').getBoundingClientRect().toJSON());
-    assert.ok(wide || (top >= 0 && bottom <= 664), 'step 3 is in view');
+    assert.ok(top >= 0 && bottom <= (wide ? 720 : 664), 'step 3 is in view');
     await app.paste();
     await app.go('#tiles button >> nth=1');
     const tiles = await app.tiles();
@@ -70,7 +71,7 @@ test('anything odd in the storage counts as nothing', async () => {
   const good = { open: true, place: 'flakes', step: 2, copied: 'Our dog', pasted: JSON.stringify(BEACH.answer), chosen: [0], style: 'crystal' };
   const app = await beta();
   const { page } = app;
-  for (const odd of ['', 'null', '7', '[]', '{', '{}', ...Object.entries({ open: 'yes', place: 'title', step: 3, copied: null, pasted: 7, chosen: [-1], style: 'red' }).map(([name, value]) => JSON.stringify({ ...good, [name]: value }))]) {
+  for (const odd of ['', 'null', '7', '[]', '{', '{}', ...Object.entries({ open: 'yes', place: 'title', step: 4, copied: null, pasted: 7, chosen: [-1], style: 'red' }).map(([name, value]) => JSON.stringify({ ...good, [name]: value }))]) {
     await page.evaluate(([key, text]) => sessionStorage.setItem(key, text), [KEY, odd]);
     await reload(app);
     assert.deepEqual([await isTitle(page), await page.inputValue('#words'), app.errors], [true, '', []], odd.slice(0, 60));
@@ -78,6 +79,8 @@ test('anything odd in the storage counts as nothing', async () => {
   // An answer that can't be read, or a selection past its end, is left out alone.
   await page.evaluate(([key, text]) => sessionStorage.setItem(key, text), [KEY, JSON.stringify({ ...good, pasted: 'words' })]);
   await reload(app);
+  assert.deepEqual([await app.shows('apps'), await app.shows('see-pictures')], [true, false]);
+  await app.go('#row-3');
   assert.deepEqual([await app.shows('paste'), await app.shows('see-pictures')], [true, false]);
   await page.evaluate(([key, text]) => sessionStorage.setItem(key, text), [KEY, JSON.stringify({ ...good, chosen: [50] })]);
   await reload(app);

@@ -7,12 +7,14 @@ import { DIAMOND, open } from './browser.mjs';
 import { BEACH, PAGE, SPEC, beta, rebuilt, saved } from './describing.mjs';
 import { DESIGN, active, back, computer, isTitle, where } from './screen.mjs';
 
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)';
 const wide = computer();
 const BOTH = [{}, wide];
 const wordsOf = (page, id) => page.evaluate((name) => document.getElementById(name).innerText.split(/\n+/).map((line) => line.trim()).filter(Boolean), id);
 const value = (page) => page.inputValue('#words');
 const shown = async (app, ...ids) => { const all = []; for (const id of ids) if (await app.shows(id)) all.push(id); return all; };
 const OPENING = ['Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This feature is still in beta.'];
+const APPS = ['Your request is copied. Paste it into a new chat and send it.', 'ChatGPT', 'Claude', 'Gemini', 'Copy again'];
 const HELP = "Send this in the same chat: Reply with only the JSON, in one code block. If that doesn't help, try another AI app.";
 const FEEDBACK = ['Which AI drew these, and how did it do?', 'Send feedback', 'Opens GitHub. Posts are public, so leave out anything personal.'];
 /** A build whose flakes come slowly: each step of making one rests this long. */
@@ -45,17 +47,19 @@ test('1: with the setting on, everyone has it', async () => {
   assert.ok(await page.isVisible('#describe-title'));
 });
 
-test('2, 3: on a phone each screen has the words of the spec and no others, with step 1 alone, and then steps 2 and 3 together', async () => {
+test('2, 3: on a phone each screen has the words of the spec and no others, with step 1 alone, and then one step at a time', async () => {
   for (const words of [...OPENING, HELP, ...FEEDBACK]) assert.ok(SPEC.includes(words), words);
   const app = await beta();
   const { page } = app;
   const top = ['Describe your snowflake', 'Beta'];
-  const [two, three] = ['2 Paste it into your AI app', '3 Paste the answer here'];
+  const [two, three] = ['2 Open your AI app', '3 Paste the answer'];
   await app.go('#describe-title');
   assert.deepEqual(await wordsOf(page, 'describe'), [...top, ...OPENING, '1 What is your flake about?', 'Copy the request', two, three, 'Design it myself', 'Privacy']);
   assert.deepEqual(await shown(app, 'row-1', 'row-2', 'row-3'), [], 'nothing opens steps 2 and 3');
   await app.request();
-  const steps = [...top, `1 ${BEACH.words}`, two, 'Start a new chat, paste and send.', 'Copy again', 'ChatGPT', 'Claude', 'Gemini', three, 'The answer is a block of code. Tap its Copy button.', 'Paste', "I didn't get code"];
+  assert.deepEqual(await wordsOf(page, 'describe'), [...top, `1 ${BEACH.words}`, two, ...APPS, three, 'Design it myself', 'New description', 'Privacy']);
+  await app.go('#row-3');
+  const steps = [...top, `1 ${BEACH.words}`, two, three, 'The answer is a block of code. Tap its Copy button.', 'Paste', "I didn't get code"];
   const bottom = ['Design it myself', 'New description', 'Privacy'];
   assert.deepEqual(await wordsOf(page, 'describe'), [...steps, ...bottom]);
   assert.equal(await page.getAttribute('#row-1', 'aria-label'), `Step 1, change: ${BEACH.words}`);
@@ -66,10 +70,9 @@ test('2, 3: on a phone each screen has the words of the spec and no others, with
   // Step 1 opens again with what is in it, and the others by either row.
   await app.go('#row-1');
   assert.deepEqual([await active(page), await value(page), await shown(app, 'copy', 'paste', 'row-2', 'row-3')], ['title-1', BEACH.words, ['copy', 'row-2', 'row-3']]);
-  for (const n of [3, 2]) {
+  for (const [n, part] of [[3, 'paste'], [2, 'apps']]) {
     await app.go(`#row-${n}`);
-    assert.deepEqual([await active(page), await shown(app, 'copy', 'apps', 'paste')], [`title-${n}`, ['apps', 'paste']]);
-    if (n === 3) await app.go('#row-1');
+    assert.deepEqual([await active(page), await shown(app, 'copy', 'apps', 'paste')], [`title-${n}`, [part]]);
   }
   await app.paste();
   const names = (await app.tiles()).map(([name]) => name);
@@ -86,16 +89,15 @@ test('2, 3: on a phone each screen has the words of the spec and no others, with
   assert.deepEqual([await app.shows('pictures'), await active(page), app.errors], [true, 'pictures-title', []]);
 });
 
-test('2, 3: on a computer all three steps are open, with the uncut flake, the pictures and the flakes to their right, one at a time', async () => {
+test('2, 3: on a computer one step is open at a time too, with the uncut flake, the pictures and the flakes to their right, one at a time', async () => {
   const app = await beta(wide);
   const { page } = app;
   await app.go('#describe-title');
-  const open3 = ['1 What is your flake about?', 'Copy the request', '2 Paste it into your AI app', 'Start a new chat, paste and send.', 'ChatGPT', 'Claude', 'Gemini', '3 Paste the answer here', 'The answer is a block of code. Click its Copy button.', 'Paste', "I didn't get code"];
-  assert.deepEqual(await wordsOf(page, 'describe'), ['Describe your snowflake', 'Beta', ...OPENING, ...open3, 'Design it myself', 'Privacy']);
+  assert.deepEqual(await wordsOf(page, 'describe'), ['Describe your snowflake', 'Beta', ...OPENING, '1 What is your flake about?', 'Copy the request', '2 Open your AI app', '3 Paste the answer', 'Design it myself', 'Privacy']);
   const right = async () => [await shown(app, 'describe-picture', 'picturing', 'choices'), await page.evaluate(() => Math.min(...['describe-picture', 'picturing', 'choices'].map((id) => document.getElementById(id).getBoundingClientRect()).filter(({ width }) => width).map(({ left }) => left)) > document.getElementById('describe-form').getBoundingClientRect().right)];
   assert.deepEqual(await right(), [['describe-picture'], true]);
   await app.request();
-  assert.deepEqual([await active(page), await shown(app, 'copy', 'apps', 'paste', 'row-1', 'row-2', 'describe-intro')], ['title-2', ['copy', 'apps', 'paste', 'describe-intro']]);
+  assert.deepEqual([await active(page), await shown(app, 'copy', 'apps', 'paste', 'row-1', 'row-2', 'describe-intro')], ['title-2', ['apps', 'row-1']]);
   await app.paste();
   assert.deepEqual([await right(), await active(page), await shown(app, 'close-pictures', 'see-pictures')], [[['picturing'], true], 'pictures-title', []]);
   await app.go('#make');
@@ -124,7 +126,7 @@ test('4: Copy puts the whole request on the clipboard, also the older way, and o
       if (works) {
         assert.equal(await app.clip(), requestFor('Our dog, and Grandma\u2019s pies'));
         assert.ok((await app.clip()).endsWith('\nOur dog, and Grandma\u2019s pies'));
-        assert.deepEqual([await active(page), await app.shows('paste'), await app.heard()], ['title-2', true, ['Copied.']]);
+        assert.deepEqual([await active(page), await app.shows('paste'), await app.heard()], ['title-2', false, ['Copied.']]);
         await page.evaluate(() => { window.clip.text = ''; });
         await app.go('#copy-again');
         await page.waitForTimeout(50);
@@ -133,7 +135,7 @@ test('4: Copy puts the whole request on the clipboard, also the older way, and o
         assert.equal(await page.innerText('#copy-again'), 'Copy again');
       } else {
         assert.deepEqual([await page.innerText('#words-message'), await app.heard(), await active(page), await app.clip()], [message, [message], 'copy', '']);
-        assert.deepEqual([await app.shows('copy-again'), await app.shows('new-description'), await app.shows('paste')], [false, false, Boolean(options.mouse)]);
+        assert.deepEqual([await app.shows('copy-again'), await app.shows('new-description'), await app.shows('paste')], [false, false, false]);
       }
       assert.deepEqual([await page.locator('body > textarea').count(), app.errors], [0, []]);
       await app.context.close();
@@ -214,7 +216,7 @@ test('6: Paste, the box that stands in for it, and the keyboard each take an ans
   for (const options of BOTH) {
     const taken = async (app, how) => {
       await app.page.waitForTimeout(100);
-      assert.deepEqual([(await app.tiles()).length, await active(app.page), await app.shows('by-hand')], [BEACH.answer.pictures.length, 'pictures-title', false], how);
+      assert.deepEqual([(await app.tiles()).length, await active(app.page)], [BEACH.answer.pictures.length, 'pictures-title'], how);
       const all = await app.page.evaluate(() => document.documentElement.outerHTML.replace(/<script>[^]*<\/script>/, '') + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join());
       assert.doesNotMatch(all, /"half"|"declined"|"pictures":|\[\[/, how);
       assert.deepEqual(app.errors, []);
@@ -232,7 +234,7 @@ test('6: Paste, the box that stands in for it, and the keyboard each take an ans
         const { page } = other;
         await other.request();
         await other.paste();
-        assert.deepEqual([await active(page), await page.evaluate(() => document.querySelector('[for="paste-box"]').innerText)], ['paste-box', 'Paste it here']);
+        assert.deepEqual([await active(page), await page.evaluate(() => document.getElementById('paste-box').placeholder)], ['paste-box', 'Paste it here']);
         await page.keyboard.type('hello');
         assert.deepEqual([await page.inputValue('#paste-box'), await other.shows('picturing')], ['', false], 'it stays empty');
         if (way === 'paste') assert.equal(await pasteKey(page, 'paste-box', text), true);
@@ -242,27 +244,20 @@ test('6: Paste, the box that stands in for it, and the keyboard each take an ans
     }
     const keyed = await beta(options);
     await keyed.go('#describe-title');
-    if (!options.mouse) {
-      assert.equal(await pasteKey(keyed.page, 'title-1', text), false, 'step 3 is not open yet');
-      await keyed.request();
-    }
-    assert.equal(await pasteKey(keyed.page, 'words', text), false, 'in the description it is pasted as words') ;
+    assert.equal(await pasteKey(keyed.page, 'title-1', text), false, 'step 3 is not open yet');
+    assert.equal(await pasteKey(keyed.page, 'words', text), false, 'in the description it is pasted as words');
+    await keyed.request();
+    await keyed.go('#row-3');
     assert.equal(await keyed.shows('picturing'), false);
     await keyed.go('#describe-privacy');
     assert.equal(await pasteKey(keyed.page, 'about-describe', text), false, 'under Privacy');
     await keyed.go('#close-privacy');
-    assert.equal(await pasteKey(keyed.page, 'title-2', text), true);
+    assert.equal(await pasteKey(keyed.page, 'title-3', text), true);
     await taken(keyed, 'the keyboard');
   }
 });
 
-test('6: on a computer an answer can be pasted before anything was copied, and one that comes after Describe was left is dropped', async () => {
-  const app = await beta(wide);
-  const { page } = app;
-  await app.go('#describe-title');
-  await page.fill('#words', ' Our  dog ');
-  await app.paste();
-  assert.deepEqual([(await app.kept()).copied, await app.shows('new-description'), (await app.tiles()).filter(([, on]) => on).length], ['Our dog', true, 1]);
+test('6: an answer that comes after Describe was left is dropped', async () => {
   const late = await beta();
   await late.request();
   await late.page.evaluate(() => { window.clip.wait = new Promise((done) => { window.letGo = done; }); });
@@ -598,6 +593,7 @@ test('19: New description empties everything, and copying other words forgets th
     await toSteps();
     await app.request(` ${BEACH.words.replace(' ', '\n')} `);
     assert.equal((await app.tiles()).length, BEACH.answer.pictures.length);
+    await app.go('#row-3');
     assert.equal(await app.shows(options.mouse ? 'picturing' : 'see-pictures') || await app.shows('choices'), true);
     await app.request('Our cat');
     assert.deepEqual([await app.tiles(), await app.names(), await app.shows('see-pictures'), (await app.kept()).pasted, (await app.kept()).copied], [[], [], false, '', 'Our cat']);
@@ -608,7 +604,7 @@ test('19: New description empties everything, and copying other words forgets th
       if (from === 'new-description' && !options.mouse) await app.go('#close-pictures');
       await app.go(`#${from}`);
       assert.deepEqual([await value(page), await active(page), await page.evaluate(() => sessionStorage.length), await app.tiles(), await app.names(), await shown(app, 'pictures', 'pick', 'new-description')], ['', 'title-1', 0, [], [], []], from);
-      assert.deepEqual([await app.shows('copy'), await app.shows('paste')], [true, Boolean(options.mouse)]);
+      assert.deepEqual([await app.shows('copy'), await app.shows('paste')], [true, false]);
       await app.go('#close-describe');
       assert.equal(await page.evaluate(() => sessionStorage.length), 0);
     }
@@ -670,11 +666,30 @@ test('Back closes the screen on top, Close and Escape leave Describe from each, 
   assert.deepEqual([await app.shows('describe'), await active(page), app.errors], [true, 'describe-privacy', []]);
 });
 
-test('coming back from the AI app on a phone brings step 3 into view', async () => {
+test('3: an app or website link opens step 3 and is followed, also on an iPhone, and so does leaving the page in step 2', async () => {
+  for (const options of [{}, wide, { userAgent: IPHONE }]) {
+    const app = await beta(options);
+    const { page } = app;
+    await app.request();
+    const followed = [];
+    await page.exposeFunction('follows', (href) => followed.push(href));
+    await page.evaluate(() => addEventListener('click', (event) => { const link = event.target.closest('a'); if (link) { window.follows(link.href); if (!link.target) event.preventDefault(); } }));
+    const opens = !options.userAgent && page.waitForEvent('popup');
+    await app.go('#apps a');
+    if (opens) assert.equal((await opens).url(), 'https://chatgpt.com/');
+    await page.waitForTimeout(100);
+    assert.deepEqual([followed.length, await shown(app, 'copy', 'apps', 'paste-box'), (await app.kept()).step], [1, ['paste-box'], 3]);
+    if (options.userAgent) {
+      await app.go('#row-2');
+      await app.go('#websites a');
+      await page.waitForTimeout(100);
+      assert.deepEqual([followed, await shown(app, 'apps', 'paste-box')], [['chatgpt://', 'https://chatgpt.com/'], ['paste-box']]);
+    }
+    assert.deepEqual(app.errors, []);
+  }
   const app = await beta({ viewport: { width: 360, height: 420 } });
   const { page } = app;
   await app.request();
-  await page.evaluate(() => { document.getElementById('describe').scrollTop = 0; });
   for (const hidden of [true, false]) await page.evaluate((is) => { Object.defineProperty(document, 'hidden', { value: is, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
   const { top, bottom } = await page.evaluate(() => ({ top: document.getElementById('title-3').getBoundingClientRect().top, bottom: document.getElementById('paste').getBoundingClientRect().bottom }));
   assert.ok(top >= 0 && bottom <= 420, `${top} to ${bottom}`);
@@ -687,7 +702,7 @@ test('23: turning a phone or resizing a window loses nothing, at each place, als
   const places = () => shown(app, 'pick', 'pictures', 'describe-form', 'picturing', 'choices');
   await app.request();
   await size(390, 664);
-  assert.deepEqual([await shown(app, 'copy', 'paste'), await active(page)], [['paste'], 'title-2']);
+  assert.deepEqual([await shown(app, 'copy', 'paste'), await active(page)], [[], 'title-2']);
   await size(1280, 720);
   await app.paste();
   const tiles = await app.tiles();
@@ -707,6 +722,7 @@ test('23: turning a phone or resizing a window loses nothing, at each place, als
   // Someone who writes stays at the steps when the window gets narrow.
   await size(1280, 720);
   await app.go('#make');
+  await app.go('#row-1');
   await page.focus('#words');
   await size(390, 664);
   assert.deepEqual([await places(), await active(page), await app.shows('copy')], [['describe-form'], 'words', true]);

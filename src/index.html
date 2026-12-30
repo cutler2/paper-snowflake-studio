@@ -151,21 +151,22 @@
       </div>
     </section>
     <section class="step">
-      <h3 id="title-2" tabindex="-1"><span>2 Paste it into your AI app</span><button type="button" id="row-2">2 Paste it into your AI app</button></h3>
+      <h3 id="title-2" tabindex="-1"><span>2 Open your AI app</span><button type="button" id="row-2">2 Open your AI app</button></h3>
       <div class="body">
-        <div class="beside"><p>Start a new chat, paste and send.</p><button type="button" id="copy-again" class="plain">Copy again</button></div>
-        <p id="apps-message" class="message"></p>
+        <p>Your request is copied. Paste it into a new chat and send it.</p>
         <div id="apps"></div>
         <p id="websites" hidden></p>
+        <p id="apps-message" class="message"></p>
+        <button type="button" id="copy-again" class="plain">Copy again</button>
       </div>
     </section>
     <section class="step" id="step-3">
-      <h3 id="title-3" tabindex="-1"><span>3 Paste the answer here</span><button type="button" id="row-3">3 Paste the answer here</button></h3>
+      <h3 id="title-3" tabindex="-1"><span>3 Paste the answer</span><button type="button" id="row-3">3 Paste the answer</button></h3>
       <div class="body">
         <p id="code-hint"></p>
         <p id="paste-message" class="message"></p>
+        <textarea id="paste-box" aria-label="Paste it here" placeholder="Paste it here" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <div class="beside"><button type="button" id="paste" class="main">Paste</button><button type="button" id="no-code" class="plain" aria-expanded="false" aria-controls="help">I didn't get code</button></div>
-        <div id="by-hand" hidden><label for="paste-box">Paste it here</label><textarea id="paste-box" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div>
         <p id="help" hidden>Send this in the same chat: Reply with only the JSON, in one code block. If that doesn't help, try another AI app.</p>
         <button type="button" id="see-pictures" hidden>See your pictures</button>
       </div>
