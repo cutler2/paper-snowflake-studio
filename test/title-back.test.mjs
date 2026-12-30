@@ -460,7 +460,7 @@ const at = (options) => open({ ...calm, title: true, ...options });
 const wordsOf = (page, id) => page.evaluate((name) => document.getElementById(name).innerText.split(/\n+/).filter(Boolean), id);
 const HOW = ['How it works', 'Close', 'Design', 'Print', 'Fold', 'The steps are on the printed page.', 'Cut', 'Unfold', 'You need a printer, paper and scissors.'];
 const STORY = (await readFile(new URL('../changes/004-splash-screen/intent.md', import.meta.url), 'utf8')).match(/^> .+$/gm).map((line) => line.slice(2));
-const ABOUT = ['About', 'Close', ...STORY.slice(0, 3), 'No sign-in, no ads and no tracking.', 'Send feedback', 'Opens GitHub. Posts are public, so leave out anything personal.'];
+const ABOUT = ['About', 'Close', ...STORY.slice(0, 3), 'Send feedback', 'Opens GitHub. Posts are public, so leave out anything personal.'];
 
 test('14: How it works and About have these words and no others, fit at every size, and at twice the text size all can be reached', () => Promise.all(SIZES.map(async ([size]) => {
   const app = await at(size[0] >= 1000 ? computer(size) : phone(size));
