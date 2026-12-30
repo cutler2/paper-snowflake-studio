@@ -8,10 +8,10 @@ The screens are sketched in `layout.html` beside this file. The CEO tried and sh
 Describe needs a Claude API key, which costs extra and is hard to get. Most people who would use it already have ChatGPT, Claude or another AI app. Describe also draws many things that nobody asked for: of 132 pictures in 22 stored answers, 25 showed something the person had named. That is because it asks for six different things every time.
 
 ## Proposed outcome
-1. Describe opens with the reason: "Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This is still an experiment." The CEO asked for this simpler wording on 2026-12-29, without a line that says it is for adults. Privacy still says so. **(CEO)**
+1. Describe opens with the reason: "Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This feature is still in beta." The CEO asked for this simpler wording on 2026-12-29, without a line that says it is for adults. Privacy still says so. **(CEO)**
 2. Three steps: say what the flake is about and copy the request, paste it into an AI app, and paste the answer here. The site never shows the code. **(CEO)**
    - ChatGPT, Claude and Gemini each have a main button. On an iPhone, ChatGPT and Claude open the app, with a link to the website beside them for people without it, and Gemini opens the website. On a computer and on Android all three are links to the website. **(CEO, after trying them on an iPhone on 2026-12-29; Android is an assumption.)**
-   - A Speak button on the description, only in browsers with speech recognition built in. Nothing separate is built for the others, where the keyboard's own microphone still works. The microphone is asked for only when Speak is tapped. **(CEO)**
+   - No Speak button. The CEO dropped it on 2026-12-29, as it may not work on every device. The keyboard's own microphone still works. **(CEO)**
 3. The pictures in the answer are shown, to select or unselect. Those of things the person named start selected. If there are none of those, all start selected. There is no other mark of where a picture came from. **(CEO)**
 4. A mix of up to six flakes made only from the selected pictures, each with its level, from the easiest to the hardest. No level is forced, and no two look alike. **(CEO)**
 5. Tapping a flake opens it in the designer, as today.
@@ -32,12 +32,11 @@ Only people with the special link, as today. Showing it to everyone is a separat
 - No spending, no server, no account with us, and no key.
 - What is pasted is not trusted. It is only ever read as shapes and plain text, as today.
 - On an iPhone, going to another app can reload the page. So the description and the answer are kept on the device until the page is closed, and Privacy says so. **(assumption)**
-- Some browsers send speech to a web service to turn it into text, so Privacy says so. Speech is recognized on the device where the browser offers it. **(assumption)**
 - Privacy says that the description goes to the AI app the person chose, under that app's terms.
 
 ## Not doing
 - An AI built into the site, a shared key or a server.
-- Speech recognition of our own.
+- Speech recognition.
 - A ChatGPT plugin, or links that fill in the text.
 - The waiting screen with a flake to spin, which copy and paste doesn't need.
 

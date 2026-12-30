@@ -1,4 +1,4 @@
-// What the tests of Describe share: the page with the flag, and stand-ins for the clipboard and for speech.
+// What the tests of Describe share: the page with the flag and a stand-in for the clipboard.
 import { execFileSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -31,45 +31,16 @@ function standInForClipboard({ write, read, older }) {
   };
 }
 
-/** In the page: `window.mics` are all that ever listened. `available` is what the browser answers, or undefined for one that can't be asked. */
-function standInForSpeech(available) {
-  delete window.SpeechRecognition;
-  delete window.webkitSpeechRecognition;
-  window.mics = [];
-  window.asked = [];
-  window.installs = 0;
-  if (available === null) return;
-  window.SpeechRecognition = class {
-    constructor() { this.calls = []; this.results = []; window.mics.push(this); }
-
-    start() { this.calls.push('start'); if (window.noStart) throw new Error('no'); }
-
-    stop() { this.calls.push('stop'); setTimeout(() => this.onend?.({})); }
-
-    abort() { this.calls.push('abort'); setTimeout(() => { this.onerror?.({ error: 'aborted' }); this.onend?.({}); }); }
-
-    hears(words) {
-      this.results.push(Object.assign([{ transcript: words }], { isFinal: true }));
-      this.onresult?.({ resultIndex: 0, results: this.results }); // some browsers send the old ones again
-    }
-
-    fails(error) { this.onerror?.({ error }); this.onend?.({}); }
-  };
-  window.SpeechRecognition.install = async () => { window.installs++; };
-  if (available !== undefined) window.SpeechRecognition.available = async (options) => { window.asked.push(options); return available; };
-}
-
 /**
  * The page at its title with `?beta`. `clipboard` says whether the browser lets the page `write` and `read`, where null is a
- * browser that can't read, and whether the `older` way of copying works. `speech` is false for a browser without it.
+ * browser that can't read, and whether the `older` way of copying works.
  */
-export async function beta({ url = `${PAGE}?beta`, title = true, clipboard, speech = true, available, ...options } = {}) {
+export async function beta({ url = `${PAGE}?beta`, title = true, clipboard, ...options } = {}) {
   const app = await open({
     url, title, reducedMotion: 'reduce', ...options,
     before: async (page) => {
       await page.context().route(/^(https?|wss?):/, (route) => route.fulfill({ contentType: 'text/html', body: '<title>there</title>' }));
       await page.addInitScript(standInForClipboard, { write: true, read: true, older: true, ...clipboard });
-      await page.addInitScript(standInForSpeech, speech ? available : null);
       await page.addInitScript(() => {
         window.heard = [];
         addEventListener('DOMContentLoaded', () => {

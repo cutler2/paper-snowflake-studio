@@ -65,9 +65,9 @@ async function through(app, look) {
   await page.fill('#words', 'A cat on a scarf. '.repeat(15).slice(0, 262));
   await look('too long', 'describe');
   await page.fill('#words', 'A cat on a scarf. '.repeat(11).slice(0, 190));
-  await app.go('#speak');
-  await look('listening, with a few left', 'describe');
-  await page.evaluate(() => window.mics.at(-1).fails('not-allowed'));
+  await look('a few left', 'describe');
+  await page.fill('#words', '');
+  await app.go('#copy');
   await look('a message in step 1', 'describe');
   await app.request('Something nice about our summer at the lake house');
   await look('steps 2 and 3', 'describe');
@@ -222,7 +222,7 @@ test('with the keyboard of a phone up, the steps end above it, and every control
     assert.equal((await page.locator(`#${id}`).boundingBox()).height, 664);
   };
   await app.go('#describe-title');
-  await fits('describe', 'words', ['words', 'speak', 'copy', 'close-describe', 'describe-privacy']);
+  await fits('describe', 'words', ['words', 'copy', 'close-describe', 'describe-privacy']);
   await app.request();
   await page.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); });
   await app.go('#paste');

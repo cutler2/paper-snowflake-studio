@@ -12,7 +12,7 @@ const BOTH = [{}, wide];
 const wordsOf = (page, id) => page.evaluate((name) => document.getElementById(name).innerText.split(/\n+/).map((line) => line.trim()).filter(Boolean), id);
 const value = (page) => page.inputValue('#words');
 const shown = async (app, ...ids) => { const all = []; for (const id of ids) if (await app.shows(id)) all.push(id); return all; };
-const OPENING = ['Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This is still an experiment.'];
+const OPENING = ['Design a snowflake with your favorite AI app. Copy a request into ChatGPT, Claude, Gemini or another app, then paste its answer back here. This feature is still in beta.'];
 const HELP = "Send this in the same chat: Reply with only the JSON, in one code block. If that doesn't help, try another AI app.";
 const FEEDBACK = ['Which AI drew these, and how did it do?', 'Send feedback', 'Opens GitHub. Posts are public, so leave out anything personal.'];
 /** A build whose flakes come slowly: each step of making one rests this long. */
@@ -49,10 +49,10 @@ test('2, 3: on a phone each screen has the words of the spec and no others, with
   for (const words of [...OPENING, HELP, ...FEEDBACK]) assert.ok(SPEC.includes(words), words);
   const app = await beta();
   const { page } = app;
-  const top = ['Describe your snowflake', 'Beta', 'Close'];
+  const top = ['Describe your snowflake', 'Beta'];
   const [two, three] = ['2 Paste it into your AI app', '3 Paste the answer here'];
   await app.go('#describe-title');
-  assert.deepEqual(await wordsOf(page, 'describe'), [...top, ...OPENING, '1 What is your flake about?', 'Speak', 'Copy the request', two, three, 'Design it myself', 'Privacy']);
+  assert.deepEqual(await wordsOf(page, 'describe'), [...top, ...OPENING, '1 What is your flake about?', 'Copy the request', two, three, 'Design it myself', 'Privacy']);
   assert.deepEqual(await shown(app, 'row-1', 'row-2', 'row-3'), [], 'nothing opens steps 2 and 3');
   await app.request();
   const steps = [...top, `1 ${BEACH.words}`, two, 'Start a new chat, paste and send.', 'Copy again', 'ChatGPT', 'Claude', 'Gemini', three, 'The answer is a block of code. Tap its Copy button.', 'Paste', "I didn't get code"];
@@ -78,7 +78,7 @@ test('2, 3: on a phone each screen has the words of the spec and no others, with
   await app.ready();
   const flakes = (await app.names()).flatMap((name) => name.split(': '));
   const missing = await page.innerText('#making');
-  assert.deepEqual(await wordsOf(page, 'pick'), ['Pick one', 'Close', 'Geometric', 'Natural', 'Crystal', ...flakes, missing, 'Change the pictures', 'New description', ...FEEDBACK].filter(Boolean));
+  assert.deepEqual(await wordsOf(page, 'pick'), ['Pick one', 'Geometric', 'Natural', 'Crystal', ...flakes, missing, 'Change the pictures', 'New description', ...FEEDBACK].filter(Boolean));
   await app.go('#change-pictures');
   await app.go('#close-pictures');
   assert.deepEqual([await active(page), await app.shows('see-pictures')], ['title-3', true]);
@@ -90,8 +90,8 @@ test('2, 3: on a computer all three steps are open, with the uncut flake, the pi
   const app = await beta(wide);
   const { page } = app;
   await app.go('#describe-title');
-  const open3 = ['1 What is your flake about?', 'Speak', 'Copy the request', '2 Paste it into your AI app', 'Start a new chat, paste and send.', 'ChatGPT', 'Claude', 'Gemini', '3 Paste the answer here', 'The answer is a block of code. Click its Copy button.', 'Paste', "I didn't get code"];
-  assert.deepEqual(await wordsOf(page, 'describe'), ['Describe your snowflake', 'Beta', 'Close', ...OPENING, ...open3, 'Design it myself', 'Privacy']);
+  const open3 = ['1 What is your flake about?', 'Copy the request', '2 Paste it into your AI app', 'Start a new chat, paste and send.', 'ChatGPT', 'Claude', 'Gemini', '3 Paste the answer here', 'The answer is a block of code. Click its Copy button.', 'Paste', "I didn't get code"];
+  assert.deepEqual(await wordsOf(page, 'describe'), ['Describe your snowflake', 'Beta', ...OPENING, ...open3, 'Design it myself', 'Privacy']);
   const right = async () => [await shown(app, 'describe-picture', 'picturing', 'choices'), await page.evaluate(() => Math.min(...['describe-picture', 'picturing', 'choices'].map((id) => document.getElementById(id).getBoundingClientRect()).filter(({ width }) => width).map(({ left }) => left)) > document.getElementById('describe-form').getBoundingClientRect().right)];
   assert.deepEqual(await right(), [['describe-picture'], true]);
   await app.request();
@@ -545,8 +545,15 @@ test('17: a picked flake is like any other, with nothing to undo, and Pick anoth
     assert.deepEqual([await where(page), await active(page), await app.shows('steps'), await app.shows('pick-another'), await page.getAttribute('#app', 'data-view'), await app.drawn()], [DESIGN, 'stage', false, true, 'whole', all[1].at(-1)]);
     await app.go('#pick-another');
     assert.deepEqual([[await app.names(), await app.pictures()], await active(page)], [all, 'pick-title']);
-    await app.go(options.mouse ? '#close-describe' : '#close-pick');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
     assert.deepEqual([await where(page), await active(page)], [DESIGN, 'pick-another']);
+    // The flake button goes past the designer to the title, as the designer's own does.
+    await app.go('#pick-another');
+    await app.go(options.mouse ? '#close-describe' : '#close-pick');
+    assert.equal(await isTitle(page), true);
+    await app.go('#keep-going');
+    assert.deepEqual([await where(page), await app.drawn()], [DESIGN, all[1].at(-1)]);
     // Also from the pictures, where it was left.
     await app.go('#pick-another');
     await app.go('#change-pictures');
@@ -741,7 +748,8 @@ test('19: after New description with a picked flake in the designer, nothing is 
     await app.go('#pick-another');
     await app.go(options.mouse ? '#new-description' : '#start-again');
     assert.equal(await stored(), 0);
-    await app.go('#close-describe');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
     assert.deepEqual([await where(page), await stored()], [DESIGN, 0]);
     await app.go('#pick-another');
     assert.equal(await stored(), 0);

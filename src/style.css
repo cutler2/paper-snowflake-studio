@@ -443,6 +443,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 }
 :is(#describe, #pictures, #pick) > * { flex: none; }
 :is(#describe, #pictures, #pick) .top { align-items: start; gap: 10px; }
+:is(#describe, #pick) .top { align-items: center; justify-content: start; }
 :is(#describe, #pictures, #pick) h2 { min-height: 44px; padding: 8px 0; line-height: 28px; line-height: calc(28em / 22); }
 #describe .top > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 #describe h2 { font-size: min(1.35rem, 5.6vw); }
@@ -461,7 +462,7 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 .step h3 button { width: 100%; min-height: 48px; overflow: hidden; font-size: 17px; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .step.closed h3 span { padding: 10px 14px; background: #edf2f6; border: 1.5px dashed var(--edge); border-radius: 9px; color: #526a7c; font-size: 17px; }
 .body { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
-/* The description, with what is left and Speak in the same frame. */
+/* The description, with what is left in the same frame. */
 #field { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; background: #fff; border: 1.5px solid var(--edge); border-radius: 10px; }
 :is(#words, #paste-box) {
   display: block; width: 100%; padding: 10px 12px; font: inherit; font-size: 17px; line-height: 1.4; color: var(--ink); background: none; border: 0; border-radius: 9px;
@@ -474,8 +475,6 @@ button svg { display: block; width: 22px; height: 22px; fill: none; stroke: curr
 #describe #words-left { flex: 1 1 150px; padding: 0 0 6px 12px; font-size: 16px; }
 #describe #words-left:empty { padding-bottom: 0; }
 #describe #words-left.too-long { font-weight: 600; color: var(--alarm); }
-#describe #listening { font-size: 16px; }
-#speak { flex: none; margin: 0 5px 5px 0; }
 :is(#copy, #paste, #make) { min-height: 52px; border-radius: 14px; font-size: 19px; font-weight: 600; }
 .plain { background: none; border-color: transparent; font-size: 17px; text-decoration: underline 1px; text-underline-offset: 5px; }
 .beside { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 2px; }

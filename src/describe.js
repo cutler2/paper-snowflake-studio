@@ -6,8 +6,7 @@ import * as kept from './kept.js';
 import { createPicking } from './picking.js';
 import { drawOpen } from './pictures.js';
 import { requestFor } from './request.js';
-import { COMPUTER, closeScreen, onPress, openScreen } from './screens.js';
-import { createSpeak } from './speak.js';
+import { COMPUTER, closeScreen, inDesigner, onPress, openScreen } from './screens.js';
 import { outlineOf } from './title.js';
 
 const $ = (id) => document.getElementById(id);
@@ -108,19 +107,6 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
       pick(design);
     },
   });
-  const speak = createSpeak({
-    button: $('speak'), note: $('listening'),
-    begun: () => { $('words-message').textContent = ''; },
-    add(heard) {
-      words.value = [words.value.trimEnd(), heard].filter(Boolean).join(' ');
-      return changed(false) >= 0;
-    },
-    ended(heard) {
-      announce(heard);
-      if (countLeft() < 0) announce($('words-left').textContent);
-    },
-    fail: (why) => tell('words-message', why),
-  });
 
   // ---- Going between the screens ----
 
@@ -165,7 +151,7 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     for (const [id, part, title, close] of [['pictures', 'picturing', 'pictures-title', 'close-pictures'], ['pick', 'choices', 'pick-title', 'close-pick']]) {
       const [home, row] = [$(wide ? 'describe' : id), wide ? $(part) : $(close).parentNode];
       if ($(part).parentNode !== home) home.append($(part));
-      if ($(title).parentNode !== row) row.prepend($(title));
+      if ($(title).parentNode !== row) row[!wide && id === 'pick' ? 'append' : 'prepend']($(title)); // Pick one has its button first
     }
     const beside = !picking.hasAnswer() ? 'describe-picture' : state.place === 'flakes' ? 'choices' : 'picturing';
     for (const id of ['describe-picture', 'picturing', 'choices']) $(id).toggleAttribute('hidden', wide && id !== beside);
@@ -191,7 +177,6 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     arrange();
     draw();
     openScreen('describe', back, () => {
-      speak.end();
       picking.stop();
       reading = null;
       quiet();
@@ -287,19 +272,15 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     $('code-hint').textContent = forHand('The answer is a block of code. Tap its Copy button.');
   }
 
-  /** The description has changed. Returns how many characters are left. */
-  function changed(isTold = true) {
+  words.addEventListener('input', () => {
     $('words-message').textContent = '';
     const left = drawCount();
     const before = band;
     band = SAID.filter((most) => left <= most).length;
-    if (band > before && isTold) announce($('words-left').textContent);
-    return left;
-  }
-  words.addEventListener('input', () => changed());
+    if (band > before) announce($('words-left').textContent);
+  });
 
   function openStep(step) {
-    if (step === 2) speak.end();
     state.step = step;
     go('steps');
   }
@@ -311,7 +292,6 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   }
 
   onPress('copy', async () => {
-    speak.end();
     if (countLeft() < 0) {
       announce($('words-left').textContent);
       return;
@@ -376,7 +356,6 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
       tell('paste-message', PROBLEM[read.problem]);
       return;
     }
-    speak.end();
     quiet();
     $('by-hand').hidden = true;
     // On a computer an answer can come before anything was copied.
@@ -425,7 +404,6 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   // ---- The other controls ----
 
   function startAgain() {
-    speak.end();
     reading = null;
     picking.forget();
     Object.assign(state, { step: 1, copied: '', pasted: '', chosen: [] });
@@ -439,12 +417,17 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
     $('describe').scrollTop = 0;
   }
   for (const id of ['new-description', 'start-again']) onPress(id, startAgain);
-  for (const id of ['close-describe', 'close-pick']) onPress(id, leave);
+  // To the title, as the same button in the designer does, also if the designer lies between.
+  for (const id of ['close-describe', 'close-pick']) {
+    onPress(id, () => {
+      leave();
+      if (inDesigner()) closeScreen();
+    });
+  }
   onPress('close-pictures', closeScreen);
   onPress('see-pictures', () => go('pictures'));
   onPress('change-pictures', () => (COMPUTER.matches ? go('pictures') : closeScreen()));
   onPress('describe-privacy', () => {
-    speak.end();
     reading = null; // an answer must not open the pictures over Privacy
     // The window may have turned meanwhile. This waits until the closing is done, as Back may close the steps too.
     openPrivacy($('describe-privacy'), () => queueMicrotask(refit));

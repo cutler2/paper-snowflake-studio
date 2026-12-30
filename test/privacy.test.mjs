@@ -48,7 +48,7 @@ test('2, 12: Privacy has the words of the spec and no others, as headings, parag
 
 test('010, 2: with Describe, its lines stand in their places, and the rest is as it was', async () => {
   const added = SPEC.match(/^> .+$/gm).map((line) => line.slice(2));
-  assert.equal(added.length, 6);
+  assert.equal(added.length, 5);
   const [children, wrong, terms] = ['Describe is for adults. If a child has an idea for a snowflake, a grown-up should type it in.', 'Describe uses AI, which can get a design wrong.', 'You use your AI app under its own terms, and pay anything it charges.'];
   const after = (start, lines) => { const at = all.findIndex((line) => line.startsWith(start)); assert.ok(at > 0, start); all.splice(at + 1, 0, ...lines); };
   const all = [...TEXT];

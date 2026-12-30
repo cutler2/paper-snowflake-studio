@@ -12,7 +12,6 @@ Read `spec.md` first. `trial/` holds working code for the hard parts: lift it, b
 | `alike.js` | `lookOf`, `placeOf`, `tooAlike`, as in the trial. |
 | `mix.js` | `makeMix({ pictures, style, random, now, rest, add })`, from the trial's `makeFlakes`. No page in it, so Node tests it. Calls `add({ design, points, level, names, parts }, index)` for each flake, where `index` is its ranked place and `parts` is for the tests, and resolves to `{ missing }`, the names in no flake. `level` is `score().label`. |
 | `picking.js` | `createPicking(...)`: draws and runs Pick your pictures and Pick one. Owns the answer read and the present mix. |
-| `speak.js` | `createSpeak({ button, note, add, fail, ended })`: the only file that knows `SpeechRecognition`. Returns `{ end }`. Without support it removes the button. |
 | `kept.js` | `load()`, `save(state)`, `forget()`: one JSON entry in `sessionStorage`, each in `try`. What it loads is checked by type, and anything odd counts as nothing. |
 
 **Changed in `src/`**
@@ -48,8 +47,6 @@ Read `spec.md` first. `trial/` holds working code for the hard parts: lift it, b
 
 **Flakes on the page.** Only the new element is inserted, and the others are never put in again, so focus stays. `pointerdown` notes the button under it, and a click by pointer counts only on that same button. Leaving Pick one stops the mix. On return the flakes made are shown. If there were none and it hadn't finished, it starts again. "Didn't fit:" shows only for a mix that finished.
 
-**Speak.** `continuous`, no interim results, `lang` from `navigator.language`. If `SpeechRecognition.available` exists, it is asked once, on the first press of Speak, with `processLocally: true`. (Changed while building: headless Chromium crashes the whole page when asked, so nobody who doesn't speak runs that risk.) Only `'available'` sets `processLocally`. `install` is never called. Stop calls `stop()`, so that the last words still come. Copying, leaving and a hidden page call `abort()`, and later results are ignored. `not-allowed` is Refused, `no-speech` or an end without words is Nothing heard, `aborted` by us is silent, and the rest, `service-not-allowed` included, is Any other. One button changes its text, so that focus stays.
-
 ## Slow selections: the cause and a small fix
 Measured in Node over 22 saved answers and 3 styles, first with what starts selected, then with one picture. The machine was shared by four runs. The time is almost all in `adorn` in `compose.js`: near the level's limit of points, every ornament that fits goes over it, so nothing prunes the search. It then makes and scores up to 400 cuts, for each of up to 8 flakes. One call took 10.9 s, 10.5 s of it there, and gave nothing.
 
@@ -65,11 +62,11 @@ With one picture the worst goes from 31.0 s to 6.7 s, with 137 flakes both times
 ## Order of work
 1. `compose.js` fix, `alike.js`, `mix.js` and their tests.
 2. `request.js`, `answer.js` and their tests, with the comparison to the trial.
-3. `kept.js`, `speak.js`, `picking.js`, `describe.js`, the page, styles and `ui.js`. Remove the key in the same step.
+3. `kept.js`, `picking.js`, `describe.js`, the page, styles and `ui.js`. Remove the key in the same step.
 4. Policy, Privacy and Terms. Then the browser tests. Delete `trial/`, run `npm run check`, and update the README's line on what is stored.
 
 ## How it is proven (tests and checks)
-`test/describing.mjs` loses the stand-in for Anthropic. It gains one for the clipboard (works, refuses, missing), one for speech, and `app.paste(answer)`. `rebuilt()` stays, for slow flakes. `test/answers.json` stays. N = new, C = changed, R = rewritten.
+`test/describing.mjs` loses the stand-in for Anthropic. It gains one for the clipboard (works, refuses, missing), and `app.paste(answer)`. `rebuilt()` stays, for slow flakes. `test/answers.json` stays. N = new, C = changed, R = rewritten.
 
 | Criteria | Test |
 |---|---|
@@ -77,7 +74,7 @@ With one picture the worst goes from 31.0 s to 6.7 s, with 137 flakes both times
 | 2, 21 | `describe.test.mjs` for the screens, `privacy.test.mjs` C for the policy text, `page.test.mjs` C: the list of addresses, no `fetch(`, `sessionStorage` allowed, no "Anthropic" or "API key" in the build |
 | 5 | `describe.test.mjs`, with four user agents and touch points |
 | 7, 8, 11 | `answer.test.mjs` C: schema test deleted, examples read from `requestFor`, each problem, hostile text timed. One browser test that HTML in names stays text |
-| 9, 10 | `speak.test.mjs` N, in the browser with the stand-in |
+| 9, 10 | `privacy.test.mjs` for the words, `describe.test.mjs` for the button |
 | 12 | `composed.mjs` R, used by `composed-1` to `-3`: the mix for all 22 answers per style, with `now` fixed so that no limit cuts in. Keeps today's checks of cutting rules, level, and paper or hole. The check that all four levels are filled goes, as the spec dropped it |
 | 14 | `mix.test.mjs` N with a made-up clock, and `speed.mjs` C: its 007 test now checks the limits and gaps of 200 ms at 4 times slower. `compose.test.mjs` C: a flake at its limit of points ends quickly |
 | 18 | `kept.test.mjs` N, in the browser: a reload at each place, a new tab, storage that throws |
@@ -86,7 +83,7 @@ With one picture the worst goes from 31.0 s to 6.7 s, with 137 flakes both times
 | 24, 25 | By people. Not in `npm run check` |
 
 ## Risks
-- **iPhone:** pasting, `chatgpt://` and `claude://`, reloading and speech can only be proven on a real one. Safari's `continuous` speech is known to be uneven, so results are taken by index, each once.
+- **iPhone:** pasting, `chatgpt://` and `claude://`, and reloading can only be proven on a real one.
 - **The new request is untested by machine:** `answers.json` answers the old one. Add answers from the three apps when there are some.
 - **`describe.js` moves parts between screens,** which was the main source of faults in 007. Keep the tests on resizing.
 - **Time of the checks:** the mix tests should take about a minute and a half for each style, an estimate from the runs above.
@@ -102,7 +99,8 @@ Where the spec is silent, confirmed by the change lead:
 
 ## Settled while building
 1. `trial/` is gone. The request was the same as its `promptFor`, byte for byte, and `answer.test.mjs` holds a checksum of it.
-2. `picking.js` also gets the state that `describe.js` keeps, and `createSpeak` a `begun`. `screens.js` loses `swapScreen`, which only the key used.
+2. `picking.js` also gets the state that `describe.js` keeps. `screens.js` loses `swapScreen`, which only the key used.
 3. On a computer, New description stands once, under the steps, and not again beside the flakes.
 4. The group of styles has the spoken name "Style", which is not shown.
 5. On reopening or reloading on a computer, the focus goes to Pick your pictures or Pick one if that is where the person was.
+- After the CEO tried the demo on 2026-12-29: Speak was removed with its file and tests, and Close became the designer's snowflake button.
