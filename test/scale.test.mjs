@@ -95,7 +95,7 @@ test('C1a: at every size the meter is whole and legible, moves nothing, and is n
   const name = size.join(' by ');
   const places = () => page.evaluate(() => ['home', 'area', 'notes', 'views', 'all-tools', 'tools'].map((id) => {
     const { x, y, width, height } = document.getElementById(id).getBoundingClientRect();
-    return width ? [id, x, y, width, height].join() : null;
+    return width ? [id, x, y, id === 'tools' ? '' : width, height].join() : null; // the tools take the room of Describe, which leaves with the first cut
   }));
   assert.equal(await page.isVisible('#level'), false, name);
   const blank = await places();

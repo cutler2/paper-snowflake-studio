@@ -7,7 +7,7 @@ import { COMPUTERS, DESIGN, PHONES, active, back, computer, faults, isTitle, pho
 
 const calm = { reducedMotion: 'reduce' };
 const SIZES = [...[...PHONES, [844, 340]].map((size) => [size, phone(size, calm)]), ...COMPUTERS.map((size) => [size, computer(size, calm)])];
-const ORDINARY = ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'How it works', 'About', 'Privacy'];
+const ORDINARY = ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'Describe Beta', 'How it works', 'About', 'Privacy'];
 const YOURS = ['Paper Snowflake Studio', 'Keep going', 'New flake', 'How it works', 'About', 'Privacy'];
 
 const pause = (page) => page.waitForTimeout(350); // a press this soon after another counts as a double tap

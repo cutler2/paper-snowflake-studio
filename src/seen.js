@@ -1,4 +1,4 @@
-// Whether the demo has been played on this device, which is the one thing the page stores.
+// Whether the demo has been played on this device, which is the one thing the page stores beyond its tab.
 export const SEEN = 'paper-snowflake-studio demo seen';
 
 let asked = false;

@@ -15,7 +15,7 @@ Status: approved by change lead, 2026-12-29
 These are all the words on the screen except "Close". Each line starting with `> ` is one heading, paragraph or list item, in order. Only this text uses such lines, so tests read it from here and it has one source.
 
 > Privacy
-> Last updated: December 29, 2026
+> Last updated: December 30, 2026
 > Your snowflakes stay on your device, and nothing tracks you.
 > What you make
 > Your designs are never sent to us. A design is gone when you close the page, unless you print it, or share or download a picture.
@@ -23,8 +23,15 @@ These are all the words on the screen except "Close". Each line starting with `>
 > The app remembers that you have seen the demo, so that it doesn't play every time. You can remove this by clearing your browser's data for this site. The app doesn't use cookies.
 > Who runs the website
 > GitHub hosts this site. It records each visitor's IP address, a number that identifies an internet connection, for security. We don't receive those records. GitHub's privacy statement says more.
+> Describe
+> You copy a request into an AI app that you choose, and paste its answer back here.
+> The request holds your description. What the AI app does with it is up to that app's own terms and privacy policy.
+> This browser tab keeps your description, the answer and your choices until you close it, or tap New description or New flake. Some browsers bring them back if you reopen the tab.
+> When you tap Paste, the app reads what you last copied.
+> Leave out full names, addresses and anything else private when you describe your snowflake.
 > Children
 > We don't ask anyone for a name, an email address or any other personal information.
+> Describe is for adults. If a child has an idea for a snowflake, a grown-up should type it in.
 > Changes
 > If anything here changes, we'll update this page and the date at the top.
 > Questions
@@ -34,8 +41,10 @@ These are all the words on the screen except "Close". Each line starting with `>
 > The snowflakes you make are yours to print, cut and share.
 > Scissors are sharp, so children should cut with a grown-up's help.
 > We offer the app as it is, and can't promise that it will always work or stay online.
+> Describe uses AI, which can get a design wrong.
+> You use your AI app under its own terms, and pay anything it charges.
 
-- "Privacy" and "Terms" are the two main headings. "What you make", "What stays on your device", "Who runs the website", "Children", "Changes" and "Questions" are smaller headings under Privacy. The last four lines are a bulleted list.
+- "Privacy" and "Terms" are the two main headings. "What you make", "What stays on your device", "Who runs the website", "Describe", "Children", "Changes" and "Questions" are smaller headings under Privacy. The last six lines are a bulleted list, and so are the three lines after the first under Describe.
 - Whoever takes the site live updates the date.
 
 ### The links
@@ -68,7 +77,7 @@ The three links share one row, in both states: ordinary, and with the person's o
 
 1. In both states, the opening screen's links read "How it works", "About", "Privacy", in that order. At every size they are in one row, nothing scrolls, clips or overlaps, and the flake and large buttons are where they were before this change.
 2. The Privacy screen shows "Close" and the `> ` lines above, character for character, in order, and no other words. Headings and list items have the roles described above.
-3. No words shown or spoken on the opening screen, About or Privacy mention Describe, Claude, Anthropic or keys.
+3. The one Privacy page holds all privacy text, also on Describe, which everyone has since change 010. Nothing mentions Anthropic or keys.
 4. About shows its heading, "Close", the three story paragraphs of `changes/004-splash-screen/intent.md` unchanged, the new last line, "Send feedback" and the note, and nothing else. "We collect nothing about you" is nowhere in the built file.
 5. About fits without scrolling, clipping or overlap at every size. The hearts flake is at least 64 pt across, and someone shown a screenshot at 375 by 548 can say that it is a snowflake with hearts.
 6. Privacy never scrolls sideways, and its last line can be scrolled fully into view at every size. Close stays in view and works from the bottom. After closing and reopening, it is at the top.

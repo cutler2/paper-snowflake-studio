@@ -359,7 +359,11 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
       stopWaiting();
       if (!inSteps() || state.step !== 2) return;
       const one = AI_APPS.find(({ app }) => app === link.getAttribute('href'));
-      const tab = window.open(one.website, '_blank'); // with 'noopener' it would not tell whether it was blocked
+      // With 'noopener' this would not tell whether it was blocked. Without it the new tab gets a copy of what this tab keeps, so
+      // for that moment nothing is kept.
+      kept.forget();
+      const tab = window.open(one.website, '_blank');
+      save();
       if (tab) {
         tab.opener = null;
         toAnswer(false);

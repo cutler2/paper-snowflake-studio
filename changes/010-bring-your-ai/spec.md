@@ -5,7 +5,7 @@ Status: approved by change lead on 2026-12-29
 This replaces `changes/007-describe-your-flake/spec.md`, except its "When it shows", "The buttons" and "The flakes", which hold unless changed here. **(D)** marks a decision of the change lead. **Phone sizes** are 320 by 568, 360 by 640, 390 by 664, 430 by 932 and, on its side, 844 by 340. **Computer sizes** are 1000 by 600 and 1280 by 720.
 
 ## User flow
-1. With `?beta`, Describe opens step 1. The person writes what the flake is about and taps **Copy the request**.
+1. Describe opens step 1. The person writes what the flake is about and taps **Copy the request**.
 2. Step 2 opens. They tap ChatGPT, Claude or Gemini, paste the request there and send it. Back here, in step 3, they tap **Paste**.
 3. **Pick your pictures** shows what was drawn. They change the selection if they like and tap **Make flakes**.
 4. **Pick one** fills with up to six flakes, easiest first. Tapping one opens it in the designer. **Pick another** brings them back until the first own cut.
@@ -13,7 +13,7 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 ## Behaviour and visual direction
 
 ### Getting around
-- Only with `?beta`, or the constant in `src/config.js`. The normal address shows, stores and does nothing new. **(D)** The Describe buttons keep the tag "Beta" and lose "Needs a Claude API key", shown and spoken. **(D)**
+- Everyone has it, at the normal address **(CEO, 2026-12-29)**. An old link with `?beta` opens the same page. The Describe buttons keep the tag "Beta" and lose "Needs a Claude API key", shown and spoken. **(D)**
 - One step is open at a time, on a phone and on a computer. The others are rows. **(CEO)** Steps 2 and 3 can't be opened until a request was copied. A step already reached opens again by its row and keeps what is in it. Pick your pictures and Pick one are screens of their own.
 - **Computer:** the steps are on the left. The right shows the uncut flake of today, then Pick your pictures, then Pick one in the same place. **(D)**
 - **The snowflake button** goes to the title from any of Describe's screens, as it does in the designer. Escape goes back to what opened Describe. Both keep everything for the next time. On a phone, Pick your pictures has **Back** instead, to step 3. The browser's Back closes the screen on top. Describe opens again where the person was: the step, the pictures or the flakes.
@@ -73,20 +73,12 @@ This replaces `changes/007-describe-your-flake/spec.md`, except its "When it sho
 
 ### What is kept
 - In `sessionStorage` only: the copied words, the step, the pasted answer, the selection and the style. **(D)** If storage fails, the app works without it.
-- After a reload with `?beta`, Describe opens where the person was, if it was open or a picked flake was in the designer. Flakes are made again. A design in the designer is lost, as today.
+- After a reload, Describe opens where the person was, if it was open or a picked flake was in the designer. Flakes are made again. A design in the designer is lost, as today.
 - The policy has no `connect-src`, and `default-src 'none'` stays, so the page connects to nothing. **(D)**
 - **Removed in this change (D):** `src/ask.js`, `SCHEMA` and the old instructions, the key screens, the wait, Remove my key, and their styles, tests and words, then `changes/010-bring-your-ai/trial/`.
 
-### Privacy and Terms, when Describe shows
-The section "Describe and your Claude key" becomes "Describe": a paragraph, a list of three and a paragraph. Privacy on the steps opens there.
-
-> You copy a request into an AI app that you choose, and paste its answer back here.
-> The request holds your description. What the AI app does with it is up to that app's own terms and privacy policy.
-> This browser tab keeps your description, the answer and your choices until you close it or tap New description. Some browsers bring them back if you reopen the tab.
-> When you tap Paste, the app reads what you last copied.
-> Leave out full names, addresses and anything else private when you describe your snowflake.
-
-The line on Describe under Children stays. In Terms, "You are responsible for your Claude key and for what it costs." becomes "You use your AI app under its own terms, and pay anything it charges." The date is the release date.
+### Privacy and Terms
+All privacy text is on the one Privacy page, opened from the title **(CEO, 2026-12-30)**. Its words are in `changes/008-privacy-page/spec.md`. Privacy on the steps opens the same page, at the heading Describe.
 
 ### Looks, keyboard and speech
 - Focus goes to the heading of whatever opens: step 2 after Copy, Pick your pictures after a good paste, Pick one after Make flakes. After a problem it stays on the button pressed. Closing returns it to what opened Describe. It stays on its flake when others arrive.
@@ -96,7 +88,7 @@ The line on Describe under Children stays. In Terms, "You are responsible for yo
 ## Acceptance criteria
 "Every size" means all sizes above. Tests use saved answers and stand-ins for the clipboard. 24 and 25 need people, real devices and live AI apps. `npm run check` passes before each hand-over.
 
-1. Without `?beta`, nothing shown or spoken mentions Describe, an AI app or beta, nothing new is stored, and Privacy and Terms are as in change 008, except the date. With it, the title and designer buttons say "Describe" and "Beta" only.
+1. The normal address and an old link with `?beta` are the same. Nothing is stored before Describe is used. The title and designer buttons say "Describe" and "Beta" only.
 2. All words on the new screens and in Privacy and Terms are those above, character for character, and there are no others but the AI's. No screen or built file holds a word about API keys or Anthropic.
 3. One step is open at a time, and steps 2 and 3 can't be opened before a copy. An app link, or leaving the page in step 2, opens step 3. On a computer the pictures and flakes are to the right of the steps.
 4. Copy puts the whole request, ending in the description, on the clipboard and opens step 2. With the Clipboard API refused, the older way does the same. With both refused, the message shows and step 1 stays. Empty and 201 characters copy nothing.

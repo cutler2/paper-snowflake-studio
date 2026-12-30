@@ -34,7 +34,7 @@ test('1: the page opens on the title with these words and no others, and at ever
     if (wide < 200) found.push(`the flake is ${wide} across`);
     return { words: title.innerText.split(/\n+/).filter(Boolean), found };
   });
-  assert.deepEqual(words, ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'How it works', 'About', 'Privacy'], String(size));
+  assert.deepEqual(words, ['Paper Snowflake Studio', 'Design a snowflake, then print it and cut it out.', 'Design', 'Describe Beta', 'How it works', 'About', 'Privacy'], String(size));
   assert.deepEqual([found, errors], [[], []], String(size));
 })));
 

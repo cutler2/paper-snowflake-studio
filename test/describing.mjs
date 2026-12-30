@@ -32,10 +32,10 @@ function standInForClipboard({ write, read, older }) {
 }
 
 /**
- * The page at its title with `?beta`. `clipboard` says whether the browser lets the page `write` and `read`, where null is a
+ * The page at its title. `clipboard` says whether the browser lets the page `write` and `read`, where null is a
  * browser that can't read, and whether the `older` way of copying works.
  */
-export async function beta({ url = `${PAGE}?beta`, title = true, clipboard, ...options } = {}) {
+export async function beta({ url = PAGE, title = true, clipboard, ...options } = {}) {
   const app = await open({
     url, title, reducedMotion: 'reduce', ...options,
     before: async (page) => {

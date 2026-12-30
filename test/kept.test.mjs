@@ -51,7 +51,7 @@ test('18: after a reload at any place, Describe opens there with the same words,
     await app.go('#describe-title');
     assert.deepEqual(await app.tiles(), tiles);
     const tab = await app.context.newPage();
-    await tab.goto(`${PAGE}?beta`);
+    await tab.goto(PAGE);
     assert.deepEqual([await tab.isVisible('#title'), await tab.evaluate(() => [sessionStorage.length, document.getElementById('words').value])], [true, [0, '']]);
     assert.deepEqual(app.errors, []);
   }
