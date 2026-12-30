@@ -162,7 +162,7 @@ test('25: Unfold, Print and back by keyboard alone, with focus kept in the open 
   assert.equal(await active(page), 'keep-flake');
   await tabTo(page, 'start-new');
   await press(page, 'Enter');
-  assert.deepEqual([await active(page), await app.count()], ['stage', 0]);
+  assert.deepEqual([await active(page), await app.count()], ['name', 0]);
   await press(page, 'Control+z', 'Control+y');
   assert.equal(await app.count(), 0, 'nothing brings the old flake back');
 });
@@ -438,6 +438,8 @@ test('26: text is at least 4.5 to 1, and paper, creases, lines, dots, controls a
   await check('a new flake?');
   await app.page.waitForTimeout(350);
   await app.page.tap('#start-new');
+  await app.page.waitForTimeout(350);
+  await app.page.tap('#play-design');
   await app.view('close');
   for (const b of [...surfaces, [223, 234, 243]]) assert.ok(contrast([10, 75, 181], b) >= 3, 'focus ring');
   assert.equal((await measure()).focus.trim(), '#0a4bb5');

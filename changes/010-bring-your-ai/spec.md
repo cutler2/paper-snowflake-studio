@@ -114,7 +114,7 @@ The line on Describe under Children stays. In Terms, "You are responsible for yo
 16. A new style or selection makes new flakes only from what is then selected. After leaving half way no work goes on, and on return three or more flakes are still there, while fewer are made again.
 17. A picked flake has no Undo or Redo, and can be cut, printed and shared like any other. Pick another is there until the first own cut and shows the same flakes.
 18. After a reload in step 2, step 3, Pick your pictures and Pick one, Describe opens there with the same words, pictures, selection and style. A new tab has none of it. With storage blocked, the whole journey works.
-19. New description empties the field and the stored entries, and opens step 1. Copying changed words removes the old pictures and flakes.
+19. New description empties the field and the stored entries, and opens step 1. Copying changed words removes the old pictures and flakes. **New flake**, once confirmed, does the same, clears the drawing and leads to the title, from the finished page too (this replaces what changes 005 and 006 say of it).
 20. A full session makes no request but the page itself. The policy has `default-src 'none'` and no `connect-src`, and a request made by the test is blocked. Print, Share and Download still work.
 21. The files and code listed as removed are gone, and nothing refers to them.
 22. By keyboard alone a person gets from the title to a picked flake. The focus is always visible and goes where stated. Each announcement is made once.

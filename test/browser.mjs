@@ -185,11 +185,14 @@ export async function open({ mouse = false, ...options } = {}) {
       await page.waitForSelector('#finish:not(.opening)');
       await page.waitForTimeout(350);
     },
-    /** Press New flake on the finish page, or `start-over` on the title, and say yes to the question that follows. */
-    async newFlake(from = 'new-flake') {
+    /** Press New flake on the finish page, or `start-over` on the title, and say yes to the question that follows. That leads to the title, and from the finish page then on to the designer. */
+    async newFlake(from = 'new-flake', design = from === 'new-flake') {
       await press(`#${from}`);
       await page.waitForTimeout(350);
       await press('#start-new');
+      if (!design) return;
+      await page.waitForTimeout(350);
+      await press('#play-design');
     },
     async printScreen() {
       await press('#to-print');

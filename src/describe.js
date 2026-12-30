@@ -392,16 +392,24 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
 
   // ---- The other controls ----
 
-  function startAgain() {
+  function empty() {
     reading = null;
     picking.forget();
-    Object.assign(state, { step: 1, copied: '', pasted: '', chosen: [] });
+    Object.assign(state, { place: 'steps', step: 1, copied: '', pasted: '', chosen: [] });
     words.value = '';
     band = 0;
     quiet();
     $('help').hidden = true;
     $('no-code').setAttribute('aria-expanded', 'false');
     isEmptied = true;
+  }
+  /** A new flake begins: nothing is left of the description, its pictures and its flakes. */
+  function forget() {
+    empty();
+    holds(false);
+  }
+  function startAgain() {
+    empty();
     go('steps');
     $('describe').scrollTop = 0;
   }
@@ -458,5 +466,5 @@ export function createDescribe({ announce, forHand, pick, openPrivacy, designMys
   if (!isReached()) state.step = 1;
   drawHint();
 
-  return { open, again, resume, leave, holds, drawHint };
+  return { open, again, resume, leave, holds, forget, drawHint };
 }

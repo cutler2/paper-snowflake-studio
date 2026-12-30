@@ -580,7 +580,30 @@ test('17: a picked flake is like any other, with nothing to undo, and Pick anoth
     await app.go('#close');
     await page.waitForTimeout(350);
     await app.newFlake();
-    assert.deepEqual([await app.shows('describe-here'), await app.shows('pick-another'), (await app.kept()).open, app.errors], [true, false, false, []]);
+    assert.deepEqual([await app.shows('describe-here'), await app.shows('pick-another'), await app.kept(), app.errors], [true, false, null, []]);
+  }
+});
+
+test('19: New flake, on the finish page or the title, leads to the title with nothing left of the description or the drawing', async () => {
+  for (const options of BOTH) {
+    for (const from of ['new-flake', 'start-over']) {
+      const app = await beta(options);
+      const { page } = app;
+      await app.describe({ flakes: 'first' });
+      await app.go('#flakes button');
+      assert.ok(await app.shows('pick-another'));
+      if (from === 'new-flake') await app.unfold();
+      else await app.go('#home');
+      await page.waitForTimeout(350);
+      await app.newFlake(from, false);
+      await page.waitForTimeout(350);
+      assert.deepEqual([await isTitle(page), await active(page), await app.shows('describe-title'), await app.shows('yours'), await page.evaluate(() => sessionStorage.length)], [true, 'name', true, false, 0], from);
+      await app.go('#describe-title');
+      assert.deepEqual([await value(page), await active(page), await app.shows('copy'), await app.tiles(), await app.names(), await shown(app, 'pictures', 'pick', 'new-description', 'row-2')], ['', 'describe-heading', true, [], [], []], from);
+      await app.go('#design-myself');
+      assert.deepEqual([await app.count(), await app.shows('pick-another'), app.errors], [0, false, []]);
+      await app.context.close();
+    }
   }
 });
 
