@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { DIAMOND, openClose as open } from './browser.mjs';
 import { polar } from './drawing.mjs';
 import { EVERY, calm, fall, faded, finished, middle, pressAt } from './falling.mjs';
-import { active, back, contrast, faults, filled, startsAfresh } from './screen.mjs';
+import { active, back, contrast, faults, filled, isTitle, startsAfresh } from './screen.mjs';
 
 /** On `main` before this change: how large the flake was across. */
 const BEFORE = {
@@ -328,7 +328,10 @@ test('G6: New flake changes nothing until it is confirmed, each way to keep the 
   }
   await ask();
   await app.press('#start-new');
-  assert.deepEqual([await showing(), await app.count(), await active(page)], ['', 0, 'stage']);
+  assert.deepEqual([await showing(), await isTitle(page), await active(page)], ['', true, 'name']);
+  await rest(page);
+  await app.press('#play-design');
+  assert.deepEqual([await app.count(), await active(page)], [0, 'home']);
   await startsAfresh(app);
   assert.deepEqual(app.errors, []);
 });
@@ -348,7 +351,7 @@ test('G6: a double tap on New flake only asks, and a double tap on either answer
   await app.press('#new-flake');
   await rest(page);
   await twice('start-new');
-  assert.deepEqual([await page.isVisible('#finish'), await app.count(), app.errors], [false, 0, []]);
+  assert.deepEqual([await page.isVisible('#finish'), await isTitle(page), await page.isVisible('#play-design'), app.errors], [false, true, true, []]);
 });
 
 test('G6: Enter held down on New flake asks once, and held on Keep this one closes the question once', async () => {

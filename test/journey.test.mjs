@@ -175,7 +175,11 @@ for (const [where, options] of Object.entries(PLACES)) {
     assert.equal(await active(page), 'keep-flake');
     await tabTo(page, 'start-new');
     await press(page, 'Enter');
-    assert.deepEqual([await app.count(), await active(page)], [0, 'stage']);
+    assert.equal(await active(page), 'name');
+    await wait(page);
+    await tabTo(page, 'play-design');
+    await press(page, 'Enter');
+    assert.deepEqual([await app.count(), await active(page)], [0, 'home']);
     await press(page, 'Control+z', 'Control+y');
     assert.equal(await app.count(), 0, 'nothing brings the old flake back');
     await clean(app);

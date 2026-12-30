@@ -105,3 +105,4 @@ Where the spec is silent, confirmed by the change lead:
 5. On reopening or reloading on a computer, the focus goes to Pick your pictures or Pick one if that is where the person was.
 - After the CEO tried the demo on 2026-12-29: Speak was removed with its file and tests, and Close became the designer's snowflake button.
 - One step at a time (CEO, 2026-12-29, `layout-steps.html`): `state.step` is 1, 2 or 3 at every size, an app link or a page that is hidden leads from 2 to 3, and the paste box always shows. A computer no longer takes an answer before anything was copied, so decision 1 no longer holds.
+- New flake is a full restart (CEO, 2026-12-29): it empties Describe and leads to the title. The CEO chose to keep Pick another in the designer until the first own cut.
