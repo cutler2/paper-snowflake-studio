@@ -5,10 +5,13 @@ import { LEVELS, compose } from './compose.js';
 import { score } from './score.js';
 
 // The level of each try, and how much work it may be, as in `compose`. The first are quick, so that a level that these pictures
-// can't have holds up no others.
-const AIMS = [LEVELS, LEVELS, ['Medium', 'Hard', 'Easy', 'Expert'], LEVELS, LEVELS]
-  .flatMap((levels, i) => levels.map((level) => ({ level, effort: Math.min(i, 2) })));
-const LAST_AIMS = ['Expert', 'Hard', 'Medium'].map((level) => ({ level, isLast: true }));
+// can't have holds up no others. The last resort comes when each level was tried three times, while there is time for it.
+const triesAt = (effort, levels = LEVELS) => levels.map((level) => ({ level, effort }));
+const AIMS = [
+  ...triesAt(0), ...triesAt(1), ...triesAt(2, ['Medium', 'Hard', 'Easy', 'Expert']),
+  ...['Expert', 'Hard', 'Medium'].map((level) => ({ level, isLast: true })),
+  ...triesAt(2), ...triesAt(2),
+];
 const MOST = 6; // flakes
 export const ENOUGH = 3; // flakes, after which those pictures go first that are in none yet, and no last resort is needed
 const AGAIN = 2; // how often a level is tried with the same pictures if it gives nothing
@@ -70,8 +73,9 @@ export async function makeMix({ pictures, style, random = Math.random, isOver = 
   const isPoor = () => flakes.length < ENOUGH || (flakes.every(({ level }) => level === 'Medium' || level === 'Hard')
     && pictures.every(({ name }) => ['hole', 'edge'].every((place) => flakes.some(({ shows }) => shows.includes(`${name} ${place}`)))));
 
-  for (const aim of [...AIMS, ...LAST_AIMS]) {
-    if (aim.isLast ? !isPoor() : isFull()) continue;
+  let hasLast = false; // whether the last resort gave a flake. One is enough
+  for (const aim of AIMS) {
+    if (aim.isLast ? hasLast || !isPoor() : isFull()) continue;
     if (isOver()) ended = {};
     if (ended) break;
     // Those that are in none yet go first, and if they fit nowhere, all.
@@ -82,7 +86,7 @@ export async function makeMix({ pictures, style, random = Math.random, isOver = 
     if (ended) break;
     if (made && take(made)) {
       stale = 0;
-      if (aim.isLast) break; // one is enough
+      hasLast ||= Boolean(aim.isLast);
     } else stale++;
   }
   return { missing: [...new Set(pictures.filter((one) => !isShown(one)).map(({ name }) => name))], isLate: Boolean(ended) };

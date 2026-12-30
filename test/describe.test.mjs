@@ -387,7 +387,7 @@ test('13: a press held while another flake arrives opens the flake it began on, 
   assert.deepEqual([await where(page), await app.drawn()], [DESIGN, drawn[1]]);
 });
 
-test('15, 16: what fits nowhere is named, a style or a selection makes new flakes from what is then selected, and the same ones are not made again', async () => {
+test('15, 16: what fits nowhere is named for the style in view alone, a selection makes new flakes from what is then selected, and the same ones are not made again', async () => {
   const url = await rebuilt({ 'compose.js': (text) => text.replace('if (!pictures.length) return null;', "pictures = pictures.filter(({ name }) => !/teacups|stars/.test(name)); if (!pictures.length || style === 'crystal') return null;") });
   const [dog, house] = BEACH.answer.pictures;
   const answer = { ...BEACH.answer, pictures: [{ ...dog, name: 'dogs' }, { ...house, name: 'umbrellas' }, { ...dog, name: 'teacups' }, { ...dog, name: 'stars' }] };
@@ -422,41 +422,112 @@ test('15, 16: what fits nowhere is named, a style or a selection makes new flake
     await app.go('#styles [value=geometric]');
     await app.ready();
     assert.ok((await app.names()).length);
+    assert.notEqual(await page.innerText('#making'), nothing);
     assert.deepEqual([(await app.kept()).style, app.errors], ['geometric', []]);
     await app.context.close();
   }
 });
 
 const RESTING = { 'picking.js': (text) => text.replace('setTimeout(done);', 'setTimeout(done, 40); window.rests = (window.rests ?? 0) + 1;') };
-test('16: after leaving half way no work goes on, and on return three flakes or more are there, and fewer are made again', async () => {
+test('16: after leaving half way no work goes on, and on return the flakes made are there, however few, and all styles are finished', async () => {
   const url = await rebuilt(RESTING);
-  for (const [way, options, least] of [['Close', {}, 3], ['Back', {}, 1], ['Change the pictures', {}, 3], ['Close', wide, 1], ['Change the pictures', wide, 3]]) {
+  for (const [way, options] of [['Close', {}], ['Back', {}], ['Change the pictures', {}], ['a flake', {}], ['Close', wide], ['Change the pictures', wide], ['a flake', wide]]) {
     const app = await beta({ url, ...options });
     const { page } = app;
     await app.describe({ words: 'Something nice', flakes: 'first' });
-    await page.waitForSelector(`#flakes button >> nth=${least - 1}`);
     // At once, before there are more.
     if (way === 'Back') await back(page);
+    else if (way === 'a flake') await app.go('#flakes button');
     else await page.evaluate((id) => document.getElementById(id).click(), way !== 'Close' ? 'change-pictures' : options.mouse ? 'close-describe' : 'close-pick');
-    await page.waitForTimeout(500);
-    const [rests, count] = await page.evaluate(() => [window.rests, document.querySelectorAll('#flakes button').length]);
-    assert.equal(count >= 3, least === 3, `${way}: ${count} flakes`);
+    await page.waitForTimeout(300);
+    const [rests, kept] = [await page.evaluate(() => window.rests), await app.pictures()];
     await page.waitForTimeout(600);
-    assert.equal(await page.evaluate(() => window.rests), rests, way);
+    assert.deepEqual([await page.evaluate(() => window.rests), await app.pictures()], [rests, kept], way);
     if (way === 'Close') await app.go('#describe-title');
+    else if (way === 'a flake') await app.go('#pick-another');
     else {
       assert.ok(await app.shows('picturing'), way);
       await app.go('#make');
     }
-    await page.waitForTimeout(300);
-    if (least === 3) assert.deepEqual([await app.shows('choices'), (await app.names()).length, await page.innerText('#making'), await page.evaluate(() => window.rests)], [true, count, '', rests], way);
-    else {
-      assert.equal(await page.innerText('#making'), 'Making flakes.', way);
-      await page.waitForSelector('#flakes button >> nth=2', { timeout: 60_000 });
+    assert.ok(await app.shows('choices'), way);
+    assert.equal(await page.innerText('#making'), 'Making flakes.', way);
+    await app.ready();
+    const all = await app.pictures();
+    assert.ok(all.length > kept.length && kept.every((one) => all.includes(one)), `${way}: ${kept.length} and then ${all.length}`);
+    for (const style of ['geometric', 'crystal']) {
+      await app.go(`#styles [value=${style}]`);
+      await app.ready();
+      assert.ok((await app.pictures()).length, `${way}, ${style}`);
     }
     assert.deepEqual(app.errors, []);
     await app.context.close();
   }
+});
+
+const STYLES = ['geometric', 'natural', 'crystal'];
+test('011, 10, 11: a style that is chosen half way is made next, and once all are done each shows the same flakes, says how many, and makes nothing', async () => {
+  const url = await rebuilt(RESTING);
+  for (const options of BOTH) {
+    const app = await beta({ url, ...options });
+    const { page } = app;
+    await app.describe({ flakes: 'first' }); // Natural
+    const natural = await app.pictures();
+    await app.heard();
+    await app.go('#styles [value=crystal]');
+    assert.deepEqual([await app.names(), await page.innerText('#making'), await active(page)], [[], 'Making flakes.', 'Crystal']);
+    await app.go('#styles [value=natural]');
+    assert.deepEqual((await app.pictures()).filter((one) => natural.includes(one)), natural);
+    await app.go('#styles [value=crystal]');
+    await page.waitForSelector('#flakes button', { timeout: 60_000 });
+    assert.deepEqual(new Set(await app.heard()), new Set(['Making flakes.']), 'nothing is said of a style out of view');
+    const seen = {};
+    for (const style of STYLES) {
+      await app.go(`#styles [value=${style}]`);
+      await app.ready();
+      seen[style] = await app.pictures();
+    }
+    assert.ok(natural.every((one) => seen.natural.includes(one)));
+    assert.equal(new Set(Object.values(seen).flat()).size, Object.values(seen).flat().length);
+    await app.heard();
+    const rests = await page.evaluate(() => window.rests);
+    for (const style of [...STYLES, 'natural']) {
+      await app.go(`#styles [value=${style}]`);
+      const count = seen[style].length;
+      assert.deepEqual(await app.pictures(), seen[style], style);
+      assert.equal(await active(page), style[0].toUpperCase() + style.slice(1));
+      assert.deepEqual(await app.heard(), [`${count} flake${count === 1 ? '' : 's'}. Pick one. ${await page.innerText('#making')}`.trim()], style);
+    }
+    assert.deepEqual([await page.evaluate(() => window.rests), app.errors], [rests, []]);
+    await app.context.close();
+  }
+});
+
+test('011, 12: another selection leaves no old flake in any style, and one that is changed back keeps all', async () => {
+  const app = await beta({ url: await rebuilt(RESTING) });
+  const { page } = app;
+  await app.describe({ words: 'Something nice', flakes: 'first' });
+  await app.go('#styles [value=geometric]');
+  await page.waitForSelector('#flakes button', { timeout: 60_000 });
+  const before = await app.pictures();
+  const tile = async (n) => app.go(`#tiles button >> nth=${n}`);
+  await app.go('#change-pictures');
+  await tile(0);
+  await tile(0);
+  await app.go('#make');
+  const again = await app.pictures();
+  assert.ok(before.length && before.every((one) => again.includes(one)));
+  await app.go('#change-pictures');
+  const [[gone]] = await app.tiles();
+  await tile(0);
+  await app.go('#make');
+  for (const style of STYLES) {
+    await app.go(`#styles [value=${style}]`);
+    await app.ready();
+    const names = await app.names();
+    assert.ok(names.length && !names.some((name) => name.includes(gone)), `${style}: ${names}`);
+    assert.ok(!(await app.pictures()).some((one) => before.includes(one)), style);
+  }
+  assert.deepEqual(app.errors, []);
 });
 
 test('14: time while the page is hidden is not counted, and a mix that ran out of time with no flakes is made again', async () => {

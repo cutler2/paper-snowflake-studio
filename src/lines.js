@@ -17,7 +17,7 @@ export const curve = (a, b, c, d, steps = 10) => Array.from({ length: steps }, (
 });
 
 /** Round every corner of a line that is sharper than a curve would be, by at most `by` along each side. */
-export function soften(line, by) {
+function soften(line, by) {
   return line.flatMap((p, i) => {
     if (!i || i === line.length - 1) return [p];
     const [before, after] = [line[i - 1], line[i + 1]];

@@ -81,8 +81,11 @@ async function through(app, look) {
   await app.paste(ANSWER);
   await look('the pictures', wide ? 'describe' : 'pictures');
   await app.go('#make');
-  await app.ready();
-  await look('the flakes', wide ? 'describe' : 'pick');
+  for (const style of ['crystal', 'geometric', 'natural']) {
+    await app.go(`#styles [value=${style}]`);
+    await app.ready();
+    await look(`the ${style} flakes`, wide ? 'describe' : 'pick');
+  }
 }
 
 for (const [size, options] of SIZES) {
@@ -93,8 +96,11 @@ for (const [size, options] of SIZES) {
     assert.deepEqual(await faults(page), [], 'the title');
     await through(app, async (state, id) => assert.deepEqual(await problems(page, id), [], state));
     const across = (name) => page.evaluate((what) => [...document.querySelectorAll(what)].map((e) => { const { width, height } = e.getBoundingClientRect(); return Math.max(width, height); }), name);
-    const flakes = await across('#flakes .outline');
-    assert.ok(flakes.length && Math.min(...flakes) >= 110, `${flakes}`);
+    for (const style of ['crystal', 'geometric', 'natural']) {
+      await app.go(`#styles [value=${style}]`);
+      const flakes = await across('#flakes .outline');
+      assert.ok(flakes.length && Math.min(...flakes) >= 110, `${style}: ${flakes}`);
+    }
     if (size === SIDEWAYS) assert.ok(await page.evaluate(() => getComputedStyle(document.getElementById('flakes')).gridTemplateColumns.split(' ').length >= 3), 'rows of at least three');
     await app.go('#change-pictures');
     await page.waitForTimeout(100);
@@ -303,6 +309,8 @@ test('22: by keyboard alone from the title to a picked flake, with the focus alw
     await press(page, 'ArrowRight');
     await app.ready();
     assert.equal(await active(page), 'Crystal');
+    const said = (await app.heard()).join(' ');
+    assert.match(said, new RegExp(`^(Making flakes\\. )?${(await app.names()).length} flakes?\\. Pick one\\.`));
     await press(page, 'ArrowLeft');
     await app.ready();
     const names = await app.names();

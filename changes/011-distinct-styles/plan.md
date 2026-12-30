@@ -80,3 +80,22 @@ Changed because the behaviour is replaced:
 - Medium mostly shows one kind of picture, as a second rarely fits in 25 points.
 - The change lead approved the proposed values for criterion 1, and the rare chance miss in criterion 6.
 - Crystal's ring, the wagon wheel of paper strips around the arms, was not in the look that the CEO approved, and was in most answers of the prototype. It is used only where an answer would otherwise fall below today's count or have fewer than three flakes, and at most once in a mix. Arms with side spikes, and shorter arms between them, come first.
+
+## What the build changed
+- **The ring** is its own last step in `mix.js`. The app can't know today's count of a new answer, so the rule is: fewer than three flakes, or neither an Easy nor an Expert one though every picture is already used both as a hole and at the edge. The second part is for "Hiking in the mountains", which can't have today's five flakes without it. The ring comes after three tries at each level, not after all, or a slow phone would run out of time before it: in the first run two mixes were short for that reason. In the test set 8 answers have a ring, all needed, and `composed.mjs` checks that.
+- **More side spikes.** A flake whose arms have them is preferred, and they are tried more often.
+- **Needles between the arms** were too thin for the rules at Hard and Expert, so they never came. They are now as broad as an arm up to their tip. Hard and Expert Crystal flakes of one picture come from this.
+- **Flakes that show at once don't fade in.** Only one that has just been made does.
+- `compose` also takes `isLast`, for the ring alone.
+- `EVERY_ANSWER=1 node --test --test-name-pattern="^011" test/speed.mjs` runs criteria 6 to 9 on all answers.
+
+Measured again, on the test set with the clock stopped:
+
+| | Geometric | Natural | Crystal |
+|---|---|---|---|
+| Flakes, and today | 100, 80 | 105, 84 | 98, 73 |
+| Fill | 60 to 86% | 50 to 85% | 22 to 52% |
+| Notch | 0.56 to 0.84 | 0.27 to 0.69 | 0.14 to 0.40 |
+| Curve | 0% | 34 to 94% | 0 to 10% |
+
+Pictures are at least 18.0 mm tall, and the largest in each flake at least 24.0 mm.
