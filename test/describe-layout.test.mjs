@@ -213,6 +213,16 @@ test('with the keyboard of a phone up, the steps end above it, and every control
     await page.evaluate(() => window.keyboard(330, 20));
     const box = await page.locator(`#${id}`).boundingBox();
     assert.deepEqual([box.y, box.height], [20, 330], id);
+    // An iPhone lays see-through buttons over the strip between the screen and the keyboard. The designer must not show there.
+    const strip = () => page.screenshot({ clip: { x: 0, y: 350, width: 390, height: 664 - 350 } });
+    const before = await strip();
+    await page.evaluate(() => { document.getElementById('app').style.visibility = 'hidden'; });
+    assert.ok(before.equals(await strip()), 'nothing of the designer shows under the screen');
+    await page.evaluate(() => { document.getElementById('app').style.visibility = ''; });
+    if (field === 'words') {
+      const copy = await page.locator('#copy').boundingBox();
+      assert.ok(copy.y + copy.height <= 350, 'Copy the request is not cut off');
+    }
     for (const one of ids) {
       const { top, bottom } = await page.evaluate((name) => { const e = document.getElementById(name); e.scrollIntoView({ block: 'nearest' }); return e.getBoundingClientRect().toJSON(); }, one);
       assert.ok(top >= 20 && bottom <= 350.5, `${one} is at ${top} to ${bottom}`);
@@ -223,6 +233,13 @@ test('with the keyboard of a phone up, the steps end above it, and every control
   };
   await app.go('#describe-title');
   await fits('describe', 'words', ['words', 'copy', 'close-describe', 'describe-privacy']);
+  // On its side there is only room for the description.
+  await page.setViewportSize({ width: 844, height: 340 });
+  await page.evaluate(() => { document.getElementById('describe').scrollTop = 0; window.keyboard(150); });
+  const field = await page.locator('#words').boundingBox();
+  assert.ok(field.y >= 0 && field.y + field.height <= 150.5, `the description is at ${field.y}`);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.evaluate(() => window.keyboard(innerHeight));
   await app.request();
   await page.evaluate(() => { navigator.clipboard.readText = () => Promise.reject(new Error('no')); });
   await app.go('#paste');
