@@ -1,14 +1,17 @@
 // How fast the page answers. `npm run check` runs this file last and by itself, because other tests beside it would slow it down.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { SHAPES } from '../src/config.js';
 import { newDesign } from '../src/rules.js';
 import { cutStroke } from '../src/strokes.js';
 import { openClose as open } from './browser.mjs';
 import { circle, polar, randomStroke } from './drawing.mjs';
-import { BEACH, beta } from './describing.mjs';
+import { beta, saved } from './describing.mjs';
 import { computer, expert } from './screen.mjs';
 import { seeded } from './support.mjs';
+
+const counts = JSON.parse(await readFile(new URL('flake-counts.json', import.meta.url), 'utf8'));
 
 /** Close the page when its test is over. While it is open, a slowed processor stays busy and slows the next test. */
 const closed = (t, app) => {
@@ -343,33 +346,44 @@ for (const [where, options] of [['a phone', {}], ['a computer', computer()]]) te
   assert.ok(closing <= 50, `${closing} ms to end it`);
 });
 
-test('010, 14: making flakes ends within its limits, and the page never stands still for more than 200 ms meanwhile, on a processor 4 times slower', async (t) => {
-  for (const style of ['natural', 'geometric', 'crystal']) {
-    // As after a reload with every picture selected, so that the page opens at the pictures.
-    const state = { open: true, place: 'pictures', step: 2, copied: BEACH.words, pasted: JSON.stringify(BEACH.answer), chosen: [...BEACH.answer.pictures.keys()], style };
-    const app = closed(t, await beta({ before: (page) => page.addInitScript((text) => sessionStorage.setItem('paper-snowflake-studio describe', text), JSON.stringify(state)) }));
-    await app.page.waitForTimeout(500);
-    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const { came, ended, gaps } = await app.page.evaluate(() => new Promise((done) => {
-      const [gaps, came, began] = [[], [], performance.now()];
-      let last = began;
-      const next = () => {
-        const now = performance.now();
-        gaps.push(now - last);
-        last = now;
-        while (came.length < document.querySelectorAll('#flakes button').length) came.push(now - began);
-        if (document.getElementById('making').textContent !== 'Making flakes.') done({ came, ended: now - began, gaps: gaps.sort((a, b) => a - b) });
-        else setTimeout(next);
-      };
-      document.getElementById('make').click();
-      next();
-    }));
-    await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    const seconds = (ms) => (ms / 1000).toFixed(1);
-    t.diagnostic(`${style}: ${came.length} flakes after ${came.map(seconds).join(', ')} s, ended after ${seconds(ended)}; 95% of gaps within ${gaps[Math.floor(gaps.length * 0.95)].toFixed(0)} ms, worst ${gaps.at(-1).toFixed(0)}`);
-    const SLACK = 500; // for the step under way
-    assert.ok(ended <= 20_000 + SLACK, `${ended} ms`);
-    assert.ok(came.length < 3 || ended <= Math.max(10_000, came[2]) + SLACK, `${came} and ended after ${ended} ms`);
-    assert.ok(gaps.at(-1) <= 200, `${gaps.at(-1)} ms`);
+// Those with the fewest and the most selected pictures and the hardest to fit, or with EVERY_ANSWER=1 all, which takes 8 minutes.
+const ANSWERS = process.env.EVERY_ANSWER ? [...saved.keys()] : [0, 5, 7, 8, 17];
+for (const n of ANSWERS) test(`011, 6 to 9: all styles of answer ${n} are made in time and shown at once, and the page never stands still for more than 200 ms, on a processor 4 times slower`, async (t) => {
+  const { words, answer } = saved[n];
+  const app = closed(t, await beta());
+  await app.describe({ words, answer, flakes: false });
+  await app.page.waitForTimeout(500);
+  await app.cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const { first, gap, styles } = await app.page.evaluate(async () => {
+    const LIMIT = 20_000;
+    const flakes = document.getElementById('flakes');
+    let [first, gap, last] = [null, 0, performance.now()];
+    const began = last;
+    document.getElementById('make').click();
+    while (last - began < LIMIT) {
+      await new Promise((done) => { setTimeout(done); });
+      const now = performance.now();
+      gap = Math.max(gap, now - last);
+      last = now;
+      if (flakes.children.length) first ??= now - began;
+    }
+    // Now every style is ready. The one in view comes last.
+    const styles = {};
+    for (const name of ['crystal', 'geometric', 'natural']) {
+      const pressed = performance.now();
+      document.querySelector(`#styles [value=${name}]`).click();
+      await new Promise((done) => { requestAnimationFrame(() => setTimeout(done)); }); // it is painted
+      styles[name] = { count: flakes.children.length, took: performance.now() - pressed, words: document.getElementById('making').textContent };
+      await new Promise((done) => { setTimeout(done, 400); });
+    }
+    return { first, gap, styles };
+  });
+  t.diagnostic(`first after ${(first / 1000).toFixed(1)} s, longest without a rest ${gap.toFixed(0)} ms, ${Object.entries(styles).map(([name, { count, took }]) => `${name} ${count} flakes shown in ${took.toFixed(0)} ms`).join(', ')}`);
+  assert.ok(first <= 3000, `the first flake came after ${first} ms`);
+  assert.ok(gap <= 200, `${gap} ms without a rest`);
+  for (const [name, { count, took, words: under }] of Object.entries(styles)) {
+    assert.notEqual(under, 'Making flakes.', `${name} is not done after 20 s`);
+    assert.ok(count >= Math.min(3, counts[words][name]), `${name}: ${count} flakes`);
+    assert.ok(took <= 300, `${name} was shown after ${took} ms`);
   }
 });

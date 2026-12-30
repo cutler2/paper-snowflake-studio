@@ -3,9 +3,9 @@
 import { isNamed } from './answer.js';
 import { drawChoice, onChoice } from './choice.js';
 import { unfold } from './geometry.js';
-import { ENOUGH, makeMix } from './mix.js';
 import { drawOpen } from './pictures.js';
 import { onPress } from './screens.js';
+import { STYLE_NAMES, createStyles } from './styles.js';
 
 const $ = (id) => document.getElementById(id);
 const AIR = 4; // mm round a flake to pick, so that a smaller flake is shown as large as any other
@@ -51,8 +51,7 @@ function silhouette(half) {
  */
 export function createPicking({ state, save, tell, announce, toFlakes, pick }) {
   let answer = null; // as `readPasted` gives it, with the pictures of things that the person named first
-  let mix = null; // the last one: { key, flakes, missing, isDone, isLate }
-  let making = null; // stands for the work on it that is going on
+  let session = null; // the flakes for one selection: { key, styles, buttons }, as `createStyles` gives them, and the buttons of each style
   let pressed = null; // the flake that the pointer went down on
   const designs = new WeakMap(); // the design that each button stands for
   let drawn = 0; // how many flakes were ever drawn, for the ids of their clips
@@ -76,9 +75,9 @@ export function createPicking({ state, save, tell, announce, toFlakes, pick }) {
   }
   /** Forget the answer and its flakes. */
   function forget() {
-    stop();
+    session?.styles.end();
     answer = null;
-    mix = null;
+    session = null;
     for (const id of ['tiles', 'flakes']) $(id).replaceChildren();
     $('pictures-message').textContent = '';
   }
@@ -128,59 +127,58 @@ export function createPicking({ state, save, tell, announce, toFlakes, pick }) {
     button.append(picture, element('b', level), element('span', listed(names)));
     return button;
   }
+  /** What is said of the style in view once it is done, beside the number of its flakes. */
+  function outcome() {
+    const { flakes, missing } = session.styles.of(state.style);
+    return !flakes.length ? NOTHING : missing.length ? `Didn't fit: ${listed(missing)}.` : '';
+  }
   /** What stands under the flakes. */
   function drawWords() {
-    const { flakes, missing, isDone } = mix;
-    $('making').textContent = making ? MAKING : !isDone ? '' : !flakes.length ? NOTHING : missing.length ? `Didn't fit: ${listed(missing)}.` : '';
+    $('making').textContent = session.styles.of(state.style).isDone ? outcome() : MAKING;
+  }
+  function announceEnd() {
+    const count = session.styles.of(state.style).flakes.length;
+    announce(count ? `${count} flake${count === 1 ? '' : 's'}. Pick one. ${outcome()}`.trim() : NOTHING);
   }
 
-  /** Whether the mix has to be made again: it was stopped with too few flakes to pick from, or ran out of time with none. */
-  const isWanting = () => !making && (mix.isDone ? mix.isLate && !mix.flakes.length : mix.flakes.length < ENOUGH);
+  function begin(key) {
+    const buttons = Object.fromEntries(STYLE_NAMES.map((name) => [name, []]));
+    const styles = createStyles({
+      pictures: state.chosen.map((i) => answer.pictures[i]),
+      now: seenTime,
+      breathe: () => new Promise((done) => { setTimeout(done); }),
+      changed(style, added) {
+        const isInView = style === state.style;
+        if (added) {
+          const button = flakeButton(added.flake);
+          buttons[style].splice(added.index, 0, button);
+          // The others are not put in again, so that the focus stays where it is.
+          if (isInView) $('flakes').insertBefore(button, $('flakes').children[added.index] ?? null);
+        } else if (isInView) {
+          drawWords();
+          announceEnd();
+        }
+      },
+    });
+    return { key, styles, buttons };
+  }
 
-  /** Show the flakes for the selection and the style as they are, and make them unless they are made. */
-  async function show() {
-    const key = `${state.style} ${state.chosen}`;
-    if (mix?.key !== key || isWanting()) {
-      stop();
-      mix = { key, flakes: [], missing: [], isDone: false, isLate: false };
-      $('flakes').replaceChildren();
+  /** Show the flakes of the style in view as they are, and make what is not made yet, of this style first. */
+  function show() {
+    const key = state.chosen.join();
+    if (session?.key !== key) {
+      session?.styles.end();
+      session = begin(key);
     }
+    session.styles.view(state.style);
+    const buttons = session.buttons[state.style];
+    for (const button of buttons) button.firstChild.style.animation = 'none'; // only one that has just been made comes in
+    $('flakes').replaceChildren(...buttons);
     drawWords();
-    if (making || mix.isDone || mix.flakes.length) return;
-    const mine = {};
-    const now = mix;
-    making = mine;
-    drawWords();
-    announce(MAKING);
-    const rest = async () => {
-      await new Promise((done) => { setTimeout(done); });
-      if (making !== mine) throw new Error('stopped');
-    };
-    const add = (flake, index) => {
-      if (making !== mine) return; // it was stopped just now
-      now.flakes.splice(index, 0, flake);
-      // The others are not put in again, so that the focus stays where it is.
-      $('flakes').insertBefore(flakeButton(flake), $('flakes').children[index] ?? null);
-    };
-    try {
-      const { missing, isLate } = await makeMix({
-        pictures: state.chosen.map((i) => answer.pictures[i]), style: state.style, now: seenTime, rest, add,
-      });
-      if (making !== mine) return;
-      Object.assign(now, { missing, isLate, isDone: true });
-    } catch {
-      return; // it was stopped
-    }
-    making = null;
-    drawWords();
-    const count = now.flakes.length;
-    announce(count ? `${count} flake${count === 1 ? '' : 's'}. Pick one. ${$('making').textContent}`.trim() : NOTHING);
+    if (!session.styles.of(state.style).isDone) announce(MAKING);
   }
-  /** Make no more flakes. Those that are there stay. */
-  function stop() {
-    making = null;
-    if (mix) drawWords();
-  }
+  /** Make no more flakes until they are shown again. Those that are there stay. */
+  const stop = () => session?.styles.stop();
 
   drawChoice('styles', state.style, state.style);
   onChoice('styles', (name) => {
@@ -189,6 +187,7 @@ export function createPicking({ state, save, tell, announce, toFlakes, pick }) {
     drawChoice('styles', name, name);
     save();
     show();
+    if (session.styles.of(name).isDone) announceEnd();
   }, onPress);
 
   // A flake that comes moves the others, so a press only counts on the one that it began on.
